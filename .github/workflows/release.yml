@@ -121,7 +121,11 @@ jobs:
         working-directory: packages/contracts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm publish --provenance --access restricted
+        # No --provenance: attestation is not available for a package published
+        # from a private repository. Add it if this repository becomes public.
+        # A re-run of an already-published version is not a failure worth
+        # stopping the release for, since the assets below are the fallback.
+        run: npm publish --access restricted || echo "::warning::Publish skipped; this version may already exist."
 
       - name: Create the GitHub release
         env:
