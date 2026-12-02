@@ -1,7 +1,8 @@
 # ADR-0008: Tenant scoping in the data access layer, not row-level security (yet)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
+- **Accepted:** 2026-12-02
 - **Requirements:** ORG-006, INV-E2, NFR-026
 
 ## Context
@@ -43,6 +44,31 @@ query. The scope is never taken from request input, an empty scope matches nothi
 cross-tenant reads need an explicit platform-wide scope that only an effective staff role
 can obtain.
 
+## Why this does not contradict "correctness lives in the database"
+
+`CLAUDE.md` says correctness that matters lives in the database, and INV-A says
+explicitly that it is enforced by database constraints and never by application checks.
+This decision puts an invariant in the application layer, so the difference has to be
+stated rather than assumed, or this ADR becomes precedent for doing the same to any
+invariant that is inconvenient to express in SQL.
+
+INV-A is a property of the rows themselves. Two bookings overlapping on one unit is
+visible in the table, with no reference to who inserted them, so an exclusion constraint
+expresses it exactly and completely. The database needs nothing from the application to
+decide it.
+
+INV-E is a property of who is asking. The same row is legitimately readable by its own
+organization, by platform staff, by the public search over published listings, and by the
+outbox relay, and unreadable by a different organization. The table cannot decide that
+alone; it has to be told the subject's scope for the current transaction. Row-level
+security is the mechanism for telling it, which is why RLS stays on the table under
+Revisit, but the identity still arrives from the application either way. The choice here
+is not database versus application, it is which layer of the application carries it.
+
+So the test to apply to a future decision is not "is this an invariant" but "can the
+database decide it from the rows alone". Where it can, it must, and no ADR should argue
+otherwise.
+
 ## Decision
 
 A scoped repository, `TenantScopedRepository`, in the authorization module.
@@ -68,9 +94,25 @@ mistakes. Tests run against the same mechanism as production, whatever role the 
 connection has. Cross-tenant access is explicit and greppable.
 
 **Bad.** It is a convention enforced by an API, not by the engine. Raw SQL against an
-organization-owned table bypasses it, and only review catches that. A module that
-reaches the TypeORM repository for such a table directly also bypasses it.
+organization-owned table bypasses it, and so does a module that reaches the TypeORM
+repository for such a table directly.
 
-**Revisit** by adding row-level security underneath, as defence in depth rather than a
-replacement, once deployment provides a non-owner application role. The repository and
-its tests stay as they are; RLS then catches what review misses.
+Leaving that to review is not acceptable, because `CLAUDE.md` states that code review is
+not evidence. So the bypass is closed mechanically, on the same terms as the module
+boundaries: an ESLint rule makes the TypeORM repository and the query runner
+unreachable for organization-owned entities outside `TenantScopedRepository`, with no
+exceptions, and the list of those entities lives next to the rule. **This rule is part of
+Phase 2's definition of done**, because Phase 2 creates the first organization-owned
+tables and the rule has nothing to constrain until then. Until it exists, this decision
+is enforced by convention alone, which is weaker than this ADR claims.
+
+Raw SQL against those tables remains outside what a lint rule can see. That residue is
+the honest cost of this decision, and it is what the Revisit below removes.
+
+**Revisit before Phase 8.** Phase 8 is where partner distribution makes INV-E evidence
+due, and where a cross-tenant read stops being a bug and becomes a breach. By then,
+decide on row-level security underneath this, as defence in depth and not a replacement,
+which needs deployment to provide a non-owner application role so that tests exercise
+the same path as production. The repository and its tests stay as they are; RLS then
+catches both the raw SQL the lint rule cannot see and anything the rule is later made to
+permit.

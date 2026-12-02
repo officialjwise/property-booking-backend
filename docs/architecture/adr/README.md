@@ -20,7 +20,7 @@ history of what was believed and when stays readable.
 | [0005](ADR-0005-postgis-optional-geo.md)                    | Canonical numeric coordinates, PostGIS optional    | Accepted |
 | [0006](ADR-0006-typescript-and-module-format.md)            | TypeScript 5.9 and CommonJS output                 | Accepted |
 | [0007](ADR-0007-test-runner.md)                             | Vitest with SWC as the test runner                 | Accepted |
-| [0008](ADR-0008-tenant-scoping-in-the-data-access-layer.md) | Tenant scoping in the data access layer            | Proposed |
+| [0008](ADR-0008-tenant-scoping-in-the-data-access-layer.md) | Tenant scoping in the data access layer            | Accepted |
 
 ## Writing one
 

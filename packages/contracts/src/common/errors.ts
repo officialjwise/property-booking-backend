@@ -47,6 +47,19 @@ export const ErrorCode = {
 
   /* ------------------------------------------------- organization and authority */
   ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',
+  /**
+   * Not yet returned by any endpoint. Belongs to ORG-011, which forbids
+   * removing or demoting an organization's last administrator, and should start
+   * being thrown when Phase 2 implements membership roles.
+   *
+   * It is not needed for *platform* staff roles, where the condition is
+   * unreachable rather than merely guarded: no subject may act on its own
+   * account, and holding any staff role blocks account closure outright, so
+   * those two rules together mean the platform cannot reach zero
+   * administrators by any route that exists. An organization has no equivalent
+   * protection, because its members can be removed by platform staff and by
+   * each other, which is why the code exists.
+   */
   LAST_ADMINISTRATOR: 'LAST_ADMINISTRATOR',
   MEMBERSHIP_REQUIRED: 'MEMBERSHIP_REQUIRED',
   MANDATE_MISSING: 'MANDATE_MISSING',

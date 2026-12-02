@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+// Must precede the data source import: that module validates the environment at
+// module scope, so the defaults have to be in place before it is evaluated.
+import './apply-test-env';
 import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../src/infrastructure/database/data-source';
 import { applyTestEnv } from './test-env';

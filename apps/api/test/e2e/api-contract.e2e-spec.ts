@@ -5,8 +5,11 @@ import {
   Header,
   isApiErrorBody,
 } from '@officialjwise/property-booking-contracts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import request from 'supertest';
 import { createApp } from '../../src/bootstrap/create-app';
+import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
 
 /**
  * The contract every client depends on, tested end to end through the real
@@ -86,6 +89,24 @@ describe('API contract (e2e)', () => {
 
     it('does not serve the same route unversioned', async () => {
       await http().get('/health/live').expect(404);
+    });
+
+    // Both of these were hardcoded literals that no release updated, so the
+    // v0.2.0 OpenAPI document and a v0.2.0 deployment both reported 0.1.0.
+    // They now read the package version the release stamps. This fails if a
+    // literal is reintroduced in either place, or if the two drift apart.
+    it('reports the package version in the document and at runtime', async () => {
+      const pkg: unknown = JSON.parse(
+        readFileSync(resolve(__dirname, '../../package.json'), 'utf8'),
+      );
+      const expected =
+        typeof pkg === 'object' && pkg !== null && 'version' in pkg ? pkg.version : undefined;
+      expect(typeof expected).toBe('string');
+
+      expect(buildOpenApiDocument(app).info.version).toBe(expected);
+
+      const response = await http().get('/api/v1/health/info').expect(200);
+      expect(response.body).toMatchObject({ version: expected });
     });
   });
 

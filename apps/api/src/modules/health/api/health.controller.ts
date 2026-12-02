@@ -10,9 +10,9 @@ import type { Response } from 'express';
 import { Public } from '@/modules/authorization/public';
 import { HealthService } from '../application/health.service';
 import { BuildInfoResponseDto, LivenessResponseDto, ReadinessResponseDto } from './health.dto';
+import { APP_VERSION } from '@/config/app-version';
 
 // Kept in step with apps/api/package.json by the release workflow.
-const APP_VERSION = '0.1.0';
 
 // Probes are called by the orchestrator, which holds no token.
 @ApiTags('Health')
