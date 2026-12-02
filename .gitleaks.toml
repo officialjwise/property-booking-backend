@@ -1,0 +1,35 @@
+title = "property-booking-backend secret scanning"
+
+# Keep every default rule. This file only narrows what counts as a finding; it
+# never disables a detector.
+[extend]
+useDefault = true
+
+[allowlist]
+description = """
+Known non-secrets. Each entry is deliberately narrow, because the value of this
+scan is that a finding means something. A blanket exclusion would be worse than
+no scan at all, since it would read as coverage while providing none.
+"""
+
+# Test fixtures. A spec file that exercises password policy, recovery codes or
+# token handling has to contain secret-shaped strings, and those strings are the
+# point of the test. The trade-off accepted here is that a real credential
+# pasted into a spec file would not be caught by this scan. Real credentials
+# belong in `.env`, which is gitignored, or in repository secrets; nothing in
+# the test suite reads a real one.
+paths = [
+  '''.*\.spec\.ts$''',
+  '''.*\.e2e-spec\.ts$''',
+  '''apps/api/test/test-env\.ts$''',
+]
+
+# Fixed, deterministic values committed on purpose so CI can boot the
+# application. Matched by their exact text rather than by the file that holds
+# them, so a genuine credential added to the same workflow is still reported.
+regexes = [
+  '''ci-mfa-encryption-key-at-least-32-characters''',
+  '''test-mfa-encryption-key-at-least-32-characters''',
+  '''ci-access-secret-at-least-32-characters-long''',
+  '''ci-refresh-secret-at-least-32-characters-diff''',
+]
