@@ -164,6 +164,41 @@ shows up.
   against it and a break there costs them a day
 - a change to an ADR's status, or to any `INV-*` evidence row
 
+### Working unattended
+
+Most sessions here run with nobody watching. When no one is available to answer, the
+"stop and ask" cases above are suspended: record and proceed instead. Say in the pull
+request body that it carries a migration, a contract change, or an ADR status change, so
+it can be found later, then merge it once green.
+
+What does not change when nobody is watching:
+
+- **Never merge red.** If the checks fail and you cannot fix the cause, leave the pull
+  request open, write what failed and what you tried in a comment, and stop. Do not merge
+  with a note promising a follow-up.
+- **Never push a tag.** A tag publishes an immutable version to GitHub Packages and
+  attaches assets to a release, and neither can be withdrawn: `v0.1.0` shipped a package
+  containing no types and is still installable. A human cuts releases, having looked at
+  the artifact.
+- **Never weaken a test, a constraint, or an invariant's evidence to make a phase pass.**
+  Not by loosening an assertion, not by deleting a case, not by marking a row `verified`
+  on the strength of a test that no longer proves it. A phase left unfinished with an
+  honest account of where it stopped is worth more than a green one that proved nothing,
+  because the next session can act on the first and is misled by the second.
+- **Leave `main` releasable.** If you stop part way, stop somewhere `pnpm verify` passes.
+
+Stop and write a report rather than decide, even though nobody is waiting, when:
+
+- an invariant's evidence cannot be made to pass, and the reason might be that the
+  invariant is right and the design is wrong
+- a requirement contradicts another requirement, or contradicts an accepted ADR
+- the decision is irreversible and could reasonably go either way
+- the work needs a credential, an account, or a provider that is not configured; never
+  invent one, and never claim an integration that is not authorised
+
+Write that report into the phase's evidence file and say so in the pull request, where it
+will be read. A comment in a session transcript is lost.
+
 **Green is necessary, not sufficient.** CI has passed on a release tarball containing no
 types at all, on a test harness that could not start without a complete `.env`, and on a
 version hardcoded in two places so that `/health/info` misreported what was deployed.
