@@ -17,9 +17,8 @@
     "test:e2e": "vitest run -c vitest.e2e.config.mts",
     "test:smoke": "vitest run -c vitest.smoke.config.mts",
     "test:cov": "vitest run -c vitest.config.mts --coverage",
-    "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d src/infrastructure/database/data-source.ts",
-    "migration:revert": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:revert -d src/infrastructure/database/data-source.ts",
-    "migration:generate": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d src/infrastructure/database/data-source.ts",
+    "migration:run": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/migrate.ts",
+    "migration:revert": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/revert.ts",
     "db:fresh": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/fresh.ts",
     "seed": "ts-node -r tsconfig-paths/register src/infrastructure/database/seeds/run-seed.ts",
     "openapi:generate": "ts-node -r tsconfig-paths/register src/bootstrap/generate-openapi.ts"

@@ -30,14 +30,14 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @pmtp/api migration:run",
     "db:revert": "pnpm --filter @pmtp/api migration:revert",
-    "db:generate": "pnpm --filter @pmtp/api migration:generate",
     "db:fresh": "pnpm --filter @pmtp/api db:fresh",
     "db:seed": "pnpm --filter @pmtp/api seed",
     "openapi:generate": "pnpm --filter @pmtp/api openapi:generate",
     "postman:generate": "node scripts/generate-postman.mjs",
     "docs:api": "pnpm openapi:generate && pnpm postman:generate",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test:all",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "make:migration": "node scripts/make-migration.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

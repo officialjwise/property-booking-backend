@@ -11,7 +11,17 @@ PostgreSQL 16, with PostGIS where available.
 **Hand-written SQL inside the migration class.** Generated migrations are a starting
 point to read and rewrite, never something to trust. A generator will not write a partial
 index, an exclusion constraint or a raise-on-update trigger, and those are exactly the
-things that matter here.
+things that matter here. There is deliberately no `migration:generate` script.
+
+```bash
+pnpm make:migration AddBookingHolds   # scaffolds an empty migration and registers it
+pnpm db:fresh                         # rebuild from scratch and prove it
+pnpm db:revert && pnpm db:migrate     # prove `down` reverses `up`
+```
+
+Migrations run through the DataSource API rather than the TypeORM CLI, because the CLI
+loads the data source with its own compiler instance that does not resolve this
+workspace's path aliases. CI runs the revert-and-reapply cycle on every build.
 
 ```ts
 export class AddBookingHolds1764700000000 implements MigrationInterface {
