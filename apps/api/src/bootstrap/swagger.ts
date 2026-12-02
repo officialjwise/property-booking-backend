@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import { Header } from '@officialjwise/property-booking-contracts';
+import { APP_VERSION } from '@/config/app-version';
 
 /**
  * The OpenAPI document is the contract the frontend is built against, so it is
@@ -27,7 +28,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         '- Stay dates are local calendar dates at the property, not instants.',
       ].join('\n'),
     )
-    .setVersion('0.1.0')
+    .setVersion(APP_VERSION)
     // Paths in this document already carry the `/api/v1` prefix, so the
     // server is the bare origin. Declaring the prefix here as well would
     // make every generated client request `/api/v1/api/v1/...`.
