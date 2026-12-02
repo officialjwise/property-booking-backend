@@ -45,7 +45,12 @@ export class OutboxService {
           correlationId,
           status: 'pending' as const,
           attempts: 0,
-          availableAt: event.availableAt ?? new Date(),
+          // An immediate event takes the column default, the database's own
+          // now(), because the relay decides what is due by the database
+          // clock. Stamping it from this process instead made delivery depend
+          // on clock skew between the two: an event could be committed and
+          // still not be due when the relay looked.
+          ...(event.availableAt ? { availableAt: event.availableAt } : {}),
         }),
       ),
     );
