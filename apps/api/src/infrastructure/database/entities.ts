@@ -3,6 +3,7 @@ import { AuditEventEntity } from '@/modules/audit/public';
 import { IDENTITY_ENTITIES } from '@/modules/identity/public';
 import { ORGANIZATIONS_ENTITIES } from '@/modules/organizations/public';
 import { OutboxEventEntity } from '@/modules/outbox/public';
+import { VERIFICATION_ENTITIES } from '@/modules/verification/public';
 
 /**
  * Explicit entity registration.
@@ -18,4 +19,5 @@ export const ENTITIES = [
   IdempotencyRecordEntity,
   ...IDENTITY_ENTITIES,
   ...ORGANIZATIONS_ENTITIES,
+  ...VERIFICATION_ENTITIES,
 ];

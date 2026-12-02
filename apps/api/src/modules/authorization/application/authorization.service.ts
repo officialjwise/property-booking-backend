@@ -18,6 +18,8 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   organization_membership: 'Membership',
   organization_invitation: 'Invitation',
   agent_profile: 'Agent profile',
+  verification_case: 'Verification case',
+  work_queue: 'Queue',
 };
 
 /**

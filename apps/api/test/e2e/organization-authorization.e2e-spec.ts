@@ -8,6 +8,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { Test } from 'supertest';
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
+import { pdf } from '../support/evidence-files';
 import {
   api,
   bearer,
@@ -37,6 +38,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     readonly victimMember: MembershipView;
     readonly victimMemberUserId: string;
     readonly victimInvitation: InvitationView;
+    readonly victimCaseId: string;
+    readonly victimEvidenceId: string;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -44,6 +47,7 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/organizations/,
     /^\/api\/v1\/admin\/organizations/,
     /^\/api\/v1\/organization-invitations/,
+    /^\/api\/v1\/verification-/,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -195,6 +199,109 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    // Verification: an organization's cases are its own; officers' routes are officers' alone.
+    'GET /api/v1/verification-cases/{caseId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/verification-cases/${w.victimCaseId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/verification-cases/{caseId}/evidence': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/verification-cases/${w.victimCaseId}/evidence`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/verification-cases/{caseId}/evidence': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/verification-cases/${w.victimCaseId}/evidence`))
+            .set('Authorization', as)
+            .field('kind', 'other')
+            .attach('file', pdf('planted'), {
+              filename: 'planted.pdf',
+              contentType: 'application/pdf',
+            }),
+      ],
+    },
+    'POST /api/v1/verification-cases/{caseId}/submissions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/verification-cases/${w.victimCaseId}/submissions`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/verification-cases/{caseId}/claims': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/verification-cases/${w.victimCaseId}/claims`))
+            .set('Authorization', as),
+      ],
+    },
+    'DELETE /api/v1/verification-cases/{caseId}/claims/current': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .delete(api(`/verification-cases/${w.victimCaseId}/claims/current`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/verification-cases/{caseId}/decisions': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/verification-cases/${w.victimCaseId}/decisions`))
+            .set('Authorization', as)
+            .send({ outcome: 'rejected', reason: 'Hostile decision' }),
+      ],
+    },
+    'POST /api/v1/verification-evidence/{evidenceId}/access-grants': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/verification-evidence/${w.victimEvidenceId}/access-grants`))
+            .set('Authorization', as),
+      ],
+    },
+    // Public by design, the signature its credential: a forged one opens nothing.
+    'GET /api/v1/verification-evidence/{evidenceId}/content': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/verification-evidence/${w.victimEvidenceId}/content`))
+            .query({
+              grant: w.victimCaseId,
+              expires: String(Date.now() + 60_000),
+              signature: 'a'.repeat(64),
+            })
+            .set('Authorization', as),
+      ],
+    },
     // Staff routes: refused outright to anyone without the staff role.
     'POST /api/v1/admin/organizations/{organizationId}/suspensions': {
       status: 403,
@@ -293,6 +400,28 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
         .expect(201)
     ).body as InvitationView;
 
+    const victimCase = (
+      await harness
+        .http()
+        .post(api('/verification-cases'))
+        .set('Authorization', victimAdmin)
+        .send({
+          organizationId: victim.id,
+          subjectType: 'organization_legal',
+          subjectId: victim.id,
+        })
+        .expect(201)
+    ).body as { id: string };
+    const victimEvidence = (
+      await harness
+        .http()
+        .post(api(`/verification-cases/${victimCase.id}/evidence`))
+        .set('Authorization', victimAdmin)
+        .field('kind', 'registration_certificate')
+        .attach('file', pdf(), { filename: 'certificate.pdf', contentType: 'application/pdf' })
+        .expect(201)
+    ).body as { id: string };
+
     world = {
       victim,
       rivalOrganization,
@@ -301,6 +430,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       victimMember,
       victimMemberUserId: victimMember.userId,
       victimInvitation,
+      victimCaseId: victimCase.id,
+      victimEvidenceId: victimEvidence.id,
     };
   });
 
@@ -334,6 +465,15 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       const response = await request(world, world.rivalAdmin);
       expect({ key, status: response.status }).toEqual({ key, status });
     }
+  });
+
+  it('refuses another organization’s administrator the victim’s case list', async () => {
+    const response = await harness
+      .http()
+      .get(api('/verification-cases'))
+      .query({ organizationId: world.victim.id })
+      .set('Authorization', world.rivalAdmin);
+    expect(response.status).toBe(404);
   });
 
   it('left the victim exactly as it was', async () => {

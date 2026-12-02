@@ -42,6 +42,16 @@ export const Action = {
   AgentProfileWrite: 'agent_profile.write',
   BranchCreate: 'branch.create',
   BranchList: 'branch.list',
+
+  VerificationCaseOpen: 'verification_case.open',
+  VerificationCaseRead: 'verification_case.read',
+  VerificationCaseSubmit: 'verification_case.submit',
+  VerificationEvidenceUpload: 'verification_evidence.upload',
+  VerificationEvidenceList: 'verification_evidence.list',
+  VerificationQueueRead: 'verification_queue.read',
+  VerificationCaseClaim: 'verification_case.claim',
+  VerificationCaseDecide: 'verification_case.decide',
+  VerificationEvidenceAccess: 'verification_evidence.access',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

@@ -3257,6 +3257,1076 @@
         ]
       }
     },
+    "/api/v1/verification-cases": {
+      "post": {
+        "description": "Administrators of the organization only, for something it answers for: itself, an agent’s licence, a member’s identity, a property it owns. One open case per kind per subject (VERIFICATION_CASE_OPEN). Add evidence, then submit it for an officer.",
+        "operationId": "VerificationCases_open",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenVerificationCaseRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCaseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or subject, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERIFICATION_CASE_OPEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, including a subject type that cannot be verified yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a verification case",
+        "tags": [
+          "Verification"
+        ]
+      },
+      "get": {
+        "description": "Its members, and verification officers. Newest first, cursor paginated.",
+        "operationId": "VerificationCases_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCasePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case, or it belongs to an organization you are not in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId missing or not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s verification cases",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}": {
+      "get": {
+        "description": "Status, validity and the reason for the latest decision. Officers also see who holds it and the advisory pre-checks.",
+        "operationId": "VerificationCases_read",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCaseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case, or it belongs to an organization you are not in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "caseId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A verification case",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}/evidence": {
+      "post": {
+        "description": "Administrators, while the case is a draft or more information was asked for. Accepted by its content, not its name: PDF, JPEG or PNG, at most 10 MiB. Location and device metadata are removed from images before it is stored. It is quarantined until the virus scan passes, and nobody can open it until then. It can never be downloaded by the organization again.",
+        "operationId": "VerificationCases_addEvidence",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "file"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "identity_document",
+                      "registration_certificate",
+                      "licence_certificate",
+                      "title_document",
+                      "authority_letter",
+                      "bank_statement",
+                      "other"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPEG or PNG, at most 10 MiB."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case, or it belongs to an organization you are not in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERIFICATION_STATE_INVALID: the case no longer takes evidence, or holds twenty files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over 10 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "EVIDENCE_REJECTED: not a PDF, JPEG or PNG by content, empty or malformed; or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add evidence to a case",
+        "tags": [
+          "Verification"
+        ]
+      },
+      "get": {
+        "description": "What was uploaded and how its scan went. Never its content: officers open that by a logged link.",
+        "operationId": "VerificationCases_evidence",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvidenceViewDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case, or it belongs to an organization you are not in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "caseId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The evidence on a case",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}/submissions": {
+      "post": {
+        "description": "Administrators, once it has evidence. It joins the verification officers’ queue.",
+        "operationId": "VerificationCases_submit",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCaseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case, or it belongs to an organization you are not in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERIFICATION_STATE_INVALID: no evidence, or not a draft or awaiting information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "caseId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a case for review",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}/claims": {
+      "post": {
+        "description": "Verification officers. Exclusive for thirty minutes or until decided or released; of two officers claiming at once, one gets it. Claiming a submitted case takes it into review.",
+        "operationId": "VerificationCases_claim",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCaseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a verification officer; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED; VERIFICATION_STATE_INVALID when it is not waiting for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "caseId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim a case to work it",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}/claims/current": {
+      "delete": {
+        "description": "The case returns to the queue.",
+        "operationId": "VerificationCases_release",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a verification officer; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED: you do not hold it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "caseId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Release your claim",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-cases/{caseId}/decisions": {
+      "post": {
+        "description": "The officer holding it only: approve with a level and an end of validity, reject, or ask for more information, always with a reason the applicant sees. An approval lapses on its own at validUntil, which for a licence cannot be later than the licence itself.",
+        "operationId": "VerificationCases_decide",
+        "parameters": [
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCaseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a verification officer; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED; VERIFICATION_STATE_INVALID when you do not hold it in review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, including an approval without level or validUntil, or past what it approves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decide a case",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-queue": {
+      "get": {
+        "description": "Oldest submission first, without those another officer holds. Cursor paginated.",
+        "operationId": "VerificationQueue_waiting",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCasePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a verification officer; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cases waiting for an officer",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-evidence/{evidenceId}/access-grants": {
+      "post": {
+        "description": "The officer holding the case only, for evidence the scan cleared. The link works for two minutes and its issuance is logged with officer, case, file and time.",
+        "operationId": "VerificationEvidence_grant",
+        "parameters": [
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceAccessGrantViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a verification officer; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED; VERIFICATION_STATE_INVALID without the claim or before the scan clears it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "evidenceId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a link to open evidence",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
+    "/api/v1/verification-evidence/{evidenceId}/content": {
+      "get": {
+        "description": "Only as issued by the access grant: the signature is the credential, as with an object store’s signed URL. Any link that is altered, expired, never issued, or for evidence no longer clean answers 404.",
+        "operationId": "VerificationEvidence_content",
+        "parameters": [
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grant",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "required": true,
+            "in": "query",
+            "description": "Milliseconds since the epoch.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for any link that is not a live, issued one",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed link",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open evidence by its signed link",
+        "tags": [
+          "Verification"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -3515,6 +4585,10 @@
               "EXCLUSIVE_MANDATE_CONFLICT",
               "LICENCE_INVALID",
               "VERIFICATION_REQUIRED",
+              "VERIFICATION_CASE_OPEN",
+              "VERIFICATION_STATE_INVALID",
+              "EVIDENCE_REJECTED",
+              "QUEUE_ITEM_CLAIMED",
               "PUBLISH_GATE_FAILED",
               "LISTING_NOT_PUBLISHED",
               "LISTING_STATE_INVALID",
@@ -4884,6 +5958,11 @@
       "AgentProfileViewDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The subject of the licence verification."
+          },
           "userId": {
             "type": "string",
             "format": "uuid"
@@ -4903,6 +5982,7 @@
           }
         },
         "required": [
+          "id",
           "userId",
           "licence",
           "updatedAt"
@@ -5191,6 +6271,329 @@
         "required": [
           "items",
           "pageInfo"
+        ]
+      },
+      "OpenVerificationCaseRequestDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "individual_identity",
+              "organization_legal",
+              "agency_licence",
+              "property_authority",
+              "payout_beneficiary"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The organization itself for organization_legal and payout_beneficiary; the agent profile for agency_licence; the member’s user id for individual_identity; the property for property_authority."
+          }
+        },
+        "required": [
+          "organizationId",
+          "subjectType",
+          "subjectId"
+        ]
+      },
+      "QueueClaimViewDto": {
+        "type": "object",
+        "properties": {
+          "claimedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claimedUntil": {
+            "type": "string",
+            "example": "2026-12-02T10:11:00.000Z"
+          }
+        },
+        "required": [
+          "claimedBy",
+          "claimedUntil"
+        ]
+      },
+      "PrecheckViewDto": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "example": "licence_register"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "consistent",
+              "inconsistent",
+              "not_found",
+              "unavailable"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "ranAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "check",
+          "outcome",
+          "detail",
+          "ranAt"
+        ]
+      },
+      "VerificationCaseViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "individual_identity",
+              "organization_legal",
+              "agency_licence",
+              "property_authority",
+              "payout_beneficiary"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "in_review",
+              "more_information_requested",
+              "approved",
+              "rejected",
+              "expired"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "documents_examined",
+              "confirmed_with_issuer"
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "nullable": true
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "The approval lapses at this instant."
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "claim": {
+            "nullable": true,
+            "description": "Verification officers only; null for applicants.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueueClaimViewDto"
+              }
+            ]
+          },
+          "prechecks": {
+            "nullable": true,
+            "description": "Advisory pre-checks. Verification officers only; null for applicants.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrecheckViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "subjectType",
+          "subjectId",
+          "status",
+          "level",
+          "openedAt",
+          "submittedAt",
+          "decidedAt",
+          "validFrom",
+          "validUntil",
+          "decisionReason",
+          "claim",
+          "prechecks"
+        ]
+      },
+      "VerificationCasePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerificationCaseViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "EvidenceViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "identity_document",
+              "registration_certificate",
+              "licence_certificate",
+              "title_document",
+              "authority_letter",
+              "bank_statement",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "quarantined",
+              "clean",
+              "rejected",
+              "deleted"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 182044
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "scannedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "caseId",
+          "kind",
+          "status",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt",
+          "scannedAt",
+          "rejectionReason"
+        ]
+      },
+      "VerificationDecisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "more_information_requested"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Shown to the applicant."
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "documents_examined",
+              "confirmed_with_issuer"
+            ],
+            "description": "Required to approve."
+          },
+          "validUntil": {
+            "type": "string",
+            "example": "2027-12-02T00:00:00.000Z",
+            "description": "Required to approve. For a licence, no later than the licence lapses."
+          }
+        },
+        "required": [
+          "outcome",
+          "reason"
+        ]
+      },
+      "EvidenceAccessGrantViewDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Works for two minutes. Its issuance is logged."
+          },
+          "expiresAt": {
+            "type": "string",
+            "example": "2026-12-02T09:43:00.000Z"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
         ]
       },
       "LivenessResponseDto": {

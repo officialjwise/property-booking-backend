@@ -4,6 +4,7 @@ import { MfaFactorsAndStaffRoles1796216991309 } from './1796216991309-MfaFactors
 import { ConsentOrderAndClosure1796223000000 } from './1796223000000-ConsentOrderAndClosure';
 import { OutboxEraseOnDelivery1796230000000 } from './1796230000000-OutboxEraseOnDelivery';
 import { OrganizationsAndMemberships1796240000000 } from './1796240000000-OrganizationsAndMemberships';
+import { VerificationAndEvidence1796250000000 } from './1796250000000-VerificationAndEvidence';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -19,4 +20,5 @@ export const MIGRATIONS = [
   ConsentOrderAndClosure1796223000000,
   OutboxEraseOnDelivery1796230000000,
   OrganizationsAndMemberships1796240000000,
+  VerificationAndEvidence1796250000000,
 ];

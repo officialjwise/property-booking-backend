@@ -14,15 +14,8 @@ export {
 } from './application/notices/organization-notices';
 export { OrganizationStatusChanger } from './application/organizations/organization-status-changer';
 export { OrganizationTransition } from './domain/organization-lifecycle';
-export {
-  AgentLicences,
-  type AgentProfileRecord,
-  type LicenceVerificationSource,
-} from './application/profiles/agent-licences';
-export {
-  PutAgentProfileUseCase,
-  type LicenceChangeListener,
-} from './application/profiles/put-agent-profile.use-case';
+export { AgentLicences, type AgentProfileRecord } from './application/profiles/agent-licences';
+export { PutAgentProfileUseCase } from './application/profiles/put-agent-profile.use-case';
 export type { LicenceVerificationState } from './domain/licensing';
 // Exported as values, not only types: the data source registry needs the
 // constructors to build TypeORM's metadata.

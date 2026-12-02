@@ -28,6 +28,8 @@ export {
   type ResourceType,
   type SessionResource,
   type UserResource,
+  type VerificationCaseResource,
+  type WorkQueueResource,
 } from './domain/resources';
 export {
   STEP_UP_ACTIONS,

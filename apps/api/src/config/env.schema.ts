@@ -96,7 +96,8 @@ export const envSchema = z
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('sandbox-webhook-secret-placeholder'),
 
     /* ------------------------------------------------------------ storage */
-    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    /* `memory` keeps evidence in process, for the test suites only. */
+    STORAGE_DRIVER: z.enum(['local', 's3', 'memory']).default('local'),
     STORAGE_LOCAL_PATH: z.string().default('.local/storage'),
     S3_ENDPOINT: z.string().default(''),
     S3_REGION: z.string().default(''),
@@ -104,6 +105,14 @@ export const envSchema = z
     S3_BUCKET_PUBLIC: z.string().default(''),
     S3_ACCESS_KEY_ID: z.string().default(''),
     S3_SECRET_ACCESS_KEY: z.string().default(''),
+
+    /* ------------------------------------------------------- verification */
+    /* No scanner or licensing register is contracted. `fail_closed` keeps
+       every upload quarantined; `signature_fake` and `deterministic_fake`
+       are for local development and tests, and production refuses them. */
+    MALWARE_SCANNER: z.enum(['fail_closed', 'signature_fake']).default('fail_closed'),
+    LICENCE_REGISTRY: z.enum(['none', 'deterministic_fake']).default('none'),
+    EVIDENCE_RETENTION_DAYS: positiveInt.default(365),
 
     /* ------------------------------------------------------ notifications */
     /* `memory` holds messages in process for the test suites to read. */
@@ -147,6 +156,31 @@ export const envSchema = z
         code: 'custom',
         path: ['MAIL_DRIVER'],
         message: 'MAIL_DRIVER=memory drops every message and must never run in production',
+      });
+    }
+    if (env.STORAGE_DRIVER === 'memory') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_DRIVER'],
+        message:
+          'STORAGE_DRIVER=memory loses every file on restart and must never run in production',
+      });
+    }
+    // A fake is never an integration (INV-E): it must not stand in for one.
+    if (env.MALWARE_SCANNER === 'signature_fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MALWARE_SCANNER'],
+        message:
+          'MALWARE_SCANNER=signature_fake recognises only test signatures and must never run in production',
+      });
+    }
+    if (env.LICENCE_REGISTRY === 'deterministic_fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['LICENCE_REGISTRY'],
+        message:
+          'LICENCE_REGISTRY=deterministic_fake is a test double and must never run in production',
       });
     }
     // Production is where a careless default becomes an incident.

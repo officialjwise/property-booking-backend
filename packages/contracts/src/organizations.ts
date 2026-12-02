@@ -146,6 +146,8 @@ export interface LicenceView {
 }
 
 export interface AgentProfileView {
+  /** The subject of the licence's `agency_licence` verification case. */
+  readonly id: Uuid;
   readonly userId: Uuid;
   readonly licence: LicenceView | null;
   readonly updatedAt: IsoDateTime;

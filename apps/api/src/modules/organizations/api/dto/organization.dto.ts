@@ -192,6 +192,9 @@ export class LicenceViewDto implements LicenceView {
 }
 
 export class AgentProfileViewDto implements AgentProfileView {
+  @ApiProperty({ format: 'uuid', description: 'The subject of the licence verification.' })
+  id!: Uuid;
+
   @ApiProperty({ format: 'uuid' })
   userId!: Uuid;
 

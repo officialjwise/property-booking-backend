@@ -62,6 +62,7 @@ export function presentStatusChange(
 export function presentAgentProfile(record: AgentProfileRecord): AgentProfileView {
   const { profile } = record;
   return {
+    id: uuid(profile.id),
     userId: uuid(profile.userId),
     licence:
       profile.licenceNumber === null

@@ -3,6 +3,7 @@ import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { IdentityModule } from '@/modules/identity/public';
 import { OutboxModule } from '@/modules/outbox/public';
+import { VerificationModule } from '@/modules/verification/public';
 import {
   InvitationResponsesController,
   OrganizationMembersController,
@@ -44,6 +45,7 @@ import {
 } from './application/organizations/read-organizations.use-cases';
 import { AgentLicences } from './application/profiles/agent-licences';
 import { PutAgentProfileUseCase } from './application/profiles/put-agent-profile.use-case';
+import { VerificationBridge } from './application/verification-bridge';
 
 /**
  * Organizations: the boundary of data access, the employer of agents and
@@ -52,7 +54,7 @@ import { PutAgentProfileUseCase } from './application/profiles/put-agent-profile
  * `TenantScopedRepository` (ADR-0008).
  */
 @Module({
-  imports: [AuditModule, AuthorizationModule, IdentityModule, OutboxModule],
+  imports: [AuditModule, AuthorizationModule, IdentityModule, OutboxModule, VerificationModule],
   controllers: [
     OrganizationsController,
     AdminOrganizationsController,
@@ -84,6 +86,7 @@ import { PutAgentProfileUseCase } from './application/profiles/put-agent-profile
     PutAgentProfileUseCase,
     CreateBranchUseCase,
     ListBranchesUseCase,
+    VerificationBridge,
   ],
   exports: [
     OrganizationStatusChanger,

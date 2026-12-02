@@ -5,9 +5,10 @@ import {
   AuditAction,
   ErrorCode,
   OrganizationStatus,
+  VerificationSubjectType,
   type AgentProfileRequest,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
@@ -17,20 +18,11 @@ import {
   OrganizationScope,
   type UserSubject,
 } from '@/modules/authorization/public';
+import { ApprovalEnder } from '@/modules/verification/public';
 import type { AgentProfileEntity } from '../../infrastructure/organization.entities';
 import { OrganizationTables } from '../../infrastructure/organization-tables';
 import { lockOrganization, withCurrentMemberships } from '../shared/organization-access';
 import { AgentLicences, type AgentProfileRecord } from './agent-licences';
-
-/** Told when an agent's licence details change, so the verification of the old details ends. */
-export type LicenceChangeListener = (
-  manager: EntityManager,
-  change: {
-    readonly agentProfileId: string;
-    readonly organizationId: string;
-    readonly actorId: string;
-  },
-) => Promise<void>;
 
 /**
  * `PUT /organizations/{organizationId}/agent-profiles/{userId}`. ORG-013,
@@ -40,19 +32,14 @@ export type LicenceChangeListener = (
  */
 @Injectable()
 export class PutAgentProfileUseCase {
-  private readonly listeners: LicenceChangeListener[] = [];
-
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly licences: AgentLicences,
+    private readonly approvals: ApprovalEnder,
   ) {}
-
-  onLicenceChange(listener: LicenceChangeListener): void {
-    this.listeners.push(listener);
-  }
 
   async execute(
     subject: UserSubject,
@@ -120,13 +107,15 @@ export class PutAgentProfileUseCase {
       }
 
       if (changed) {
-        for (const listener of this.listeners) {
-          await listener(manager, {
-            agentProfileId: profile.id,
-            organizationId,
-            actorId: actor.userId,
-          });
-        }
+        // A licence is valid only as verified: an approval of the old details
+        // ends here, in the same transaction, and the organization is told.
+        await this.approvals.endApprovalsOf(
+          manager,
+          VerificationSubjectType.AgencyLicence,
+          profile.id,
+          'The licence details changed and must be verified again',
+          { type: 'user', id: actor.userId },
+        );
         await this.audit.record(
           {
             action: AuditAction.AgentProfileChanged,

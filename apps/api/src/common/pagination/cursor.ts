@@ -128,8 +128,8 @@ export function pageLimit(query: CursorPageQuery): number {
 }
 
 /**
- * Applies a newest-first keyset page to a query builder: ordered by
- * `(timeProperty, id)` descending, continuing after the cursor, with one row
+ * Applies a keyset page to a query builder: ordered by `(timeProperty, id)`,
+ * newest first unless `ASC` is asked for, continuing after the cursor, with one row
  * more than the page so `toCursorPage` can tell whether another follows.
  * Adds its condition with `andWhere`, so a tenant-scoped builder keeps its
  * scope.
@@ -139,16 +139,18 @@ export function keysetPage<T extends ObjectLiteral>(
   alias: string,
   timeProperty: string,
   query: CursorPageQuery,
+  direction: 'DESC' | 'ASC' = 'DESC',
 ): SelectQueryBuilder<T> {
   if (query.cursor !== undefined) {
     const position = decodeCursor(query.cursor);
-    builder.andWhere(`(${alias}.${timeProperty}, ${alias}.id) < (:pmtpCursorAt, :pmtpCursorId)`, {
-      pmtpCursorAt: position.at,
-      pmtpCursorId: position.id,
-    });
+    const after = direction === 'DESC' ? '<' : '>';
+    builder.andWhere(
+      `(${alias}.${timeProperty}, ${alias}.id) ${after} (:pmtpCursorAt, :pmtpCursorId)`,
+      { pmtpCursorAt: position.at, pmtpCursorId: position.id },
+    );
   }
   return builder
-    .orderBy(`${alias}.${timeProperty}`, 'DESC')
-    .addOrderBy(`${alias}.id`, 'DESC')
+    .orderBy(`${alias}.${timeProperty}`, direction)
+    .addOrderBy(`${alias}.id`, direction)
     .limit(pageLimit(query) + 1);
 }

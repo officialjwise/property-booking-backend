@@ -19,6 +19,31 @@
       "entity": "OrganizationNoticeEntity",
       "table": "organization_notices",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "VerificationCaseEntity",
+      "table": "verification_cases",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "VerificationTransitionEntity",
+      "table": "verification_case_transitions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "VerificationDecisionEntity",
+      "table": "verification_decisions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "VerificationEvidenceEntity",
+      "table": "verification_evidence",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "VerificationPrecheckEntity",
+      "table": "verification_prechecks",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

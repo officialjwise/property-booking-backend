@@ -18,6 +18,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
 import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
+import { VerificationModule } from './modules/verification/public';
 
 /**
  * The composition root.
@@ -66,6 +67,7 @@ import { OutboxModule } from './modules/outbox/public';
     AuthorizationModule,
     IdentityModule,
     OrganizationsModule,
+    VerificationModule,
     HealthModule,
   ],
   providers: [

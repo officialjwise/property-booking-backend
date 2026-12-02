@@ -58,8 +58,10 @@ export function licenceLapsesAt(expiresOn: IsoDate | string, countryCode: string
 export interface LicenceVerificationState {
   /** A case about this licence is open: drafted, submitted or in review. */
   readonly isOpen: boolean;
-  /** The latest approval's validity, when there has been one and it was not superseded. */
-  readonly approvedUntil: Date | null;
+  /** An approval covers the instant asked: approved, not ended, inside its validity. */
+  readonly isApprovedNow: boolean;
+  /** There has been an approval, live or ended. */
+  readonly wasApproved: boolean;
 }
 
 /**
@@ -76,13 +78,13 @@ export function licenceStatus(input: {
   if (!input.hasLicence) {
     return LicenceStatus.NotRecorded;
   }
-  const { approvedUntil, isOpen } = input.verification;
+  const { isOpen, isApprovedNow, wasApproved } = input.verification;
   const lapsed = input.lapsesAt !== null && input.lapsesAt.getTime() <= input.now.getTime();
-  if (approvedUntil !== null) {
-    if (!lapsed && approvedUntil.getTime() > input.now.getTime()) {
-      return LicenceStatus.Valid;
-    }
-    return isOpen ? LicenceStatus.PendingVerification : LicenceStatus.Expired;
+  if (isApprovedNow && !lapsed) {
+    return LicenceStatus.Valid;
   }
-  return isOpen ? LicenceStatus.PendingVerification : LicenceStatus.Unverified;
+  if (isOpen) {
+    return LicenceStatus.PendingVerification;
+  }
+  return wasApproved ? LicenceStatus.Expired : LicenceStatus.Unverified;
 }

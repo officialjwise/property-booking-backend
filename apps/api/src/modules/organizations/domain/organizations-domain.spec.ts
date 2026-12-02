@@ -84,29 +84,39 @@ describe('practising licences (ORG-013, LEG-002, TRU-017)', () => {
   const now = new Date('2027-01-10T12:00:00.000Z');
   const later = new Date('2027-06-01T00:00:00.000Z');
   const earlier = new Date('2027-01-01T00:00:00.000Z');
-  const state = (approvedUntil: Date | null, isOpen = false) => ({ isOpen, approvedUntil });
+  const state = (isApprovedNow: boolean, wasApproved: boolean, isOpen = false) => ({
+    isOpen,
+    isApprovedNow,
+    wasApproved,
+  });
 
   it.each([
-    ['no licence recorded', false, later, state(later), LicenceStatus.NotRecorded],
-    ['recorded, never verified', true, later, state(null), LicenceStatus.Unverified],
-    ['recorded, being verified', true, later, state(null, true), LicenceStatus.PendingVerification],
-    ['verified and in date', true, later, state(later), LicenceStatus.Valid],
-    ['verification lapsed', true, later, state(earlier), LicenceStatus.Expired],
-    ['licence itself lapsed', true, earlier, state(later), LicenceStatus.Expired],
+    ['no licence recorded', false, later, state(true, true), LicenceStatus.NotRecorded],
+    ['recorded, never verified', true, later, state(false, false), LicenceStatus.Unverified],
+    [
+      'recorded, being verified',
+      true,
+      later,
+      state(false, false, true),
+      LicenceStatus.PendingVerification,
+    ],
+    ['verified and in date', true, later, state(true, true), LicenceStatus.Valid],
+    ['verification lapsed or ended', true, later, state(false, true), LicenceStatus.Expired],
+    ['licence itself lapsed', true, earlier, state(true, true), LicenceStatus.Expired],
     [
       'lapsed, renewal in verification',
       true,
       later,
-      state(earlier, true),
+      state(false, true, true),
       LicenceStatus.PendingVerification,
     ],
   ] as const)('%s reads %s', (_case, hasLicence, lapsesAt, verification, expected) => {
     expect(licenceStatus({ hasLicence, lapsesAt, verification, now })).toBe(expected);
   });
 
-  it('is never valid at the instant the approval ends', () => {
+  it('is never valid at the instant the licence lapses', () => {
     expect(
-      licenceStatus({ hasLicence: true, lapsesAt: later, verification: state(now), now }),
+      licenceStatus({ hasLicence: true, lapsesAt: now, verification: state(true, true), now }),
     ).toBe(LicenceStatus.Expired);
   });
 });

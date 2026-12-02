@@ -124,6 +124,82 @@ support agents, verification officers and administrators may read any organizati
 here is open to an impersonating support agent. Organization roles reach organization
 resources only, never a member's personal account.
 
+## Verification (TRU-001 to TRU-008, TRU-017 to TRU-021)
+
+An organization's administrators open a case for something the organization answers for:
+itself (`organization_legal`, `payout_beneficiary`), an agent's licence (`agency_licence`,
+subject: the agent profile), a member's identity (`individual_identity`, subject: the
+member's user id), or a property it owns (`property_authority`). Verification never imports
+the modules whose subjects it verifies: they register a resolver per subject type in
+`VerificationSubjectRegistry`, and react to its events.
+
+```
+draft ──submit──▶ submitted ──claim──▶ in_review ──approve──▶ approved ──expire──▶ expired
+  ▲                                       │  ├──reject──▶ rejected
+  └──submit── more_information_requested ◀┘──request_information
+```
+
+Every transition is recorded in `verification_case_transitions` with actor and reason.
+One case of a type may be open per subject (`verification_cases_one_open_uniq`).
+
+**Only a person decides (TRU-007).** There is no automated decision path, and the database
+makes one impossible rather than merely absent: a decision row is refused unless its
+decider holds the verification officer role at that moment, and a case cannot become
+`approved` without such a decision. Automated pre-checks (the licence register lookup) are
+recorded beside the case as advice (TRU-008); one that cannot complete says `unavailable`
+and proves nothing (TRU-020).
+
+**Approvals lapse on their own (TRU-004).** An approval carries its validity, and for a
+licence it can never run past the licence itself. Whether a subject is verified is computed
+from the validity at the instant asked, so a lapsed approval stops counting at once, before
+any job runs. The expiry sweep then expires it, records the run, opens the re-verification
+and publishes `verification.approval_ended`, on which the organization is told and, from
+phase 3, the catalogue withdraws what depended on it. Changing a licence's details ends its
+approval early, in the same transaction.
+
+## Evidence (TRU-009 to TRU-016, INV-D7)
+
+The most sensitive data the platform holds before payments exist.
+
+- **Accepted by content.** A file is a PDF, JPEG or PNG by its first bytes, or it is refused
+  (`EVIDENCE_REJECTED`); at most 10 MiB; at most twenty per case.
+- **Stripped before storage.** JPEG application segments and comments, and every PNG
+  ancillary chunk that does not change how pixels render, are removed before anything is
+  stored. A file that does not parse as what its bytes claim is refused, not passed through.
+- **Quarantined until scanned.** The scan runs after the upload commits. Clean releases it;
+  infected destroys the content and records why; a scan that cannot complete leaves it
+  quarantined, retries, and dead-letters, and is never read as clean.
+- **Opened only by a logged link.** The officer holding the case asks for a link; the
+  issuance is logged in `evidence_access_grants` with officer, case, file and time, and the
+  link works for two minutes. The link's signature is its credential, as with an object
+  store's signed URL; an altered, expired or never-issued link answers 404.
+- **Deleted on schedule.** Kept for `EVIDENCE_RETENTION_DAYS` from the decision, then
+  deleted by a job whose runs are recorded with counts; the row stays, content-free, and
+  names the run that deleted it.
+- **Never reachable from elsewhere.** The verification module's `public.ts` exports no
+  evidence type, store or link: what other modules see is the summary of TRU-015, level,
+  status, validity and a reference. Outbox payloads and audit metadata carry identifiers only.
+
+## Providers: which adapters are real
+
+| Port                    | Adapter in production                                                | Deterministic stand-in (tests, local) |
+| ----------------------- | -------------------------------------------------------------------- | ------------------------------------- |
+| `EvidenceStore`         | `LocalEvidenceStore`, real, single node. S3 is refused at boot       | `MemoryEvidenceStore`                 |
+| `MalwareScanner`        | `FailClosedMalwareScanner`: no scanner is contracted, nothing passes | `SignatureMalwareScanner` (EICAR)     |
+| `ImageMetadataStripper` | `InProcessImageMetadataStripper`, real, deterministic, also tested   | none needed: the real one             |
+| `LicenceRegistry`       | `UnavailableLicenceRegistry`: no register is integrated              | `DeterministicLicenceRegistry`        |
+
+No virus scanning service, licensing register or object store is integrated, and nothing
+claims one is (INV-E). Production refuses the stand-ins at boot. With the launch adapters,
+evidence uploads stay quarantined until a scanner is contracted: verification fails closed.
+
+## Queues and claims (ADM-006 to ADM-011)
+
+Verification cases, and from slice 4 moderation flags, wait in staff queues, oldest first,
+without what another member of staff holds. A claim is one conditional update, so of two
+staff claiming at once exactly one succeeds; it lasts thirty minutes, ends on release or
+decision, and only its holder decides. Claims, releases and decisions are audited.
+
 ## Trade-offs, stated
 
 - **Membership names come from identity.** `AccountDirectory`, a narrow query on identity's

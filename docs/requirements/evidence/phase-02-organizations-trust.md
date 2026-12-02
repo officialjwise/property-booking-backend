@@ -55,3 +55,46 @@ again; `pnpm db:seed` ran cleanly after it.
 | Removal ends access at once and keeps history (ORG-012)        | `organizations.spec.ts`: ends a removed member's access at once, keeps their history, and publishes it for their leads                                                                                                                        |
 | Cross-organization denial on every identifier route (NFR-026)  | `organization-authorization.e2e-spec.ts`: a case for every identifier-bearing route of this phase, taken from the OpenAPI document; each refused; the victim left exactly as it was                                                           |
 | Every organization action against every caller                 | `organization.policies.spec.ts`: the full matrix, a member leaving and keeping their own licence, impersonation refused, inert staff roles                                                                                                    |
+
+## Slice 2: verification, evidence handling, licensing checks, queues and claims
+
+**Command:** `pnpm verify`. **Where:** as slice 1, on `e292fb0` plus this slice. **Result:**
+exit 0. CI on pull request #14 had passed slice 1 on a clean checkout (format, lint and
+types; tests; API contract; security).
+
+| Suite       | Files | Tests | Duration |
+| ----------- | ----- | ----- | -------- |
+| unit        | 26    | 774   | 1.5s     |
+| integration | 18    | 300   | 69.9s    |
+| end-to-end  | 11    | 103   | 31.9s    |
+
+New or grown in this slice:
+
+```
+unit         src/modules/verification/domain/verification-domain.spec.ts              56
+unit         src/modules/authorization/domain/policies/verification.policies.spec.ts  64
+integration  test/integration/verification.spec.ts                                    18
+integration  test/integration/tenant-scoping-tables.spec.ts                    30 -> 50
+e2e          test/e2e/verification.e2e-spec.ts                                         2
+e2e          test/e2e/organization-authorization.e2e-spec.ts                   16 -> 26
+```
+
+The migration `1796250000000-VerificationAndEvidence` was applied to a fresh database, to
+the seeded development database, reverted and applied again; the seed ran cleanly after it.
+
+| Evidence                                                                | Test                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every transition and every refusal of the case lifecycle (TRU-003)      | `verification-domain.spec.ts` (verification lifecycle); `verification.spec.ts`: every transition recorded with actor and reason                                                                                              |
+| Only a person decides (TRU-007)                                         | `verification.spec.ts`: refused by the database for anyone not holding the verification officer role, and an approval without a decision; `verification.policies.spec.ts`                                                    |
+| One open case per subject and type, under a race (TRU-006)              | `verification.spec.ts`: never two open cases of one type for one subject, even at once                                                                                                                                       |
+| Evidence accepted by content, stripped, quarantined (TRU-011, TRU-012)  | `verification-domain.spec.ts` (evidence content); `verification.spec.ts`: removes metadata before storing; judges by content and stores nothing refused; destroys infected content and keeps unscannable content quarantined |
+| Evidence access writes an access log row every time (TRU-010)           | `verification.spec.ts`: writes an access log row for every link issued, to the officer holding the case only; altered, expired and unissued links answer 404                                                                 |
+| Retention deletion by a job whose runs are recorded (TRU-013)           | `verification.spec.ts`: deleted when its retention ends, by a job whose run is recorded with counts                                                                                                                          |
+| Approvals expire on their own and re-open (TRU-004)                     | `verification.spec.ts`: stops counting at the end of its validity at once, then expired, re-opened and announced; `verification.e2e-spec.ts`: lets it expire                                                                 |
+| A check that cannot complete leaves it unverified (TRU-020)             | `verification.spec.ts`: an unanswered register lookup leaves the licence unverified; unscannable evidence stays quarantined                                                                                                  |
+| The summary other modules see (TRU-015)                                 | `verification-domain.spec.ts`: carries level, status, validity and a reference, and nothing else                                                                                                                             |
+| Claims: exactly one of two at once; lapse; release (ADM-006 to ADM-011) | `verification.spec.ts` (the queue and its claims), `verification-domain.spec.ts` (work claims)                                                                                                                               |
+| The prompt's journey                                                    | `verification.e2e-spec.ts`: submits a case with evidence, reviews it, approves it, and lets it expire                                                                                                                        |
+| A moderator attempting to read verification evidence is refused         | `verification.e2e-spec.ts`: refuses a moderator every way to verification evidence                                                                                                                                           |
+| Cross-organization denial on the new identifier routes                  | `organization-authorization.e2e-spec.ts`: every verification route; and the case list for another organization                                                                                                               |
+| Scoping on the new organization-owned tables (ORG-006)                  | `tenant-scoping-tables.spec.ts`: the five verification tables, each proven as the others                                                                                                                                     |

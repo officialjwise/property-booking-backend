@@ -77,6 +77,16 @@ export const ErrorCode = {
   LICENCE_INVALID: 'LICENCE_INVALID',
   VERIFICATION_REQUIRED: 'VERIFICATION_REQUIRED',
 
+  /* --------------------------------------------------------- verification */
+  /** TRU-006: a case of the same type is already open for that subject. */
+  VERIFICATION_CASE_OPEN: 'VERIFICATION_CASE_OPEN',
+  /** The case's status does not allow this, for example evidence for a submitted case. */
+  VERIFICATION_STATE_INVALID: 'VERIFICATION_STATE_INVALID',
+  /** TRU-011: the file is not a PDF, JPEG or PNG by its content, or is malformed. */
+  EVIDENCE_REJECTED: 'EVIDENCE_REJECTED',
+  /** ADM-007: another member of staff holds this queue item. */
+  QUEUE_ITEM_CLAIMED: 'QUEUE_ITEM_CLAIMED',
+
   /* ------------------------------------------------------------- listing */
   PUBLISH_GATE_FAILED: 'PUBLISH_GATE_FAILED',
   LISTING_NOT_PUBLISHED: 'LISTING_NOT_PUBLISHED',

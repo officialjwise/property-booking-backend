@@ -79,7 +79,21 @@ export interface AgentProfileResource {
   readonly userId: string;
 }
 
+/** A verification case, opened by an organization about something it answers for. */
+export interface VerificationCaseResource {
+  readonly type: 'verification_case';
+  readonly organizationId: string;
+}
+
+/** A staff work queue as a whole: verification cases, moderation flags. */
+export interface WorkQueueResource {
+  readonly type: 'work_queue';
+  readonly queue: 'verification' | 'moderation';
+}
+
 export type Resource =
+  | VerificationCaseResource
+  | WorkQueueResource
   | UserResource
   | SessionResource
   | MfaFactorResource
@@ -131,6 +145,15 @@ export const ACTION_RESOURCE_TYPES = {
   'agent_profile.write': 'agent_profile',
   'branch.create': 'organization',
   'branch.list': 'organization',
+  'verification_case.open': 'verification_case',
+  'verification_case.read': 'verification_case',
+  'verification_case.submit': 'verification_case',
+  'verification_evidence.upload': 'verification_case',
+  'verification_evidence.list': 'verification_case',
+  'verification_queue.read': 'work_queue',
+  'verification_case.claim': 'verification_case',
+  'verification_case.decide': 'verification_case',
+  'verification_evidence.access': 'verification_case',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

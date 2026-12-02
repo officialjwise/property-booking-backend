@@ -6,6 +6,8 @@ import {
   OrganizationType,
   OwnerKind,
   PlatformRole,
+  VerificationOutcome,
+  VerificationSubjectType,
   asIsoDate,
 } from '@officialjwise/property-booking-contracts';
 import type { ObjectLiteral } from 'typeorm';
@@ -17,7 +19,13 @@ import { InviteMemberUseCase } from '../../src/modules/organizations/application
 import { OrganizationNoticeWriter } from '../../src/modules/organizations/application/notices/organization-notices';
 import { PutAgentProfileUseCase } from '../../src/modules/organizations/application/profiles/put-agent-profile.use-case';
 import { OrganizationTables } from '../../src/modules/organizations/infrastructure/organization-tables';
+import {
+  ClaimVerificationCaseUseCase,
+  DecideVerificationCaseUseCase,
+} from '../../src/modules/verification/application/review.use-cases';
+import { VerificationTables } from '../../src/modules/verification/infrastructure/verification-tables';
 import { truncateAll } from '../database-harness';
+import { submittedCase } from '../support/verification-flows';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
 import { addMember, createOrganization, person, staffPerson } from '../support/organization-flows';
 
@@ -102,6 +110,36 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       ownerOf: byOrganization,
       touch: { reason: 'Tampered' },
     },
+    {
+      table: 'verification_cases',
+      repository: VerificationTables.cases,
+      ownerOf: byOrganization,
+      touch: { decisionReason: 'Tampered' },
+    },
+    {
+      table: 'verification_case_transitions',
+      repository: VerificationTables.transitions,
+      ownerOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'verification_decisions',
+      repository: VerificationTables.decisions,
+      ownerOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'verification_evidence',
+      repository: VerificationTables.evidence,
+      ownerOf: byOrganization,
+      touch: { kind: 'other' },
+    },
+    {
+      table: 'verification_prechecks',
+      repository: VerificationTables.prechecks,
+      ownerOf: byOrganization,
+      touch: { detail: 'Tampered' },
+    },
   ];
 
   function byOrganization(row: ObjectLiteral): string {
@@ -136,6 +174,9 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       issuingAuthority: 'Real Estate Agency Council',
       licenceExpiresOn: asIsoDate('2027-06-30'),
     };
+    const officer = await staffPerson(harness, 'officer@example.test', [
+      PlatformRole.VerificationOfficer,
+    ]);
     for (const [administrator, organizationId] of [
       [agencyFounder, agency],
       [ownerFounder, owner],
@@ -149,9 +190,26 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         email: `pending@${organizationId}.test`,
         role: OrganizationRole.ReadOnly,
       });
-      await harness.moduleRef
+      const { profile } = await harness.moduleRef
         .get(PutAgentProfileUseCase)
         .execute(subject, organizationId, administrator.userId, licence);
+      // A licence case, evidenced, submitted (a pre-check) and decided.
+      const caseId = await submittedCase(
+        harness,
+        administrator,
+        organizationId,
+        VerificationSubjectType.AgencyLicence,
+        profile.id,
+      );
+      await harness.moduleRef
+        .get(ClaimVerificationCaseUseCase)
+        .execute(await officer.subject(), caseId);
+      await harness.moduleRef
+        .get(DecideVerificationCaseUseCase)
+        .execute(await officer.subject(), caseId, {
+          outcome: VerificationOutcome.Rejected,
+          reason: 'Scoping fixture',
+        });
       await harness.dataSource.transaction((manager) =>
         harness.moduleRef.get(OrganizationNoticeWriter).record(manager, {
           organizationId,
@@ -164,9 +222,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     }
     await addMember(harness, ownerFounder, owner, caller);
     member = await caller.subject();
-    staff = await (
-      await staffPerson(harness, 'officer@example.test', [PlatformRole.VerificationOfficer])
-    ).subject();
+    staff = await officer.subject();
   });
 
   afterAll(async () => {
