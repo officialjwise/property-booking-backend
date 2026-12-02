@@ -1,0 +1,132 @@
+# Testing strategy
+
+Four suites, four jobs. The question for any new test is not "what level is this" but
+"where could this actually fail, and can the suite see that failure?"
+
+| Suite       | Runs against              | Speed | Command                 |
+| ----------- | ------------------------- | ----- | ----------------------- |
+| unit        | Nothing. Pure logic       | ~1s   | `pnpm test:unit`        |
+| integration | Real Postgres, real Redis | ~3s   | `pnpm test:integration` |
+| e2e         | The booted app over HTTP  | ~2s   | `pnpm test:e2e`         |
+| smoke       | A deployed environment    | ~1s   | `pnpm test:smoke`       |
+
+Runner: Vitest. The NestJS 12 packages ship as ESM only, and Jest cannot require ESM on
+Node 22. SWC provides the decorator metadata that NestJS and TypeORM need. See ADR-0007.
+
+## Unit
+
+Pure functions and domain rules. No database, no Redis, no network, no filesystem, no
+real clock.
+
+Lives beside the code as `*.spec.ts`, or in `test/unit/` when it covers the contracts
+package.
+
+Good unit tests here: money arithmetic and rounding, date and time-zone logic, policy
+evaluation, state machine transitions, the error status table, the redaction list, the
+idempotency digest.
+
+**If a test needs a database, it is not a unit test.** Do not mock the database to make it
+one: a mock agrees with whatever the code does, and the thing worth testing is whether
+the database agrees.
+
+## Integration
+
+Real Postgres and real Redis, against the schema the migrations produce. This is where
+the invariants are proven, because they are enforced by the engine.
+
+The global setup drops the schema and re-runs every migration, so each integration run
+also proves the migration path. Tables are truncated between tests. The suite runs in
+band, so concurrency tests control contention themselves.
+
+Belongs here:
+
+- Constraint behaviour: exclusion, unique, check, trigger
+- Transaction semantics, including rollback
+- Concurrency: two callers racing for the last unit
+- Repository queries and their indexes
+- Anything with `FOR UPDATE`, `SKIP LOCKED` or an isolation level
+- The outbox relay, including retry, backoff and the dead letter path
+
+```ts
+it('lets exactly one of many concurrent identical requests through', async () => {
+  const results = await Promise.allSettled(
+    Array.from({ length: 5 }, () => service.claim({ ...request, requestDigest: body })),
+  );
+
+  expect(results.filter(isClaimed)).toHaveLength(1);
+});
+```
+
+## End-to-end
+
+The whole application over HTTP, assembled by the same `createApp()` that production
+uses. An e2e test that assembles the app differently is testing a different application.
+
+Belongs here: the full request pipeline, authentication and authorization as a caller
+experiences them, the error envelope, headers, validation rejection, idempotent replay,
+and the happy path of each workflow.
+
+Every identifier-bearing endpoint gets a negative authorization test here: a caller from
+another organization, another partner and no session at all.
+
+## Smoke
+
+Runs against an already-deployed environment immediately after a release, answering one
+question: is the thing we just deployed alive and serving the build we think it is?
+
+Read-only. No database connection, no fixtures, no writes, so it is safe against
+production.
+
+```bash
+SMOKE_BASE_URL=https://staging.example.com \
+SMOKE_EXPECTED_COMMIT=$GITHUB_SHA \
+pnpm test:smoke
+```
+
+Skips cleanly when `SMOKE_BASE_URL` is unset, so it costs nothing locally.
+
+## Rules that apply everywhere
+
+**Test behaviour, not implementation.** A test that breaks when you rename a private
+method was testing the wrong thing.
+
+**No wall-clock dependence.** Inject `FixedClock` and advance it. A hold expiry test takes
+a millisecond, not fifteen minutes, and never flakes on a slow machine.
+
+**Deterministic fixtures.** Fixed UUIDs, fixed dates, synthetic data. A fixture you can
+quote in a bug report is worth more than a realistic one. No real personal data in any
+environment, ever.
+
+**No flaky tests.** Fix it or delete it; never retry it into a pass. A quarantined test
+blocks release of the feature it covers, because an unproven feature is an unproven
+feature.
+
+**Name the invariant.** A test proving INV-A says so in its name or describe block, so
+`grep INV-A` finds every proof.
+
+**Coverage is a diagnostic, not a target.** A percentage goal produces tests that execute
+lines without asserting anything. What is mandatory is different: every state machine
+transition, every authorization rule, every money path and every invariant.
+
+## What must have a test
+
+Non-negotiable, from SRS-PMTP-001 section 29:
+
+- Every state machine transition, including the illegal ones being refused
+- Every authorization rule, with a negative case
+- Cross-organization and cross-partner denial on every identifier route
+- The publish gate, denied once per condition
+- Concurrent holds for the last unit
+- Confirmed booking non-overlap under repeated high-concurrency calls
+- Valid, duplicate, forged and out-of-order payment webhooks
+- Refund and commission idempotency
+- Tracking termination by each of the seven causes, with no delivery afterwards
+- Retention purges, with counts recorded
+- Corrupted upload, provider outage, Redis loss, replayed queue job
+- Reports that never mix lead, booking and payment counts in one figure
+
+## Reporting a result
+
+Record the exact command and its output. A test that did not run is not a pass, and no
+release note may claim a result with no recorded output. CI uploads JUnit output for
+every run.

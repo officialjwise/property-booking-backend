@@ -1,0 +1,13 @@
+import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
+import { AuditEventEntity } from '@/modules/audit/public';
+import { OutboxEventEntity } from '@/modules/outbox/public';
+
+/**
+ * Explicit entity registration.
+ *
+ * A glob such as `dist/**\/*.entity.js` works until the day a build output
+ * layout changes and an entity silently disappears from the metadata, which
+ * then fails at runtime rather than at compile time. Listing them costs one
+ * line per entity and fails loudly when a file moves.
+ */
+export const ENTITIES = [AuditEventEntity, OutboxEventEntity, IdempotencyRecordEntity];

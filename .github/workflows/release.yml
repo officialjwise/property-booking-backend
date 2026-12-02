@@ -1,0 +1,168 @@
+name: Release
+
+# Pushing a tag is the release. Nothing publishes from a branch.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write # create the release and attach assets
+  packages: write # publish the contracts package
+
+env:
+  NODE_VERSION: "22.19.0"
+  PNPM_VERSION: "10.28.0"
+
+jobs:
+  release:
+    name: Publish contracts and cut the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: pmtp
+          POSTGRES_PASSWORD: pmtp
+          POSTGRES_DB: pmtp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pmtp -d pmtp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://pmtp:pmtp@localhost:5432/pmtp_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-diff
+      LOG_LEVEL: error
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@officialjwise"
+
+      - name: Read the version from the tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing $VERSION"
+
+      - run: pnpm install --frozen-lockfile
+
+      # A release that has not passed its own gate is not a release.
+      - name: Verify
+        env:
+          NODE_ENV: test
+        run: |
+          pnpm --filter @officialjwise/property-booking-contracts build
+          pnpm format:check
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+          pnpm db:fresh
+          pnpm test:unit
+          pnpm test:integration
+          pnpm test:e2e
+
+      - name: Stamp the version onto the packages
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const version = process.env.VERSION;
+            for (const file of ['package.json', 'apps/api/package.json', 'packages/contracts/package.json']) {
+              const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+              pkg.version = version;
+              fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+            }
+          "
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Regenerate the API contract for this version
+        env:
+          NODE_ENV: development
+          DATABASE_URL: postgresql://pmtp:pmtp@localhost:5432/pmtp_test
+          GIT_COMMIT: ${{ github.sha }}
+        run: pnpm docs:api
+
+      - name: Pack the contracts tarball
+        id: pack
+        working-directory: packages/contracts
+        run: |
+          pnpm build
+          FILE=$(npm pack --silent)
+          echo "tarball=packages/contracts/$FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish contracts to GitHub Packages
+        working-directory: packages/contracts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm publish --provenance --access restricted
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          cat > /tmp/notes.md <<'NOTES'
+          ## For the frontend
+
+          Install the typed contracts for this release:
+
+          ```bash
+          pnpm add @officialjwise/property-booking-contracts@VERSION_PLACEHOLDER
+          ```
+
+          Requires an `.npmrc` with:
+
+          ```
+          @officialjwise:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          ```
+
+          ### Attached to this release
+
+          | Asset | Use |
+          | --- | --- |
+          | `openapi.json` | The API contract. Generate a client, or import into Postman or Insomnia. |
+          | `*.postman_collection.json` | Ready-to-run requests, grouped by area. |
+          | `*.tgz` | The contracts package, if you would rather not use the registry. |
+
+          A major version bump means a breaking contract change: a removed or renamed
+          field, a removed error code, a changed enum value, or a field that became
+          required. Those are listed below when they occur.
+          NOTES
+          sed -i "s/VERSION_PLACEHOLDER/$VERSION/" /tmp/notes.md
+
+          gh release create "$GITHUB_REF_NAME" \
+            --title "v$VERSION" \
+            --notes-file /tmp/notes.md \
+            --generate-notes \
+            docs/api/openapi.json \
+            postman/property-booking-api.postman_collection.json \
+            "$TARBALL"

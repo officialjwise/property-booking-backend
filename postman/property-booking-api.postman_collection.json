@@ -1,0 +1,295 @@
+{
+  "info": {
+    "name": "Property Booking API 0.1.0",
+    "description": "Backend for property discovery, short-stay booking, viewings with consented\nlive tracking, and governed partner distribution.\n\n**Conventions**\n\n- Every response carries `X-Correlation-Id`. Quote it when reporting a problem.\n- Every failure uses one envelope with a stable `error.code`. Switch on the code,\n  never on the message.\n- Mutations with money or inventory effects require an `Idempotency-Key`.\n- Collections are cursor paginated. Pass back `pageInfo.nextCursor` verbatim.\n- Money is an integer in minor units plus an ISO 4217 currency.\n- Stay dates are local calendar dates at the property, not instants.\n\n---\n\n**Generated from the OpenAPI document. Do not edit by hand.**\nRegenerate with `pnpm docs:api`. Each tagged release attaches the current\ncollection as a release asset.\n\n### Getting started\n\n1. Import this collection and the environment for your target.\n2. Set `baseUrl` in the environment.\n3. Run the login request; the token is captured into `accessToken` automatically.\n\nAn `Idempotency-Key` is generated per request by the collection pre-request\nscript, so retrying a mutation in Postman behaves like a real client retry.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// A fresh idempotency key per send. Set it by hand to test a replay.",
+          "pm.collectionVariables.set('idempotencyKey', 'pm-' + pm.variables.replaceIn('{{$guid}}'));"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Capture tokens from any response that issues them.",
+          "try {",
+          "    const body = pm.response.json();",
+          "    if (body && body.accessToken) {",
+          "        pm.environment.set('accessToken', body.accessToken);",
+          "    }",
+          "    if (body && body.refreshToken) {",
+          "        pm.environment.set('refreshToken', body.refreshToken);",
+          "    }",
+          "} catch (error) {",
+          "    // not a JSON response, nothing to capture",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness, readiness and build information",
+      "item": [
+        {
+          "name": "Liveness probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "live"
+              ]
+            },
+            "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"uptimeSeconds\": 1234\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "ready"
+              ]
+            },
+            "description": "Returns 200 when the instance can serve traffic and 503 when it cannot. Postgres is required; Redis being down reports degraded but still ready.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"dependencies\": [\n    {\n      \"name\": \"postgres\",\n      \"status\": \"ok\",\n      \"latencyMs\": 3,\n      \"detail\": \"\"\n    }\n  ],\n  \"checkedAt\": \"2026-12-02T08:41:00.000Z\"\n}"
+            },
+            {
+              "name": "503",
+              "status": "",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"dependencies\": [\n    {\n      \"name\": \"postgres\",\n      \"status\": \"ok\",\n      \"latencyMs\": 3,\n      \"detail\": \"\"\n    }\n  ],\n  \"checkedAt\": \"2026-12-02T08:41:00.000Z\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Build information",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "info"
+              ]
+            },
+            "description": "What is actually deployed here: version, commit and environment.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"name\": \"property-booking-backend\",\n  \"version\": \"0.1.0\",\n  \"apiVersion\": \"v1\",\n  \"commit\": \"a1b2c3d\",\n  \"environment\": \"development\",\n  \"startedAt\": \"2026-12-02T08:00:00.000Z\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

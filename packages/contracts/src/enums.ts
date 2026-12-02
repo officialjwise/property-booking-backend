@@ -1,0 +1,329 @@
+/**
+ * Domain enumerations.
+ *
+ * Written as frozen objects with a derived union type rather than TypeScript
+ * `enum`, so the values erase cleanly, survive JSON round-trips unchanged and
+ * can be iterated. The string values are part of the API contract: renaming one
+ * is a breaking change.
+ */
+
+/* ----------------------------------------------------------------- accounts */
+
+export const UserStatus = {
+  PendingVerification: 'pending_verification',
+  Active: 'active',
+  Suspended: 'suspended',
+  Closed: 'closed',
+} as const;
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
+
+export const PlatformRole = {
+  Administrator: 'platform_administrator',
+  VerificationOfficer: 'verification_officer',
+  Moderator: 'moderator',
+  FinanceOperator: 'finance_operator',
+  SupportAgent: 'support_agent',
+  Analyst: 'analyst',
+} as const;
+export type PlatformRole = (typeof PlatformRole)[keyof typeof PlatformRole];
+
+export const OrganizationRole = {
+  Administrator: 'org_administrator',
+  Agent: 'org_agent',
+  Finance: 'org_finance',
+  ReadOnly: 'org_read_only',
+} as const;
+export type OrganizationRole = (typeof OrganizationRole)[keyof typeof OrganizationRole];
+
+export const ConsentPurpose = {
+  TermsOfService: 'terms_of_service',
+  PrivacyNotice: 'privacy_notice',
+  MarketingEmail: 'marketing_email',
+  MarketingSms: 'marketing_sms',
+  LocationSharing: 'location_sharing',
+} as const;
+export type ConsentPurpose = (typeof ConsentPurpose)[keyof typeof ConsentPurpose];
+
+/* ------------------------------------------------------------ organizations */
+
+export const OrganizationType = {
+  Agency: 'agency',
+  Owner: 'owner',
+  Developer: 'developer',
+  HostOperator: 'host_operator',
+  PropertyManager: 'property_manager',
+} as const;
+export type OrganizationType = (typeof OrganizationType)[keyof typeof OrganizationType];
+
+export const OrganizationStatus = {
+  Draft: 'draft',
+  PendingVerification: 'pending_verification',
+  Active: 'active',
+  Suspended: 'suspended',
+  Closed: 'closed',
+} as const;
+export type OrganizationStatus = (typeof OrganizationStatus)[keyof typeof OrganizationStatus];
+
+export const MandateStatus = {
+  Draft: 'draft',
+  Active: 'active',
+  Expired: 'expired',
+  Revoked: 'revoked',
+} as const;
+export type MandateStatus = (typeof MandateStatus)[keyof typeof MandateStatus];
+
+/* ------------------------------------------------------------ verification */
+
+export const VerificationSubjectType = {
+  IndividualIdentity: 'individual_identity',
+  OrganizationLegal: 'organization_legal',
+  AgencyLicence: 'agency_licence',
+  PropertyAuthority: 'property_authority',
+  PayoutBeneficiary: 'payout_beneficiary',
+} as const;
+export type VerificationSubjectType =
+  (typeof VerificationSubjectType)[keyof typeof VerificationSubjectType];
+
+export const VerificationStatus = {
+  Draft: 'draft',
+  Submitted: 'submitted',
+  InReview: 'in_review',
+  MoreInformationRequested: 'more_information_requested',
+  Approved: 'approved',
+  Rejected: 'rejected',
+  Expired: 'expired',
+} as const;
+export type VerificationStatus = (typeof VerificationStatus)[keyof typeof VerificationStatus];
+
+/* --------------------------------------------------------------- catalogue */
+
+export const PropertyType = {
+  ResidentialBuilding: 'residential_building',
+  ApartmentBlock: 'apartment_block',
+  SingleDwelling: 'single_dwelling',
+  Land: 'land',
+  Retail: 'retail',
+  Office: 'office',
+  Industrial: 'industrial',
+  MixedUse: 'mixed_use',
+} as const;
+export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
+
+export const ListingIntent = {
+  Sale: 'sale',
+  LongTermRent: 'long_term_rent',
+  CommercialLease: 'commercial_lease',
+  ShortStay: 'short_stay',
+} as const;
+export type ListingIntent = (typeof ListingIntent)[keyof typeof ListingIntent];
+
+export const PriceBasis = {
+  TotalSalePrice: 'total_sale_price',
+  PerMonth: 'per_month',
+  PerAnnum: 'per_annum',
+  PerSquareMetrePerAnnum: 'per_sqm_per_annum',
+  PerNight: 'per_night',
+} as const;
+export type PriceBasis = (typeof PriceBasis)[keyof typeof PriceBasis];
+
+export const ListingStatus = {
+  Draft: 'draft',
+  Submitted: 'submitted',
+  InReview: 'in_review',
+  Published: 'published',
+  Paused: 'paused',
+  Expired: 'expired',
+  Withdrawn: 'withdrawn',
+  LetOrSold: 'let_or_sold',
+  Archived: 'archived',
+} as const;
+export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
+
+export const AddressDisplayPolicy = {
+  FullAddress: 'full_address',
+  StreetOnly: 'street_only',
+  ApproximateArea: 'approximate_area',
+} as const;
+export type AddressDisplayPolicy = (typeof AddressDisplayPolicy)[keyof typeof AddressDisplayPolicy];
+
+export const MediaStatus = {
+  AwaitingUpload: 'awaiting_upload',
+  Scanning: 'scanning',
+  PendingReview: 'pending_review',
+  Approved: 'approved',
+  Rejected: 'rejected',
+} as const;
+export type MediaStatus = (typeof MediaStatus)[keyof typeof MediaStatus];
+
+/* -------------------------------------------------------- leads and viewings */
+
+export const LeadStatus = {
+  New: 'new',
+  Assigned: 'assigned',
+  Contacted: 'contacted',
+  Qualified: 'qualified',
+  ViewingArranged: 'viewing_arranged',
+  OfferInProgress: 'offer_in_progress',
+  Won: 'won',
+  Lost: 'lost',
+  Archived: 'archived',
+} as const;
+export type LeadStatus = (typeof LeadStatus)[keyof typeof LeadStatus];
+
+export const OfferStatus = {
+  Submitted: 'submitted',
+  UnderConsideration: 'under_consideration',
+  Countered: 'countered',
+  Accepted: 'accepted',
+  Declined: 'declined',
+  Withdrawn: 'withdrawn',
+  Lapsed: 'lapsed',
+} as const;
+export type OfferStatus = (typeof OfferStatus)[keyof typeof OfferStatus];
+
+export const ViewingStatus = {
+  Requested: 'requested',
+  Proposed: 'proposed',
+  Confirmed: 'confirmed',
+  AgentEnRoute: 'agent_en_route',
+  Arrived: 'arrived',
+  InProgress: 'in_progress',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+  NoShow: 'no_show',
+} as const;
+export type ViewingStatus = (typeof ViewingStatus)[keyof typeof ViewingStatus];
+
+/* ----------------------------------------------------------------- tracking */
+
+export const TrackingSessionStatus = {
+  Requested: 'requested',
+  Consented: 'consented',
+  Active: 'active',
+  Terminated: 'terminated',
+  Declined: 'declined',
+} as const;
+export type TrackingSessionStatus =
+  (typeof TrackingSessionStatus)[keyof typeof TrackingSessionStatus];
+
+/** Every way a tracking session can end. INV-C requires a test per cause. */
+export const TrackingTerminationCause = {
+  ConsentRevoked: 'consent_revoked',
+  Expired: 'expired',
+  TaskCompleted: 'task_completed',
+  TaskCancelled: 'task_cancelled',
+  Reassigned: 'reassigned',
+  AccountSuspended: 'account_suspended',
+  OrganizationSuspended: 'organization_suspended',
+} as const;
+export type TrackingTerminationCause =
+  (typeof TrackingTerminationCause)[keyof typeof TrackingTerminationCause];
+
+/* ------------------------------------------------------ rates and inventory */
+
+export const StayRestriction = {
+  MinimumStay: 'minimum_stay',
+  MaximumStay: 'maximum_stay',
+  ClosedToArrival: 'closed_to_arrival',
+  ClosedToDeparture: 'closed_to_departure',
+} as const;
+export type StayRestriction = (typeof StayRestriction)[keyof typeof StayRestriction];
+
+export const ChargeBasis = {
+  PerStay: 'per_stay',
+  PerNight: 'per_night',
+  PerGuestPerNight: 'per_guest_per_night',
+  PercentageOfAccommodation: 'percentage_of_accommodation',
+} as const;
+export type ChargeBasis = (typeof ChargeBasis)[keyof typeof ChargeBasis];
+
+/* ------------------------------------------------------------------ booking */
+
+export const BookingStatus = {
+  PendingPayment: 'pending_payment',
+  Confirmed: 'confirmed',
+  InStay: 'in_stay',
+  Completed: 'completed',
+  CancelledByGuest: 'cancelled_by_guest',
+  CancelledByHost: 'cancelled_by_host',
+  CancelledByPlatform: 'cancelled_by_platform',
+  NoShow: 'no_show',
+  Disputed: 'disputed',
+} as const;
+export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
+
+export const HoldStatus = {
+  Active: 'active',
+  Converted: 'converted',
+  Released: 'released',
+  Expired: 'expired',
+} as const;
+export type HoldStatus = (typeof HoldStatus)[keyof typeof HoldStatus];
+
+/* ------------------------------------------------------------------ payment */
+
+export const PaymentIntentStatus = {
+  Created: 'created',
+  Processing: 'processing',
+  RequiresAction: 'requires_action',
+  Succeeded: 'succeeded',
+  Failed: 'failed',
+  Expired: 'expired',
+} as const;
+export type PaymentIntentStatus = (typeof PaymentIntentStatus)[keyof typeof PaymentIntentStatus];
+
+export const RefundStatus = {
+  Requested: 'requested',
+  Processing: 'processing',
+  Settled: 'settled',
+  Failed: 'failed',
+  ManualSettlementRequired: 'manual_settlement_required',
+} as const;
+export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus];
+
+export const LedgerAccountType = {
+  ProviderClearing: 'provider_clearing',
+  PlatformRevenue: 'platform_revenue',
+  TaxCollected: 'tax_collected',
+  SupplierLiability: 'supplier_liability',
+  GuestPrepaymentLiability: 'guest_prepayment_liability',
+  RefundsPayable: 'refunds_payable',
+  Chargebacks: 'chargebacks',
+  WriteOffs: 'write_offs',
+} as const;
+export type LedgerAccountType = (typeof LedgerAccountType)[keyof typeof LedgerAccountType];
+
+/* ------------------------------------------------------------------ partner */
+
+export const PartnerScope = {
+  ListingsRead: 'listings:read',
+  StorefrontsRead: 'storefronts:read',
+  AvailabilityRead: 'availability:read',
+  ReferralsWrite: 'referrals:write',
+} as const;
+export type PartnerScope = (typeof PartnerScope)[keyof typeof PartnerScope];
+
+/* -------------------------------------------------------------------- audit */
+
+export const AuditAction = {
+  AuthLoginSucceeded: 'auth.login.succeeded',
+  AuthLoginFailed: 'auth.login.failed',
+  AuthTokenReuseDetected: 'auth.token.reuse_detected',
+  ConsentGranted: 'consent.granted',
+  ConsentWithdrawn: 'consent.withdrawn',
+  MandateGranted: 'mandate.granted',
+  MandateRevoked: 'mandate.revoked',
+  VerificationDecided: 'verification.decided',
+  ListingPublished: 'listing.published',
+  ListingWithdrawn: 'listing.withdrawn',
+  BookingStateChanged: 'booking.state_changed',
+  LedgerPosted: 'ledger.posted',
+  PayoutApproved: 'payout.approved',
+  LocationAccessed: 'location.accessed',
+  PartnerCredentialChanged: 'partner.credential_changed',
+  ConfigurationChanged: 'configuration.changed',
+  FeatureFlagChanged: 'feature_flag.changed',
+  DataExported: 'data.exported',
+  DataDeleted: 'data.deleted',
+} as const;
+export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];

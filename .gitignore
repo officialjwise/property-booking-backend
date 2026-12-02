@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets. Only .env.example is committed, placeholders only.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Local service state
+.local/
+pgdata/
+
+# Editor and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+.DS_Store
+*.log
+logs/
+
+# Test and tooling output
+.jest-cache/
+junit.xml
+test-results/
+
+# The OpenAPI document and the Postman collection ARE committed on purpose:
+# a contract change then shows up in the pull request diff, where a reviewer
+# can see it, and the frontend engineer can read the contract straight from
+# the repository. CI regenerates both and fails if they drift.

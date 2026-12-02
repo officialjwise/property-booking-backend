@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # One PR per family rather than fifteen. A framework bump is reviewed
+      # as a unit anyway.
+      nestjs:
+        patterns: ["@nestjs/*"]
+      typescript-tooling:
+        patterns: ["typescript", "typescript-eslint", "eslint*", "prettier", "@swc/*"]
+      testing:
+        patterns: ["vitest", "@vitest/*", "supertest", "@types/supertest"]
+      types:
+        patterns: ["@types/*"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(ci)"

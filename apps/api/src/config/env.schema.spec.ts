@@ -1,0 +1,112 @@
+import { EnvironmentValidationError, parseEnv } from './env.schema';
+
+const MINIMUM = {
+  DATABASE_URL: 'postgresql://user@localhost:5432/db',
+  JWT_ACCESS_SECRET: 'a'.repeat(32),
+  JWT_REFRESH_SECRET: 'b'.repeat(32),
+} satisfies NodeJS.ProcessEnv;
+
+describe('environment schema', () => {
+  it('accepts the minimum set and fills in defaults', () => {
+    const env = parseEnv({ ...MINIMUM });
+
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3000);
+    expect(env.BOOKING_HOLD_TTL_SECONDS).toBe(900);
+    expect(env.FEATURE_PAYMENTS).toBe(false);
+  });
+
+  it('reports every problem at once, not just the first', () => {
+    // A service that fails one variable at a time wastes a deploy per fix.
+    try {
+      parseEnv({});
+      throw new Error('expected validation to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvironmentValidationError);
+      const problems = (error as EnvironmentValidationError).problems;
+      expect(problems).toHaveLength(3);
+      expect(problems.join('\n')).toMatch(/DATABASE_URL/);
+      expect(problems.join('\n')).toMatch(/JWT_ACCESS_SECRET/);
+      expect(problems.join('\n')).toMatch(/JWT_REFRESH_SECRET/);
+    }
+  });
+
+  it('rejects a short signing secret', () => {
+    expect(() => parseEnv({ ...MINIMUM, JWT_ACCESS_SECRET: 'too-short' })).toThrow(
+      /at least 32 characters/,
+    );
+  });
+
+  it('coerces the string forms the shell actually provides', () => {
+    const env = parseEnv({ ...MINIMUM, PORT: '8080', LOG_PRETTY: 'true', DATABASE_SSL: 'yes' });
+
+    expect(env.PORT).toBe(8080);
+    expect(env.LOG_PRETTY).toBe(true);
+    expect(env.DATABASE_SSL).toBe(true);
+  });
+
+  it('treats an unknown truthy-looking string as false rather than guessing', () => {
+    expect(parseEnv({ ...MINIMUM, LOG_PRETTY: 'maybe' }).LOG_PRETTY).toBe(false);
+  });
+
+  it('parses a comma separated list and trims it', () => {
+    const env = parseEnv({ ...MINIMUM, CORS_ORIGINS: 'https://a.test, https://b.test ,' });
+
+    expect(env.CORS_ORIGINS).toEqual(['https://a.test', 'https://b.test']);
+  });
+
+  it('rejects a port outside the valid range', () => {
+    expect(() => parseEnv({ ...MINIMUM, PORT: '70000' })).toThrow(/PORT/);
+    expect(() => parseEnv({ ...MINIMUM, PORT: '0' })).toThrow(/PORT/);
+  });
+
+  describe('production guards', () => {
+    const production = {
+      ...MINIMUM,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'true',
+      LOG_PRETTY: 'false',
+      SWAGGER_ENABLED: 'false',
+    } satisfies NodeJS.ProcessEnv;
+
+    it('accepts a correctly configured production environment', () => {
+      expect(() => parseEnv({ ...production })).not.toThrow();
+    });
+
+    it('refuses pretty logging in production', () => {
+      expect(() => parseEnv({ ...production, LOG_PRETTY: 'true' })).toThrow(/structured logs only/);
+    });
+
+    it('refuses a public API explorer in production', () => {
+      expect(() => parseEnv({ ...production, SWAGGER_ENABLED: 'true' })).toThrow(
+        /SWAGGER_ENABLED must be false/,
+      );
+    });
+
+    it('refuses an unencrypted database connection in production', () => {
+      expect(() => parseEnv({ ...production, DATABASE_SSL: 'false' })).toThrow(
+        /DATABASE_SSL must be true/,
+      );
+    });
+
+    it('refuses the same secret for access and refresh tokens', () => {
+      const shared = 'c'.repeat(32);
+      expect(() =>
+        parseEnv({ ...production, JWT_ACCESS_SECRET: shared, JWT_REFRESH_SECRET: shared }),
+      ).toThrow(/must differ/);
+    });
+
+    it('refuses the sandbox payment adapter with payments switched on', () => {
+      // The one mistake that would take real money through a fake provider.
+      expect(() =>
+        parseEnv({ ...production, PAYMENT_PROVIDER: 'sandbox', FEATURE_PAYMENTS: 'true' }),
+      ).toThrow(/sandbox payment adapter/);
+    });
+
+    it('allows those same settings outside production', () => {
+      expect(() =>
+        parseEnv({ ...MINIMUM, LOG_PRETTY: 'true', SWAGGER_ENABLED: 'true' }),
+      ).not.toThrow();
+    });
+  });
+});

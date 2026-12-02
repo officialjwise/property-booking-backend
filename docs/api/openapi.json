@@ -1,0 +1,272 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health/live": {
+      "get": {
+        "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
+        "operationId": "Health_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "description": "Returns 200 when the instance can serve traffic and 503 when it cannot. Postgres is required; Redis being down reports degraded but still ready.",
+        "operationId": "Health_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/info": {
+      "get": {
+        "description": "What is actually deployed here: version, commit and environment.",
+        "operationId": "Health_info",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildInfoResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Build information",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Property Booking API",
+    "description": "Backend for property discovery, short-stay booking, viewings with consented\nlive tracking, and governed partner distribution.\n\n**Conventions**\n\n- Every response carries `X-Correlation-Id`. Quote it when reporting a problem.\n- Every failure uses one envelope with a stable `error.code`. Switch on the code,\n  never on the message.\n- Mutations with money or inventory effects require an `Idempotency-Key`.\n- Collections are cursor paginated. Pass back `pageInfo.nextCursor` verbatim.\n- Money is an integer in minor units plus an ISO 4217 currency.\n- Stay dates are local calendar dates at the property, not instants.",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Liveness, readiness and build information"
+    },
+    {
+      "name": "Authentication",
+      "description": "Registration, login, tokens and multi-factor"
+    },
+    {
+      "name": "Organizations",
+      "description": "Agencies, memberships and mandates"
+    },
+    {
+      "name": "Catalogue",
+      "description": "Properties, units, listings and media"
+    },
+    {
+      "name": "Search",
+      "description": "Discovery and map"
+    },
+    {
+      "name": "Leads",
+      "description": "Enquiries, offers and viewings"
+    },
+    {
+      "name": "Booking",
+      "description": "Quotes, holds, bookings and cancellation"
+    },
+    {
+      "name": "Payments",
+      "description": "Payment intents, webhooks and refunds"
+    },
+    {
+      "name": "Partners",
+      "description": "Scoped feeds and referral attribution"
+    },
+    {
+      "name": "Administration",
+      "description": "Moderation, verification and audit"
+    }
+  ],
+  "servers": [
+    {
+      "url": "/",
+      "description": "The deployment origin"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Access token"
+      },
+      "idempotencyKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "idempotency-key"
+      }
+    },
+    "schemas": {
+      "LivenessResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ],
+            "example": "ok"
+          },
+          "uptimeSeconds": {
+            "type": "number",
+            "example": 1234,
+            "description": "Seconds since the process started"
+          }
+        },
+        "required": [
+          "status",
+          "uptimeSeconds"
+        ]
+      },
+      "DependencyHealthDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "postgres"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ]
+          },
+          "latencyMs": {
+            "type": "number",
+            "example": 3
+          },
+          "detail": {
+            "type": "string",
+            "description": "Safe to display. Never contains a connection string or credential."
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ]
+      },
+      "ReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ]
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DependencyHealthDto"
+            }
+          },
+          "checkedAt": {
+            "type": "object",
+            "example": "2026-12-02T08:41:00.000Z"
+          }
+        },
+        "required": [
+          "status",
+          "dependencies",
+          "checkedAt"
+        ]
+      },
+      "BuildInfoResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "property-booking-backend"
+          },
+          "version": {
+            "type": "string",
+            "example": "0.1.0"
+          },
+          "apiVersion": {
+            "type": "string",
+            "example": "v1"
+          },
+          "commit": {
+            "type": "string",
+            "example": "a1b2c3d"
+          },
+          "environment": {
+            "type": "string",
+            "example": "development"
+          },
+          "startedAt": {
+            "type": "object",
+            "example": "2026-12-02T08:00:00.000Z"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "apiVersion",
+          "commit",
+          "environment",
+          "startedAt"
+        ]
+      }
+    }
+  }
+}

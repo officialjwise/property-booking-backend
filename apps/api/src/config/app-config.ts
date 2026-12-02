@@ -1,0 +1,183 @@
+import { parseEnv, type Env } from './env.schema';
+
+/**
+ * The shape the application actually reads.
+ *
+ * Grouped by concern so a module depends on `config.database` rather than on a
+ * flat bag of twenty unrelated keys, and so adding a key to one area cannot
+ * silently widen another module's surface.
+ */
+export interface AppConfig {
+  readonly env: Env['NODE_ENV'];
+  readonly role: Env['APP_ROLE'];
+  readonly isProduction: boolean;
+  readonly isTest: boolean;
+  readonly commit: string;
+
+  readonly http: {
+    readonly port: number;
+    readonly globalPrefix: string;
+    readonly appUrl: string;
+    readonly corsOrigins: readonly string[];
+  };
+
+  readonly logging: {
+    readonly level: Env['LOG_LEVEL'];
+    readonly pretty: boolean;
+  };
+
+  readonly database: {
+    readonly url: string;
+    readonly ssl: boolean;
+    readonly logging: boolean;
+    readonly poolMax: number;
+  };
+
+  readonly redis: {
+    readonly url: string;
+  };
+
+  readonly auth: {
+    readonly accessSecret: string;
+    readonly refreshSecret: string;
+    readonly accessTtlSeconds: number;
+    readonly refreshTtlSeconds: number;
+    readonly mfaIssuer: string;
+  };
+
+  readonly throttle: {
+    readonly ttlSeconds: number;
+    readonly limit: number;
+    readonly authLimit: number;
+  };
+
+  readonly domain: {
+    readonly holdTtlSeconds: number;
+    readonly quoteTtlSeconds: number;
+    readonly trackingSessionMaxMinutes: number;
+    readonly trackingRawRetentionHours: number;
+    readonly defaultCurrency: string;
+    readonly defaultTimezone: string;
+  };
+
+  readonly payments: {
+    readonly provider: string;
+    readonly webhookSecret: string;
+  };
+
+  readonly storage: {
+    readonly driver: Env['STORAGE_DRIVER'];
+    readonly localPath: string;
+    readonly s3: {
+      readonly endpoint: string;
+      readonly region: string;
+      readonly privateBucket: string;
+      readonly publicBucket: string;
+      readonly accessKeyId: string;
+      readonly secretAccessKey: string;
+    };
+  };
+
+  readonly notifications: {
+    readonly mailDriver: Env['MAIL_DRIVER'];
+    readonly smsDriver: Env['SMS_DRIVER'];
+    readonly mailFrom: string;
+  };
+
+  readonly geo: {
+    readonly provider: string;
+    readonly apiKey: string;
+  };
+
+  readonly features: {
+    readonly swagger: boolean;
+    readonly liveTracking: boolean;
+    readonly payments: boolean;
+    readonly partnerFeed: boolean;
+    readonly channelSync: boolean;
+  };
+}
+
+export function buildAppConfig(env: Env = parseEnv()): AppConfig {
+  return {
+    env: env.NODE_ENV,
+    role: env.APP_ROLE,
+    isProduction: env.NODE_ENV === 'production',
+    isTest: env.NODE_ENV === 'test',
+    commit: env.GIT_COMMIT,
+
+    http: {
+      port: env.PORT,
+      globalPrefix: env.API_PREFIX,
+      appUrl: env.APP_URL,
+      corsOrigins: env.CORS_ORIGINS,
+    },
+    logging: {
+      level: env.LOG_LEVEL,
+      pretty: env.LOG_PRETTY,
+    },
+    database: {
+      url: env.DATABASE_URL,
+      ssl: env.DATABASE_SSL,
+      logging: env.DATABASE_LOGGING,
+      poolMax: env.DATABASE_POOL_MAX,
+    },
+    redis: {
+      url: env.REDIS_URL,
+    },
+    auth: {
+      accessSecret: env.JWT_ACCESS_SECRET,
+      refreshSecret: env.JWT_REFRESH_SECRET,
+      accessTtlSeconds: env.JWT_ACCESS_TTL,
+      refreshTtlSeconds: env.JWT_REFRESH_TTL,
+      mfaIssuer: env.MFA_ISSUER,
+    },
+    throttle: {
+      ttlSeconds: env.THROTTLE_TTL,
+      limit: env.THROTTLE_LIMIT,
+      authLimit: env.AUTH_THROTTLE_LIMIT,
+    },
+    domain: {
+      holdTtlSeconds: env.BOOKING_HOLD_TTL_SECONDS,
+      quoteTtlSeconds: env.QUOTE_TTL_SECONDS,
+      trackingSessionMaxMinutes: env.TRACKING_SESSION_MAX_MINUTES,
+      trackingRawRetentionHours: env.TRACKING_RAW_RETENTION_HOURS,
+      defaultCurrency: env.DEFAULT_CURRENCY,
+      defaultTimezone: env.DEFAULT_TIMEZONE,
+    },
+    payments: {
+      provider: env.PAYMENT_PROVIDER,
+      webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+    },
+    storage: {
+      driver: env.STORAGE_DRIVER,
+      localPath: env.STORAGE_LOCAL_PATH,
+      s3: {
+        endpoint: env.S3_ENDPOINT,
+        region: env.S3_REGION,
+        privateBucket: env.S3_BUCKET_PRIVATE,
+        publicBucket: env.S3_BUCKET_PUBLIC,
+        accessKeyId: env.S3_ACCESS_KEY_ID,
+        secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+      },
+    },
+    notifications: {
+      mailDriver: env.MAIL_DRIVER,
+      smsDriver: env.SMS_DRIVER,
+      mailFrom: env.MAIL_FROM,
+    },
+    geo: {
+      provider: env.GEO_PROVIDER,
+      apiKey: env.GEO_API_KEY,
+    },
+    features: {
+      swagger: env.SWAGGER_ENABLED,
+      liveTracking: env.FEATURE_LIVE_TRACKING,
+      payments: env.FEATURE_PAYMENTS,
+      partnerFeed: env.FEATURE_PARTNER_FEED,
+      channelSync: env.FEATURE_CHANNEL_SYNC,
+    },
+  };
+}
+
+export const APP_CONFIG = Symbol('APP_CONFIG');

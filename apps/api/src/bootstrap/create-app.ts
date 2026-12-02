@@ -1,0 +1,72 @@
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { API_VERSION, Header } from '@officialjwise/property-booking-contracts';
+import { Logger as PinoLogger } from 'nestjs-pino';
+import { AppModule } from '@/app.module';
+import { correlationMiddleware } from '@/common/correlation/correlation.middleware';
+import { createValidationPipe } from '@/common/validation/validation.pipe';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+
+/**
+ * Builds the application exactly the same way for `pnpm dev`, for the
+ * end-to-end tests and for production. An end-to-end test that assembles the
+ * app differently from production is testing a different application.
+ */
+export async function createApp(): Promise<{ app: NestExpressApplication; config: AppConfig }> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    // The filter turns everything into the typed envelope; Nest's own
+    // formatter never sees a request.
+    abortOnError: false,
+  });
+
+  app.useLogger(app.get(PinoLogger));
+
+  const config = app.get<AppConfig>(APP_CONFIG);
+
+  // Before everything, so every later log line and audit entry has the id.
+  app.use(correlationMiddleware);
+
+  app.setGlobalPrefix(`${config.http.globalPrefix}/${API_VERSION}`, {
+    exclude: ['/'],
+  });
+
+  app.useGlobalPipes(createValidationPipe());
+
+  app.enableCors({
+    origin: config.http.corsOrigins.length > 0 ? [...config.http.corsOrigins] : false,
+    credentials: true,
+    exposedHeaders: [
+      Header.CorrelationId,
+      Header.ApiVersion,
+      Header.RateLimitLimit,
+      Header.RateLimitRemaining,
+      Header.RateLimitReset,
+    ],
+    maxAge: 600,
+  });
+
+  // Behind a load balancer the client address comes from the proxy, and rate
+  // limiting keyed on the proxy's address would throttle everyone at once.
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // Shrinks the blast radius of an oversized or malformed body.
+  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
+
+  app.use(
+    (
+      _request: unknown,
+      response: { setHeader: (k: string, v: string) => void },
+      next: () => void,
+    ) => {
+      response.setHeader(Header.ApiVersion, API_VERSION);
+      next();
+    },
+  );
+
+  app.enableShutdownHooks();
+
+  return { app, config };
+}

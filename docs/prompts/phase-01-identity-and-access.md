@@ -1,0 +1,163 @@
+# Phase 1: Identity, sessions and access control
+
+> Paste this into Claude Code at the repository root. `CLAUDE.md` carries the standards;
+> this prompt carries the scope.
+
+## Context
+
+Phase 0 is complete: the workspace, configuration, logging, error envelope, correlation,
+health endpoints, database layer, audit trail, transactional outbox, idempotency facility
+and the four test suites all exist and pass.
+
+This phase builds the thing every later phase depends on. Every authorization decision in
+the catalogue, the booking path, the tracking sessions and the partner feed rests on what
+is built here, so it is worth getting exactly right rather than quickly.
+
+## Requirements to satisfy
+
+**ACC-001 to ACC-038** in full. In particular:
+
+| Area                       | IDs                |
+| -------------------------- | ------------------ |
+| Registration               | ACC-001 to ACC-010 |
+| Credentials                | ACC-011 to ACC-017 |
+| Sessions, tokens           | ACC-018 to ACC-024 |
+| MFA                        | ACC-025 to ACC-030 |
+| Recovery, consent, closure | ACC-031 to ACC-038 |
+
+Also: **ADM-001 to ADM-005** (staff roles, mandatory MFA, use-case authorization, audit),
+**PLT-002** (audit coverage of authentication events), **NFR-026** (negative
+authorization tests).
+
+## Build
+
+### 1. Identity module (`src/modules/identity`)
+
+Entities: `User`, `UserCredential`, `Session`, `MfaFactor`, `ConsentRecord`,
+`VerificationToken`, `LoginAttempt`.
+
+- `User` carries status (`pending_verification`, `active`, `suspended`, `closed`), email,
+  phone, display name, locale, time zone, and the accepted terms and privacy versions.
+- One account is one person. Roles and organization memberships hang off it rather than
+  creating separate account types, because a person is frequently a guest, an owner and
+  an agency employee at the same time.
+- Credentials are Argon2id with the algorithm and parameters encoded in the stored hash,
+  so parameters can change later without a forced reset. Rehash on login when the stored
+  parameters are outdated (ACC-012).
+- Implement a `PasswordHasher` port. The Argon2id adapter is the default; a fallback
+  using `node:crypto` `scrypt` keeps the suite runnable where the native binding will not
+  build. The stored hash's prefix says which produced it.
+
+### 2. Authentication
+
+- `POST /auth/register`, `POST /auth/verify-email`, `POST /auth/login`,
+  `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/password-reset/request`,
+  `POST /auth/password-reset/confirm`, `GET /me`, `GET /me/sessions`,
+  `DELETE /me/sessions/:id`.
+- **Uniform failures.** Unknown identifier, wrong credential and unverified account are
+  indistinguishable in content _and in timing_. Compare against a dummy hash when the
+  user does not exist, so the response time does not reveal existence (ACC-014).
+- **Refresh rotation.** Single use. Reuse of a consumed refresh token invalidates the
+  entire session family and raises a security audit event (ACC-019, ACC-020).
+- Verification tokens and one-time codes are stored only as hashes, expire within 15
+  minutes and are invalidated on first use (ACC-006).
+- Rate limit per identifier _and_ per source address, with progressive delay and a
+  temporary lock. A password reset does not lift the lock (ACC-015, ACC-016).
+
+### 3. Multi-factor
+
+- TOTP to RFC 6238. **Implement it directly against the RFC test vectors rather than
+  adding a library**: it is a small, well-specified algorithm and this removes a
+  dependency from the authentication path. Unit test against the published vectors.
+- Drift window of at most one step either side, and a used code cannot be reused within
+  its window (ACC-027).
+- Recovery codes shown once, stored only as hashes (ACC-028).
+- **Mandatory and non-removable for every platform staff role** (ACC-025, ADM-002).
+- Step-up before changing a credential, changing MFA, adding a payout beneficiary,
+  approving a disbursement or exporting personal data (ACC-029).
+
+### 4. Authorization (`src/modules/authorization`)
+
+This is the part to get right.
+
+- A `Policy` abstraction evaluated **in the use-case against the action and the specific
+  resource**, not a route decorator. A route guard may reject early, but it is never the
+  only check.
+- Subject context: user, platform roles, organization memberships with roles, partner
+  identity, impersonation.
+- `AuthorizationService.ensure(subject, action, resource)` throws `AppError` with
+  `FORBIDDEN` or, where existence itself is privileged, `NOT_FOUND`.
+- Organization scoping is applied in the **data access layer**, so a query cannot
+  accidentally span tenants (ORG-006).
+- A `@RequireStepUp()` decorator and a `@Roles()` guard exist for early rejection, with
+  the real check still in the use-case.
+
+### 5. Consent and closure
+
+- A consent record per purpose with the lawful basis, notice version, timestamp and
+  capture mechanism (ACC-032).
+- Marketing consent separate from service consent; withdrawing the former does not impair
+  the latter (ACC-033). Withdrawal is a new event, never an amendment (ACC-034).
+- Account closure anonymises personal data while preserving financial, booking and audit
+  records, and the retained set is documented (ACC-036). Closure is refused while an
+  active booking, open payment or open dispute exists, and says why (ACC-037).
+
+## Contracts to export
+
+Add to `packages/contracts`: `UserStatus`, `PlatformRole`, `OrganizationRole`,
+`ConsentPurpose` (already present), plus request and response types for every endpoint
+above, and the new error codes if any are needed beyond those already defined.
+
+## Tests
+
+**Unit**
+
+- TOTP against the RFC 6238 published test vectors, including drift and reuse.
+- Password policy, including the breached-credential check.
+- Token claim construction, expiry arithmetic with `FixedClock`.
+- Policy evaluation as a pure function, across the full role and resource matrix.
+
+**Integration**
+
+- Refresh rotation: a consumed token is rejected and kills the family.
+- Lock behaviour after repeated failures, and that a reset does not lift it.
+- Session revocation takes effect within the access token lifetime.
+- Consent withdrawal writes a new record and leaves the original.
+- Concurrent logins do not corrupt the session family.
+
+**End-to-end**
+
+- Register, verify, login, refresh, access a protected route, logout.
+- Uniform failure for unknown identifier, wrong password and unverified account. Assert
+  the response body is **identical** in all three.
+- MFA enrolment and challenge, including recovery code use.
+- Step-up required on each operation that needs it.
+- **A negative authorization test on every identifier-bearing route**: another user,
+  another organization, no session. This is NFR-026 and it is not optional.
+
+## Evidence to record
+
+No `INV-*` evidence closes in this phase, but the following must be green before Phase 2
+starts, because Phase 2's authority model is built on them:
+
+- Uniform authentication failure, asserted on body and on timing.
+- Refresh reuse detection.
+- A negative authorization test on every route added in this phase.
+- Audit events written for login success, login failure, token reuse, MFA change and
+  consent grant and withdrawal.
+
+## Do not
+
+- Do not add a social or federated login provider. ACC-010 is P2 and it widens the
+  attack surface before the basics are proven.
+- Do not put authorization only in a guard.
+- Do not log a credential, a token, a one-time code or a recovery code. The redaction
+  layer is a safety net, not permission.
+- Do not return a user entity from a controller.
+- Do not introduce a permissions library. The model is small and explicit is better.
+
+## Done when
+
+`pnpm verify` passes, the traceability matrix rows for ACC and the named ADM and PLT rows
+read `verified`, OpenAPI and Postman are regenerated and committed, and the evidence
+above is green.

@@ -1,0 +1,40 @@
+name: property-booking
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: pmtp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pmtp
+      POSTGRES_PASSWORD: pmtp
+      POSTGRES_DB: pmtp_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmtp -d pmtp_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: pmtp-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,26 @@
+{
+  "name": "@officialjwise/property-booking-contracts",
+  "version": "0.1.0",
+  "description": "Shared API contracts for the property booking backend: enums, DTO shapes, error codes, money and date primitives. Consumed by the backend and by every frontend client.",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/officialjwise/property-booking-backend.git",
+    "directory": "packages/contracts"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --passWithNoTests"
+  },
+  "sideEffects": false
+}

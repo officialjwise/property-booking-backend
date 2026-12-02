@@ -1,0 +1,19 @@
+/**
+ * `@officialjwise/property-booking-contracts`
+ *
+ * The shared contract between the backend and every client. Published to GitHub
+ * Packages on each tagged release, and attached to the GitHub release as a
+ * tarball. Nothing in here imports from the backend, and nothing in here has a
+ * runtime dependency, so a browser client can use it as safely as the server.
+ *
+ * Changing a string value, an error code or a required field is a breaking
+ * change. Bump the major version and say so in the release notes.
+ */
+
+export * from './common/branded';
+export * from './common/money';
+export * from './common/errors';
+export * from './common/pagination';
+export * from './common/headers';
+export * from './enums';
+export * from './health';

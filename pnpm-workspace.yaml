@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 10 blocks lifecycle scripts by default. Each entry here is allowed to
+# run build scripts, and each is listed for a stated reason.
+onlyBuiltDependencies:
+  - argon2 # native Argon2id binding, prebuilt binaries with a node-gyp fallback
+  - "@swc/core" # native transform used by the test runner for decorator metadata
+  - esbuild # native bundler used by the test runner
+
+# TypeORM declares ioredis as an optional peer for its query-result cache,
+# which this project does not use. Redis is reached through our own client.
+peerDependencyRules:
+  allowedVersions:
+    "typeorm>ioredis": "6"

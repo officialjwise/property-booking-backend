@@ -1,0 +1,132 @@
+import type { IsoDateTime } from './branded';
+
+/**
+ * Stable, machine-readable error codes.
+ *
+ * A client switches on `code`, never on `message`. Messages are for humans and
+ * may be reworded or translated at any time; a code is part of the contract and
+ * changing one is a breaking change that needs a major version.
+ */
+export const ErrorCode = {
+  /* ----------------------------------------------------------- transport */
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  METHOD_NOT_ALLOWED: 'METHOD_NOT_ALLOWED',
+  CONFLICT: 'CONFLICT',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  FEATURE_DISABLED: 'FEATURE_DISABLED',
+
+  /* --------------------------------------------------------- idempotency */
+  IDEMPOTENCY_KEY_REQUIRED: 'IDEMPOTENCY_KEY_REQUIRED',
+  IDEMPOTENCY_KEY_CONFLICT: 'IDEMPOTENCY_KEY_CONFLICT',
+  IDEMPOTENT_REQUEST_IN_PROGRESS: 'IDEMPOTENT_REQUEST_IN_PROGRESS',
+  STALE_VERSION: 'STALE_VERSION',
+
+  /* ---------------------------------------------------------------- auth */
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  ACCOUNT_NOT_VERIFIED: 'ACCOUNT_NOT_VERIFIED',
+  ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
+  ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  TOKEN_EXPIRED: 'TOKEN_EXPIRED',
+  TOKEN_REUSE_DETECTED: 'TOKEN_REUSE_DETECTED',
+  MFA_REQUIRED: 'MFA_REQUIRED',
+  MFA_INVALID: 'MFA_INVALID',
+  STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
+
+  /* ------------------------------------------------- organization and authority */
+  ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',
+  LAST_ADMINISTRATOR: 'LAST_ADMINISTRATOR',
+  MEMBERSHIP_REQUIRED: 'MEMBERSHIP_REQUIRED',
+  MANDATE_MISSING: 'MANDATE_MISSING',
+  MANDATE_REVOKED: 'MANDATE_REVOKED',
+  MANDATE_EXPIRED: 'MANDATE_EXPIRED',
+  EXCLUSIVE_MANDATE_CONFLICT: 'EXCLUSIVE_MANDATE_CONFLICT',
+  LICENCE_INVALID: 'LICENCE_INVALID',
+  VERIFICATION_REQUIRED: 'VERIFICATION_REQUIRED',
+
+  /* ------------------------------------------------------------- listing */
+  PUBLISH_GATE_FAILED: 'PUBLISH_GATE_FAILED',
+  LISTING_NOT_PUBLISHED: 'LISTING_NOT_PUBLISHED',
+  LISTING_STATE_INVALID: 'LISTING_STATE_INVALID',
+  MEDIA_REJECTED: 'MEDIA_REJECTED',
+
+  /* -------------------------------------------------- rates and inventory */
+  UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',
+  CAPACITY_EXCEEDED: 'CAPACITY_EXCEEDED',
+  RESTRICTION_VIOLATED: 'RESTRICTION_VIOLATED',
+  OUTSIDE_BOOKABLE_HORIZON: 'OUTSIDE_BOOKABLE_HORIZON',
+  NO_ACTIVE_RATE_PLAN: 'NO_ACTIVE_RATE_PLAN',
+
+  /* ------------------------------------------------------------- booking */
+  QUOTE_EXPIRED: 'QUOTE_EXPIRED',
+  PRICE_MISMATCH: 'PRICE_MISMATCH',
+  HOLD_EXPIRED: 'HOLD_EXPIRED',
+  HOLD_LIMIT_REACHED: 'HOLD_LIMIT_REACHED',
+  BOOKING_STATE_INVALID: 'BOOKING_STATE_INVALID',
+  CANCELLATION_NOT_PERMITTED: 'CANCELLATION_NOT_PERMITTED',
+
+  /* ------------------------------------------------------------- payment */
+  PAYMENT_NOT_VERIFIED: 'PAYMENT_NOT_VERIFIED',
+  PAYMENT_INTENT_EXPIRED: 'PAYMENT_INTENT_EXPIRED',
+  WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+  REFUND_EXCEEDS_CAPTURED: 'REFUND_EXCEEDS_CAPTURED',
+  PAYOUT_SELF_APPROVAL: 'PAYOUT_SELF_APPROVAL',
+  PAYOUT_WITHHELD: 'PAYOUT_WITHHELD',
+  LEDGER_IMBALANCE: 'LEDGER_IMBALANCE',
+
+  /* ------------------------------------------------------------ tracking */
+  TRACKING_CONSENT_REQUIRED: 'TRACKING_CONSENT_REQUIRED',
+  TRACKING_SESSION_TERMINATED: 'TRACKING_SESSION_TERMINATED',
+  TRACKING_NOT_PARTICIPANT: 'TRACKING_NOT_PARTICIPANT',
+  TRACKING_TASK_NOT_LIVE: 'TRACKING_TASK_NOT_LIVE',
+
+  /* ------------------------------------------------------------- partner */
+  PARTNER_SCOPE_DENIED: 'PARTNER_SCOPE_DENIED',
+  PARTNER_CONTRACT_INACTIVE: 'PARTNER_CONTRACT_INACTIVE',
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/** One field-level problem inside a validation failure. */
+export interface ApiErrorDetail {
+  /** Dotted path to the offending field, for example `guests.adults`. */
+  readonly field: string;
+  /** Short machine-readable reason, for example `min`, `required`, `unknown_field`. */
+  readonly rule: string;
+  readonly message: string;
+}
+
+/** The single error shape every non-2xx response uses. There is no other. */
+export interface ApiErrorBody {
+  readonly error: {
+    readonly code: ErrorCode;
+    readonly message: string;
+    readonly details?: readonly ApiErrorDetail[];
+    /** Echoes `X-Correlation-Id`. Quote this when reporting a problem. */
+    readonly correlationId: string;
+    readonly timestamp: IsoDateTime;
+    /** Present on `PUBLISH_GATE_FAILED`: every unmet condition, not just the first. */
+    readonly unmetConditions?: readonly string[];
+    /** Present on `RATE_LIMITED`: seconds until the next attempt is allowed. */
+    readonly retryAfterSeconds?: number;
+  };
+}
+
+export function isApiErrorBody(value: unknown): value is ApiErrorBody {
+  if (typeof value !== 'object' || value === null || !('error' in value)) {
+    return false;
+  }
+  const candidate: unknown = value.error;
+  return (
+    typeof candidate === 'object' &&
+    candidate !== null &&
+    'code' in candidate &&
+    'correlationId' in candidate
+  );
+}
