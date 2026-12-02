@@ -9,6 +9,7 @@ import {
 import { ALL_ACTIONS, Action } from './actions';
 import { DenialReason } from './decision';
 import { evaluate } from './evaluate';
+import { ACCOUNT_POLICIES } from './policies/account.policies';
 import type { ResourceFor } from './resources';
 import {
   STEP_UP_ACTIONS,
@@ -112,18 +113,57 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       userId: OWNER,
       role: PlatformRole.Moderator,
     },
+    // Organization resources, in ORG_A; organization.policies.spec.ts covers them.
+    'organization.create': { type: 'user', id: OWNER },
+    'organization.read': { type: 'organization', id: ORG_A },
+    'organization.notices.read': { type: 'organization', id: ORG_A },
+    'organization.suspend': { type: 'organization', id: ORG_A },
+    'organization.reinstate': { type: 'organization', id: ORG_A },
+    'organization.close': { type: 'organization', id: ORG_A },
+    'membership.list': { type: 'organization', id: ORG_A },
+    'membership.change_role': {
+      type: 'organization_membership',
+      organizationId: ORG_A,
+      userId: OWNER,
+      role: OrganizationRole.Agent,
+    },
+    'membership.remove': {
+      type: 'organization_membership',
+      organizationId: ORG_A,
+      userId: OWNER,
+      role: OrganizationRole.Agent,
+    },
+    'invitation.create': { type: 'organization', id: ORG_A },
+    'invitation.revoke': {
+      type: 'organization_invitation',
+      organizationId: ORG_A,
+      isAddressedToSubject: false,
+    },
+    'invitation.list_own': { type: 'user', id: OWNER },
+    'invitation.accept': {
+      type: 'organization_invitation',
+      organizationId: ORG_A,
+      isAddressedToSubject: true,
+    },
+    'agent_profile.write': { type: 'agent_profile', organizationId: ORG_A, userId: OWNER },
+    'branch.create': { type: 'organization', id: ORG_A },
+    'branch.list': { type: 'organization', id: ORG_A },
   };
   return resources[action];
 }
 
-/** Staff acting on other people's accounts. Everything else is a person's own account. */
+/** Staff acting on other people's accounts. */
 const ADMINISTRATION_ACTIONS: readonly Action[] = [
   Action.UserSuspend,
   Action.UserReinstate,
   Action.PlatformRoleGrant,
   Action.PlatformRoleRevoke,
 ];
-const ACCOUNT_ACTIONS = ALL_ACTIONS.filter((action) => !ADMINISTRATION_ACTIONS.includes(action));
+/**
+ * A person's own account. Taken from the account area's policy table, so an
+ * action added to another area is never mistaken for one of these.
+ */
+const ACCOUNT_ACTIONS = Object.keys(ACCOUNT_POLICIES) as Action[];
 
 /** The roles that may take each staff action on an ordinary account. */
 const MAY_ACT: Readonly<Record<string, readonly PlatformRole[]>> = {

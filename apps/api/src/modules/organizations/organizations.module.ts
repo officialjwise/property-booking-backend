@@ -1,0 +1,95 @@
+import { Module } from '@nestjs/common';
+import { AuditModule } from '@/modules/audit/public';
+import { AuthorizationModule } from '@/modules/authorization/public';
+import { IdentityModule } from '@/modules/identity/public';
+import { OutboxModule } from '@/modules/outbox/public';
+import {
+  InvitationResponsesController,
+  OrganizationMembersController,
+} from './api/memberships.controller';
+import {
+  AdminOrganizationsController,
+  OrganizationsController,
+} from './api/organizations.controller';
+import { CreateBranchUseCase, ListBranchesUseCase } from './application/branches/branch.use-cases';
+import {
+  AcceptInvitationUseCase,
+  InviteMemberUseCase,
+  ListMyInvitationsUseCase,
+  RevokeInvitationUseCase,
+} from './application/invitations/invitation.use-cases';
+import { MembershipDescriber } from './application/memberships/membership-describer';
+import {
+  ChangeMembershipRoleUseCase,
+  ListMembershipsUseCase,
+  MembershipChanger,
+  RemoveMembershipUseCase,
+} from './application/memberships/membership.use-cases';
+import { OrganizationMembershipResolver } from './application/memberships/organization-membership-resolver';
+import {
+  ListOrganizationNoticesUseCase,
+  OrganizationNoticeWriter,
+  OrganizationStatusNoticeHandler,
+} from './application/notices/organization-notices';
+import { CreateOrganizationUseCase } from './application/organizations/create-organization.use-case';
+import {
+  CloseOrganizationUseCase,
+  OrganizationStatusChanger,
+  ReinstateOrganizationUseCase,
+  SuspendOrganizationUseCase,
+} from './application/organizations/organization-status-changer';
+import {
+  GetOrganizationUseCase,
+  ListMyOrganizationsUseCase,
+} from './application/organizations/read-organizations.use-cases';
+import { AgentLicences } from './application/profiles/agent-licences';
+import { PutAgentProfileUseCase } from './application/profiles/put-agent-profile.use-case';
+
+/**
+ * Organizations: the boundary of data access, the employer of agents and
+ * the holder of their licences. Never, by itself, authority over a property.
+ * ORG-001 to ORG-015. Its tables are reached only through
+ * `TenantScopedRepository` (ADR-0008).
+ */
+@Module({
+  imports: [AuditModule, AuthorizationModule, IdentityModule, OutboxModule],
+  controllers: [
+    OrganizationsController,
+    AdminOrganizationsController,
+    OrganizationMembersController,
+    InvitationResponsesController,
+  ],
+  providers: [
+    OrganizationMembershipResolver,
+    CreateOrganizationUseCase,
+    GetOrganizationUseCase,
+    ListMyOrganizationsUseCase,
+    OrganizationStatusChanger,
+    SuspendOrganizationUseCase,
+    ReinstateOrganizationUseCase,
+    CloseOrganizationUseCase,
+    OrganizationNoticeWriter,
+    OrganizationStatusNoticeHandler,
+    ListOrganizationNoticesUseCase,
+    MembershipDescriber,
+    MembershipChanger,
+    ListMembershipsUseCase,
+    ChangeMembershipRoleUseCase,
+    RemoveMembershipUseCase,
+    InviteMemberUseCase,
+    RevokeInvitationUseCase,
+    ListMyInvitationsUseCase,
+    AcceptInvitationUseCase,
+    AgentLicences,
+    PutAgentProfileUseCase,
+    CreateBranchUseCase,
+    ListBranchesUseCase,
+  ],
+  exports: [
+    OrganizationStatusChanger,
+    OrganizationNoticeWriter,
+    AgentLicences,
+    PutAgentProfileUseCase,
+  ],
+})
+export class OrganizationsModule {}

@@ -16,6 +16,7 @@ import { AuditModule } from './modules/audit/public';
 import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authorization/public';
 import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
+import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
 
 /**
@@ -64,6 +65,7 @@ import { OutboxModule } from './modules/outbox/public';
     /* domain modules */
     AuthorizationModule,
     IdentityModule,
+    OrganizationsModule,
     HealthModule,
   ],
   providers: [

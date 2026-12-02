@@ -1,5 +1,6 @@
 import {
   In,
+  type DeepPartial,
   type EntityManager,
   type EntityTarget,
   type FindOptionsOrder,
@@ -10,10 +11,14 @@ import {
 } from 'typeorm';
 import type { OrganizationScope } from '../domain/organization-scope';
 
+/** Row locks a read may take, for a decision that must hold until commit. */
+export type ScopedLock = 'pessimistic_write' | 'pessimistic_read';
+
 export interface ScopedFindOptions<T extends ObjectLiteral> {
   readonly where?: FindOptionsWhere<T> | readonly FindOptionsWhere<T>[];
   readonly order?: FindOptionsOrder<T>;
   readonly take?: number;
+  readonly lock?: ScopedLock;
 }
 
 /**
@@ -23,22 +28,36 @@ export interface ScopedFindOptions<T extends ObjectLiteral> {
  * Three rules make "a query cannot accidentally span tenants" true rather
  * than aspirational:
  *
- *  1. Every read, count and update takes an `OrganizationScope` and merges it
- *     into every branch of the `where`, including each branch of an OR.
- *  2. A caller may not filter on the organization column itself. Narrowing is
+ *  1. Every read, count, update and insert takes an `OrganizationScope` and
+ *     merges it into every branch of the `where`, including each branch of
+ *     an OR.
+ *  2. A caller may not filter on an organization column itself. Narrowing is
  *     done on the scope, so a typo cannot widen it.
  *  3. The query builder refuses `where()` and `orWhere()`, the two calls that
  *     can replace or escape the tenant predicate. `andWhere()` with
  *     `Brackets` expresses everything else.
  *
- * See ADR-0008 for why this lives in the repository layer rather than in
- * PostgreSQL row-level security.
+ * A row may belong to more than one organization: a mandate belongs both to
+ * the owner that granted it and to the agency that holds it. Such a table
+ * names every organization column, and a row is in scope when any of them is.
+ *
+ * This class and `new TenantScopedRepository(...)` are the only ways to reach
+ * an organization-owned table; the `pmtp/tenant-scoped-access` lint rule
+ * refuses everything else. See ADR-0008.
  */
 export class TenantScopedRepository<T extends ObjectLiteral> {
+  private readonly organizationProperties: readonly string[];
+
   constructor(
     private readonly target: EntityTarget<T>,
-    private readonly organizationProperty = 'organizationId',
-  ) {}
+    organizationProperty: string | readonly string[] = 'organizationId',
+  ) {
+    this.organizationProperties =
+      typeof organizationProperty === 'string' ? [organizationProperty] : [...organizationProperty];
+    if (this.organizationProperties.length === 0) {
+      throw new Error('A tenant-scoped table names at least one organization column');
+    }
+  }
 
   async find(
     manager: EntityManager,
@@ -53,6 +72,7 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
       where,
       ...(options.order ? { order: options.order } : {}),
       ...(options.take !== undefined ? { take: options.take } : {}),
+      ...(options.lock ? { lock: { mode: options.lock } } : {}),
     });
   }
 
@@ -60,12 +80,16 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
     manager: EntityManager,
     scope: OrganizationScope,
     where: FindOptionsWhere<T> | readonly FindOptionsWhere<T>[],
+    options: { readonly lock?: ScopedLock } = {},
   ): Promise<T | null> {
     const scoped = this.scopedWhere(scope, where);
     if (scoped === null) {
       return null;
     }
-    return manager.getRepository(this.target).findOne({ where: scoped });
+    return manager.getRepository(this.target).findOne({
+      where: scoped,
+      ...(options.lock ? { lock: { mode: options.lock } } : {}),
+    });
   }
 
   async count(
@@ -80,25 +104,53 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
     return manager.getRepository(this.target).count({ where: scoped });
   }
 
-  /** Returns the number of rows changed, which is zero for anything out of scope. */
+  /**
+   * Returns the number of rows changed, which is zero for anything out of
+   * scope. Several `where` branches are an OR, each kept inside the scope;
+   * that is how a conditional update ("unclaimed, or claim lapsed") is said.
+   */
   async update(
     manager: EntityManager,
     scope: OrganizationScope,
-    where: FindOptionsWhere<T>,
+    where: FindOptionsWhere<T> | readonly FindOptionsWhere<T>[],
     patch: QueryDeepPartialEntity<T>,
   ): Promise<number> {
     const scoped = this.scopedWhere(scope, where);
-    const [only] = scoped ?? [];
-    if (only === undefined) {
+    if (scoped === null) {
       return 0;
     }
-    if (Object.prototype.hasOwnProperty.call(patch, this.organizationProperty)) {
-      throw new Error(
-        'Moving a row between organizations is not an update; it needs its own use-case',
-      );
+    for (const property of this.organizationProperties) {
+      if (Object.prototype.hasOwnProperty.call(patch, property)) {
+        throw new Error(
+          'Moving a row between organizations is not an update; it needs its own use-case',
+        );
+      }
     }
-    const result = await manager.getRepository(this.target).update(only, patch);
+    const result = await manager
+      .getRepository(this.target)
+      .update(scoped.length === 1 ? scoped[0]! : scoped, patch);
     return result.affected ?? 0;
+  }
+
+  /**
+   * Creates a row, which must belong to an organization in the scope: on a
+   * table with several organization columns, to at least one of them. A row
+   * for an organization outside the scope is a programming error, not a
+   * denial, because the use-case should have authorized first.
+   */
+  async insert(
+    manager: EntityManager,
+    scope: OrganizationScope,
+    values: DeepPartial<T>,
+  ): Promise<T> {
+    const owners = this.organizationProperties
+      .map((property) => (values as Record<string, unknown>)[property])
+      .filter((value): value is string => typeof value === 'string');
+    if (owners.length === 0 || !owners.some((organizationId) => scope.includes(organizationId))) {
+      throw new Error('A row can only be created for an organization inside the scope');
+    }
+    const repository = manager.getRepository(this.target);
+    return repository.save(repository.create(values));
   }
 
   /**
@@ -115,9 +167,10 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
     if (scope.isEmpty) {
       builder.where('1 = 0');
     } else if (!scope.isPlatformWide) {
-      builder.where(`${alias}.${this.organizationProperty} IN (:...pmtpScopeOrganizationIds)`, {
-        pmtpScopeOrganizationIds: scope.organizationIds,
-      });
+      const predicate = this.organizationProperties
+        .map((property) => `${alias}.${property} IN (:...pmtpScopeOrganizationIds)`)
+        .join(' OR ');
+      builder.where(`(${predicate})`, { pmtpScopeOrganizationIds: scope.organizationIds });
     }
     return guardTenantPredicate(builder);
   }
@@ -136,22 +189,24 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
     if (branches.length === 0) {
       return null;
     }
-    return branches.map((branch) => {
-      if (Object.prototype.hasOwnProperty.call(branch, this.organizationProperty)) {
-        throw new Error(
-          'Filter on the organization through OrganizationScope.narrowTo(), not in the where clause',
-        );
+    return branches.flatMap((branch) => {
+      for (const property of this.organizationProperties) {
+        if (Object.prototype.hasOwnProperty.call(branch, property)) {
+          throw new Error(
+            'Filter on the organization through OrganizationScope.narrowTo(), not in the where clause',
+          );
+        }
       }
       if (scope.isPlatformWide) {
-        return branch;
+        return [branch];
       }
-      // `organizationProperty` names a column of T: that is the constructor's
-      // contract, which the compiler cannot check from a string.
-      const scoped: FindOptionsWhere<T> = {
+      // One branch per organization column: the row is in scope when any of
+      // them is. `property` names a column of T, which is the constructor's
+      // contract and cannot be checked from a string.
+      return this.organizationProperties.map((property): FindOptionsWhere<T> => ({
         ...branch,
-        [this.organizationProperty]: In(scope.organizationIds),
-      };
-      return scoped;
+        [property]: In(scope.organizationIds),
+      }));
     });
   }
 }

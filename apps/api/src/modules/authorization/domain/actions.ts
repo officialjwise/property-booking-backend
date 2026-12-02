@@ -25,6 +25,23 @@ export const Action = {
   UserReinstate: 'user.reinstate',
   PlatformRoleGrant: 'platform_role.grant',
   PlatformRoleRevoke: 'platform_role.revoke',
+
+  OrganizationCreate: 'organization.create',
+  OrganizationRead: 'organization.read',
+  OrganizationNoticesRead: 'organization.notices.read',
+  OrganizationSuspend: 'organization.suspend',
+  OrganizationReinstate: 'organization.reinstate',
+  OrganizationClose: 'organization.close',
+  MembershipList: 'membership.list',
+  MembershipChangeRole: 'membership.change_role',
+  MembershipRemove: 'membership.remove',
+  InvitationCreate: 'invitation.create',
+  InvitationRevoke: 'invitation.revoke',
+  InvitationListOwn: 'invitation.list_own',
+  InvitationAccept: 'invitation.accept',
+  AgentProfileWrite: 'agent_profile.write',
+  BranchCreate: 'branch.create',
+  BranchList: 'branch.list',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

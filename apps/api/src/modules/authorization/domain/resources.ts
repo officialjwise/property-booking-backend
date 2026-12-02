@@ -1,4 +1,4 @@
-import type { PlatformRole } from '@officialjwise/property-booking-contracts';
+import type { OrganizationRole, PlatformRole } from '@officialjwise/property-booking-contracts';
 import type { Action } from './actions';
 
 /**
@@ -47,12 +47,48 @@ export interface PlatformRoleAssignmentResource {
   readonly role: PlatformRole;
 }
 
+/** An organization, as the target of reading it or acting on it as a whole. */
+export interface OrganizationResource {
+  readonly type: 'organization';
+  readonly id: string;
+}
+
+/** A person's membership of an organization. */
+export interface MembershipResource {
+  readonly type: 'organization_membership';
+  readonly organizationId: string;
+  readonly userId: string;
+  readonly role: OrganizationRole;
+}
+
+/**
+ * An invitation to join an organization. Whether it is addressed to the
+ * subject is decided by the use-case, which alone can compare the address
+ * with the subject's verified one.
+ */
+export interface InvitationResource {
+  readonly type: 'organization_invitation';
+  readonly organizationId: string;
+  readonly isAddressedToSubject: boolean;
+}
+
+/** The licence details an agent practises under, within one organization. */
+export interface AgentProfileResource {
+  readonly type: 'agent_profile';
+  readonly organizationId: string;
+  readonly userId: string;
+}
+
 export type Resource =
   | UserResource
   | SessionResource
   | MfaFactorResource
   | ManagedAccountResource
-  | PlatformRoleAssignmentResource;
+  | PlatformRoleAssignmentResource
+  | OrganizationResource
+  | MembershipResource
+  | InvitationResource
+  | AgentProfileResource;
 export type ResourceType = Resource['type'];
 
 /**
@@ -79,6 +115,22 @@ export const ACTION_RESOURCE_TYPES = {
   'user.reinstate': 'managed_account',
   'platform_role.grant': 'platform_role_assignment',
   'platform_role.revoke': 'platform_role_assignment',
+  'organization.create': 'user',
+  'organization.read': 'organization',
+  'organization.notices.read': 'organization',
+  'organization.suspend': 'organization',
+  'organization.reinstate': 'organization',
+  'organization.close': 'organization',
+  'membership.list': 'organization',
+  'membership.change_role': 'organization_membership',
+  'membership.remove': 'organization_membership',
+  'invitation.create': 'organization',
+  'invitation.revoke': 'organization_invitation',
+  'invitation.list_own': 'user',
+  'invitation.accept': 'organization_invitation',
+  'agent_profile.write': 'agent_profile',
+  'branch.create': 'organization',
+  'branch.list': 'organization',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import tenantScopedAccess from './eslint-rules/tenant-scoped-access.mjs';
 
 export default tseslint.config(
   {
@@ -80,6 +81,16 @@ export default tseslint.config(
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       curly: ['error', 'all'],
     },
+  },
+  {
+    /* ADR-0008: organization-owned tables only through TenantScopedRepository.
+       No exceptions in application code. Migrations define the tables, and
+       tests build fixtures and assert on rows directly. The entity list lives
+       beside the rule, in eslint-rules/organization-owned-entities.json. */
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/**/migrations/**', 'apps/api/src/**/*.spec.ts'],
+    plugins: { pmtp: { rules: { 'tenant-scoped-access': tenantScopedAccess } } },
+    rules: { 'pmtp/tenant-scoped-access': 'error' },
   },
   {
     /* A module's own public barrel re-exports its internals by design. */

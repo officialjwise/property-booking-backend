@@ -14,6 +14,10 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   mfa_factor: 'Factor',
   managed_account: 'Account',
   platform_role_assignment: 'Role assignment',
+  organization: 'Organization',
+  organization_membership: 'Membership',
+  organization_invitation: 'Invitation',
+  agent_profile: 'Agent profile',
 };
 
 /**

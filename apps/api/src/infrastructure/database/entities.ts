@@ -1,6 +1,7 @@
 import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
 import { AuditEventEntity } from '@/modules/audit/public';
 import { IDENTITY_ENTITIES } from '@/modules/identity/public';
+import { ORGANIZATIONS_ENTITIES } from '@/modules/organizations/public';
 import { OutboxEventEntity } from '@/modules/outbox/public';
 
 /**
@@ -16,4 +17,5 @@ export const ENTITIES = [
   OutboxEventEntity,
   IdempotencyRecordEntity,
   ...IDENTITY_ENTITIES,
+  ...ORGANIZATIONS_ENTITIES,
 ];

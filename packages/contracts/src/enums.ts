@@ -149,6 +149,61 @@ export const OrganizationStatus = {
 } as const;
 export type OrganizationStatus = (typeof OrganizationStatus)[keyof typeof OrganizationStatus];
 
+/** What an `owner` organization is: a person holding property, or a company. */
+export const OwnerKind = {
+  Individual: 'individual',
+  Company: 'company',
+} as const;
+export type OwnerKind = (typeof OwnerKind)[keyof typeof OwnerKind];
+
+/** A removed membership is kept, so the record of what the member did stays attributable (ORG-012). */
+export const MembershipStatus = {
+  Active: 'active',
+  Removed: 'removed',
+} as const;
+export type MembershipStatus = (typeof MembershipStatus)[keyof typeof MembershipStatus];
+
+/** An invitation past `expiresAt` reads `expired`, whatever was stored. */
+export const InvitationStatus = {
+  Pending: 'pending',
+  Accepted: 'accepted',
+  Revoked: 'revoked',
+  Expired: 'expired',
+} as const;
+export type InvitationStatus = (typeof InvitationStatus)[keyof typeof InvitationStatus];
+
+/**
+ * Where an agent's practising licence stands (ORG-013, LEG-002). Derived from
+ * the licence verification on every read, never stored, so it cannot go stale.
+ */
+export const LicenceStatus = {
+  /** No licence details recorded. */
+  NotRecorded: 'not_recorded',
+  /** Recorded, and never verified or verification refused. */
+  Unverified: 'unverified',
+  /** A verification case for it is open. */
+  PendingVerification: 'pending_verification',
+  /** Verified, and both the verification and the licence are in date. */
+  Valid: 'valid',
+  /** Was verified; the verification or the licence has lapsed. */
+  Expired: 'expired',
+} as const;
+export type LicenceStatus = (typeof LicenceStatus)[keyof typeof LicenceStatus];
+
+/**
+ * Why an organization was sent a notice. Each is something that changed what
+ * the organization may do, with the reason, so nobody learns of a lost
+ * mandate by finding a listing gone (ORG-019).
+ */
+export const OrganizationNoticeKind = {
+  OrganizationStatusChanged: 'organization_status_changed',
+  MandateRevoked: 'mandate_revoked',
+  MandateExpired: 'mandate_expired',
+  VerificationExpired: 'verification_expired',
+} as const;
+export type OrganizationNoticeKind =
+  (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
+
 export const MandateStatus = {
   Draft: 'draft',
   Active: 'active',
@@ -422,6 +477,15 @@ export const AuditAction = {
   UserClosed: 'user.closed',
   ConsentGranted: 'consent.granted',
   ConsentWithdrawn: 'consent.withdrawn',
+  OrganizationCreated: 'organization.created',
+  OrganizationStatusChanged: 'organization.status_changed',
+  OrganizationInvitationCreated: 'organization.invitation_created',
+  OrganizationInvitationRevoked: 'organization.invitation_revoked',
+  OrganizationMemberJoined: 'organization.member_joined',
+  OrganizationMemberRoleChanged: 'organization.member_role_changed',
+  OrganizationMemberRemoved: 'organization.member_removed',
+  AgentProfileChanged: 'organization.agent_profile_changed',
+  BranchCreated: 'organization.branch_created',
   MandateGranted: 'mandate.granted',
   MandateRevoked: 'mandate.revoked',
   VerificationDecided: 'verification.decided',

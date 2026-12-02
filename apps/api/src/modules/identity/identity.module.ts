@@ -12,6 +12,7 @@ import { MeConsentsController } from './api/me-consents.controller';
 import { MeMfaController } from './api/me-mfa.controller';
 import { MeSessionsController } from './api/me-sessions.controller';
 import { MeController } from './api/me.controller';
+import { AccountDirectory } from './application/account/account-directory';
 import { ACCOUNT_PROVIDERS } from './application/account/account.providers';
 import { AccountClosureBlockerRegistry } from './application/closure/closure-blockers';
 import { ADMINISTRATION_PROVIDERS } from './application/administration/administration.providers';
@@ -63,6 +64,6 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/infrastructure.provid
     ...CLOSURE_PROVIDERS,
     AccessTokenGuard,
   ],
-  exports: [AccessTokenGuard, AccountClosureBlockerRegistry],
+  exports: [AccessTokenGuard, AccountClosureBlockerRegistry, AccountDirectory],
 })
 export class IdentityModule {}

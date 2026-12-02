@@ -1,13 +1,15 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ErrorCode,
   PAGINATION_DEFAULT_LIMIT,
   PAGINATION_MAX_LIMIT,
   type CursorPage,
   type CursorPageQuery,
+  type PageInfo,
 } from '@officialjwise/property-booking-contracts';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { AppError } from '../errors/app-error';
 
 /**
@@ -44,6 +46,26 @@ export class CursorPageQueryDto implements CursorPageQuery {
   @Min(1)
   @Max(PAGINATION_MAX_LIMIT)
   limit?: number;
+}
+
+/**
+ * `pageInfo` of a collection response, described for OpenAPI. Named apart
+ * from identity's identical `PageInfoDto`, which predates it, so neither
+ * schema silently replaces the other in the generated document.
+ */
+export class CursorPageInfoDto implements PageInfo {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Pass as `cursor` to get the next page. Null on the last page.',
+  })
+  nextCursor!: string | null;
+
+  @ApiProperty()
+  hasNextPage!: boolean;
+
+  @ApiProperty({ example: PAGINATION_DEFAULT_LIMIT })
+  limit!: number;
 }
 
 export function encodeCursor(position: KeysetPosition): string {
@@ -103,4 +125,30 @@ export function toCursorPage<Row, Item>(
 
 export function pageLimit(query: CursorPageQuery): number {
   return query.limit ?? PAGINATION_DEFAULT_LIMIT;
+}
+
+/**
+ * Applies a newest-first keyset page to a query builder: ordered by
+ * `(timeProperty, id)` descending, continuing after the cursor, with one row
+ * more than the page so `toCursorPage` can tell whether another follows.
+ * Adds its condition with `andWhere`, so a tenant-scoped builder keeps its
+ * scope.
+ */
+export function keysetPage<T extends ObjectLiteral>(
+  builder: SelectQueryBuilder<T>,
+  alias: string,
+  timeProperty: string,
+  query: CursorPageQuery,
+): SelectQueryBuilder<T> {
+  if (query.cursor !== undefined) {
+    const position = decodeCursor(query.cursor);
+    builder.andWhere(`(${alias}.${timeProperty}, ${alias}.id) < (:pmtpCursorAt, :pmtpCursorId)`, {
+      pmtpCursorAt: position.at,
+      pmtpCursorId: position.id,
+    });
+  }
+  return builder
+    .orderBy(`${alias}.${timeProperty}`, 'DESC')
+    .addOrderBy(`${alias}.id`, 'DESC')
+    .limit(pageLimit(query) + 1);
 }

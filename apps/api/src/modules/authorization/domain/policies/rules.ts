@@ -1,4 +1,4 @@
-import type { PlatformRole } from '@officialjwise/property-booking-contracts';
+import type { OrganizationRole, PlatformRole } from '@officialjwise/property-booking-contracts';
 import { DenialReason, allow, deny, firstDenial, type Decision } from '../decision';
 import { holdsEffectiveRole, holdsInertRole, type UserSubject } from '../subject';
 
@@ -50,4 +50,48 @@ export function holdsRole(subject: UserSubject, roles: readonly PlatformRole[]):
 /** Staff do not act on their own account through staff powers. */
 export function isNotSelf(subject: UserSubject, userId: string): Decision {
   return subject.userId === userId ? deny(DenialReason.NotPermitted) : allow();
+}
+
+/* ------------------------------------------------------------ organizations */
+
+/**
+ * The subject belongs to the organization. Anything else is reported as
+ * absent: to an outsider, whether an organization's resource exists is
+ * itself something they are not entitled to learn. ORG-006.
+ */
+export function isMemberOf(subject: UserSubject, organizationId: string): Decision {
+  return subject.memberships.some((membership) => membership.organizationId === organizationId)
+    ? allow()
+    : deny(DenialReason.NotPermitted, { conceal: true });
+}
+
+/**
+ * The subject holds one of `roles` in the organization. A member without it
+ * is refused openly, since they can see the organization anyway; an outsider
+ * is told nothing exists.
+ */
+export function holdsOrganizationRole(
+  subject: UserSubject,
+  organizationId: string,
+  roles: readonly OrganizationRole[],
+): Decision {
+  const membership = subject.memberships.find((held) => held.organizationId === organizationId);
+  if (!membership) {
+    return deny(DenialReason.NotPermitted, { conceal: true });
+  }
+  return roles.includes(membership.role) ? allow() : deny(DenialReason.NotPermitted);
+}
+
+/**
+ * Platform staff holding one of `roles` in this session are allowed;
+ * everyone else is decided by `otherwise`. A staff role held but inert in a
+ * password-only session is no role at all here, so the person is judged as
+ * a member like anyone else.
+ */
+export function staffOr(
+  subject: UserSubject,
+  roles: readonly PlatformRole[],
+  otherwise: () => Decision,
+): Decision {
+  return holdsEffectiveRole(subject, roles) ? allow() : otherwise();
 }
