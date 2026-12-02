@@ -21,7 +21,7 @@ export function correlationMiddleware(
   const correlationId = inbound && CORRELATION_PATTERN.test(inbound) ? inbound : newCorrelationId();
 
   response.setHeader(Header.CorrelationId, correlationId);
-  runWithContext({ correlationId }, () => {
+  runWithContext({ correlationId, sourceIp: request.ip }, () => {
     next();
   });
 }
