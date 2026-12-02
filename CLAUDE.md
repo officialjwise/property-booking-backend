@@ -137,6 +137,41 @@ Full standard in `docs/engineering/rest-api-standards.md`. The short version:
 - Branches: `feat/<area>-<short>`, `fix/…`, `chore/…`. Never commit to `main`.
 - Conventional Commits. The scope is the module. Reference requirement IDs in the body.
 - Squash merge to `main`. `main` is always releasable.
+
+### Merging
+
+You open the pull request and you merge it. Never commit to `main` directly.
+
+**Never merge before the checks are green.** This repository cannot enforce that, because
+branch protection and rulesets both require a paid plan on a private repository, so
+nothing stops a red merge but this rule. Wait:
+
+```bash
+gh pr checks <number> --watch
+gh pr merge <number> --squash --delete-branch
+```
+
+A passing local `pnpm verify` is not a substitute and does not license an early merge. It
+runs on one machine, with one `.env` that may hold values the committed example does not,
+against a database that is already migrated. CI runs on a clean checkout, which is the
+only place a missing environment variable, an unapplied migration or an uncommitted file
+shows up.
+
+**Stop and ask before merging, even when green:**
+
+- a migration, because it is forward-only and cannot be edited once it has shipped
+- anything that changes the published contract, because the frontend engineer builds
+  against it and a break there costs them a day
+- a change to an ADR's status, or to any `INV-*` evidence row
+
+**Green is necessary, not sufficient.** CI has passed on a release tarball containing no
+types at all, on a test harness that could not start without a complete `.env`, and on a
+version hardcoded in two places so that `/health/info` misreported what was deployed.
+Each was found by inspecting the published artifact, not the status badge. So after every
+tag, download the release assets and check them: the contracts tarball carries
+`dist/index.d.ts` and is tens of kilobytes rather than one, and `openapi.json` reports the
+version you just tagged.
+
 - Tags are `v<major>.<minor>.<patch>`. Pushing a tag runs the release workflow, which
   publishes `@officialjwise/property-booking-contracts` to GitHub Packages and attaches
   `openapi.json`, the Postman collection and the contracts tarball to the GitHub release.
@@ -155,7 +190,26 @@ contracts package, or `pnpm verify`.
 
 ## Current state
 
-Phase 0 is complete: workspace, config, logging, errors, correlation, health, Swagger,
-database layer, audit, outbox, idempotency, the test harness and CI all exist and pass.
+**Phase 0 complete.** Workspace, config, logging, errors, correlation, health, Swagger,
+database layer, audit, outbox, idempotency, the test harness and CI.
 
-Start at `docs/prompts/phase-01-identity-and-access.md`.
+**Phase 1 complete.** Accounts, sessions, access control, credentials, two-step
+verification over TOTP, staff actions, consent, and account closure with an erasure
+notice delivered through the outbox. Released as `v0.2.0`.
+
+ADR-0008 is Accepted, so organization scoping is settled. ORG-006 stays `in-progress`
+until the ESLint rule in Phase 2 closes the bypass the ADR accepted on that condition,
+and until the scoping proof runs against real organization-owned tables rather than a
+fixture. ACC-010 is deferred, out of scope.
+
+Known gaps carried forward, recorded in the architecture doc: no staff path to reset
+two-step verification, so losing both an authenticator and the recovery codes means
+lockout; no data export endpoint; no scheduled purge for old sign-in attempts or for the
+address left on a dead closure notice; the authenticator-secret encryption key cannot be
+rotated.
+
+Traceability rows marked † reconstruct their requirement text, because `SRS-PMTP-001` is
+not in this repository. Those rows trace to nothing checkable until it is.
+
+Start at `docs/prompts/phase-02-organizations-and-trust.md`, whose definition of done
+carries three additions beyond the usual list. Read them before building.
