@@ -8,6 +8,8 @@
 export const IdentityEvent = {
   /** `{ tokenId }`. Email the verification link. */
   EmailVerificationRequested: 'identity.email_verification_requested',
+  /** `{ tokenId }`. Email the password reset link. */
+  PasswordResetRequested: 'identity.password_reset_requested',
   /** `{}` on the user aggregate. Tell the owner someone tried to register their address. */
   ExistingAccountRegistrationAttempted: 'identity.existing_account_registration_attempted',
   /** `{ notice }` on the user aggregate. Tell the person something happened to their account. */
@@ -22,6 +24,8 @@ export type IdentityEvent = (typeof IdentityEvent)[keyof typeof IdentityEvent];
  */
 export const SecurityNotice = {
   RefreshTokenReuse: 'refresh_token_reuse',
+  PasswordReset: 'password_reset',
+  PasswordChanged: 'password_changed',
 } as const;
 export type SecurityNotice = (typeof SecurityNotice)[keyof typeof SecurityNotice];
 

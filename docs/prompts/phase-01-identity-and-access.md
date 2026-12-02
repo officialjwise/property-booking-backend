@@ -210,3 +210,12 @@ Organizations arrive in phase 2. The "another organization" negative tests give 
 memberships through `MembershipResolverRegistry`, the contract the organizations module
 will implement, and prove that an administrator of another organization, and of the
 owner's own, is refused. Phase 2 reruns them with real memberships.
+
+### Step-up also guards ending another session
+
+ACC-029 lists credential, MFA, payout, disbursement and export operations. OWASP ASVS 3.3.4
+adds ending one of your other sessions, so that a stolen session cannot sign its owner out
+of every other device. `DELETE /me/sessions/{id}` therefore needs a step-up; signing in
+counts as one for five minutes, so the common case of revoking a lost device from a new
+sign-in needs no extra prompt. Step-up is `POST /me/step-ups`; a password change is
+`PUT /me/password` and needs the current password as well (ASVS 2.1.6).

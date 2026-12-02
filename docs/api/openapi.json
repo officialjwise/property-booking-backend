@@ -236,6 +236,105 @@
         ]
       }
     },
+    "/api/v1/auth/password-resets": {
+      "post": {
+        "description": "Emails a reset link if the address belongs to an active account. Answers 202 for every address, so it cannot be used to find out who has an account. At most one link a minute is sent to an address.",
+        "operationId": "Auth_startPasswordReset",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request a password reset",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/password-resets/confirmations": {
+      "post": {
+        "description": "The link works once, for 15 minutes. Every session on the account is ended, and the person is told by email. It does not lift a sign-in lock: a lock runs its course.",
+        "operationId": "Auth_finishPasswordReset",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirmationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password is changed; sign in with it."
+          },
+          "422": {
+            "description": "VALIDATION_FAILED for the password policy; VERIFICATION_TOKEN_INVALID for a link that is unknown, used, superseded or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set a new password from the emailed link",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/legal-notices": {
       "get": {
         "description": "The terms of service, privacy notice and marketing notice versions. Show the matching text, and send these exact strings back when the person accepts.",
@@ -353,6 +452,145 @@
         ]
       }
     },
+    "/api/v1/me/step-ups": {
+      "post": {
+        "description": "Re-enter the password to open a five-minute window for sensitive operations: changing the password, ending another session. Signing in opens the same window. Failures count towards the sign-in lock.",
+        "operationId": "Me_stepUp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS for a wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "ACCOUNT_LOCKED after repeated failures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED; Retry-After says when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm it is you",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/me/password": {
+      "put": {
+        "description": "Needs a step-up within the last five minutes and the current password. Every other session on the account is ended; this one continues. The person is told by email.",
+        "operationId": "Me_replacePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS when the current password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STEP_UP_REQUIRED: confirm it is you at POST /me/step-ups first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: the new password breaks the policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "ACCOUNT_LOCKED after repeated failures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the password",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
     "/api/v1/me/sessions": {
       "get": {
         "description": "Every unexpired, unrevoked session on the account, newest first. Cursor paginated.",
@@ -456,7 +694,7 @@
     },
     "/api/v1/me/sessions/{sessionId}": {
       "delete": {
-        "description": "Ends one of your sessions, for example on a lost device. It stops working on its next request. Another person's session answers 404, exactly as one that does not exist.",
+        "description": "Ends one of your sessions, for example on a lost device. It stops working on its next request. Another person's session answers 404, exactly as one that does not exist. Needs a step-up within the last five minutes (OWASP ASVS 3.3.4), so a stolen session cannot sign its owner out everywhere else.",
         "operationId": "MeSessions_revoke",
         "parameters": [
           {
@@ -474,6 +712,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STEP_UP_REQUIRED: confirm it is you at POST /me/step-ups first",
             "content": {
               "application/json": {
                 "schema": {
@@ -981,6 +1229,38 @@
           "refreshToken"
         ]
       },
+      "PasswordResetRequestDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.mensah@example.test",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PasswordResetConfirmationRequestDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the emailed link."
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "Not a known breached password, and not containing the email address."
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
       "LegalNoticeVersionDto": {
         "type": "object",
         "properties": {
@@ -1119,6 +1399,48 @@
             "example": "Africa/Accra"
           }
         }
+      },
+      "StepUpRequestDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The account password."
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "StepUpResponseDto": {
+        "type": "object",
+        "properties": {
+          "stepUpValidUntil": {
+            "type": "string",
+            "example": "2026-12-02T09:46:00.000Z"
+          }
+        },
+        "required": [
+          "stepUpValidUntil"
+        ]
+      },
+      "PasswordChangeRequestDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "Not a known breached password, and not containing the email address."
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
       },
       "SessionViewDto": {
         "type": "object",

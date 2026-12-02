@@ -60,6 +60,29 @@ GET    /me/sessions                               → 200 live sessions, newest 
 DELETE /me/sessions/{id}                          → 204 end another of your sessions
 ```
 
+### Password reset, password change and step-up
+
+```
+POST /auth/password-resets               { email }                        → 202 always
+   (email) link to /password-reset/confirm#token=…, 15 minutes, single use
+POST /auth/password-resets/confirmations { token, newPassword }           → 204
+POST /me/step-ups                        { password }                     → 201 { stepUpValidUntil }
+PUT  /me/password                        { currentPassword, newPassword } → 204
+```
+
+A reset ends every session; a change ends every session but the one making it. Both
+void every outstanding link and sign-in challenge and email the account holder, through
+one `CredentialReplacer`. Neither lifts a sign-in lock (ACC-016): someone who can read the
+inbox has not thereby earned more guesses at the password.
+
+**Step-up** opens a five-minute window in a session for the operations that need it:
+changing a credential, ending another session (ASVS 3.3.4, so a stolen session cannot sign
+its owner out everywhere else), exporting personal data, and, from phase 7, payout
+beneficiaries and disbursements. Signing in opens the same window. The re-authentication
+is throttled and counted exactly like a sign-in, against the same identifier, so a stolen
+session is not an unthrottled password oracle. A password change needs both the step-up
+and the current password (ASVS 2.1.6).
+
 ## Tokens and lifetimes
 
 | Thing         | Form                                                        | Lifetime                                  |
@@ -151,25 +174,28 @@ written from shared rules (`domain/policies/rules.ts`). There is no permissions 
 
 Each line names the control, where it lives, and the test that would fail without it.
 
-| OWASP reference                              | Control                                                              | Evidence                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| ASVS 2.1.1–2.1.9, Authentication CS          | 12–128 characters, no composition rules, breach corpus, NFKC         | `domain/password-policy.spec.ts`                         |
-| ASVS 2.4.1, Password Storage CS              | Argon2id 19 MiB/t2/p1, scrypt fallback, rehash on sign-in            | `infrastructure/password-hashers.spec.ts`                |
-| ASVS 2.2.1, Credential Stuffing CS           | per-identifier and per-address throttling, race-proof                | `integration/identity-lockout.spec.ts`                   |
-| ASVS 2.2.1 (account lockout DoS)             | temporary lock only; progressive delay first                         | `domain/login-throttle.spec.ts`                          |
-| Authentication CS (enumeration)              | uniform response and timing; registration answers 202 for all        | `e2e/identity-uniform-failure.e2e-spec.ts`, registration |
-| ASVS 2.5.x, Forgot Password CS (links)       | single use, 15 minutes, digest only, URL fragment, configured origin | `integration/identity-registration.spec.ts`              |
-| ASVS 3.2.1, Session Management CS (fixation) | fresh server-generated session per sign-in                           | `integration/identity-sessions.spec.ts`                  |
-| ASVS 3.3.1–3.3.2 (timeouts)                  | 15-minute access, 14-day idle, 30-day absolute                       | `integration/identity-sessions.spec.ts`                  |
-| ASVS 3.3.4 (view and end sessions)           | `GET /me/sessions`, `DELETE /me/sessions/{id}`                       | `e2e/identity-journey.e2e-spec.ts`                       |
-| ASVS 3.5.x, JWT CS                           | HS256 pinned, `aud`/`iss`/`exp` checked, `none` refused              | `application/sessions/access-token.service.spec.ts`      |
-| OAuth 2.0 Security BCP (refresh tokens)      | rotation, single use, reuse revokes the family and alerts the user   | `integration/identity-sessions.spec.ts`                  |
-| ASVS 4.1.1–4.1.5, Authorization CS           | deny by default, decision in the use-case, per resource              | `domain/evaluate.spec.ts`, `e2e/identity-authorization`  |
-| ASVS 4.2.1, IDOR                             | another person's resource answers 404                                | `e2e/identity-authorization.e2e-spec.ts`                 |
-| ASVS 5.1.2, Mass Assignment CS               | DTO allowlists; unknown fields rejected                              | `e2e/identity-journey.e2e-spec.ts`                       |
-| ASVS 7.1.1, Logging CS                       | redaction list includes every token and secret field                 | `common/logging/redaction.spec.ts`                       |
-| ASVS 7.2.1, Logging CS                       | every authentication event audited, with source address              | `integration/identity-lockout.spec.ts`                   |
-| ASVS 8.3.4, REST Security CS                 | `no-store`, `nosniff`, `frame-ancestors 'none'`, `no-referrer`, HSTS | `e2e/api-contract.e2e-spec.ts`                           |
+| OWASP reference                                | Control                                                                   | Evidence                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ASVS 2.1.1–2.1.9, Authentication CS            | 12–128 characters, no composition rules, breach corpus, NFKC              | `domain/password-policy.spec.ts`                                                   |
+| ASVS 2.4.1, Password Storage CS                | Argon2id 19 MiB/t2/p1, scrypt fallback, rehash on sign-in                 | `infrastructure/password-hashers.spec.ts`                                          |
+| ASVS 2.2.1, Credential Stuffing CS             | per-identifier and per-address throttling, race-proof                     | `integration/identity-lockout.spec.ts`                                             |
+| ASVS 2.2.1 (account lockout DoS)               | temporary lock only; progressive delay first                              | `domain/login-throttle.spec.ts`                                                    |
+| Authentication CS (enumeration)                | uniform response and timing; registration answers 202 for all             | `e2e/identity-uniform-failure.e2e-spec.ts`, registration                           |
+| ASVS 2.5.x, Forgot Password CS (links)         | single use, 15 minutes, digest only, URL fragment, configured origin      | `integration/identity-registration.spec.ts`                                        |
+| ASVS 2.1.6 (change needs the current password) | `PUT /me/password` takes the current password as well as a step-up        | `integration/identity-credentials.spec.ts`                                         |
+| ASVS 2.5.x, Forgot Password CS (reset)         | uniform 202, per-account cooldown, ends sessions, notifies, no lock lift  | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
+| ASVS 3.3.4 and 2.4 (re-authentication)         | step-up before ending another session or changing a credential, throttled | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
+| ASVS 3.2.1, Session Management CS (fixation)   | fresh server-generated session per sign-in                                | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 3.3.1–3.3.2 (timeouts)                    | 15-minute access, 14-day idle, 30-day absolute                            | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 3.3.4 (view and end sessions)             | `GET /me/sessions`, `DELETE /me/sessions/{id}`                            | `e2e/identity-journey.e2e-spec.ts`                                                 |
+| ASVS 3.5.x, JWT CS                             | HS256 pinned, `aud`/`iss`/`exp` checked, `none` refused                   | `application/sessions/access-token.service.spec.ts`                                |
+| OAuth 2.0 Security BCP (refresh tokens)        | rotation, single use, reuse revokes the family and alerts the user        | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 4.1.1–4.1.5, Authorization CS             | deny by default, decision in the use-case, per resource                   | `domain/evaluate.spec.ts`, `e2e/identity-authorization`                            |
+| ASVS 4.2.1, IDOR                               | another person's resource answers 404                                     | `e2e/identity-authorization.e2e-spec.ts`                                           |
+| ASVS 5.1.2, Mass Assignment CS                 | DTO allowlists; unknown fields rejected                                   | `e2e/identity-journey.e2e-spec.ts`                                                 |
+| ASVS 7.1.1, Logging CS                         | redaction list includes every token and secret field                      | `common/logging/redaction.spec.ts`                                                 |
+| ASVS 7.2.1, Logging CS                         | every authentication event audited, with source address                   | `integration/identity-lockout.spec.ts`                                             |
+| ASVS 8.3.4, REST Security CS                   | `no-store`, `nosniff`, `frame-ancestors 'none'`, `no-referrer`, HSTS      | `e2e/api-contract.e2e-spec.ts`                                                     |
 
 ## Trade-offs, stated
 

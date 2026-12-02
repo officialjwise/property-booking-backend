@@ -8,8 +8,9 @@ import { SessionIssuer } from './session-issuer';
 import { SessionRevoker } from './session-revoker';
 import { SignInUseCase } from './sign-in.use-case';
 import { SignOutUseCase } from './sign-out.use-case';
+import { StepUpUseCase } from './step-up.use-case';
 
-/** Signing in and out, rotating tokens, and authenticating each request. */
+/** Signing in and out, rotating tokens, stepping up, and authenticating each request. */
 export const SESSION_PROVIDERS: Provider[] = [
   AccessTokenService,
   SessionIssuer,
@@ -20,4 +21,5 @@ export const SESSION_PROVIDERS: Provider[] = [
   RevokeSessionUseCase,
   SignInUseCase,
   SignOutUseCase,
+  StepUpUseCase,
 ];

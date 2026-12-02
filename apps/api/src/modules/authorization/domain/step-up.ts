@@ -9,8 +9,19 @@ import type { UserSubject } from './subject';
  */
 export const STEP_UP_WINDOW_SECONDS = 300;
 
-/** ACC-029. Populated as the operations it protects come into being. */
-export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([]);
+/**
+ * The operations that need a fresh re-authentication. ACC-029 names changing
+ * a credential or a factor, exporting personal data, adding a payout
+ * beneficiary and approving a disbursement; OWASP ASVS 3.3.4 adds ending one
+ * of your other sessions, so that a stolen session cannot sign its owner out
+ * everywhere else. The payout and disbursement actions join this set when
+ * phase 7 creates them.
+ */
+export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
+  'credential.change',
+  'session.revoke',
+  'personal_data.export',
+]);
 
 function lastProofMs(subject: UserSubject): number {
   return Math.max(

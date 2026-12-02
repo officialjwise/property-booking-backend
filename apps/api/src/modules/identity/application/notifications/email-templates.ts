@@ -36,6 +36,23 @@ export function emailVerificationEmail(webAppUrl: string, token: string): Render
   };
 }
 
+export function passwordResetEmail(webAppUrl: string, token: string): RenderedEmail {
+  return {
+    template: 'password_reset',
+    subject: 'Reset your password',
+    text: lines(
+      'Hello,',
+      '',
+      'Use this link to choose a new password. It works once and expires in 15 minutes.',
+      'Choosing a new password signs you out on every device.',
+      '',
+      `${origin(webAppUrl)}/password-reset/confirm#token=${token}`,
+      '',
+      'If you did not ask for this, ignore this email. Your password has not changed.',
+    ),
+  };
+}
+
 export function existingAccountNoticeEmail(webAppUrl: string): RenderedEmail {
   return {
     template: 'existing_account_registration',
@@ -57,6 +74,18 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, { subject: string; body:
     body:
       'A sign-in token for your account was used twice, which can mean it was copied. ' +
       'We ended that session on every device that shared it. Sign in again to continue.',
+  },
+  password_reset: {
+    subject: 'Your password was reset',
+    body:
+      'The password for your account was just reset using a link sent to this address. ' +
+      'Every device that was signed in has been signed out.',
+  },
+  password_changed: {
+    subject: 'Your password was changed',
+    body:
+      'The password for your account was just changed from a signed-in device. ' +
+      'Every other device that was signed in has been signed out.',
   },
 };
 

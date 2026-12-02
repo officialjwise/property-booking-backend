@@ -6,7 +6,7 @@ import {
   ONE_TIME_TOKEN_TTL_SECONDS,
   deriveOneTimeToken,
   digestOneTimeToken,
-  type OneTimeTokenPurpose,
+  OneTimeTokenPurpose,
 } from '../../domain/tokens';
 import { AuthKeys } from '../../infrastructure/auth-keys';
 import { VerificationTokenEntity } from '../../infrastructure/entities/verification-token.entity';
@@ -47,14 +47,7 @@ export class OneTimeTokenService {
     const token = deriveOneTimeToken(this.keys.oneTimeTokenKey, purpose, id);
     const expiresAt = new Date(now.getTime() + ONE_TIME_TOKEN_TTL_SECONDS[purpose] * 1_000);
 
-    await manager
-      .createQueryBuilder()
-      .update(VerificationTokenEntity)
-      .set({ invalidatedAt: now })
-      .where('user_id = :userId AND purpose = :purpose', { userId, purpose })
-      .andWhere('consumed_at IS NULL AND invalidated_at IS NULL')
-      .execute();
-
+    await this.invalidateLive(manager, userId, [purpose]);
     await manager.getRepository(VerificationTokenEntity).insert({
       id,
       userId,
@@ -68,6 +61,26 @@ export class OneTimeTokenService {
     });
 
     return { id, token, expiresAt };
+  }
+
+  /**
+   * Voids live tokens without spending them. A credential change voids every
+   * purpose: a reset link or a sign-in challenge issued under the old password
+   * must not outlive it.
+   */
+  async invalidateLive(
+    manager: EntityManager,
+    userId: string,
+    purposes: readonly OneTimeTokenPurpose[] = Object.values(OneTimeTokenPurpose),
+  ): Promise<number> {
+    const result = await manager
+      .createQueryBuilder()
+      .update(VerificationTokenEntity)
+      .set({ invalidatedAt: this.clock.now() })
+      .where('user_id = :userId AND purpose IN (:...purposes)', { userId, purposes })
+      .andWhere('consumed_at IS NULL AND invalidated_at IS NULL')
+      .execute();
+    return result.affected ?? 0;
   }
 
   /** Rebuilds the token for a stored row, for the outbox handler that emails it. */

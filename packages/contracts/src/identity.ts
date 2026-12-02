@@ -124,6 +124,51 @@ export interface SessionView {
   readonly sourceAddress: string | null;
 }
 
+/* ---------------------------------------------------------------- recovery */
+
+/**
+ * `POST /auth/password-resets`. Emails a reset link if the address belongs to
+ * an active account. Always answered `202`, identically.
+ */
+export interface PasswordResetRequest {
+  readonly email: string;
+}
+
+/**
+ * `POST /auth/password-resets/confirmations`. Sets a new password from the
+ * emailed link, then ends every session on the account. It does not lift a
+ * sign-in lock: a lock runs its course.
+ */
+export interface PasswordResetConfirmationRequest {
+  readonly token: string;
+  readonly newPassword: string;
+}
+
+/* ----------------------------------------------------------------- step-up */
+
+/**
+ * `POST /me/step-ups`. Re-authenticates the current session before a
+ * sensitive operation: changing a credential, ending another session,
+ * exporting personal data.
+ */
+export interface StepUpRequest {
+  readonly password: string;
+}
+
+export interface StepUpResponse {
+  /** Sensitive operations are allowed in this session until this instant. */
+  readonly stepUpValidUntil: IsoDateTime;
+}
+
+/**
+ * `PUT /me/password`. Needs a recent step-up and the current password. Every
+ * other session on the account is ended; this one continues.
+ */
+export interface PasswordChangeRequest {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+}
+
 /* ----------------------------------------------------------------- account */
 
 /** `GET /me` and `PATCH /me`. */

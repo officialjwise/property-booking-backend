@@ -32,6 +32,9 @@ export const ACTION_RESOURCE_TYPES = {
   'profile.update': 'user',
   'session.list': 'user',
   'session.revoke': 'session',
+  'session.step_up': 'session',
+  'credential.change': 'user',
+  'personal_data.export': 'user',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

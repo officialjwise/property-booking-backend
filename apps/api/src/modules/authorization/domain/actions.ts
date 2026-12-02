@@ -10,6 +10,9 @@ export const Action = {
   ProfileUpdate: 'profile.update',
   SessionList: 'session.list',
   SessionRevoke: 'session.revoke',
+  SessionStepUp: 'session.step_up',
+  CredentialChange: 'credential.change',
+  PersonalDataExport: 'personal_data.export',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

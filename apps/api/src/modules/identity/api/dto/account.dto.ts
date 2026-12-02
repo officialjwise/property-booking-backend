@@ -10,15 +10,20 @@ import {
   type LegalNoticeVersion,
   type LegalNoticesResponse,
   type PageInfo,
+  type PasswordChangeRequest,
   type SessionView,
+  type StepUpRequest,
+  type StepUpResponse,
   type UpdateProfileRequest,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../domain/password-policy';
 import {
   IsDisplayName,
   IsE164Phone,
   IsIanaTimeZone,
   IsLocaleTag,
+  IsPasswordInput,
   UnlessAbsent,
   UnlessAbsentOrNull,
 } from './validators';
@@ -156,4 +161,31 @@ export class LegalNoticesResponseDto implements LegalNoticesResponse {
 
   @ApiProperty({ type: LegalNoticeVersionDto })
   marketing!: LegalNoticeVersionDto;
+}
+
+/* -------------------------------------------------- credentials and step-up */
+
+export class PasswordChangeRequestDto implements PasswordChangeRequest {
+  @ApiProperty()
+  @IsPasswordInput()
+  currentPassword!: string;
+
+  @ApiProperty({
+    minLength: PASSWORD_MIN_LENGTH,
+    maxLength: PASSWORD_MAX_LENGTH,
+    description: 'Not a known breached password, and not containing the email address.',
+  })
+  @IsPasswordInput()
+  newPassword!: string;
+}
+
+export class StepUpRequestDto implements StepUpRequest {
+  @ApiProperty({ description: 'The account password.' })
+  @IsPasswordInput()
+  password!: string;
+}
+
+export class StepUpResponseDto implements StepUpResponse {
+  @ApiProperty({ example: '2026-12-02T09:46:00.000Z' })
+  stepUpValidUntil!: IsoDateTime;
 }

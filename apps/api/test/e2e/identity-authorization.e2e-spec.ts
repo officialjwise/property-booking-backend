@@ -48,6 +48,8 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'POST /api/v1/auth/email-verifications',
     'POST /api/v1/auth/sessions',
     'POST /api/v1/auth/tokens',
+    'POST /api/v1/auth/password-resets',
+    'POST /api/v1/auth/password-resets/confirmations',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

@@ -6,6 +6,8 @@ import {
   type EmailVerificationRequest,
   type IsoDateTime,
   type LoginRequest,
+  type PasswordResetConfirmationRequest,
+  type PasswordResetRequest,
   type RegistrationRequest,
   type TokenRefreshRequest,
   type Uuid,
@@ -136,4 +138,26 @@ export class AuthTokensResponseDto implements AuthTokensResponse {
 
   @ApiProperty({ enum: Object.values(AssuranceLevel) })
   assuranceLevel!: AssuranceLevel;
+}
+
+/* ---------------------------------------------------------------- recovery */
+
+export class PasswordResetRequestDto implements PasswordResetRequest {
+  @ApiProperty({ example: 'ama.mensah@example.test', maxLength: EMAIL_MAX_LENGTH })
+  @IsSignInIdentifier()
+  email!: string;
+}
+
+export class PasswordResetConfirmationRequestDto implements PasswordResetConfirmationRequest {
+  @ApiProperty({ description: 'The token from the emailed link.' })
+  @IsTokenInput()
+  token!: string;
+
+  @ApiProperty({
+    minLength: PASSWORD_MIN_LENGTH,
+    maxLength: PASSWORD_MAX_LENGTH,
+    description: 'Not a known breached password, and not containing the email address.',
+  })
+  @IsPasswordInput()
+  newPassword!: string;
 }

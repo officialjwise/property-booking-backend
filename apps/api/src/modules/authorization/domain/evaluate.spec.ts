@@ -81,17 +81,43 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'profile.update': { type: 'user', id: OWNER },
     'session.list': { type: 'user', id: OWNER },
     'session.revoke': { type: 'session', id: SESSION, ownerId: OWNER },
+    'session.step_up': { type: 'session', id: SESSION, ownerId: OWNER },
+    'credential.change': { type: 'user', id: OWNER },
+    'personal_data.export': { type: 'user', id: OWNER },
   };
   return resources[action];
 }
+
+/** Signed in a minute ago: inside the step-up window. */
+const freshly = {
+  assuranceLevel: AssuranceLevel.SingleFactor,
+  methods: [AuthenticationMethod.Password],
+  authenticatedAt: new Date(NOW.getTime() - 60_000),
+  stepUpAt: null,
+};
 
 describe('authorization decision (ADM-003, NFR-026)', () => {
   describe.each(ALL_ACTIONS)('%s on the owner’s resource', (action) => {
     const resource = ownersResource(action);
 
-    it('is allowed for the owner', () => {
-      expect(evaluate(user(OWNER), action, resource, NOW)).toEqual({ allowed: true });
+    it('is allowed for the owner, freshly authenticated', () => {
+      expect(evaluate(user(OWNER, { authentication: freshly }), action, resource, NOW)).toEqual({
+        allowed: true,
+      });
     });
+
+    it(
+      STEP_UP_ACTIONS.has(action)
+        ? 'needs a fresh step-up from an owner who signed in long ago'
+        : 'needs no step-up from an owner who signed in long ago',
+      () => {
+        expect(evaluate(user(OWNER), action, resource, NOW)).toEqual(
+          STEP_UP_ACTIONS.has(action)
+            ? { allowed: false, reason: DenialReason.StepUpRequired, concealExistence: false }
+            : { allowed: true },
+        );
+      },
+    );
 
     it('is unauthenticated for an anonymous caller', () => {
       expect(evaluate(ANONYMOUS, action, resource, NOW)).toMatchObject({
@@ -158,16 +184,19 @@ describe('authorization decision (ADM-003, NFR-026)', () => {
       });
     });
 
-    it.each([Action.ProfileUpdate, Action.SessionRevoke])(
-      'refuses %s: support may look, never act as the person',
-      (action) => {
-        expect(evaluate(impersonated, action, ownersResource(action), NOW)).toMatchObject({
-          allowed: false,
-          reason: DenialReason.ImpersonationForbidden,
-          concealExistence: false,
-        });
-      },
-    );
+    it.each([
+      Action.ProfileUpdate,
+      Action.SessionRevoke,
+      Action.SessionStepUp,
+      Action.CredentialChange,
+      Action.PersonalDataExport,
+    ])('refuses %s: support may look, never act as the person', (action) => {
+      expect(evaluate(impersonated, action, ownersResource(action), NOW)).toMatchObject({
+        allowed: false,
+        reason: DenialReason.ImpersonationForbidden,
+        concealExistence: false,
+      });
+    });
   });
 
   it('refuses a resource of the wrong type rather than coercing it', () => {
@@ -252,7 +281,24 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('applies to no action that has no step-up requirement yet', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name', () => {
+    expect([...STEP_UP_ACTIONS].sort()).toEqual([
+      Action.CredentialChange,
+      Action.PersonalDataExport,
+      Action.SessionRevoke,
+    ]);
+  });
+
+  it('is never asked of someone who could not act anyway: concealment comes first', () => {
+    for (const action of STEP_UP_ACTIONS) {
+      expect(evaluate(user(STRANGER), action, ownersResource(action), NOW)).toMatchObject({
+        reason: DenialReason.NotPermitted,
+        concealExistence: true,
+      });
+    }
+  });
+
+  it('applies to no action that has no step-up requirement', () => {
     for (const action of ALL_ACTIONS) {
       if (!STEP_UP_ACTIONS.has(action)) {
         expect(evaluate(signedIn(600, null), action, ownersResource(action), NOW)).toEqual({

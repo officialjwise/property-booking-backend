@@ -1,6 +1,6 @@
 import { UserStatus } from '@officialjwise/property-booking-contracts';
 import { OneTimeTokenPurpose } from '../../domain/tokens';
-import { emailVerificationEmail, type RenderedEmail } from './email-templates';
+import { emailVerificationEmail, passwordResetEmail, type RenderedEmail } from './email-templates';
 import { IdentityEvent } from './identity-events';
 
 /**
@@ -22,6 +22,12 @@ export const EmailLinks = {
     event: IdentityEvent.EmailVerificationRequested,
     accountStatus: UserStatus.PendingVerification,
     render: emailVerificationEmail,
+  },
+  PasswordReset: {
+    purpose: OneTimeTokenPurpose.PasswordReset,
+    event: IdentityEvent.PasswordResetRequested,
+    accountStatus: UserStatus.Active,
+    render: passwordResetEmail,
   },
 } as const satisfies Record<string, EmailLink>;
 

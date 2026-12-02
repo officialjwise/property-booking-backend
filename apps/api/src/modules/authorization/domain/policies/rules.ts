@@ -1,4 +1,4 @@
-import { DenialReason, allow, deny, type Decision } from '../decision';
+import { DenialReason, allow, deny, firstDenial, type Decision } from '../decision';
 import type { UserSubject } from '../subject';
 
 /**
@@ -22,4 +22,12 @@ export function isOwner(subject: UserSubject, ownerId: string): Decision {
  */
 export function isNotImpersonated(subject: UserSubject): Decision {
   return subject.impersonatorId === null ? allow() : deny(DenialReason.ImpersonationForbidden);
+}
+
+/** The resource is the subject's own, and the subject is acting in person. */
+export function isOwnerActingInPerson(subject: UserSubject, ownerId: string): Decision {
+  return firstDenial(
+    () => isOwner(subject, ownerId),
+    () => isNotImpersonated(subject),
+  );
 }

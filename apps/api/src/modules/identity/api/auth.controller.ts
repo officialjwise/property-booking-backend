@@ -9,6 +9,8 @@ import {
 import { ApiErrors } from '@/common/http/openapi';
 import { SensitiveRateLimit } from '@/common/throttling/sensitive-rate-limit';
 import { Public } from '@/modules/authorization/public';
+import { ConfirmPasswordResetUseCase } from '../application/credentials/confirm-password-reset.use-case';
+import { RequestPasswordResetUseCase } from '../application/credentials/request-password-reset.use-case';
 import { RegisterAccountUseCase } from '../application/registration/register-account.use-case';
 import { VerifyEmailUseCase } from '../application/registration/verify-email.use-case';
 import { RefreshSessionUseCase } from '../application/sessions/refresh-session.use-case';
@@ -19,6 +21,8 @@ import {
   AuthTokensResponseDto,
   EmailVerificationRequestDto,
   LoginRequestDto,
+  PasswordResetConfirmationRequestDto,
+  PasswordResetRequestDto,
   RegistrationRequestDto,
   TokenRefreshRequestDto,
 } from './dto/auth.dto';
@@ -33,6 +37,8 @@ export class AuthController {
     private readonly verifyEmail: VerifyEmailUseCase,
     private readonly signIn: SignInUseCase,
     private readonly refreshSession: RefreshSessionUseCase,
+    private readonly requestPasswordReset: RequestPasswordResetUseCase,
+    private readonly confirmPasswordReset: ConfirmPasswordResetUseCase,
   ) {}
 
   @Post('registrations')
@@ -130,5 +136,44 @@ export class AuthController {
     @Origin() origin: RequestOrigin,
   ): Promise<AuthTokensResponseDto> {
     return this.refreshSession.execute({ ...body, origin });
+  }
+
+  @Post('password-resets')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @SensitiveRateLimit()
+  @ApiOperation({
+    summary: 'Request a password reset',
+    description:
+      'Emails a reset link if the address belongs to an active account. Answers 202 for every address, so it cannot ' +
+      'be used to find out who has an account. At most one link a minute is sent to an address.',
+  })
+  @ApiAcceptedResponse({ type: AcceptedResponseDto })
+  @ApiErrors([422, 'Malformed request'], [429, 'Too many requests'])
+  async startPasswordReset(
+    @Body() body: PasswordResetRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<AcceptedResponseDto> {
+    return this.requestPasswordReset.execute({ ...body, origin });
+  }
+
+  @Post('password-resets/confirmations')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @SensitiveRateLimit()
+  @ApiOperation({
+    summary: 'Set a new password from the emailed link',
+    description:
+      'The link works once, for 15 minutes. Every session on the account is ended, and the person is told by email. ' +
+      'It does not lift a sign-in lock: a lock runs its course.',
+  })
+  @ApiNoContentResponse({ description: 'The password is changed; sign in with it.' })
+  @ApiErrors(
+    [
+      422,
+      'VALIDATION_FAILED for the password policy; VERIFICATION_TOKEN_INVALID for a link that is unknown, used, superseded or expired',
+    ],
+    [429, 'Too many requests'],
+  )
+  async finishPasswordReset(@Body() body: PasswordResetConfirmationRequestDto): Promise<void> {
+    await this.confirmPasswordReset.execute(body);
   }
 }

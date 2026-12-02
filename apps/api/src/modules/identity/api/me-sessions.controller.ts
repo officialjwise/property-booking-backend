@@ -4,7 +4,7 @@ import { ApiErrors, ApiSession } from '@/common/http/openapi';
 import { CursorPageQueryDto } from '@/common/pagination/cursor';
 import { uuidParam } from '@/common/validation/uuid.pipe';
 import type { CursorPage, SessionView } from '@officialjwise/property-booking-contracts';
-import { CurrentUser, type UserSubject } from '@/modules/authorization/public';
+import { CurrentUser, RequireStepUp, type UserSubject } from '@/modules/authorization/public';
 import { ListSessionsUseCase } from '../application/sessions/list-sessions.use-case';
 import { RevokeSessionUseCase } from '../application/sessions/revoke-session.use-case';
 import { SignOutUseCase } from '../application/sessions/sign-out.use-case';
@@ -55,14 +55,20 @@ export class MeSessionsController {
 
   @Delete(':sessionId')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireStepUp()
   @ApiOperation({
     summary: 'End a session',
     description:
       'Ends one of your sessions, for example on a lost device. It stops working on its next request. ' +
-      "Another person's session answers 404, exactly as one that does not exist.",
+      "Another person's session answers 404, exactly as one that does not exist. Needs a step-up within the last " +
+      'five minutes (OWASP ASVS 3.3.4), so a stolen session cannot sign its owner out everywhere else.',
   })
   @ApiNoContentResponse()
-  @ApiErrors([404, 'No such session of yours'], [422, 'sessionId is not a UUID'])
+  @ApiErrors(
+    [403, 'STEP_UP_REQUIRED: confirm it is you at POST /me/step-ups first'],
+    [404, 'No such session of yours'],
+    [422, 'sessionId is not a UUID'],
+  )
   async revoke(
     @CurrentUser() subject: UserSubject,
     @Param('sessionId', uuidParam('sessionId')) sessionId: string,
