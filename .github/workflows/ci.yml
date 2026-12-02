@@ -33,7 +33,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @officialjwise/property-booking-contracts build
+      - run: pnpm --filter "./packages/*" build
 
       - name: Formatting
         run: pnpm format:check
@@ -96,7 +96,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @officialjwise/property-booking-contracts build
+      - run: pnpm --filter "./packages/*" build
 
       - name: Database extensions
         run: |
@@ -180,7 +180,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @officialjwise/property-booking-contracts build
+      - run: pnpm --filter "./packages/*" build
       - run: pnpm db:fresh
 
       - name: Regenerate the OpenAPI document and Postman collection

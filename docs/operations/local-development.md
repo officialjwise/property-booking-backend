@@ -40,6 +40,47 @@ bash infra/local/stop-services.sh
 The script creates a cluster under `.local/pgdata`, listens on 127.0.0.1 only, and never
 touches a system-wide Postgres you may already run.
 
+## Apple Silicon
+
+`pnpm db:up` prints this on an M-series Mac:
+
+```
+The requested image's platform (linux/amd64) does not match the detected
+host platform (linux/arm64/v8)
+```
+
+It is a warning, not an error. The `postgis/postgis` images are published for
+amd64 only, so Docker runs the container under Rosetta emulation. Everything
+works. It is slower, most noticeably on the first boot while `initdb` runs and
+on large test suites.
+
+Two ways out, both trade something:
+
+| Option                              | What you get                      | What you give up   |
+| ----------------------------------- | --------------------------------- | ------------------ |
+| Leave it                            | PostGIS locally, same image as CI | Emulation overhead |
+| `POSTGRES_IMAGE=postgres:16-alpine` | Native arm64, noticeably faster   | No PostGIS locally |
+
+The second option is viable because the geo layer probes for PostGIS at startup
+and falls back to the canonical `numeric` latitude and longitude path when the
+extension is absent, which is the whole point of ADR-0005. Distance queries run
+the fallback strategy instead of the GIST one. CI still runs the PostGIS image,
+so the strategy parity test covers both paths on every push.
+
+There are community multi-arch rebuilds of the PostGIS images. I have not
+verified any specific tag, so if you want PostGIS natively, check the digest and
+the Postgres version yourself before trusting one with your dev database.
+
+Set the override in `.env`, which Compose reads automatically:
+
+```bash
+echo 'POSTGRES_IMAGE=postgres:16-alpine' >> .env
+pnpm db:down && pnpm db:up && pnpm db:migrate && pnpm db:seed
+```
+
+Switching images means a different volume is not created for you; the old one
+still holds the old cluster. `pnpm db:reset` wipes it if the two disagree.
+
 ## Environment
 
 `.env` is created from `.env.example` by `pnpm bootstrap` and is never committed. Every key is
@@ -105,6 +146,23 @@ SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis');
 ```
 
 ## Troubleshooting
+
+### `pnpm db:migrate` fails with `read ECONNRESET`
+
+Postgres accepted the TCP connection before it had finished starting up. This
+was a real bug in `db:up`, which used to return as soon as the containers were
+created rather than when they were ready. `db:up` now passes `--wait`, so
+Compose blocks on the healthchecks. If you still see it, the container is
+probably still running `initdb` past the 180 second timeout, which happens on a
+slow first boot under emulation. Check with:
+
+```bash
+docker compose ps
+docker compose logs postgres | tail -30
+```
+
+Wait for `database system is ready to accept connections`, then re-run the
+migration.
 
 **Startup fails listing environment variables.** That is the schema doing its job. The
 message names every problem at once, not just the first.

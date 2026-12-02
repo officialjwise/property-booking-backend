@@ -2,7 +2,7 @@ name: property-booking
 
 services:
   postgres:
-    image: postgis/postgis:16-3.4
+    image: ${POSTGRES_IMAGE:-postgis/postgis:16-3.4}
     container_name: pmtp-postgres
     restart: unless-stopped
     environment:

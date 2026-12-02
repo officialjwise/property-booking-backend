@@ -14,6 +14,40 @@ claude            # start Claude Code; it reads CLAUDE.md automatically
 Then paste the phase prompt. Work it to completion, prove it, commit, and only then move
 to the next.
 
+## Which model to run
+
+Use **Opus 5.5 at max thinking effort** for every phase. Set it at the start of a session:
+
+```
+/model opus
+```
+
+and raise the effort when the session opens, before pasting the prompt.
+
+The reasoning behind this, so you can revisit it when your allowance resets:
+
+- The architecture is already decided. The invariants, the ADRs and `CLAUDE.md` pin down
+  the module boundaries, the layering, the error envelope, the money representation and
+  the migration style. A phase prompt is a tight specification to execute, not an open
+  design question. What you need from the model is careful adherence to a long contract,
+  which Opus does well.
+- The expensive mistakes here are not architectural. They are a missing unique constraint,
+  an authorization check on the route instead of in the use-case, a float where minor units
+  belong, or a date handled in the server's zone. Those are caught by thinking effort and
+  by the evidence tests, not by a bigger model.
+- Weekly allowance is a real constraint. A higher tier spends it fast enough that you can
+  run out mid-phase, and a phase abandoned halfway is worse than a phase built slightly
+  slower, because the repository is left in a state where `pnpm verify` fails and the next
+  session has to reconstruct your intent.
+
+Spend the effort where the invariants live. Phases 6 and 7 carry INV-A and INV-B, phase 5
+carries INV-C, phases 2 and 3 carry INV-D, and phase 8 carries INV-E. If you are rationing,
+ration on phases 1 and 4, which are the most mechanical.
+
+If a phase raises a genuine architectural question the ADRs do not answer, stop and write
+the ADR before building. That is a decision worth a fresh session and your full attention,
+not something to settle inside a build session.
+
 ## The order, and why it is this order
 
 | Phase | Delivers                                      | Depends on            |
