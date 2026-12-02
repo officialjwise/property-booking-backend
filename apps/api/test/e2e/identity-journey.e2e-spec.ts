@@ -103,6 +103,7 @@ describe('identity journey (e2e)', () => {
       acceptedTermsVersion: notices.termsOfService.version,
       acceptedPrivacyVersion: notices.privacyNotice.version,
       platformRoles: [],
+      mfa: { isEnabled: false, recoveryCodesRemaining: 0 },
       createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     });
 

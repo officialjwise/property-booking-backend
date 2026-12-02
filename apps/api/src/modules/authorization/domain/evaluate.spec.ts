@@ -23,6 +23,7 @@ import {
   userSubject,
   type PartnerSubject,
   type Subject,
+  type SubjectAuthentication,
   type UserSubject,
 } from './subject';
 
@@ -74,7 +75,14 @@ const partner: PartnerSubject = {
   scopes: [PartnerScope.ListingsRead],
 };
 
-/** Every resource in its "belongs to OWNER" form, keyed by action. */
+const FACTOR = '66666666-6666-4666-8666-666666666666';
+
+/**
+ * Every action's resource, about OWNER: their own account, session or factor
+ * for the account actions, their account as the target of a staff action for
+ * the administration ones. Keyed by action, so a new action without an entry
+ * fails to compile.
+ */
 function ownersResource<A extends Action>(action: A): ResourceFor<A> {
   const resources: { [K in Action]: ResourceFor<K> } = {
     'profile.read': { type: 'user', id: OWNER },
@@ -84,8 +92,54 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'session.step_up': { type: 'session', id: SESSION, ownerId: OWNER },
     'credential.change': { type: 'user', id: OWNER },
     'personal_data.export': { type: 'user', id: OWNER },
+    'mfa.read': { type: 'user', id: OWNER },
+    'mfa.enrol': { type: 'user', id: OWNER },
+    'mfa.activate': { type: 'mfa_factor', id: FACTOR, ownerId: OWNER, isLastActiveFactor: false },
+    'mfa.remove': { type: 'mfa_factor', id: FACTOR, ownerId: OWNER, isLastActiveFactor: true },
+    'mfa.recovery_codes.regenerate': { type: 'user', id: OWNER },
+    'user.suspend': { type: 'managed_account', id: OWNER, platformRoles: [] },
+    'user.reinstate': { type: 'managed_account', id: OWNER, platformRoles: [] },
+    'platform_role.grant': {
+      type: 'platform_role_assignment',
+      userId: OWNER,
+      role: PlatformRole.Moderator,
+    },
+    'platform_role.revoke': {
+      type: 'platform_role_assignment',
+      userId: OWNER,
+      role: PlatformRole.Moderator,
+    },
   };
   return resources[action];
+}
+
+/** Staff acting on other people's accounts. Everything else is a person's own account. */
+const ADMINISTRATION_ACTIONS: readonly Action[] = [
+  Action.UserSuspend,
+  Action.UserReinstate,
+  Action.PlatformRoleGrant,
+  Action.PlatformRoleRevoke,
+];
+const ACCOUNT_ACTIONS = ALL_ACTIONS.filter((action) => !ADMINISTRATION_ACTIONS.includes(action));
+
+/** The roles that may take each staff action on an ordinary account. */
+const MAY_ACT: Readonly<Record<string, readonly PlatformRole[]>> = {
+  [Action.UserSuspend]: [PlatformRole.Administrator, PlatformRole.SupportAgent],
+  [Action.UserReinstate]: [PlatformRole.Administrator, PlatformRole.SupportAgent],
+  [Action.PlatformRoleGrant]: [PlatformRole.Administrator],
+  [Action.PlatformRoleRevoke]: [PlatformRole.Administrator],
+};
+
+/** A staff member in a multi-factor session, freshly authenticated. */
+function staff(
+  roles: readonly PlatformRole[],
+  overrides: Partial<Parameters<typeof userSubject>[0]> = {},
+) {
+  return user(STRANGER, {
+    assignedPlatformRoles: roles,
+    authentication: { ...multiFactor, authenticatedAt: new Date(NOW.getTime() - 60_000) },
+    ...overrides,
+  });
 }
 
 /** Signed in a minute ago: inside the step-up window. */
@@ -97,7 +151,7 @@ const freshly = {
 };
 
 describe('authorization decision (ADM-003, NFR-026)', () => {
-  describe.each(ALL_ACTIONS)('%s on the owner’s resource', (action) => {
+  describe.each(ACCOUNT_ACTIONS)('%s on the owner’s resource', (action) => {
     const resource = ownersResource(action);
 
     it('is allowed for the owner, freshly authenticated', () => {
@@ -178,24 +232,173 @@ describe('authorization decision (ADM-003, NFR-026)', () => {
   describe('impersonation', () => {
     const impersonated = user(OWNER, { impersonatorId: STRANGER });
 
-    it.each([Action.ProfileRead, Action.SessionList])('still allows %s', (action) => {
+    const lookingOnly: readonly Action[] = [Action.ProfileRead, Action.SessionList, Action.MfaRead];
+
+    it.each(lookingOnly)('still allows %s', (action) => {
       expect(evaluate(impersonated, action, ownersResource(action), NOW)).toEqual({
         allowed: true,
       });
     });
 
-    it.each([
-      Action.ProfileUpdate,
-      Action.SessionRevoke,
-      Action.SessionStepUp,
-      Action.CredentialChange,
-      Action.PersonalDataExport,
-    ])('refuses %s: support may look, never act as the person', (action) => {
-      expect(evaluate(impersonated, action, ownersResource(action), NOW)).toMatchObject({
+    it.each(ACCOUNT_ACTIONS.filter((action) => !lookingOnly.includes(action)))(
+      'refuses %s: support may look, never act as the person',
+      (action) => {
+        expect(evaluate(impersonated, action, ownersResource(action), NOW)).toMatchObject({
+          allowed: false,
+          reason: DenialReason.ImpersonationForbidden,
+          concealExistence: false,
+        });
+      },
+    );
+  });
+
+  describe.each(ADMINISTRATION_ACTIONS)('%s by staff (ADM-001)', (action) => {
+    const resource = ownersResource(action);
+    const roles = MAY_ACT[action] ?? [];
+    const needsStepUp = STEP_UP_ACTIONS.has(action);
+
+    it.each(roles)('is allowed to %s in a multi-factor session', (role) => {
+      expect(evaluate(staff([role]), action, resource, NOW)).toEqual({ allowed: true });
+    });
+
+    it.each(roles)('is inert for %s in a password-only session', (role) => {
+      const passwordOnly = staff([role], { authentication: freshly });
+      expect(evaluate(passwordOnly, action, resource, NOW)).toEqual({
         allowed: false,
-        reason: DenialReason.ImpersonationForbidden,
+        reason: DenialReason.MfaEnrolmentRequired,
         concealExistence: false,
       });
+    });
+
+    it('is refused, openly, to every other staff role', () => {
+      for (const role of Object.values(PlatformRole).filter((held) => !roles.includes(held))) {
+        expect(evaluate(staff([role]), action, resource, NOW)).toEqual({
+          allowed: false,
+          reason: DenialReason.NotPermitted,
+          concealExistence: false,
+        });
+      }
+    });
+
+    it('is refused to a person without a staff role, and to organization administrators', () => {
+      const orgAdmin = user(COLLEAGUE, {
+        memberships: [{ organizationId: ORG_A, role: OrganizationRole.Administrator }],
+        authentication: multiFactor,
+      });
+      for (const subject of [user(STRANGER, { authentication: multiFactor }), orgAdmin]) {
+        expect(evaluate(subject, action, resource, NOW)).toMatchObject({
+          allowed: false,
+          reason: DenialReason.NotPermitted,
+        });
+      }
+    });
+
+    it('is refused on the actor’s own account', () => {
+      const self = user(OWNER, {
+        assignedPlatformRoles: [PlatformRole.Administrator],
+        authentication: { ...multiFactor, authenticatedAt: new Date(NOW.getTime() - 60_000) },
+      });
+      expect(evaluate(self, action, resource, NOW)).toMatchObject({
+        allowed: false,
+        reason: DenialReason.NotPermitted,
+      });
+    });
+
+    it('is refused to a support agent impersonating the staff member', () => {
+      const impersonated = staff([PlatformRole.Administrator], { impersonatorId: COLLEAGUE });
+      expect(evaluate(impersonated, action, resource, NOW)).toMatchObject({
+        allowed: false,
+        reason: DenialReason.ImpersonationForbidden,
+      });
+    });
+
+    it('is unauthenticated for an anonymous caller and concealed from a partner', () => {
+      expect(evaluate(ANONYMOUS, action, resource, NOW)).toMatchObject({
+        reason: DenialReason.Unauthenticated,
+      });
+      expect(evaluate(partner, action, resource, NOW)).toMatchObject({ concealExistence: true });
+    });
+
+    it(
+      needsStepUp
+        ? 'needs a fresh step-up from an administrator who signed in long ago'
+        : 'needs no step-up',
+      () => {
+        const signedInLongAgo = staff([PlatformRole.Administrator], {
+          authentication: multiFactor,
+        });
+        expect(evaluate(signedInLongAgo, action, resource, NOW)).toEqual(
+          needsStepUp
+            ? { allowed: false, reason: DenialReason.StepUpRequired, concealExistence: false }
+            : { allowed: true },
+        );
+      },
+    );
+  });
+
+  describe('a staff account answers to administrators alone', () => {
+    const staffAccount = (action: typeof Action.UserSuspend | typeof Action.UserReinstate) => ({
+      ...ownersResource(action),
+      platformRoles: [PlatformRole.Moderator],
+    });
+
+    it.each([Action.UserSuspend, Action.UserReinstate])(
+      'refuses a support agent %s on a staff account',
+      (action) => {
+        expect(
+          evaluate(staff([PlatformRole.SupportAgent]), action, staffAccount(action), NOW),
+        ).toMatchObject({ allowed: false, reason: DenialReason.NotPermitted });
+      },
+    );
+
+    it.each([Action.UserSuspend, Action.UserReinstate])(
+      'allows an administrator %s on a staff account',
+      (action) => {
+        expect(
+          evaluate(staff([PlatformRole.Administrator]), action, staffAccount(action), NOW),
+        ).toEqual({ allowed: true });
+      },
+    );
+  });
+
+  describe('second factors (ACC-025)', () => {
+    const lastFactor = ownersResource(Action.MfaRemove);
+    const notLast = { ...lastFactor, isLastActiveFactor: false };
+    const owner = (
+      roles: readonly PlatformRole[],
+      authentication: SubjectAuthentication = freshly,
+    ) => user(OWNER, { assignedPlatformRoles: roles, authentication });
+
+    it('lets a person without a staff role remove their last factor', () => {
+      expect(evaluate(owner([]), Action.MfaRemove, lastFactor, NOW)).toEqual({ allowed: true });
+    });
+
+    it('refuses a staff member removing their last factor, even with the role inert', () => {
+      for (const authentication of [
+        freshly,
+        { ...multiFactor, authenticatedAt: freshly.authenticatedAt },
+      ]) {
+        expect(
+          evaluate(
+            owner([PlatformRole.Moderator], authentication),
+            Action.MfaRemove,
+            lastFactor,
+            NOW,
+          ),
+        ).toEqual({ allowed: false, reason: DenialReason.MfaMandatory, concealExistence: false });
+      }
+    });
+
+    it('lets a staff member remove a factor that is not their last', () => {
+      expect(evaluate(owner([PlatformRole.Moderator]), Action.MfaRemove, notLast, NOW)).toEqual({
+        allowed: true,
+      });
+    });
+
+    it('conceals another person’s factor before saying anything about it', () => {
+      expect(
+        evaluate(staff([PlatformRole.Administrator]), Action.MfaRemove, lastFactor, NOW),
+      ).toMatchObject({ reason: DenialReason.NotPermitted, concealExistence: true });
     });
   });
 
@@ -281,25 +484,33 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name', () => {
-    expect([...STEP_UP_ACTIONS].sort()).toEqual([
-      Action.CredentialChange,
-      Action.PersonalDataExport,
-      Action.SessionRevoke,
-    ]);
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, and staff role changes', () => {
+    expect([...STEP_UP_ACTIONS].sort()).toEqual(
+      [
+        Action.CredentialChange,
+        Action.MfaActivate,
+        Action.MfaEnrol,
+        Action.MfaRecoveryCodesRegenerate,
+        Action.MfaRemove,
+        Action.PersonalDataExport,
+        Action.PlatformRoleGrant,
+        Action.PlatformRoleRevoke,
+        Action.SessionRevoke,
+      ].sort(),
+    );
   });
 
-  it('is never asked of someone who could not act anyway: concealment comes first', () => {
+  it('is never asked of someone who could not act anyway: the refusal comes first', () => {
     for (const action of STEP_UP_ACTIONS) {
       expect(evaluate(user(STRANGER), action, ownersResource(action), NOW)).toMatchObject({
         reason: DenialReason.NotPermitted,
-        concealExistence: true,
+        concealExistence: !ADMINISTRATION_ACTIONS.includes(action),
       });
     }
   });
 
-  it('applies to no action that has no step-up requirement', () => {
-    for (const action of ALL_ACTIONS) {
+  it('applies to no account action that has no step-up requirement', () => {
+    for (const action of ACCOUNT_ACTIONS) {
       if (!STEP_UP_ACTIONS.has(action)) {
         expect(evaluate(signedIn(600, null), action, ownersResource(action), NOW)).toEqual({
           allowed: true,

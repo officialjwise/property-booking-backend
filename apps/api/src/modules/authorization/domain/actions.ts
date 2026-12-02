@@ -13,6 +13,15 @@ export const Action = {
   SessionStepUp: 'session.step_up',
   CredentialChange: 'credential.change',
   PersonalDataExport: 'personal_data.export',
+  MfaRead: 'mfa.read',
+  MfaEnrol: 'mfa.enrol',
+  MfaActivate: 'mfa.activate',
+  MfaRemove: 'mfa.remove',
+  MfaRecoveryCodesRegenerate: 'mfa.recovery_codes.regenerate',
+  UserSuspend: 'user.suspend',
+  UserReinstate: 'user.reinstate',
+  PlatformRoleGrant: 'platform_role.grant',
+  PlatformRoleRevoke: 'platform_role.revoke',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

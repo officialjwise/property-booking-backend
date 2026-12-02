@@ -4,6 +4,8 @@ export const DenialReason = {
   NotPermitted: 'not_permitted',
   StepUpRequired: 'step_up_required',
   MfaEnrolmentRequired: 'mfa_enrolment_required',
+  /** A staff account's last second factor cannot be removed. ACC-025. */
+  MfaMandatory: 'mfa_mandatory',
   ImpersonationForbidden: 'impersonation_forbidden',
   NoPolicy: 'no_policy',
   ResourceMismatch: 'resource_mismatch',

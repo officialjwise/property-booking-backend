@@ -159,6 +159,13 @@ export const ONE_TIME_TOKEN_TTL_SECONDS: Readonly<Record<OneTimeTokenPurpose, nu
 };
 
 /**
+ * Wrong codes a sign-in challenge survives. The fifth kills it and the person
+ * starts again from the password, on top of every failure counting towards
+ * the identifier's lock: six digits are guessable only with unlimited tries.
+ */
+export const MFA_CHALLENGE_MAX_ATTEMPTS = 5;
+
+/**
  * The token value for a stored token row, derived rather than stored.
  *
  * Emails are sent by an outbox handler after the issuing transaction commits,

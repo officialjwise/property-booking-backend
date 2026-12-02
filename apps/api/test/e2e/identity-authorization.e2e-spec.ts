@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import {
   ErrorCode,
   OrganizationRole,
+  PlatformRole,
   type CursorPage,
   type SessionView,
 } from '@officialjwise/property-booking-contracts';
@@ -11,8 +12,12 @@ import {
   api,
   bearer,
   bootHttp,
+  enableTotpOverHttp,
+  grantRoleDirectly,
   registerOverHttp,
   signInOverHttp,
+  signInWithTotpOverHttp,
+  userIdOf,
   type HttpHarness,
 } from '../support/http-harness';
 
@@ -47,6 +52,7 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'POST /api/v1/auth/registrations',
     'POST /api/v1/auth/email-verifications',
     'POST /api/v1/auth/sessions',
+    'POST /api/v1/auth/mfa-verifications',
     'POST /api/v1/auth/tokens',
     'POST /api/v1/auth/password-resets',
     'POST /api/v1/auth/password-resets/confirmations',
@@ -83,7 +89,14 @@ describe('authorization on every route (NFR-026, e2e)', () => {
 
     expect(keys).toEqual(expect.arrayContaining([...PUBLIC_OPERATIONS]));
     expect(keys).toEqual(
-      expect.arrayContaining(['GET /api/v1/me', 'DELETE /api/v1/me/sessions/{sessionId}']),
+      expect.arrayContaining([
+        'GET /api/v1/me',
+        'DELETE /api/v1/me/sessions/{sessionId}',
+        'DELETE /api/v1/me/mfa-factors/{factorId}',
+        'POST /api/v1/me/mfa-factors/{factorId}/activations',
+        'POST /api/v1/admin/users/{userId}/suspensions',
+        'DELETE /api/v1/admin/users/{userId}/platform-roles/{role}',
+      ]),
     );
   });
 
@@ -287,6 +300,216 @@ describe('authorization on every route (NFR-026, e2e)', () => {
       expect(response.body.error.details).toEqual([
         expect.objectContaining({ field: 'sessionId', rule: 'uuid' }),
       ]);
+    });
+  });
+
+  describe('/me/mfa-factors/{factorId}', () => {
+    const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+    async function ownerWithFactor() {
+      await registerOverHttp(harness, 'factor.owner@example.test');
+      const owner = await signInOverHttp(harness, 'factor.owner@example.test');
+      const { factorId, secret } = await enableTotpOverHttp(harness, owner);
+      return { owner, factorId, secret };
+    }
+
+    async function signedIn(email: string) {
+      await registerOverHttp(harness, email);
+      return signInOverHttp(harness, email);
+    }
+
+    const operations = (factorId: string) => [
+      (authorization: string) =>
+        harness
+          .http()
+          .delete(api(`/me/mfa-factors/${factorId}`))
+          .set('Authorization', authorization),
+      (authorization: string) =>
+        harness
+          .http()
+          .post(api(`/me/mfa-factors/${factorId}/activations`))
+          .set('Authorization', authorization)
+          .send({ code: '123456' }),
+    ];
+
+    it('answers another user exactly as for a factor that does not exist', async () => {
+      const { factorId } = await ownerWithFactor();
+      const stranger = await signedIn('factor.stranger@example.test');
+
+      for (const [index, operation] of operations(factorId).entries()) {
+        const theirs = await operation(bearer(stranger)).expect(404);
+        const nobodys = await operations(randomUUID())[index]!(bearer(stranger)).expect(404);
+        expect(theirs.body.error.message).toBe(nobodys.body.error.message);
+      }
+    });
+
+    it('refuses administrators of the owner’s organization and of another', async () => {
+      const { owner, factorId } = await ownerWithFactor();
+      const colleague = await signedIn('factor.colleague@example.test');
+      const rival = await signedIn('factor.rival@example.test');
+      harness.setMemberships(
+        new Map([
+          [
+            await userIdOf(harness, owner),
+            [{ organizationId: ORG, role: OrganizationRole.Administrator }],
+          ],
+          [
+            await userIdOf(harness, colleague),
+            [{ organizationId: ORG, role: OrganizationRole.Administrator }],
+          ],
+          [
+            await userIdOf(harness, rival),
+            [{ organizationId: randomUUID(), role: OrganizationRole.Administrator }],
+          ],
+        ]),
+      );
+
+      for (const caller of [colleague, rival]) {
+        for (const operation of operations(factorId)) {
+          await operation(bearer(caller)).expect(404);
+        }
+      }
+    });
+
+    it('lets the owner act on their own factor', async () => {
+      const { owner, factorId } = await ownerWithFactor();
+
+      await harness
+        .http()
+        .delete(api(`/me/mfa-factors/${factorId}`))
+        .set('Authorization', bearer(owner))
+        .expect(204);
+    });
+  });
+
+  describe('/admin/users/{userId}/…', () => {
+    const REASON = 'Repeated fraudulent listings, report 2041.';
+
+    /** Every staff operation on an account, as a request builder. */
+    const staffOperations = (userId: string) => ({
+      suspend: (authorization: string) =>
+        harness
+          .http()
+          .post(api(`/admin/users/${userId}/suspensions`))
+          .set('Authorization', authorization)
+          .send({ reason: REASON }),
+      reinstate: (authorization: string) =>
+        harness
+          .http()
+          .post(api(`/admin/users/${userId}/reinstatements`))
+          .set('Authorization', authorization)
+          .send({ reason: REASON }),
+      grant: (authorization: string) =>
+        harness
+          .http()
+          .post(api(`/admin/users/${userId}/platform-roles`))
+          .set('Authorization', authorization)
+          .send({ role: PlatformRole.Moderator }),
+      revoke: (authorization: string) =>
+        harness
+          .http()
+          .delete(api(`/admin/users/${userId}/platform-roles/${PlatformRole.Moderator}`))
+          .set('Authorization', authorization),
+    });
+
+    async function account(email: string) {
+      await registerOverHttp(harness, email);
+      const tokens = await signInOverHttp(harness, email);
+      return { tokens, userId: await userIdOf(harness, tokens) };
+    }
+
+    /** An administrator signed in with both factors, and the password-only session that set it up. */
+    async function administrator(email: string) {
+      const { tokens: passwordOnly, userId } = await account(email);
+      const { secret } = await enableTotpOverHttp(harness, passwordOnly);
+      await grantRoleDirectly(userId, PlatformRole.Administrator);
+      return {
+        userId,
+        passwordOnly,
+        twoFactor: await signInWithTotpOverHttp(harness, email, secret),
+      };
+    }
+
+    it('refuses a person without a staff role, and organization administrators', async () => {
+      const target = await account('target@example.test');
+      const plain = await account('plain@example.test');
+      const orgAdmin = await account('org.admin@example.test');
+      harness.setMemberships(
+        new Map([
+          [
+            orgAdmin.userId,
+            [{ organizationId: randomUUID(), role: OrganizationRole.Administrator }],
+          ],
+        ]),
+      );
+
+      for (const caller of [plain, orgAdmin]) {
+        for (const operation of Object.values(staffOperations(target.userId))) {
+          const response = await operation(bearer(caller.tokens)).expect(403);
+          expect(response.body.error.code).toBe(ErrorCode.FORBIDDEN);
+        }
+      }
+      await harness.http().get(api('/me')).set('Authorization', bearer(target.tokens)).expect(200);
+    });
+
+    it('answers a missing account and an existing one alike to someone without the role', async () => {
+      const plain = await account('plain@example.test');
+      const target = await account('target@example.test');
+
+      const existing = await staffOperations(target.userId).suspend(bearer(plain.tokens));
+      const missing = await staffOperations(randomUUID()).suspend(bearer(plain.tokens));
+
+      expect([existing.status, missing.status]).toEqual([403, 403]);
+      expect(existing.body.error.message).toBe(missing.body.error.message);
+    });
+
+    it('holds an administrator’s role inert in a password-only session', async () => {
+      const admin = await administrator('admin@example.test');
+      const target = await account('target@example.test');
+
+      for (const operation of Object.values(staffOperations(target.userId))) {
+        const response = await operation(bearer(admin.passwordOnly)).expect(403);
+        expect(response.body.error.code).toBe(ErrorCode.MFA_ENROLMENT_REQUIRED);
+      }
+    });
+
+    it('refuses an administrator acting on their own account', async () => {
+      const admin = await administrator('admin@example.test');
+
+      for (const operation of Object.values(staffOperations(admin.userId))) {
+        await operation(bearer(admin.twoFactor)).expect(403);
+      }
+    });
+
+    it('lets an administrator act, with both factors', async () => {
+      const admin = await administrator('admin@example.test');
+      const target = await account('target@example.test');
+      const operations = staffOperations(target.userId);
+
+      await operations.suspend(bearer(admin.twoFactor)).expect(201);
+      await harness.http().get(api('/me')).set('Authorization', bearer(target.tokens)).expect(401);
+      await operations.reinstate(bearer(admin.twoFactor)).expect(201);
+
+      await enableTotpOverHttp(harness, await signInOverHttp(harness, 'target@example.test'));
+      await operations.grant(bearer(admin.twoFactor)).expect(201);
+      await operations.revoke(bearer(admin.twoFactor)).expect(204);
+    });
+
+    it('rejects a role that is not a staff role', async () => {
+      const admin = await administrator('admin@example.test');
+      const target = await account('target@example.test');
+
+      await harness
+        .http()
+        .delete(api(`/admin/users/${target.userId}/platform-roles/superuser`))
+        .set('Authorization', bearer(admin.twoFactor))
+        .expect(422);
+      await harness
+        .http()
+        .post(api(`/admin/users/${target.userId}/platform-roles`))
+        .set('Authorization', bearer(admin.twoFactor))
+        .send({ role: 'superuser' })
+        .expect(422);
     });
   });
 

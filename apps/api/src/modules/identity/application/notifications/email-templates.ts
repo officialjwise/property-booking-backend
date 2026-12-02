@@ -68,7 +68,16 @@ export function existingAccountNoticeEmail(webAppUrl: string): RenderedEmail {
   };
 }
 
-const SECURITY_NOTICES: Readonly<Record<SecurityNotice, { subject: string; body: string }>> = {
+const ASK_SUPPORT = 'If you think this is a mistake, contact support.';
+
+interface NoticeText {
+  readonly subject: string;
+  readonly body: string;
+  /** What to do if it was not expected. Defaults to securing the account. */
+  readonly footer?: string;
+}
+
+const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
   refresh_token_reuse: {
     subject: 'We signed you out to protect your account',
     body:
@@ -87,14 +96,65 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, { subject: string; body:
       'The password for your account was just changed from a signed-in device. ' +
       'Every other device that was signed in has been signed out.',
   },
+  authenticator_added: {
+    subject: 'Two-step verification was set up on your account',
+    body:
+      'An authenticator app was just set up for two-step verification on your account, replacing any earlier ' +
+      'one, with a new set of recovery codes. Every other device that was signed in has been signed out.',
+  },
+  authenticator_removed: {
+    subject: 'Two-step verification was turned off',
+    body:
+      'The authenticator app was removed from your account and two-step verification is now off. ' +
+      'Every other device that was signed in has been signed out.',
+  },
+  recovery_codes_regenerated: {
+    subject: 'New recovery codes were created',
+    body: 'A new set of recovery codes was just created for your account. The earlier codes no longer work.',
+  },
+  recovery_code_used: {
+    subject: 'A recovery code was used on your account',
+    body:
+      'One of your recovery codes was just used in place of your authenticator app. Each code works once. ' +
+      'If you have lost the device with the authenticator, set up a new one and create new recovery codes.',
+  },
+  code_replayed: {
+    subject: 'A used sign-in code was tried again',
+    body:
+      'A two-step verification code that had already been used on your account was presented again, and ' +
+      'refused. If you did not just submit the same code twice, someone may know your password and have seen ' +
+      'one of your codes.',
+  },
+  platform_role_granted: {
+    subject: 'You were given a staff role',
+    body:
+      'A platform administrator gave your account a staff role. It takes effect when you sign in with ' +
+      'two-step verification.',
+    footer: ASK_SUPPORT,
+  },
+  platform_role_revoked: {
+    subject: 'A staff role was removed from your account',
+    body: 'A platform administrator removed a staff role from your account.',
+    footer: ASK_SUPPORT,
+  },
+  account_suspended: {
+    subject: 'Your account has been suspended',
+    body: 'Your account has been suspended and every device that was signed in has been signed out.',
+    footer: ASK_SUPPORT,
+  },
+  account_reinstated: {
+    subject: 'Your account has been reinstated',
+    body: 'Your account is active again. Sign in to continue.',
+    footer: ASK_SUPPORT,
+  },
 };
 
 export function securityNoticeEmail(notice: SecurityNotice): RenderedEmail {
-  const { subject, body } = SECURITY_NOTICES[notice];
+  const { subject, body, footer = NOT_YOU } = SECURITY_NOTICES[notice];
   return {
     template: `security_notice.${notice}`,
     subject,
-    text: lines('Hello,', '', body, '', NOT_YOU),
+    text: lines('Hello,', '', body, '', footer),
   };
 }
 

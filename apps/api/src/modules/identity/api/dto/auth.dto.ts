@@ -1,11 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AssuranceLevel,
+  AuthenticationMethod,
   type AcceptedResponse,
   type AuthTokensResponse,
   type EmailVerificationRequest,
   type IsoDateTime,
   type LoginRequest,
+  type MfaChallengeResponse,
+  type MfaVerificationRequest,
   type PasswordResetConfirmationRequest,
   type PasswordResetRequest,
   type RegistrationRequest,
@@ -23,8 +26,10 @@ import {
   IsLocaleTag,
   IsNoticeVersion,
   IsPasswordInput,
+  IsRecoveryCodeInput,
   IsSignInIdentifier,
   IsTokenInput,
+  IsTotpCode,
 } from './validators';
 
 /* ------------------------------------------------------------ registration */
@@ -138,6 +143,46 @@ export class AuthTokensResponseDto implements AuthTokensResponse {
 
   @ApiProperty({ enum: Object.values(AssuranceLevel) })
   assuranceLevel!: AssuranceLevel;
+}
+
+export class MfaChallengeResponseDto implements MfaChallengeResponse {
+  @ApiProperty({ enum: ['mfa_required'] })
+  outcome!: 'mfa_required';
+
+  @ApiProperty({
+    description:
+      'Send back to POST /auth/mfa-verifications with a code. Single use; dies after five wrong answers.',
+  })
+  challengeToken!: string;
+
+  @ApiProperty({ example: '2026-12-02T09:46:00.000Z' })
+  challengeExpiresAt!: IsoDateTime;
+
+  @ApiProperty({ enum: Object.values(AuthenticationMethod), isArray: true })
+  methods!: AuthenticationMethod[];
+}
+
+/** Exactly one of `code` and `recoveryCode`. */
+export class MfaVerificationRequestDto implements MfaVerificationRequest {
+  @ApiProperty({ description: 'From the 202 answer of POST /auth/sessions.' })
+  @IsTokenInput()
+  challengeToken!: string;
+
+  @ApiPropertyOptional({
+    example: '492039',
+    description: 'The six digits from the authenticator app.',
+  })
+  @IsOptional()
+  @IsTotpCode()
+  code?: string;
+
+  @ApiPropertyOptional({
+    example: 'K7QM-2W9D-XH4C-9RTA-M3PZ-6VEN',
+    description: 'One unused recovery code, in place of `code`. Works once.',
+  })
+  @IsOptional()
+  @IsRecoveryCodeInput()
+  recoveryCode?: string;
 }
 
 /* ---------------------------------------------------------------- recovery */

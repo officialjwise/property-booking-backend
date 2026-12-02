@@ -1,5 +1,12 @@
 import type { IsoDateTime, Uuid } from './common/branded';
-import type { AssuranceLevel, AuthenticationMethod, PlatformRole, UserStatus } from './enums';
+import type {
+  AssuranceLevel,
+  AuthenticationMethod,
+  MfaFactorStatus,
+  MfaFactorType,
+  PlatformRole,
+  UserStatus,
+} from './enums';
 
 /**
  * Identity and session contracts.
@@ -105,6 +112,31 @@ export interface AuthTokensResponse {
   readonly assuranceLevel: AssuranceLevel;
 }
 
+/**
+ * `202` from `POST /auth/sessions` when the account has a second factor. The
+ * password was right; finish signing in at `POST /auth/mfa-verifications`
+ * within five minutes. No session exists yet.
+ */
+export interface MfaChallengeResponse {
+  readonly outcome: 'mfa_required';
+  readonly challengeToken: string;
+  readonly challengeExpiresAt: IsoDateTime;
+  readonly methods: readonly AuthenticationMethod[];
+}
+
+/** What `POST /auth/sessions` answers. Switch on `outcome`. */
+export type LoginResponse = AuthTokensResponse | MfaChallengeResponse;
+
+/**
+ * `POST /auth/mfa-verifications`. Completes a sign-in with exactly one of a
+ * six-digit authenticator code or a recovery code. A recovery code works once.
+ */
+export interface MfaVerificationRequest {
+  readonly challengeToken: string;
+  readonly code?: string;
+  readonly recoveryCode?: string;
+}
+
 /** `POST /auth/tokens`. Rotates the refresh token. */
 export interface TokenRefreshRequest {
   readonly refreshToken: string;
@@ -152,7 +184,12 @@ export interface PasswordResetConfirmationRequest {
  * exporting personal data.
  */
 export interface StepUpRequest {
-  readonly password: string;
+  /** For an account without a second factor. */
+  readonly password?: string;
+  /** For an account with one: the authenticator code... */
+  readonly code?: string;
+  /** ...or, without the authenticator, a recovery code. */
+  readonly recoveryCode?: string;
 }
 
 export interface StepUpResponse {
@@ -185,7 +222,14 @@ export interface CurrentUserResponse {
   readonly acceptedPrivacyVersion: string;
   /** Roles held on the account. Staff roles only take effect in a multi-factor session. */
   readonly platformRoles: readonly PlatformRole[];
+  readonly mfa: MfaSummary;
   readonly createdAt: IsoDateTime;
+}
+
+export interface MfaSummary {
+  readonly isEnabled: boolean;
+  /** Unused recovery codes left. Regenerate before they run out. */
+  readonly recoveryCodesRemaining: number;
 }
 
 /**
@@ -197,4 +241,74 @@ export interface UpdateProfileRequest {
   readonly phone?: string | null;
   readonly locale?: string;
   readonly timeZone?: string;
+}
+
+/* -------------------------------------------------------------------- MFA */
+
+/** One entry in `GET /me/mfa-factors`. */
+export interface MfaFactorView {
+  readonly id: Uuid;
+  readonly type: MfaFactorType;
+  readonly status: MfaFactorStatus;
+  readonly createdAt: IsoDateTime;
+  readonly activatedAt: IsoDateTime | null;
+}
+
+/**
+ * `POST /me/mfa-factors`. A pending authenticator. The secret is shown here
+ * once: render `otpauthUri` as a QR code, or show `secret` for typing. It
+ * takes effect only when confirmed at `POST /me/mfa-factors/{id}/activations`.
+ */
+export interface TotpEnrolmentResponse {
+  readonly factor: MfaFactorView;
+  readonly secret: string;
+  readonly otpauthUri: string;
+}
+
+/** `POST /me/mfa-factors/{id}/activations`. The first code from the authenticator. */
+export interface MfaFactorActivationRequest {
+  readonly code: string;
+}
+
+/**
+ * The active factor and ten recovery codes, shown this once. Each code is
+ * `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`; it is accepted in any case, with or without
+ * the hyphens. Tell the person
+ * to store the codes somewhere other than the device with the authenticator.
+ */
+export interface MfaFactorActivationResponse {
+  readonly factor: MfaFactorView;
+  readonly recoveryCodes: readonly string[];
+}
+
+/** `POST /me/mfa-recovery-codes`. A fresh set; every earlier code stops working. */
+export interface RecoveryCodesResponse {
+  readonly recoveryCodes: readonly string[];
+  readonly generatedAt: IsoDateTime;
+}
+
+/* ---------------------------------------------------------- administration */
+
+/** `POST /admin/users/{userId}/suspensions` and `/reinstatements`. */
+export interface AccountStatusChangeRequest {
+  /** Recorded in the audit trail. */
+  readonly reason: string;
+}
+
+export interface AccountStatusChangeResponse {
+  readonly userId: Uuid;
+  readonly status: UserStatus;
+  readonly changedAt: IsoDateTime;
+}
+
+/** `POST /admin/users/{userId}/platform-roles`. The person must have an active second factor. */
+export interface PlatformRoleGrantRequest {
+  readonly role: PlatformRole;
+}
+
+export interface PlatformRoleAssignmentView {
+  readonly userId: Uuid;
+  readonly role: PlatformRole;
+  readonly grantedAt: IsoDateTime;
+  readonly grantedBy: Uuid | null;
 }

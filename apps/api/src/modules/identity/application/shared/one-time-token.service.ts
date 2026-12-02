@@ -129,6 +129,19 @@ export class OneTimeTokenService {
   }
 
   /**
+   * The live row, locked until the caller's transaction ends, or null.
+   * Concurrent answers to one challenge take turns, and the second finds it
+   * spent.
+   */
+  async lockLive(manager: EntityManager, tokenId: string): Promise<VerificationTokenEntity | null> {
+    const row = await manager.getRepository(VerificationTokenEntity).findOne({
+      where: { id: tokenId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return row && this.isLive(row) ? row : null;
+  }
+
+  /**
    * Spends the token. A conditional update, so two concurrent requests with
    * the same token cannot both succeed: exactly one gets `true`.
    */

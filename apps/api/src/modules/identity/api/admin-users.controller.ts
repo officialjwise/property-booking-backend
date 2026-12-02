@@ -1,0 +1,168 @@
+import { Body, Controller, Delete, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  PlatformRole,
+  type AccountStatusChangeResponse,
+  type PlatformRoleAssignmentView,
+} from '@officialjwise/property-booking-contracts';
+import { ApiErrors, ApiSession } from '@/common/http/openapi';
+import { enumParam } from '@/common/validation/enum.pipe';
+import { uuidParam } from '@/common/validation/uuid.pipe';
+import {
+  CurrentUser,
+  RequireStepUp,
+  Roles,
+  type UserSubject,
+} from '@/modules/authorization/public';
+import { GrantPlatformRoleUseCase } from '../application/administration/grant-platform-role.use-case';
+import { ReinstateAccountUseCase } from '../application/administration/reinstate-account.use-case';
+import { RevokePlatformRoleUseCase } from '../application/administration/revoke-platform-role.use-case';
+import { SuspendAccountUseCase } from '../application/administration/suspend-account.use-case';
+import type { RequestOrigin } from '../application/shared/request-origin';
+import {
+  AccountStatusChangeRequestDto,
+  AccountStatusChangeResponseDto,
+  PlatformRoleAssignmentViewDto,
+  PlatformRoleGrantRequestDto,
+} from './dto/administration.dto';
+import { Origin } from './origin.decorator';
+import { presentAccountStatusChange, presentRoleAssignment } from './presenters';
+
+/**
+ * The `role` path parameter's type, under a name with no runtime value. Typed
+ * as `PlatformRole` directly, the parameter's emitted metadata can name the
+ * `PlatformRole` object, and the global validation pipe would then try to
+ * validate a string as an instance of it.
+ */
+type StaffRoleParam = PlatformRole;
+
+const ROLE_REFUSALS = [
+  403,
+  'FORBIDDEN without the role, or for your own account; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor',
+] as const;
+
+/**
+ * Staff acting on other people's accounts. ADM-001. `@Roles` rejects early;
+ * each use-case decides, against the account in question.
+ */
+@ApiTags('Administration')
+@ApiSession()
+@Controller('admin/users')
+export class AdminUsersController {
+  constructor(
+    private readonly suspendAccount: SuspendAccountUseCase,
+    private readonly reinstateAccount: ReinstateAccountUseCase,
+    private readonly grantRole: GrantPlatformRoleUseCase,
+    private readonly revokeRole: RevokePlatformRoleUseCase,
+  ) {}
+
+  @Post(':userId/suspensions')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @ApiOperation({
+    summary: 'Suspend an account',
+    description:
+      'Ends every session on the account at once and refuses sign-in until reinstated. Support agents may ' +
+      'suspend ordinary accounts; a staff account needs an administrator. The person is told by email; the reason ' +
+      'goes to the audit trail only.',
+  })
+  @ApiCreatedResponse({ type: AccountStatusChangeResponseDto })
+  @ApiErrors(
+    ROLE_REFUSALS,
+    [404, 'No such account'],
+    [409, 'The account is not active'],
+    [422, 'userId is not a UUID, or the reason is missing'],
+  )
+  async suspend(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() body: AccountStatusChangeRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<AccountStatusChangeResponse> {
+    return presentAccountStatusChange(
+      await this.suspendAccount.execute(subject, userId, body.reason, origin),
+    );
+  }
+
+  @Post(':userId/reinstatements')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @ApiOperation({
+    summary: 'Reinstate a suspended account',
+    description: 'The person can sign in again. They are told by email.',
+  })
+  @ApiCreatedResponse({ type: AccountStatusChangeResponseDto })
+  @ApiErrors(
+    ROLE_REFUSALS,
+    [404, 'No such account'],
+    [409, 'The account is not suspended'],
+    [422, 'userId is not a UUID, or the reason is missing'],
+  )
+  async reinstate(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() body: AccountStatusChangeRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<AccountStatusChangeResponse> {
+    return presentAccountStatusChange(
+      await this.reinstateAccount.execute(subject, userId, body.reason, origin),
+    );
+  }
+
+  @Post(':userId/platform-roles')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Administrator)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'Give a person a staff role',
+    description:
+      'Administrators only, with a fresh step-up, never to themselves. The person must already have two-step ' +
+      'verification on, and the role takes effect only in their multi-factor sessions.',
+  })
+  @ApiCreatedResponse({ type: PlatformRoleAssignmentViewDto })
+  @ApiErrors(
+    [403, `${ROLE_REFUSALS[1]}; STEP_UP_REQUIRED without a fresh step-up`],
+    [404, 'No such account'],
+    [409, 'Already held, the account is not active, or two-step verification is off'],
+    [422, 'userId is not a UUID, or role is not a staff role'],
+  )
+  async grant(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() body: PlatformRoleGrantRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<PlatformRoleAssignmentView> {
+    return presentRoleAssignment(await this.grantRole.execute(subject, userId, body.role, origin));
+  }
+
+  @Delete(':userId/platform-roles/:role')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(PlatformRole.Administrator)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'Take a staff role away',
+    description:
+      'Administrators only, with a fresh step-up, never from themselves. Takes effect on the person’s next request.',
+  })
+  @ApiParam({ name: 'role', enum: Object.values(PlatformRole) })
+  @ApiNoContentResponse()
+  @ApiErrors(
+    [403, `${ROLE_REFUSALS[1]}; STEP_UP_REQUIRED without a fresh step-up`],
+    [404, 'No such account, or the role is not held'],
+    [422, 'userId is not a UUID, or role is not a staff role'],
+  )
+  async revoke(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Param('role', enumParam('role', Object.values(PlatformRole))) role: StaffRoleParam,
+    @Origin() origin: RequestOrigin,
+  ): Promise<void> {
+    await this.revokeRole.execute(subject, userId, role, origin);
+  }
+}

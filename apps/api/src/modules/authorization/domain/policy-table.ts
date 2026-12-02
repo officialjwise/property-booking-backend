@@ -1,4 +1,5 @@
 import { ACCOUNT_POLICIES } from './policies/account.policies';
+import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
 import type { PolicyTable } from './policy';
 
 /**
@@ -7,4 +8,5 @@ import type { PolicyTable } from './policy';
  */
 export const POLICIES: PolicyTable = {
   ...ACCOUNT_POLICIES,
+  ...ADMINISTRATION_POLICIES,
 };

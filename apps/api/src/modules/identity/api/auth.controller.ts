@@ -1,4 +1,4 @@
-import { Body, Controller, Header, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Header, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiCreatedResponse,
@@ -6,6 +6,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthTokensResponse, LoginResponse } from '@officialjwise/property-booking-contracts';
+import type { Response } from 'express';
 import { ApiErrors } from '@/common/http/openapi';
 import { SensitiveRateLimit } from '@/common/throttling/sensitive-rate-limit';
 import { Public } from '@/modules/authorization/public';
@@ -13,6 +15,7 @@ import { ConfirmPasswordResetUseCase } from '../application/credentials/confirm-
 import { RequestPasswordResetUseCase } from '../application/credentials/request-password-reset.use-case';
 import { RegisterAccountUseCase } from '../application/registration/register-account.use-case';
 import { VerifyEmailUseCase } from '../application/registration/verify-email.use-case';
+import { CompleteMfaSignInUseCase } from '../application/sessions/complete-mfa-sign-in.use-case';
 import { RefreshSessionUseCase } from '../application/sessions/refresh-session.use-case';
 import { SignInUseCase } from '../application/sessions/sign-in.use-case';
 import type { RequestOrigin } from '../application/shared/request-origin';
@@ -21,6 +24,8 @@ import {
   AuthTokensResponseDto,
   EmailVerificationRequestDto,
   LoginRequestDto,
+  MfaChallengeResponseDto,
+  MfaVerificationRequestDto,
   PasswordResetConfirmationRequestDto,
   PasswordResetRequestDto,
   RegistrationRequestDto,
@@ -36,6 +41,7 @@ export class AuthController {
     private readonly registerAccount: RegisterAccountUseCase,
     private readonly verifyEmail: VerifyEmailUseCase,
     private readonly signIn: SignInUseCase,
+    private readonly completeMfaSignIn: CompleteMfaSignInUseCase,
     private readonly refreshSession: RefreshSessionUseCase,
     private readonly requestPasswordReset: RequestPasswordResetUseCase,
     private readonly confirmPasswordReset: ConfirmPasswordResetUseCase,
@@ -93,11 +99,18 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in with a password',
     description:
-      'Creates a session and returns an access token and a single-use refresh token. An unknown address, a wrong ' +
-      'password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. Repeated ' +
-      'failures slow the identifier and the address down (429 with Retry-After) and then lock the identifier (423).',
+      'Creates a session and returns an access token and a single-use refresh token (201). When the account has ' +
+      'two-step verification on, a correct password creates no session: the answer is 202 with a challenge, ' +
+      'completed at POST /auth/mfa-verifications within five minutes. Switch on `outcome`. An unknown address, a ' +
+      'wrong password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. ' +
+      'Repeated failures slow the identifier and the address down (429 with Retry-After) and then lock the ' +
+      'identifier (423).',
   })
-  @ApiCreatedResponse({ type: AuthTokensResponseDto })
+  @ApiCreatedResponse({ type: AuthTokensResponseDto, description: 'Signed in.' })
+  @ApiAcceptedResponse({
+    type: MfaChallengeResponseDto,
+    description: 'Password accepted; the second factor is needed.',
+  })
   @ApiErrors(
     [401, 'INVALID_CREDENTIALS'],
     [403, 'ACCOUNT_SUSPENDED, only after a correct password'],
@@ -108,8 +121,43 @@ export class AuthController {
   async createSession(
     @Body() body: LoginRequestDto,
     @Origin() origin: RequestOrigin,
-  ): Promise<AuthTokensResponseDto> {
-    return this.signIn.execute({ ...body, origin });
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LoginResponse> {
+    const outcome = await this.signIn.execute({ ...body, origin });
+    if (outcome.outcome === 'mfa_required') {
+      response.status(HttpStatus.ACCEPTED);
+    }
+    return outcome;
+  }
+
+  @Post('mfa-verifications')
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
+  @SensitiveRateLimit()
+  @ApiOperation({
+    summary: 'Finish signing in with the second factor',
+    description:
+      'Answers the challenge from POST /auth/sessions with exactly one of `code`, the six digits from the ' +
+      'authenticator app, or `recoveryCode`. Creates a multi-factor (aal2) session. A code works once, and only ' +
+      'within thirty seconds either side of now; a recovery code works once, ever. Wrong answers count towards the ' +
+      'same lock as wrong passwords, and the fifth on one challenge ends it.',
+  })
+  @ApiCreatedResponse({ type: AuthTokensResponseDto })
+  @ApiErrors(
+    [
+      401,
+      'MFA_INVALID for a wrong code; UNAUTHENTICATED when the challenge is unknown, used, expired or worn out: sign in again',
+    ],
+    [403, 'ACCOUNT_SUSPENDED'],
+    [422, 'Malformed request, or not exactly one of code and recoveryCode'],
+    [423, 'ACCOUNT_LOCKED after repeated failures'],
+    [429, 'RATE_LIMITED; Retry-After says when'],
+  )
+  verifySecondFactor(
+    @Body() body: MfaVerificationRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<AuthTokensResponse> {
+    return this.completeMfaSignIn.execute({ ...body, origin });
   }
 
   @Post('tokens')

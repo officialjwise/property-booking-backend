@@ -14,13 +14,20 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * a credential or a factor, exporting personal data, adding a payout
  * beneficiary and approving a disbursement; OWASP ASVS 3.3.4 adds ending one
  * of your other sessions, so that a stolen session cannot sign its owner out
- * everywhere else. The payout and disbursement actions join this set when
+ * everywhere else; granting or revoking a staff role is a privilege change of
+ * the same weight. The payout and disbursement actions join this set when
  * phase 7 creates them.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
   'session.revoke',
   'personal_data.export',
+  'mfa.enrol',
+  'mfa.activate',
+  'mfa.remove',
+  'mfa.recovery_codes.regenerate',
+  'platform_role.grant',
+  'platform_role.revoke',
 ]);
 
 function lastProofMs(subject: UserSubject): number {

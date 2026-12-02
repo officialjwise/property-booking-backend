@@ -42,7 +42,9 @@ export class MeController {
   @Get()
   @ApiOperation({
     summary: 'The signed-in account',
-    description: 'Profile, accepted notice versions and the platform roles held on the account.',
+    description:
+      'Profile, accepted notice versions, the platform roles held on the account, and whether two-step ' +
+      'verification is on.',
   })
   @ApiOkResponse({ type: CurrentUserResponseDto })
   async me(@CurrentUser() subject: UserSubject): Promise<CurrentUserResponse> {
@@ -70,12 +72,15 @@ export class MeController {
   @ApiOperation({
     summary: 'Confirm it is you',
     description:
-      'Re-enter the password to open a five-minute window for sensitive operations: changing the password, ending ' +
-      'another session. Signing in opens the same window. Failures count towards the sign-in lock.',
+      'Opens a five-minute window for sensitive operations: changing the password or two-step verification, ending ' +
+      'another session, staff role changes. Send exactly one proof: `password` for an account without two-step ' +
+      'verification; `code` from the authenticator app, or a `recoveryCode`, for one with it. Signing in opens the ' +
+      'same window. Failures count towards the sign-in lock.',
   })
   @ApiCreatedResponse({ type: StepUpResponseDto })
   @ApiErrors(
-    [401, 'INVALID_CREDENTIALS for a wrong password'],
+    [401, 'INVALID_CREDENTIALS for a wrong password; MFA_INVALID for a wrong code'],
+    [422, 'Not exactly one proof, or the wrong kind for this account'],
     [423, 'ACCOUNT_LOCKED after repeated failures'],
     [429, 'RATE_LIMITED; Retry-After says when'],
   )

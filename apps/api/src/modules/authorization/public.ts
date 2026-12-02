@@ -16,6 +16,9 @@ export { evaluate } from './domain/evaluate';
 export { OrganizationScope } from './domain/organization-scope';
 export {
   ACTION_RESOURCE_TYPES,
+  type ManagedAccountResource,
+  type MfaFactorResource,
+  type PlatformRoleAssignmentResource,
   type Resource,
   type ResourceFor,
   type ResourceType,

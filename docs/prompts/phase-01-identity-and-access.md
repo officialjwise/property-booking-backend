@@ -219,3 +219,53 @@ of every other device. `DELETE /me/sessions/{id}` therefore needs a step-up; sig
 counts as one for five minutes, so the common case of revoking a lost device from a new
 sign-in needs no extra prompt. Step-up is `POST /me/step-ups`; a password change is
 `PUT /me/password` and needs the current password as well (ASVS 2.1.6).
+
+### Two-step verification and staff endpoints
+
+The prompt names the capabilities, not the routes. They are built as resources:
+
+| Capability                        | Built                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| Start TOTP enrolment              | `POST /me/mfa-factors` (pending until confirmed)                              |
+| Confirm it with a first code      | `POST /me/mfa-factors/{factorId}/activations`                                 |
+| List, remove                      | `GET /me/mfa-factors`, `DELETE /me/mfa-factors/{id}`                          |
+| New recovery codes                | `POST /me/mfa-recovery-codes`                                                 |
+| Finish signing in with the factor | `POST /auth/mfa-verifications`                                                |
+| Suspend, reinstate                | `POST /admin/users/{userId}/suspensions`, `/reinstatements`                   |
+| Grant, revoke a staff role        | `POST /admin/users/{userId}/platform-roles`, `DELETE …/platform-roles/{role}` |
+
+`POST /auth/sessions` answers `202` with a challenge, not `201` with tokens, when the
+account has an active second factor: no session exists until the second factor is given.
+
+### Step-up uses the strongest factor the account has
+
+Once two-step verification is on, `POST /me/step-ups` takes a code or a recovery code, and
+refuses the password alone. A step-up weaker than the sign-in it stands in for would let a
+stolen password plus a stolen session change the second factor.
+
+### A staff authenticator is replaced, never removed
+
+"Mandatory and non-removable" is read as: a staff account always has an active second
+factor. Confirming a new authenticator replaces the old one in one transaction, which is
+how staff change phones; removing the last one is refused. The database enforces the end
+state with a deferred constraint trigger.
+
+### Factor changes end other sessions
+
+Confirming or removing an authenticator ends every other session on the account (OWASP
+ASVS 5.0, 7.4.3), as a password change does. Not asked for by the prompt; it closes the
+gap where a session opened before two-step verification survives it.
+
+### Recovery codes are 120 bits, and replays are reported
+
+Recovery codes are 24 characters, so that a keyed SHA-256 digest is enough under ASVS
+2.6.2; shorter codes would need a slow, salted hash. A code that had already been accepted
+and is presented again is refused, audited and reported to the person by email (ASVS
+2.8.5).
+
+### Staff actions are serialised, and support cannot act on staff
+
+Staff actions on accounts run one at a time under an advisory lock, with the actor's
+standing re-read, so two administrators cannot remove each other at once. A support agent
+can suspend ordinary accounts, not staff ones. Both go beyond the prompt to keep the
+platform from being left without an administrator.

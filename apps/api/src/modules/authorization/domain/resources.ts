@@ -1,3 +1,4 @@
+import type { PlatformRole } from '@officialjwise/property-booking-contracts';
 import type { Action } from './actions';
 
 /**
@@ -20,7 +21,38 @@ export interface SessionResource {
   readonly ownerId: string;
 }
 
-export type Resource = UserResource | SessionResource;
+export interface MfaFactorResource {
+  readonly type: 'mfa_factor';
+  readonly id: string;
+  readonly ownerId: string;
+  /** Removing it would leave the owner with no active second factor. */
+  readonly isLastActiveFactor: boolean;
+}
+
+/**
+ * A person's account as the target of a staff action. It carries the staff
+ * roles the account holds, because a staff account answers to administrators
+ * alone.
+ */
+export interface ManagedAccountResource {
+  readonly type: 'managed_account';
+  readonly id: string;
+  readonly platformRoles: readonly PlatformRole[];
+}
+
+/** A platform role, held or to be held by a person. */
+export interface PlatformRoleAssignmentResource {
+  readonly type: 'platform_role_assignment';
+  readonly userId: string;
+  readonly role: PlatformRole;
+}
+
+export type Resource =
+  | UserResource
+  | SessionResource
+  | MfaFactorResource
+  | ManagedAccountResource
+  | PlatformRoleAssignmentResource;
 export type ResourceType = Resource['type'];
 
 /**
@@ -35,6 +67,15 @@ export const ACTION_RESOURCE_TYPES = {
   'session.step_up': 'session',
   'credential.change': 'user',
   'personal_data.export': 'user',
+  'mfa.read': 'user',
+  'mfa.enrol': 'user',
+  'mfa.activate': 'mfa_factor',
+  'mfa.remove': 'mfa_factor',
+  'mfa.recovery_codes.regenerate': 'user',
+  'user.suspend': 'managed_account',
+  'user.reinstate': 'managed_account',
+  'platform_role.grant': 'platform_role_assignment',
+  'platform_role.revoke': 'platform_role_assignment',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

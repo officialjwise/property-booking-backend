@@ -16,6 +16,7 @@ describe('access tokens', () => {
       DATABASE_URL: 'postgresql://unused@localhost/unused',
       JWT_ACCESS_SECRET: 'unit-access-secret-at-least-32-characters',
       JWT_REFRESH_SECRET: 'unit-refresh-secret-at-least-32-characters',
+      MFA_ENCRYPTION_KEY: 'unit-mfa-encryption-key-at-least-32-characters',
     }),
   );
 

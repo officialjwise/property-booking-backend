@@ -61,6 +61,10 @@ export const envSchema = z
     JWT_REFRESH_TTL: positiveInt.default(2_592_000),
     /** A session not refreshed for this long is over, whatever its absolute lifetime. */
     SESSION_IDLE_TIMEOUT: positiveInt.default(1_209_600),
+    /* Encrypts TOTP secrets at rest and keys the recovery code digests. Long
+       lived: rotating it means re-encrypting every factor, unlike the JWT
+       secrets, whose rotation only signs people out. */
+    MFA_ENCRYPTION_KEY: z.string().min(32, 'MFA_ENCRYPTION_KEY must be at least 32 characters'),
     MFA_ISSUER: z.string().default('PropertyBooking'),
 
     /* -------------------------------------------------------- rate limit */
@@ -172,6 +176,13 @@ export const envSchema = z
         code: 'custom',
         path: ['JWT_REFRESH_SECRET'],
         message: 'JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET',
+      });
+    }
+    if ([env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET].includes(env.MFA_ENCRYPTION_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MFA_ENCRYPTION_KEY'],
+        message: 'MFA_ENCRYPTION_KEY must differ from both JWT secrets',
       });
     }
     if (env.PAYMENT_PROVIDER === 'sandbox' && env.FEATURE_PAYMENTS) {

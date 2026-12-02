@@ -56,6 +56,22 @@ export const IsPasswordInput = () => applyDecorators(IsString(), MaxLength(SECRE
 /** An opaque token from an email, a response or the session list. */
 export const IsTokenInput = () => applyDecorators(IsString(), MaxLength(TOKEN_MAX_LENGTH));
 
+/** The six digits an authenticator app shows. */
+export const IsTotpCode = () =>
+  applyDecorators(
+    IsString(),
+    Matches(/^\d{6}$/, { message: 'code must be the six digits from the authenticator app' }),
+  );
+
+/**
+ * A recovery code as typed: case, spaces and hyphens are forgiven by the
+ * check itself, so only the length is policed here.
+ */
+export const IsRecoveryCodeInput = () => applyDecorators(IsString(), MaxLength(64));
+
+/** Why staff took an action, for the audit trail. */
+export const IsStaffReason = () => applyDecorators(Transform(trim), IsString(), Length(3, 500));
+
 export const IsDisplayName = () => applyDecorators(Transform(trim), IsString(), Length(1, 100));
 
 export const IsE164Phone = () =>

@@ -42,6 +42,7 @@ export function applyTestEnv(): void {
   process.env.APP_ROLE = 'api';
   process.env.JWT_ACCESS_SECRET ??= 'test-access-secret-at-least-32-characters-long';
   process.env.JWT_REFRESH_SECRET ??= 'test-refresh-secret-at-least-32-characters-diff';
+  process.env.MFA_ENCRYPTION_KEY ??= 'test-mfa-encryption-key-at-least-32-characters';
   // Rate limiting off by default: a shared counter across tests makes failures
   // depend on execution order. The throttling tests set their own limits.
   // Assigned unconditionally, because a developer's .env sets production-like

@@ -26,6 +26,15 @@ export const SecurityNotice = {
   RefreshTokenReuse: 'refresh_token_reuse',
   PasswordReset: 'password_reset',
   PasswordChanged: 'password_changed',
+  AuthenticatorAdded: 'authenticator_added',
+  AuthenticatorRemoved: 'authenticator_removed',
+  RecoveryCodesRegenerated: 'recovery_codes_regenerated',
+  RecoveryCodeUsed: 'recovery_code_used',
+  CodeReplayed: 'code_replayed',
+  PlatformRoleGranted: 'platform_role_granted',
+  PlatformRoleRevoked: 'platform_role_revoked',
+  AccountSuspended: 'account_suspended',
+  AccountReinstated: 'account_reinstated',
 } as const;
 export type SecurityNotice = (typeof SecurityNotice)[keyof typeof SecurityNotice];
 

@@ -162,6 +162,8 @@ function defaultMessage(code: ErrorCode): string {
       return 'Confirm it is you before making this change.';
     case ErrorCode.MFA_ENROLMENT_REQUIRED:
       return 'Set up two-step verification to use this role.';
+    case ErrorCode.MFA_INVALID:
+      return 'That verification code is not valid.';
     default:
       return humanise(code);
   }

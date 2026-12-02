@@ -1,0 +1,62 @@
+import { PlatformRole } from '@officialjwise/property-booking-contracts';
+import { allow, firstDenial, type Decision } from '../decision';
+import type { AreaPolicies } from '../policy';
+import type { ManagedAccountResource } from '../resources';
+import type { UserSubject } from '../subject';
+import { holdsRole, isNotImpersonated, isNotSelf } from './rules';
+
+type AdministrationAction =
+  'user.suspend' | 'user.reinstate' | 'platform_role.grant' | 'platform_role.revoke';
+
+/** Who may restrict an account: the people who handle abuse reports. */
+const ACCOUNT_ENFORCERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
+/** Who may change who is staff: administrators only. */
+const ROLE_ADMINISTRATORS = [PlatformRole.Administrator];
+
+/**
+ * Platform staff acting on other people's accounts. ADM-001, ADM-003.
+ *
+ * Every rule needs an effective role, which means a multi-factor session,
+ * and refuses acting on one's own account: an administrator cannot suspend
+ * themselves out of reach of review or grant themselves another role. None of
+ * it is available to an impersonating support agent. A support agent may
+ * restrict ordinary accounts, never a staff account: otherwise a support
+ * agent could lock the administrators out.
+ *
+ * These are not concealed: the existence of the administration area is not a
+ * secret, and the route guard refuses a caller without the role before any
+ * account is looked up, so a refusal says nothing about whether the target
+ * exists.
+ */
+export const ADMINISTRATION_POLICIES: AreaPolicies<AdministrationAction> = {
+  'user.suspend': (subject, account) => mayRestrict(subject, account),
+  'user.reinstate': (subject, account) => mayRestrict(subject, account),
+  'platform_role.grant': (subject, assignment) =>
+    firstDenial(
+      () => holdsRole(subject, ROLE_ADMINISTRATORS),
+      () => isNotImpersonated(subject),
+      () => isNotSelf(subject, assignment.userId),
+    ),
+  'platform_role.revoke': (subject, assignment) =>
+    firstDenial(
+      () => holdsRole(subject, ROLE_ADMINISTRATORS),
+      () => isNotImpersonated(subject),
+      () => isNotSelf(subject, assignment.userId),
+    ),
+};
+
+function mayRestrict(subject: UserSubject, account: ManagedAccountResource): Decision {
+  return firstDenial(
+    () => holdsRole(subject, ACCOUNT_ENFORCERS),
+    () => isNotImpersonated(subject),
+    () => isNotSelf(subject, account.id),
+    () => staffAccountsAnswerToAdministrators(subject, account),
+  );
+}
+
+function staffAccountsAnswerToAdministrators(
+  subject: UserSubject,
+  account: ManagedAccountResource,
+): Decision {
+  return account.platformRoles.length > 0 ? holdsRole(subject, ROLE_ADMINISTRATORS) : allow();
+}

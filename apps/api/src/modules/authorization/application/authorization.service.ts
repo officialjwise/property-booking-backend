@@ -11,6 +11,9 @@ import type { Subject } from '../domain/subject';
 const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   user: 'Account',
   session: 'Session',
+  mfa_factor: 'Factor',
+  managed_account: 'Account',
+  platform_role_assignment: 'Role assignment',
 };
 
 /**
@@ -66,6 +69,11 @@ function toAppError(decision: Denial, resourceType: ResourceType): AppError {
       return new AppError(ErrorCode.STEP_UP_REQUIRED);
     case DenialReason.MfaEnrolmentRequired:
       return new AppError(ErrorCode.MFA_ENROLMENT_REQUIRED);
+    case DenialReason.MfaMandatory:
+      return new AppError(
+        ErrorCode.FORBIDDEN,
+        'Two-step verification is required while the account holds a staff role.',
+      );
     default:
       return new AppError(ErrorCode.FORBIDDEN);
   }

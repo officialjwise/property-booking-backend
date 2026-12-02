@@ -1,5 +1,7 @@
 import { ConsentRecordEntity } from './consent-record.entity';
 import { LoginAttemptEntity } from './login-attempt.entity';
+import { MfaFactorEntity } from './mfa-factor.entity';
+import { MfaRecoveryCodeEntity } from './mfa-recovery-code.entity';
 import { SessionEntity } from './session.entity';
 import { UserCredentialEntity } from './user-credential.entity';
 import { UserPlatformRoleEntity } from './user-platform-role.entity';
@@ -15,4 +17,6 @@ export const IDENTITY_ENTITIES = [
   VerificationTokenEntity,
   LoginAttemptEntity,
   ConsentRecordEntity,
+  MfaFactorEntity,
+  MfaRecoveryCodeEntity,
 ] as const;

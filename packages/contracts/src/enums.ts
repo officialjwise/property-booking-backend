@@ -86,6 +86,19 @@ export const AssuranceLevel = {
 } as const;
 export type AssuranceLevel = (typeof AssuranceLevel)[keyof typeof AssuranceLevel];
 
+export const MfaFactorType = {
+  Totp: 'totp',
+} as const;
+export type MfaFactorType = (typeof MfaFactorType)[keyof typeof MfaFactorType];
+
+/** `pending` until confirmed with a first code; `removed` keeps the row for the audit trail. */
+export const MfaFactorStatus = {
+  Pending: 'pending',
+  Active: 'active',
+  Removed: 'removed',
+} as const;
+export type MfaFactorStatus = (typeof MfaFactorStatus)[keyof typeof MfaFactorStatus];
+
 export const SessionRevocationReason = {
   Logout: 'logout',
   RevokedByUser: 'revoked_by_user',
@@ -375,6 +388,19 @@ export const AuditAction = {
   AuthPasswordChanged: 'auth.password.changed',
   AuthStepUpSucceeded: 'auth.step_up.succeeded',
   AuthStepUpFailed: 'auth.step_up.failed',
+  AuthMfaChallengeIssued: 'auth.mfa.challenge_issued',
+  AuthMfaChallengeFailed: 'auth.mfa.challenge_failed',
+  AuthMfaEnrolmentStarted: 'auth.mfa.enrolment_started',
+  AuthMfaEnrolled: 'auth.mfa.enrolled',
+  AuthMfaRemoved: 'auth.mfa.removed',
+  AuthMfaRecoveryCodesRegenerated: 'auth.mfa.recovery_codes_regenerated',
+  AuthMfaRecoveryCodeUsed: 'auth.mfa.recovery_code_used',
+  /** A code or recovery code that had already been accepted was presented again, and refused. */
+  AuthMfaCodeReplayed: 'auth.mfa.code_replayed',
+  UserSuspended: 'user.suspended',
+  UserReinstated: 'user.reinstated',
+  UserPlatformRoleGranted: 'user.platform_role_granted',
+  UserPlatformRoleRevoked: 'user.platform_role_revoked',
   UserProfileUpdated: 'user.profile_updated',
   ConsentGranted: 'consent.granted',
   ConsentWithdrawn: 'consent.withdrawn',

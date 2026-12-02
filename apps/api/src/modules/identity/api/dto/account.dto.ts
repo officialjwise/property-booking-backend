@@ -9,6 +9,7 @@ import {
   type IsoDateTime,
   type LegalNoticeVersion,
   type LegalNoticesResponse,
+  type MfaSummary,
   type PageInfo,
   type PasswordChangeRequest,
   type SessionView,
@@ -18,17 +19,31 @@ import {
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../domain/password-policy';
+import { IsOptional } from 'class-validator';
 import {
   IsDisplayName,
   IsE164Phone,
   IsIanaTimeZone,
   IsLocaleTag,
   IsPasswordInput,
+  IsRecoveryCodeInput,
+  IsTotpCode,
   UnlessAbsent,
   UnlessAbsentOrNull,
 } from './validators';
 
 /* ----------------------------------------------------------------- account */
+
+export class MfaSummaryDto implements MfaSummary {
+  @ApiProperty({ description: 'Whether two-step verification is on.' })
+  isEnabled!: boolean;
+
+  @ApiProperty({
+    example: 10,
+    description: 'Unused recovery codes. Regenerate before they run out.',
+  })
+  recoveryCodesRemaining!: number;
+}
 
 export class CurrentUserResponseDto implements CurrentUserResponse {
   @ApiProperty({ format: 'uuid' })
@@ -67,6 +82,9 @@ export class CurrentUserResponseDto implements CurrentUserResponse {
     description: 'Held on the account. Staff roles only take effect in a multi-factor session.',
   })
   platformRoles!: PlatformRole[];
+
+  @ApiProperty({ type: MfaSummaryDto })
+  mfa!: MfaSummaryDto;
 
   @ApiProperty({ example: '2026-12-02T09:41:00.000Z' })
   createdAt!: IsoDateTime;
@@ -179,10 +197,29 @@ export class PasswordChangeRequestDto implements PasswordChangeRequest {
   newPassword!: string;
 }
 
+/** Exactly one field: the one the account takes. */
 export class StepUpRequestDto implements StepUpRequest {
-  @ApiProperty({ description: 'The account password.' })
+  @ApiPropertyOptional({ description: 'For an account without two-step verification.' })
+  @IsOptional()
   @IsPasswordInput()
-  password!: string;
+  password?: string;
+
+  @ApiPropertyOptional({
+    example: '492039',
+    description: 'For an account with two-step verification: the code from the authenticator app.',
+  })
+  @IsOptional()
+  @IsTotpCode()
+  code?: string;
+
+  @ApiPropertyOptional({
+    example: 'K7QM-2W9D-XH4C-9RTA-M3PZ-6VEN',
+    description:
+      'For an account with two-step verification, without the authenticator. Works once.',
+  })
+  @IsOptional()
+  @IsRecoveryCodeInput()
+  recoveryCode?: string;
 }
 
 export class StepUpResponseDto implements StepUpResponse {

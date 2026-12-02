@@ -4,6 +4,7 @@ const MINIMUM = {
   DATABASE_URL: 'postgresql://user@localhost:5432/db',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
+  MFA_ENCRYPTION_KEY: 'm'.repeat(32),
 } satisfies NodeJS.ProcessEnv;
 
 describe('environment schema', () => {
@@ -24,10 +25,11 @@ describe('environment schema', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(EnvironmentValidationError);
       const problems = (error as EnvironmentValidationError).problems;
-      expect(problems).toHaveLength(3);
+      expect(problems).toHaveLength(4);
       expect(problems.join('\n')).toMatch(/DATABASE_URL/);
       expect(problems.join('\n')).toMatch(/JWT_ACCESS_SECRET/);
       expect(problems.join('\n')).toMatch(/JWT_REFRESH_SECRET/);
+      expect(problems.join('\n')).toMatch(/MFA_ENCRYPTION_KEY/);
     }
   });
 
@@ -94,6 +96,14 @@ describe('environment schema', () => {
       expect(() =>
         parseEnv({ ...production, JWT_ACCESS_SECRET: shared, JWT_REFRESH_SECRET: shared }),
       ).toThrow(/must differ/);
+    });
+
+    it('refuses an MFA key shared with a JWT secret', () => {
+      // Rotating a JWT secret is routine; rotating this one strands every
+      // enrolled authenticator. Sharing them would couple the two.
+      expect(() =>
+        parseEnv({ ...production, MFA_ENCRYPTION_KEY: production.JWT_ACCESS_SECRET }),
+      ).toThrow(/MFA_ENCRYPTION_KEY must differ/);
     });
 
     it('refuses the sandbox payment adapter with payments switched on', () => {

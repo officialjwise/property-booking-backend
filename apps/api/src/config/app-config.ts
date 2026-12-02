@@ -48,6 +48,8 @@ export interface AppConfig {
     /** A session unused for this long is over. */
     readonly sessionIdleTimeoutSeconds: number;
     readonly mfaIssuer: string;
+    /** Encrypts TOTP secrets at rest and keys recovery code digests. */
+    readonly mfaEncryptionKey: string;
   };
 
   readonly throttle: {
@@ -148,6 +150,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       refreshTtlSeconds: env.JWT_REFRESH_TTL,
       sessionIdleTimeoutSeconds: env.SESSION_IDLE_TIMEOUT,
       mfaIssuer: env.MFA_ISSUER,
+      mfaEncryptionKey: env.MFA_ENCRYPTION_KEY,
     },
     throttle: {
       ttlSeconds: env.THROTTLE_TTL,

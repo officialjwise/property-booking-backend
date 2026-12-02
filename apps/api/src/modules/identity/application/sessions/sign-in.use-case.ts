@@ -6,19 +6,25 @@ import {
   AuthenticationMethod,
   ErrorCode,
   UserStatus,
+  asIsoDateTime,
   type AuthTokensResponse,
+  type LoginResponse,
+  type MfaChallengeResponse,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
 import { normaliseEmail } from '../../domain/email';
 import { PASSWORD_HASHER, type PasswordHasher } from '../../domain/ports';
+import { OneTimeTokenPurpose } from '../../domain/tokens';
 import { LoginAttemptOutcome } from '../../infrastructure/entities/login-attempt.entity';
 import { UserCredentialEntity } from '../../infrastructure/entities/user-credential.entity';
 import { AttemptThrottle, type Attempt } from '../credentials/attempt-throttle';
 import { CredentialVerifier } from '../credentials/credential-verifier';
+import { SecondFactorVerifier } from '../mfa/second-factor-verifier';
 import { lockAccountForSignIn } from '../shared/account-locks';
+import { OneTimeTokenService } from '../shared/one-time-token.service';
 import type { RequestOrigin } from '../shared/request-origin';
 import { SessionIssuer } from './session-issuer';
 
@@ -36,8 +42,12 @@ interface Account {
 
 type Outcome =
   | { readonly kind: 'signed_in'; readonly tokens: AuthTokensResponse }
+  | { readonly kind: 'challenged'; readonly challenge: MfaChallengeResponse }
   | { readonly kind: 'credential_changed' }
   | { readonly kind: 'suspended' };
+
+/** What a sign-in challenge accepts, in the order a client should offer them. */
+const SECOND_FACTOR_METHODS = [AuthenticationMethod.Totp, AuthenticationMethod.RecoveryCode];
 
 /**
  * Password sign-in. ACC-012, ACC-014 to ACC-016, ACC-018.
@@ -51,6 +61,12 @@ type Outcome =
  * re-reading its status and credential. A password reset, suspension or
  * closure that commits while the password is being verified wins, rather
  * than being followed by a fresh session for the old password.
+ *
+ * Two-step: when the account has an active second factor, a correct password
+ * opens no session. It earns a five-minute challenge, answered at
+ * `POST /auth/mfa-verifications` (ACC-030). The attempt is settled as
+ * `mfa_challenged`, which does not reset the identifier's failure count:
+ * knowing the password alone buys an attacker nothing against the lock.
  */
 @Injectable()
 export class SignInUseCase {
@@ -61,10 +77,12 @@ export class SignInUseCase {
     private readonly credentials: CredentialVerifier,
     @Inject(PASSWORD_HASHER) private readonly hasher: PasswordHasher,
     private readonly sessions: SessionIssuer,
+    private readonly secondFactors: SecondFactorVerifier,
+    private readonly tokens: OneTimeTokenService,
     private readonly audit: AuditService,
   ) {}
 
-  async execute(command: SignInCommand): Promise<AuthTokensResponse> {
+  async execute(command: SignInCommand): Promise<LoginResponse> {
     const emailNormalized = normaliseEmail(command.email);
     // Before any password work, and before learning whether the account exists.
     const attempt = await this.throttle.begin(
@@ -112,6 +130,12 @@ export class SignInUseCase {
             { passwordHash: upgradedHash, updatedAt: this.clock.now() },
           );
       }
+      if (await this.secondFactors.isEnrolled(manager, account.id)) {
+        return {
+          kind: 'challenged',
+          challenge: await this.challenge(manager, attempt, account.id, command.origin),
+        };
+      }
       const tokens = await this.sessions.open(manager, {
         userId: account.id,
         methods: [AuthenticationMethod.Password],
@@ -140,11 +164,44 @@ export class SignInUseCase {
     switch (outcome.kind) {
       case 'signed_in':
         return outcome.tokens;
+      case 'challenged':
+        return outcome.challenge;
       case 'suspended':
         return this.refuse(attempt, account.id, command.origin, 'suspended');
       default:
         return this.refuse(attempt, account.id, command.origin, 'invalid_credentials');
     }
+  }
+
+  /**
+   * Issues the challenge, superseding any earlier one for the account, so
+   * only the newest sign-in can be completed.
+   */
+  private async challenge(
+    manager: EntityManager,
+    attempt: Attempt,
+    userId: string,
+    origin: RequestOrigin,
+  ): Promise<MfaChallengeResponse> {
+    const issued = await this.tokens.issue(manager, userId, OneTimeTokenPurpose.MfaChallenge);
+    await this.throttle.settle(manager, attempt, LoginAttemptOutcome.MfaChallenged, userId);
+    await this.audit.record(
+      {
+        action: AuditAction.AuthMfaChallengeIssued,
+        actorType: 'user',
+        actorId: userId,
+        targetType: 'user',
+        targetId: userId,
+        sourceIp: origin.sourceAddress,
+      },
+      manager,
+    );
+    return {
+      outcome: 'mfa_required',
+      challengeToken: issued.token,
+      challengeExpiresAt: asIsoDateTime(issued.expiresAt),
+      methods: SECOND_FACTOR_METHODS,
+    };
   }
 
   private async findAccount(emailNormalized: string): Promise<Account | null> {

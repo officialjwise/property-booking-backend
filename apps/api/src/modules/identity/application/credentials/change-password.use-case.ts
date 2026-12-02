@@ -1,17 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import {
-  AuditAction,
-  ErrorCode,
-  UserStatus,
-  type PasswordChangeRequest,
-} from '@officialjwise/property-booking-contracts';
+import { type PasswordChangeRequest } from '@officialjwise/property-booking-contracts';
 import { DataSource } from 'typeorm';
-import { AppError } from '@/common/errors/app-error';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { PASSWORD_HASHER, type PasswordHasher } from '../../domain/ports';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
-import { lockAccountForChange } from '../shared/account-locks';
+import { lockOwnActiveAccount } from '../shared/account-locks';
 import type { RequestOrigin } from '../shared/request-origin';
 import { CredentialReplacer } from './credential-replacer';
 import { PasswordPolicyService } from './password-policy.service';
@@ -52,19 +46,11 @@ export class ChangePasswordUseCase {
       { email: user?.email },
       'newPassword',
     );
-    await this.reauthenticator.confirmPassword(
-      subject.userId,
-      request.currentPassword,
-      origin,
-      AuditAction.AuthStepUpFailed,
-    );
+    await this.reauthenticator.confirmPassword(subject.userId, request.currentPassword, origin);
     const passwordHash = await this.hasher.hash(request.newPassword);
 
     await this.dataSource.transaction(async (manager) => {
-      const locked = await lockAccountForChange(manager, subject.userId);
-      if (locked?.status !== UserStatus.Active) {
-        throw new AppError(ErrorCode.UNAUTHENTICATED);
-      }
+      await lockOwnActiveAccount(manager, subject.userId);
       await this.replacer.replace(manager, {
         userId: subject.userId,
         passwordHash,

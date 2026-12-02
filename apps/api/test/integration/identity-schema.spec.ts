@@ -34,6 +34,34 @@ describe('identity schema constraints', () => {
     );
   }
 
+  const FACTOR = '33333333-3333-4333-8333-333333333333';
+  const SECOND_FACTOR = '44444444-4444-4444-8444-444444444444';
+
+  async function insertFactor(
+    status: 'pending' | 'active',
+    id = FACTOR,
+    userId = USER,
+  ): Promise<void> {
+    await dataSource.query(
+      `INSERT INTO mfa_factors (id, user_id, type, status, secret_ciphertext, created_at, activated_at)
+       VALUES ($1, $2, 'totp', $3::text, 'v1.sealed', now(),
+               CASE WHEN $3::text = 'active' THEN now() END)`,
+      [id, userId, status],
+    );
+  }
+
+  async function grantRole(userId = USER): Promise<void> {
+    await dataSource.query(
+      `INSERT INTO user_platform_roles (user_id, role, granted_at, granted_by)
+       VALUES ($1, 'moderator', now(), NULL)`,
+      [userId],
+    );
+  }
+
+  const removeFactor = (id = FACTOR) =>
+    `UPDATE mfa_factors SET status = 'removed', secret_ciphertext = NULL, removed_at = now()
+      WHERE id = '${id}'`;
+
   it('makes addresses unique regardless of case (ACC-003)', async () => {
     await insertActiveUser();
 
@@ -127,6 +155,7 @@ describe('identity schema constraints', () => {
 
   it('refuses a self-granted platform role', async () => {
     await insertActiveUser();
+    await insertFactor('active');
 
     await expect(
       dataSource.query(
@@ -135,6 +164,95 @@ describe('identity schema constraints', () => {
         [USER],
       ),
     ).rejects.toThrow(/user_platform_roles_not_self_granted/);
+  });
+
+  describe('second factors and staff roles (ACC-025 to ACC-028, ADM-002)', () => {
+    it('refuses a platform role on an account without an active second factor', async () => {
+      await insertActiveUser();
+      await insertFactor('pending');
+
+      await expect(grantRole()).rejects.toThrow(/active second factor/);
+    });
+
+    it('refuses to remove, at commit, the last factor of a staff account', async () => {
+      await insertActiveUser();
+      await insertFactor('active');
+      await grantRole();
+
+      await expect(dataSource.query(removeFactor())).rejects.toThrow(/last second factor/);
+      await expect(
+        dataSource.query(`DELETE FROM mfa_factors WHERE id = $1`, [FACTOR]),
+      ).rejects.toThrow(/last second factor/);
+    });
+
+    it('lets a staff account replace its factor inside one transaction', async () => {
+      await insertActiveUser();
+      await insertFactor('active');
+      await grantRole();
+      await insertFactor('pending', SECOND_FACTOR);
+
+      await dataSource.transaction(async (manager) => {
+        await manager.query(removeFactor());
+        await manager.query(
+          `UPDATE mfa_factors SET status = 'active', activated_at = now() WHERE id = $1`,
+          [SECOND_FACTOR],
+        );
+      });
+
+      const rows = await dataSource.query<Array<{ id: string }>>(
+        `SELECT id FROM mfa_factors WHERE user_id = $1 AND status = 'active'`,
+        [USER],
+      );
+      expect(rows.map((row) => row.id)).toEqual([SECOND_FACTOR]);
+    });
+
+    it('lets an account without a staff role remove its last factor', async () => {
+      await insertActiveUser();
+      await insertFactor('active');
+
+      await expect(dataSource.query(removeFactor())).resolves.toBeDefined();
+    });
+
+    it('allows one active authenticator and one pending enrolment per person', async () => {
+      await insertActiveUser();
+      await insertFactor('active');
+      await insertFactor('pending', SECOND_FACTOR);
+
+      await expect(insertFactor('active', '55555555-5555-4555-8555-555555555555')).rejects.toThrow(
+        /mfa_factors_one_active_per_type_uniq/,
+      );
+      await expect(insertFactor('pending', '66666666-6666-4666-8666-666666666666')).rejects.toThrow(
+        /mfa_factors_one_pending_per_user_uniq/,
+      );
+    });
+
+    it('keeps a secret exactly while the factor is usable', async () => {
+      await insertActiveUser();
+      await insertFactor('active');
+
+      await expect(
+        dataSource.query(
+          `UPDATE mfa_factors SET status = 'removed', removed_at = now() WHERE id = $1`,
+          [FACTOR],
+        ),
+      ).rejects.toThrow(/mfa_factors_secret_while_usable/);
+      await expect(
+        dataSource.query(`UPDATE mfa_factors SET secret_ciphertext = NULL WHERE id = $1`, [FACTOR]),
+      ).rejects.toThrow(/mfa_factors_secret_while_usable/);
+    });
+
+    it('stores recovery codes only as digests, once per person', async () => {
+      await insertActiveUser();
+      const insert = (digest: string) =>
+        dataSource.query(
+          `INSERT INTO mfa_recovery_codes (user_id, code_digest, created_at) VALUES ($1, $2, now())`,
+          [USER, digest],
+        );
+
+      await expect(insert('K7QM2W9DXH4C')).rejects.toThrow(/mfa_recovery_codes_digest_format/);
+      await insert('a'.repeat(64));
+      await expect(insert('a'.repeat(64))).rejects.toThrow(/mfa_recovery_codes_user_digest_uniq/);
+    });
   });
 
   describe('consent records (ACC-032 to ACC-034)', () => {
