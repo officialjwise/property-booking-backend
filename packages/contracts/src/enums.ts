@@ -44,6 +44,91 @@ export const ConsentPurpose = {
 } as const;
 export type ConsentPurpose = (typeof ConsentPurpose)[keyof typeof ConsentPurpose];
 
+/** A consent record is an event. Withdrawal is a new record, never an edit (ACC-034). */
+export const ConsentDecision = {
+  Granted: 'granted',
+  Withdrawn: 'withdrawn',
+} as const;
+export type ConsentDecision = (typeof ConsentDecision)[keyof typeof ConsentDecision];
+
+/** The lawful basis a consent record rests on (ACC-032). */
+export const LawfulBasis = {
+  Consent: 'consent',
+  Contract: 'contract',
+  LegalObligation: 'legal_obligation',
+  LegitimateInterests: 'legitimate_interests',
+} as const;
+export type LawfulBasis = (typeof LawfulBasis)[keyof typeof LawfulBasis];
+
+/** Where a consent decision was captured (ACC-032). */
+export const ConsentCaptureMechanism = {
+  RegistrationForm: 'registration_form',
+  AccountSettings: 'account_settings',
+} as const;
+export type ConsentCaptureMechanism =
+  (typeof ConsentCaptureMechanism)[keyof typeof ConsentCaptureMechanism];
+
+/** How a session was authenticated. */
+export const AuthenticationMethod = {
+  Password: 'password',
+  Totp: 'totp',
+  RecoveryCode: 'recovery_code',
+} as const;
+export type AuthenticationMethod = (typeof AuthenticationMethod)[keyof typeof AuthenticationMethod];
+
+/**
+ * Authenticator assurance, after NIST SP 800-63B: `aal1` is a single factor,
+ * `aal2` is two. Platform staff roles only take effect at `aal2` (ACC-025).
+ */
+export const AssuranceLevel = {
+  SingleFactor: 'aal1',
+  MultiFactor: 'aal2',
+} as const;
+export type AssuranceLevel = (typeof AssuranceLevel)[keyof typeof AssuranceLevel];
+
+export const MfaFactorType = {
+  Totp: 'totp',
+} as const;
+export type MfaFactorType = (typeof MfaFactorType)[keyof typeof MfaFactorType];
+
+/** `pending` until confirmed with a first code; `removed` keeps the row for the audit trail. */
+export const MfaFactorStatus = {
+  Pending: 'pending',
+  Active: 'active',
+  Removed: 'removed',
+} as const;
+export type MfaFactorStatus = (typeof MfaFactorStatus)[keyof typeof MfaFactorStatus];
+
+/**
+ * Why an account cannot be closed yet (ACC-037), in `unmetConditions` of a
+ * `409 ACCOUNT_CLOSURE_BLOCKED`. The booking, payment and dispute reasons are
+ * reported once those modules exist; each means "finish or resolve it first".
+ */
+export const AccountClosureBlocker = {
+  /** A stay or viewing that is booked and not yet over. */
+  ActiveBooking: 'active_booking',
+  /** A payment or refund still being processed. */
+  OpenPayment: 'open_payment',
+  OpenDispute: 'open_dispute',
+  /** A staff role is held: an administrator must remove it first. */
+  StaffRole: 'staff_role',
+} as const;
+export type AccountClosureBlocker =
+  (typeof AccountClosureBlocker)[keyof typeof AccountClosureBlocker];
+
+export const SessionRevocationReason = {
+  Logout: 'logout',
+  RevokedByUser: 'revoked_by_user',
+  PasswordChanged: 'password_changed',
+  PasswordReset: 'password_reset',
+  MfaChanged: 'mfa_changed',
+  RefreshTokenReuse: 'refresh_token_reuse',
+  AccountSuspended: 'account_suspended',
+  AccountClosed: 'account_closed',
+} as const;
+export type SessionRevocationReason =
+  (typeof SessionRevocationReason)[keyof typeof SessionRevocationReason];
+
 /* ------------------------------------------------------------ organizations */
 
 export const OrganizationType = {
@@ -306,9 +391,35 @@ export type PartnerScope = (typeof PartnerScope)[keyof typeof PartnerScope];
 /* -------------------------------------------------------------------- audit */
 
 export const AuditAction = {
+  AuthRegistrationRequested: 'auth.registration.requested',
+  /** Someone tried to register an address that already has an account. */
+  AuthRegistrationExistingAccount: 'auth.registration.existing_account',
+  AuthRegistrationCompleted: 'auth.registration.completed',
   AuthLoginSucceeded: 'auth.login.succeeded',
   AuthLoginFailed: 'auth.login.failed',
+  AuthLogout: 'auth.logout',
+  AuthSessionRevoked: 'auth.session.revoked',
   AuthTokenReuseDetected: 'auth.token.reuse_detected',
+  AuthPasswordResetRequested: 'auth.password.reset_requested',
+  AuthPasswordResetCompleted: 'auth.password.reset_completed',
+  AuthPasswordChanged: 'auth.password.changed',
+  AuthStepUpSucceeded: 'auth.step_up.succeeded',
+  AuthStepUpFailed: 'auth.step_up.failed',
+  AuthMfaChallengeIssued: 'auth.mfa.challenge_issued',
+  AuthMfaChallengeFailed: 'auth.mfa.challenge_failed',
+  AuthMfaEnrolmentStarted: 'auth.mfa.enrolment_started',
+  AuthMfaEnrolled: 'auth.mfa.enrolled',
+  AuthMfaRemoved: 'auth.mfa.removed',
+  AuthMfaRecoveryCodesRegenerated: 'auth.mfa.recovery_codes_regenerated',
+  AuthMfaRecoveryCodeUsed: 'auth.mfa.recovery_code_used',
+  /** A code or recovery code that had already been accepted was presented again, and refused. */
+  AuthMfaCodeReplayed: 'auth.mfa.code_replayed',
+  UserSuspended: 'user.suspended',
+  UserReinstated: 'user.reinstated',
+  UserPlatformRoleGranted: 'user.platform_role_granted',
+  UserPlatformRoleRevoked: 'user.platform_role_revoked',
+  UserProfileUpdated: 'user.profile_updated',
+  UserClosed: 'user.closed',
   ConsentGranted: 'consent.granted',
   ConsentWithdrawn: 'consent.withdrawn',
   MandateGranted: 'mandate.granted',

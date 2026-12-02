@@ -1,5 +1,6 @@
 import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
 import { AuditEventEntity } from '@/modules/audit/public';
+import { IDENTITY_ENTITIES } from '@/modules/identity/public';
 import { OutboxEventEntity } from '@/modules/outbox/public';
 
 /**
@@ -10,4 +11,9 @@ import { OutboxEventEntity } from '@/modules/outbox/public';
  * then fails at runtime rather than at compile time. Listing them costs one
  * line per entity and fails loudly when a file moves.
  */
-export const ENTITIES = [AuditEventEntity, OutboxEventEntity, IdempotencyRecordEntity];
+export const ENTITIES = [
+  AuditEventEntity,
+  OutboxEventEntity,
+  IdempotencyRecordEntity,
+  ...IDENTITY_ENTITIES,
+];

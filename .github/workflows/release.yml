@@ -46,6 +46,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
       JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-diff
+      MFA_ENCRYPTION_KEY: ci-mfa-encryption-key-at-least-32-characters
       LOG_LEVEL: error
 
     steps:

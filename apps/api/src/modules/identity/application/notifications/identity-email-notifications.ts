@@ -1,0 +1,100 @@
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { UserStatus } from '@officialjwise/property-booking-contracts';
+import { DataSource } from 'typeorm';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { OutboxHandlerRegistry, type OutboxEventEntity } from '@/modules/outbox/public';
+import { EMAIL_SENDER, type EmailSender } from '../../domain/ports';
+import { UserEntity } from '../../infrastructure/entities/user.entity';
+import { OneTimeTokenService } from '../shared/one-time-token.service';
+import { ALL_EMAIL_LINKS, type EmailLink } from './email-links';
+import {
+  existingAccountNoticeEmail,
+  securityNoticeEmail,
+  type RenderedEmail,
+} from './email-templates';
+import { IdentityEvent, SecurityNotice } from './identity-events';
+
+/**
+ * Sends identity emails from committed outbox events.
+ *
+ * Delivery is at least once, so every handler is idempotent in effect: it
+ * re-reads current state and sends nothing for a token that is no longer live
+ * or an account that has moved on. A duplicate delivery sends a duplicate
+ * email at worst, never a stale or wrong one.
+ */
+@Injectable()
+export class IdentityEmailNotifications implements OnModuleInit {
+  constructor(
+    private readonly registry: OutboxHandlerRegistry,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly tokens: OneTimeTokenService,
+    @Inject(EMAIL_SENDER) private readonly sender: EmailSender,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  onModuleInit(): void {
+    for (const link of ALL_EMAIL_LINKS) {
+      this.registry.register(link.event, (event) => this.sendLink(link, event));
+    }
+    this.registry.register(IdentityEvent.ExistingAccountRegistrationAttempted, (event) =>
+      this.sendToAccount(event, () => existingAccountNoticeEmail(this.config.http.webAppUrl)),
+    );
+    this.registry.register(IdentityEvent.SecurityNoticeRaised, (event) =>
+      this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event))),
+    );
+  }
+
+  private async sendLink(link: EmailLink, event: OutboxEventEntity): Promise<void> {
+    const token = await this.tokens.findLiveById(
+      this.dataSource.manager,
+      stringField(event, 'tokenId'),
+    );
+    if (!token) {
+      return; // used, superseded or expired before delivery: a dead link helps nobody
+    }
+    const user = await this.dataSource.getRepository(UserEntity).findOneBy({ id: token.userId });
+    if (!user?.email || user.status !== link.accountStatus) {
+      return;
+    }
+    const rendered = link.render(
+      this.config.http.webAppUrl,
+      this.tokens.rebuild(token.id, link.purpose),
+    );
+    await this.sender.send({ to: user.email, userId: user.id, ...rendered });
+  }
+
+  private async sendToAccount(
+    event: OutboxEventEntity,
+    render: () => RenderedEmail,
+  ): Promise<void> {
+    const user = await this.dataSource
+      .getRepository(UserEntity)
+      .findOneBy({ id: event.aggregateId });
+    if (!user?.email || user.status === UserStatus.Closed) {
+      return;
+    }
+    await this.sender.send({ to: user.email, userId: user.id, ...render() });
+  }
+}
+
+/**
+ * Thrown, not ignored: the relay retries a failing handler and eventually
+ * dead-letters it where an operator will see it.
+ */
+function stringField(event: OutboxEventEntity, field: string): string {
+  const value = event.payload[field];
+  if (typeof value !== 'string') {
+    throw new Error(`Outbox event ${event.eventType} is missing "${field}"`);
+  }
+  return value;
+}
+
+function noticeOf(event: OutboxEventEntity): SecurityNotice {
+  const notice = stringField(event, 'notice');
+  const known: readonly string[] = Object.values(SecurityNotice);
+  if (!known.includes(notice)) {
+    throw new Error(`Outbox event ${event.eventType} names an unknown notice "${notice}"`);
+  }
+  return notice as SecurityNotice;
+}

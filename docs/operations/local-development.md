@@ -97,6 +97,30 @@ Gated features are off by default and listed at the bottom of `.env.example`. Tu
 on locally is fine; turning one on in an environment with real personal data is a gate
 decision, not an engineering one.
 
+## Seeded accounts
+
+`pnpm db:seed` creates two synthetic accounts, and puts them back as below whenever it is
+run again. Everything here is public on purpose, which is why the identity seed refuses to
+run unless `NODE_ENV` is `development` or `test`.
+
+| Account           | Password                   | Two-step verification | Staff role               |
+| ----------------- | -------------------------- | --------------------- | ------------------------ |
+| `guest@pmtp.test` | `pmtp local seed password` | off                   | none                     |
+| `admin@pmtp.test` | `pmtp local seed password` | on                    | `platform_administrator` |
+
+The administrator's authenticator secret is `OBWXI4BNNRXWGYLMFVZWKZLEFV2G65DQ`. Add it to
+any authenticator app by hand, or render this as a QR code (the issuer is `MFA_ISSUER`):
+
+```
+otpauth://totp/PropertyBooking:admin%40pmtp.test?secret=OBWXI4BNNRXWGYLMFVZWKZLEFV2G65DQ&issuer=PropertyBooking&algorithm=SHA1&digits=6&period=30
+```
+
+Its recovery codes are `SEED-0000-0000-0000-0000-0001` to `SEED-0000-0000-0000-0000-0010`.
+Signing in as the administrator answers `202` with a challenge: send the six digits from
+the app, or one recovery code, to `POST /api/v1/auth/mfa-verifications`. Staff routes then
+work for fifteen minutes on that access token. Emails, including every link and security
+notice, are written to `apps/api/.local/mail/`.
+
 ## Tests
 
 ```bash

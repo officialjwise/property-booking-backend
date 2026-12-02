@@ -1,6 +1,9 @@
 import 'reflect-metadata';
 import '@/config/load-env';
 import { DataSource } from 'typeorm';
+import { buildAppConfig } from '@/config/app-config';
+import { parseEnv } from '@/config/env.schema';
+import { seedIdentity } from '@/modules/identity/public';
 import { buildDataSourceOptions } from '../data-source';
 import { seedPlatform } from './platform.seed';
 
@@ -21,7 +24,10 @@ async function main(): Promise<void> {
   const dataSource = new DataSource(buildDataSourceOptions());
   await dataSource.initialize();
 
-  const summary = await seedPlatform(dataSource);
+  const summary = [
+    await seedPlatform(dataSource),
+    await seedIdentity(dataSource, buildAppConfig(parseEnv())),
+  ].join(', ');
 
   await dataSource.destroy();
   process.stdout.write(`Seed complete: ${summary}\n`);

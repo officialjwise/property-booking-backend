@@ -1,0 +1,19 @@
+/**
+ * The identity module's public surface. Other modules reach accounts through
+ * the authorization subject, not through identity's tables, so very little is
+ * exported here.
+ */
+export { IdentityModule } from './identity.module';
+export { AccessTokenGuard } from './api/access-token.guard';
+export { IdentityEvent } from './application/notifications/identity-events';
+// Other modules contribute the reasons an account cannot be closed yet:
+// an active booking, an open payment, an open dispute.
+export {
+  AccountClosureBlockerRegistry,
+  type AccountClosureCheck,
+} from './application/closure/closure-blockers';
+// Exported as values, not only types: the data source registry needs the
+// constructors to build TypeORM's metadata.
+export { IDENTITY_ENTITIES } from './infrastructure/entities/identity-entities';
+// Local development only: the seed runner refuses production.
+export { IDENTITY_SEED, seedIdentity } from './identity.seed';

@@ -48,7 +48,7 @@ export class AuditService {
       targetId: input.targetId,
       reason: input.reason ?? null,
       correlationId: context?.correlationId ?? 'no-correlation-id',
-      sourceIp: input.sourceIp ?? null,
+      sourceIp: input.sourceIp ?? context?.sourceIp ?? null,
       metadata: input.metadata ?? {},
     });
 

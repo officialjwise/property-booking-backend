@@ -8,6 +8,11 @@ import { randomUUID } from 'node:crypto';
  */
 export interface RequestContext {
   correlationId: string;
+  /**
+   * The client address as Express resolves it behind the trusted proxy.
+   * Recorded on audit events; never put in an ordinary log line.
+   */
+  sourceIp?: string;
   userId?: string;
   organizationId?: string;
   partnerId?: string;

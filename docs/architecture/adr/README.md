@@ -11,15 +11,16 @@ thought through.
 Records are immutable once accepted. A change supersedes rather than edits, so the
 history of what was believed and when stays readable.
 
-| ID                                               | Decision                                           | Status   |
-| ------------------------------------------------ | -------------------------------------------------- | -------- |
-| [0001](ADR-0001-modular-monolith.md)             | Modular monolith, not microservices                | Accepted |
-| [0002](ADR-0002-booking-consistency.md)          | Booking consistency enforced by the database       | Accepted |
-| [0003](ADR-0003-tracking-privacy.md)             | Tracking is narrow, consented and self-terminating | Accepted |
-| [0004](ADR-0004-financial-ledger.md)             | Double-entry ledger as the only financial record   | Accepted |
-| [0005](ADR-0005-postgis-optional-geo.md)         | Canonical numeric coordinates, PostGIS optional    | Accepted |
-| [0006](ADR-0006-typescript-and-module-format.md) | TypeScript 5.9 and CommonJS output                 | Accepted |
-| [0007](ADR-0007-test-runner.md)                  | Vitest with SWC as the test runner                 | Accepted |
+| ID                                                          | Decision                                           | Status   |
+| ----------------------------------------------------------- | -------------------------------------------------- | -------- |
+| [0001](ADR-0001-modular-monolith.md)                        | Modular monolith, not microservices                | Accepted |
+| [0002](ADR-0002-booking-consistency.md)                     | Booking consistency enforced by the database       | Accepted |
+| [0003](ADR-0003-tracking-privacy.md)                        | Tracking is narrow, consented and self-terminating | Accepted |
+| [0004](ADR-0004-financial-ledger.md)                        | Double-entry ledger as the only financial record   | Accepted |
+| [0005](ADR-0005-postgis-optional-geo.md)                    | Canonical numeric coordinates, PostGIS optional    | Accepted |
+| [0006](ADR-0006-typescript-and-module-format.md)            | TypeScript 5.9 and CommonJS output                 | Accepted |
+| [0007](ADR-0007-test-runner.md)                             | Vitest with SWC as the test runner                 | Accepted |
+| [0008](ADR-0008-tenant-scoping-in-the-data-access-layer.md) | Tenant scoping in the data access layer            | Proposed |
 
 ## Writing one
 

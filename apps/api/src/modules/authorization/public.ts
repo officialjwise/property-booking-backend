@@ -1,0 +1,62 @@
+/**
+ * The authorization module's public surface: the subject model, the action
+ * catalogue, the decision function, the route decorators for early rejection,
+ * and tenant scoping for the data access layer.
+ */
+export { AuthorizationModule } from './authorization.module';
+export { AuthorizationService } from './application/authorization.service';
+export {
+  MembershipResolverRegistry,
+  type MembershipResolver,
+} from './application/membership-resolver.registry';
+
+export { Action, ALL_ACTIONS } from './domain/actions';
+export { DenialReason, type Decision, type Denial } from './domain/decision';
+export { evaluate } from './domain/evaluate';
+export { OrganizationScope } from './domain/organization-scope';
+export {
+  ACTION_RESOURCE_TYPES,
+  type ManagedAccountResource,
+  type MfaFactorResource,
+  type PlatformRoleAssignmentResource,
+  type Resource,
+  type ResourceFor,
+  type ResourceType,
+  type SessionResource,
+  type UserResource,
+} from './domain/resources';
+export {
+  STEP_UP_ACTIONS,
+  STEP_UP_WINDOW_SECONDS,
+  isStepUpFresh,
+  stepUpValidUntil,
+} from './domain/step-up';
+export {
+  ANONYMOUS,
+  holdsEffectiveRole,
+  holdsInertRole,
+  userSubject,
+  type AnonymousSubject,
+  type OrganizationMembership,
+  type PartnerSubject,
+  type Subject,
+  type SubjectAuthentication,
+  type UserSubject,
+  type UserSubjectInput,
+} from './domain/subject';
+
+export {
+  CurrentSubject,
+  CurrentUser,
+  IS_PUBLIC_KEY,
+  Public,
+  RequireStepUp,
+  Roles,
+} from './api/decorators';
+export { RolesGuard, StepUpGuard } from './api/guards';
+export { attachSubject, subjectFrom } from './api/subject-request';
+
+export {
+  TenantScopedRepository,
+  type ScopedFindOptions,
+} from './infrastructure/tenant-scoped-repository';

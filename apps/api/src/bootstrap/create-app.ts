@@ -4,6 +4,7 @@ import { API_VERSION, Header } from '@officialjwise/property-booking-contracts';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from '@/app.module';
 import { correlationMiddleware } from '@/common/correlation/correlation.middleware';
+import { securityHeaders } from '@/common/http/security-headers';
 import { createValidationPipe } from '@/common/validation/validation.pipe';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 
@@ -26,6 +27,7 @@ export async function createApp(): Promise<{ app: NestExpressApplication; config
 
   // Before everything, so every later log line and audit entry has the id.
   app.use(correlationMiddleware);
+  app.use(securityHeaders({ strictTransport: config.isProduction }));
 
   app.setGlobalPrefix(`${config.http.globalPrefix}/${API_VERSION}`, {
     exclude: ['/'],

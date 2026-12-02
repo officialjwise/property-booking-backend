@@ -43,6 +43,8 @@ const SENSITIVE_KEYS = [
   'recoveryCodes',
   'mfaSecret',
   'totpSecret',
+  'challengeToken',
+  'otpauthUri',
 
   // payments
   'cardNumber',
@@ -81,6 +83,8 @@ const SENSITIVE_KEYS = [
   'phoneNumber',
   'messageBody',
   'body',
+  'sourceIp',
+  'sourceAddress',
 ] as const;
 
 /** Prefixes where an object carrying one of the keys above can turn up. */

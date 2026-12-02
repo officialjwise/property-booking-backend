@@ -116,5 +116,25 @@ describe('API contract (e2e)', () => {
 
       expect(response.headers['x-powered-by']).toBeUndefined();
     });
+
+    it('sends the OWASP API security headers on success and on error', async () => {
+      for (const path of ['/health/live', '/does-not-exist']) {
+        const response = await http().get(`${API_BASE_PATH}${path}`);
+
+        expect(response.headers).toMatchObject({
+          'x-content-type-options': 'nosniff',
+          'x-frame-options': 'DENY',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+          'cache-control': 'no-store',
+        });
+      }
+    });
+
+    it('sends HSTS only in production, where every request arrives over TLS', async () => {
+      const response = await http().get(`${API_BASE_PATH}/health/live`);
+
+      expect(response.headers['strict-transport-security']).toBeUndefined();
+    });
   });
 });

@@ -1,0 +1,12 @@
+import { ACCOUNT_POLICIES } from './policies/account.policies';
+import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
+import type { PolicyTable } from './policy';
+
+/**
+ * Every policy, composed from the area files. Adding an action without a
+ * policy fails to compile here; adding an area is one more spread.
+ */
+export const POLICIES: PolicyTable = {
+  ...ACCOUNT_POLICIES,
+  ...ADMINISTRATION_POLICIES,
+};

@@ -18,6 +18,8 @@ export interface AppConfig {
     readonly port: number;
     readonly globalPrefix: string;
     readonly appUrl: string;
+    /** The frontend origin, which emailed links point at. */
+    readonly webAppUrl: string;
     readonly corsOrigins: readonly string[];
   };
 
@@ -41,14 +43,29 @@ export interface AppConfig {
     readonly accessSecret: string;
     readonly refreshSecret: string;
     readonly accessTtlSeconds: number;
+    /** Absolute session lifetime. */
     readonly refreshTtlSeconds: number;
+    /** A session unused for this long is over. */
+    readonly sessionIdleTimeoutSeconds: number;
     readonly mfaIssuer: string;
+    /** Encrypts TOTP secrets at rest and keys recovery code digests. */
+    readonly mfaEncryptionKey: string;
   };
 
   readonly throttle: {
     readonly ttlSeconds: number;
     readonly limit: number;
     readonly authLimit: number;
+    /** Failed sign-ins from one address before progressive delay, then refusal. */
+    readonly addressFreeFailures: number;
+    readonly addressMaxFailures: number;
+  };
+
+  /** The notice versions in force. Acceptance must name these exactly. */
+  readonly legal: {
+    readonly termsOfServiceVersion: string;
+    readonly privacyNoticeVersion: string;
+    readonly marketingNoticeVersion: string;
   };
 
   readonly domain: {
@@ -110,6 +127,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       port: env.PORT,
       globalPrefix: env.API_PREFIX,
       appUrl: env.APP_URL,
+      webAppUrl: env.WEB_APP_URL,
       corsOrigins: env.CORS_ORIGINS,
     },
     logging: {
@@ -130,12 +148,21 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       refreshSecret: env.JWT_REFRESH_SECRET,
       accessTtlSeconds: env.JWT_ACCESS_TTL,
       refreshTtlSeconds: env.JWT_REFRESH_TTL,
+      sessionIdleTimeoutSeconds: env.SESSION_IDLE_TIMEOUT,
       mfaIssuer: env.MFA_ISSUER,
+      mfaEncryptionKey: env.MFA_ENCRYPTION_KEY,
     },
     throttle: {
       ttlSeconds: env.THROTTLE_TTL,
       limit: env.THROTTLE_LIMIT,
       authLimit: env.AUTH_THROTTLE_LIMIT,
+      addressFreeFailures: env.AUTH_ADDRESS_FREE_FAILURES,
+      addressMaxFailures: env.AUTH_ADDRESS_MAX_FAILURES,
+    },
+    legal: {
+      termsOfServiceVersion: env.TERMS_OF_SERVICE_VERSION,
+      privacyNoticeVersion: env.PRIVACY_NOTICE_VERSION,
+      marketingNoticeVersion: env.MARKETING_NOTICE_VERSION,
     },
     domain: {
       holdTtlSeconds: env.BOOKING_HOLD_TTL_SECONDS,
