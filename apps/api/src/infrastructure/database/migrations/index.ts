@@ -2,6 +2,7 @@ import { PlatformFoundation1764600000000 } from './1764600000000-PlatformFoundat
 import { IdentityAccountsAndSessions1796210469806 } from './1796210469806-IdentityAccountsAndSessions';
 import { MfaFactorsAndStaffRoles1796216991309 } from './1796216991309-MfaFactorsAndStaffRoles';
 import { ConsentOrderAndClosure1796223000000 } from './1796223000000-ConsentOrderAndClosure';
+import { OutboxEraseOnDelivery1796230000000 } from './1796230000000-OutboxEraseOnDelivery';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -15,4 +16,5 @@ export const MIGRATIONS = [
   IdentityAccountsAndSessions1796210469806,
   MfaFactorsAndStaffRoles1796216991309,
   ConsentOrderAndClosure1796223000000,
+  OutboxEraseOnDelivery1796230000000,
 ];

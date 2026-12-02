@@ -4,6 +4,10 @@
  * Payloads carry identifiers only. A token never appears in a payload: the
  * outbox is a database table, and ACC-006 allows a token to be stored only as
  * a digest. Handlers rebuild what they need from the identifiers.
+ *
+ * The one exception is `AccountClosed`, which carries the address because the
+ * same transaction erases it from the account. It is published to be erased
+ * on delivery, so the outbox holds the address only until the email is sent.
  */
 export const IdentityEvent = {
   /** `{ tokenId }`. Email the verification link. */
@@ -14,6 +18,12 @@ export const IdentityEvent = {
   ExistingAccountRegistrationAttempted: 'identity.existing_account_registration_attempted',
   /** `{ notice }` on the user aggregate. Tell the person something happened to their account. */
   SecurityNoticeRaised: 'identity.security_notice_raised',
+  /**
+   * `{ email }` on the user aggregate, erased on delivery. Tell the person
+   * their account was closed, at the address it had until the closure erased
+   * it, so a closure from a stolen session does not go unnoticed.
+   */
+  AccountClosed: 'identity.account_closed',
 } as const;
 export type IdentityEvent = (typeof IdentityEvent)[keyof typeof IdentityEvent];
 

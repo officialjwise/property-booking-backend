@@ -70,6 +70,29 @@ export function existingAccountNoticeEmail(webAppUrl: string): RenderedEmail {
 
 const ASK_SUPPORT = 'If you think this is a mistake, contact support.';
 
+/**
+ * Sent to the address the account had, after closure erased it. The account
+ * cannot be reopened by the person, so the advice is to contact support, and
+ * to secure the email account, since that is how a session is usually won.
+ */
+export function accountClosedEmail(): RenderedEmail {
+  return {
+    template: 'account_closed',
+    subject: 'Your account was closed',
+    text: lines(
+      'Hello,',
+      '',
+      'The account registered to this email address was just closed from a signed-in device.',
+      'Every device has been signed out and the personal details on the account have been erased.',
+      'This address can now be used to create a new account.',
+      '',
+      'If this was not you, contact support straight away: someone may have had access to your',
+      'account. Change the password of this email account too. Nobody from the platform will ever',
+      'ask for your password.',
+    ),
+  };
+}
+
 interface NoticeText {
   readonly subject: string;
   readonly body: string;

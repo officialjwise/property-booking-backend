@@ -107,6 +107,12 @@ describe('consent and closure (e2e)', () => {
       .expect(401);
     expect(signIn.body.error.code).toBe(ErrorCode.INVALID_CREDENTIALS);
 
+    // The person is told, at the address the closure erased.
+    await harness.deliverOutbox();
+    expect(harness.mail.messagesTo(email).map((message) => message.template)).toContain(
+      'account_closed',
+    );
+
     // The address is free again.
     await registerOverHttp(harness, email);
     await signInOverHttp(harness, email);
@@ -130,6 +136,10 @@ describe('consent and closure (e2e)', () => {
       unmetConditions: [AccountClosureBlocker.StaffRole],
     });
     await http().get(api('/me')).set('Authorization', bearer(tokens)).expect(200);
+    await harness.deliverOutbox();
+    expect(harness.mail.messagesTo(email).map((message) => message.template)).not.toContain(
+      'account_closed',
+    );
   });
 
   it('rejects unknown fields and values in a consent decision', async () => {

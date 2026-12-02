@@ -9,6 +9,7 @@ import { UserEntity } from '../../infrastructure/entities/user.entity';
 import { OneTimeTokenService } from '../shared/one-time-token.service';
 import { ALL_EMAIL_LINKS, type EmailLink } from './email-links';
 import {
+  accountClosedEmail,
   existingAccountNoticeEmail,
   securityNoticeEmail,
   type RenderedEmail,
@@ -43,6 +44,7 @@ export class IdentityEmailNotifications implements OnModuleInit {
     this.registry.register(IdentityEvent.SecurityNoticeRaised, (event) =>
       this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event))),
     );
+    this.registry.register(IdentityEvent.AccountClosed, (event) => this.sendClosureNotice(event));
   }
 
   private async sendLink(link: EmailLink, event: OutboxEventEntity): Promise<void> {
@@ -62,6 +64,23 @@ export class IdentityEmailNotifications implements OnModuleInit {
       this.tokens.rebuild(token.id, link.purpose),
     );
     await this.sender.send({ to: user.email, userId: user.id, ...rendered });
+  }
+
+  /**
+   * The account no longer has an address, so the notice goes to the one the
+   * event carries. It is sent only for an account that is in fact closed: the
+   * event commits with the closure, so anything else means a row was written
+   * by hand, and nothing is sent. The relay then deletes the row.
+   */
+  private async sendClosureNotice(event: OutboxEventEntity): Promise<void> {
+    const to = stringField(event, 'email');
+    const user = await this.dataSource
+      .getRepository(UserEntity)
+      .findOneBy({ id: event.aggregateId });
+    if (user?.status !== UserStatus.Closed) {
+      return;
+    }
+    await this.sender.send({ to, userId: user.id, ...accountClosedEmail() });
   }
 
   private async sendToAccount(

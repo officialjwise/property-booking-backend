@@ -20,6 +20,7 @@ interface ClaimedRow {
   payload: Record<string, unknown>;
   correlation_id: string;
   attempts: number;
+  erase_on_delivery: boolean;
   created_at: Date;
   available_at: Date;
 }
@@ -105,7 +106,8 @@ export class OutboxRelayService {
           FROM due
          WHERE o.id = due.id
         RETURNING o.id, o.aggregate_type, o.aggregate_id, o.event_type, o.event_version,
-                  o.payload, o.correlation_id, o.attempts, o.created_at, o.available_at
+                  o.payload, o.correlation_id, o.attempts, o.erase_on_delivery,
+                  o.created_at, o.available_at
       )
       SELECT * FROM claimed
       `,
@@ -121,7 +123,7 @@ export class OutboxRelayService {
 
     if (handlers.length === 0) {
       this.registry.warnIfUnhandled(event.eventType);
-      await this.markDelivered(row.id);
+      await this.markDelivered(row);
       return true;
     }
 
@@ -129,7 +131,7 @@ export class OutboxRelayService {
       for (const handler of handlers) {
         await handler(event);
       }
-      await this.markDelivered(row.id);
+      await this.markDelivered(row);
       return true;
     } catch (error) {
       await this.markFailed(row, error);
@@ -137,11 +139,21 @@ export class OutboxRelayService {
     }
   }
 
-  private async markDelivered(id: string): Promise<void> {
+  /**
+   * A row whose payload holds personal data is deleted rather than kept. If
+   * the relay dies between the handlers and this statement, the lease lapses
+   * and the event is delivered again: a duplicate message at worst, then the
+   * row goes.
+   */
+  private async markDelivered(row: ClaimedRow): Promise<void> {
+    if (row.erase_on_delivery) {
+      await this.dataSource.query(`DELETE FROM outbox_events WHERE id = $1`, [row.id]);
+      return;
+    }
     await this.dataSource.query(
       `UPDATE outbox_events SET status = 'delivered', delivered_at = now(), last_error = NULL
        WHERE id = $1`,
-      [id],
+      [row.id],
     );
   }
 
@@ -208,6 +220,7 @@ function toEntityShape(row: ClaimedRow): OutboxEventEntity {
     eventVersion: row.event_version,
     payload: row.payload,
     correlationId: row.correlation_id,
+    eraseOnDelivery: row.erase_on_delivery,
     status: 'pending',
     attempts: row.attempts,
     availableAt: row.available_at,

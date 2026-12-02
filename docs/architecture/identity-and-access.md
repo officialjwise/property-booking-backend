@@ -208,6 +208,14 @@ to register again, as a new account with a new id. The database refuses a closed
 that keeps its email, name or phone (`users_closed_is_anonymised`), and refuses a
 credential ever being attached to it again.
 
+**The person is told.** Closure needs only a session and a fresh step-up, so a stolen
+session could close an account and free its address. The closing transaction therefore
+queues `identity.account_closed` in the outbox, carrying the address it is about to erase,
+and the relay emails it after commit. The row is published with `eraseOnDelivery`: once
+its handler has run, the relay deletes it instead of marking it delivered, so the address
+lasts exactly as long as the delivery. A send that fails keeps the row, and the address,
+for the retry. A refused closure rolls back and queues nothing.
+
 | Kept after closure                                                                                           | Why                                                                                        |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | The account row: id, status, locale, time zone, accepted notice versions and times, created and closed times | Bookings, payments and audit entries reference the id; nothing in it identifies the person |
@@ -216,6 +224,7 @@ credential ever being attached to it again.
 | Sign-in attempts: a keyed digest of the address, the source address, the outcome                             | Throttling and investigation; to be purged on a schedule, not yet built                    |
 | Sessions (revoked, no device or address), factors (no secret), spent tokens (digests)                        | The audit trail refers to them; none can authenticate anyone                               |
 | Booking, payment and dispute records, from their phases                                                      | Financial and legal retention; they hold the id, not the person's details                  |
+| The closure notice's outbox row, with the address, until the email is sent                                   | Delivery; the relay deletes the row once sent. A dead letter keeps it for an operator      |
 
 ## Tokens and lifetimes
 
@@ -380,9 +389,10 @@ Each line names the control, where it lives, and the test that would fail withou
   the same moment race, and the slower is asked to start again.
 - **TOTP uses SHA-1**, because every authenticator app supports it. HMAC-SHA-1 is not
   touched by SHA-1's collision weakness.
-- **Closure sends no confirmation email.** The address is erased in the same transaction,
-  and an outbox payload must not carry it. The person sees the `204`, and every session
-  ends at once.
+- **A dead closure notice keeps the address.** If the email still fails after eight
+  attempts, the outbox row goes `dead` with its payload, so an operator can send it again.
+  Until someone resolves it, the address is held there. Dead letters are rare and alerted
+  on (`backlog().dead`); a purge for them is not built yet.
 - **There is no data export yet.** `personal_data.export` exists as an action, with a
   step-up requirement, so the route can be added without a policy change.
 - **`MFA_ENCRYPTION_KEY` cannot rotate yet.** Sealed secrets carry a `v1` prefix, so a `v2`

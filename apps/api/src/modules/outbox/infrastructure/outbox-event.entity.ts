@@ -31,6 +31,13 @@ export class OutboxEventEntity {
   @Column({ name: 'payload', type: 'jsonb' })
   payload!: Record<string, unknown>;
 
+  /**
+   * The payload holds personal data needed only to deliver the event, so the
+   * relay deletes the row once it is delivered rather than keeping it.
+   */
+  @Column({ name: 'erase_on_delivery', type: 'boolean', default: false })
+  eraseOnDelivery!: boolean;
+
   @Column({ name: 'correlation_id', type: 'text' })
   correlationId!: string;
 

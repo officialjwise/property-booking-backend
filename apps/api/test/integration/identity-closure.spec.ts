@@ -11,6 +11,8 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { FindOptionsWhere } from 'typeorm';
 import { AuditEventEntity } from '../../src/modules/audit/infrastructure/audit-event.entity';
+import { IdentityEvent } from '../../src/modules/identity/application/notifications/identity-events';
+import { OutboxEventEntity } from '../../src/modules/outbox/infrastructure/outbox-event.entity';
 import { AccountClosureBlockerRegistry } from '../../src/modules/identity/public';
 import { CloseAccountUseCase } from '../../src/modules/identity/application/closure/close-account.use-case';
 import { RequestPasswordResetUseCase } from '../../src/modules/identity/application/credentials/request-password-reset.use-case';
@@ -56,6 +58,21 @@ describe('closing an account', () => {
     harness.dataSource.getRepository(entity).countBy(where);
   const close = async (accessToken: string) =>
     use(CloseAccountUseCase).execute(await subjectOf(harness, accessToken), ORIGIN);
+  const closureNotices = () =>
+    harness.dataSource
+      .getRepository(OutboxEventEntity)
+      .findBy({ eventType: IdentityEvent.AccountClosed });
+  /** Every place in the database an address could hide in an outbox row. */
+  const outboxRowsMentioning = async (address: string) =>
+    (
+      await harness.dataSource.query<Array<{ id: string }>>(
+        `SELECT id FROM outbox_events
+          WHERE strpos(lower(payload::text), $1) > 0 OR strpos(lower(coalesce(last_error, '')), $1) > 0`,
+        [address.toLowerCase()],
+      )
+    ).length;
+  const templatesTo = (address: string) =>
+    harness.mail.messagesTo(address).map((message) => message.template);
 
   it('needs a fresh step-up, decided in the use-case', async () => {
     await createActiveUser(harness, 'stale@example.test');
@@ -138,6 +155,107 @@ describe('closing an account', () => {
     });
   });
 
+  describe('telling the person', () => {
+    it('queues the notice in the closing transaction, carrying the address it erases', async () => {
+      const email = 'Told.Person@example.test';
+      const userId = await createActiveUser(harness, email);
+      const tokens = await signIn(harness, email);
+      await harness.deliverOutbox();
+      harness.mail.clear();
+
+      await close(tokens.accessToken);
+
+      expect(await closureNotices()).toEqual([
+        expect.objectContaining({
+          aggregateType: 'user',
+          aggregateId: userId,
+          payload: { email },
+          eraseOnDelivery: true,
+          status: 'pending',
+        }),
+      ]);
+      // The account itself no longer has the address, and nothing is sent
+      // before the relay runs.
+      expect(
+        (await harness.dataSource.getRepository(UserEntity).findOneByOrFail({ id: userId })).email,
+      ).toBeNull();
+      expect(harness.mail.messages()).toEqual([]);
+    });
+
+    it('sends it to the erased address after commit, then deletes the row', async () => {
+      const email = 'notified@example.test';
+      const userId = await createActiveUser(harness, email);
+      await close((await signIn(harness, email)).accessToken);
+
+      await harness.deliverOutbox();
+
+      expect(
+        harness.mail.messagesTo(email).filter((message) => message.template === 'account_closed'),
+      ).toEqual([
+        expect.objectContaining({
+          to: email,
+          userId,
+          template: 'account_closed',
+          subject: 'Your account was closed',
+        }),
+      ]);
+      expect(await closureNotices()).toEqual([]);
+      expect(await outboxRowsMentioning(email)).toBe(0);
+    });
+
+    it('keeps the address only until a failed send succeeds', async () => {
+      const email = 'retried@example.test';
+      await createActiveUser(harness, email);
+      const tokens = await signIn(harness, email);
+      await harness.deliverOutbox();
+      harness.mail.clear();
+      const send = harness.mail.send.bind(harness.mail);
+      let providerDown = true;
+      const outage = vi
+        .spyOn(harness.mail, 'send')
+        .mockImplementation((message) =>
+          providerDown ? Promise.reject(new Error('mail provider unavailable')) : send(message),
+        );
+
+      try {
+        await close(tokens.accessToken);
+        await harness.deliverOutbox();
+        expect(await closureNotices()).toEqual([
+          expect.objectContaining({ status: 'pending', attempts: 1, payload: { email } }),
+        ]);
+        expect(templatesTo(email)).toEqual([]);
+
+        providerDown = false;
+        await harness.dataSource.query(`UPDATE outbox_events SET available_at = now()`);
+        await harness.deliverOutbox();
+      } finally {
+        outage.mockRestore();
+      }
+
+      expect(templatesTo(email)).toEqual(['account_closed']);
+      expect(await closureNotices()).toEqual([]);
+      expect(await outboxRowsMentioning(email)).toBe(0);
+    });
+
+    it('sends nothing for an account that is not closed', async () => {
+      const email = 'still.here@example.test';
+      const userId = await createActiveUser(harness, email);
+      await harness.deliverOutbox();
+      harness.mail.clear();
+      await harness.dataSource.query(
+        `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload, correlation_id,
+                                    erase_on_delivery)
+         VALUES ('user', $1, $2, jsonb_build_object('email', $3::text), 'forged', true)`,
+        [userId, IdentityEvent.AccountClosed, email],
+      );
+
+      await harness.deliverOutbox();
+
+      expect(harness.mail.messages()).toEqual([]);
+      expect(await closureNotices()).toEqual([]);
+    });
+  });
+
   it('frees the address for a new account', async () => {
     const closedId = await createActiveUser(harness, 'reuse@example.test');
     await close((await signIn(harness, 'reuse@example.test')).accessToken);
@@ -177,6 +295,7 @@ describe('closing an account', () => {
       (await harness.dataSource.getRepository(UserEntity).findOneByOrFail({ id: userId })).status,
     ).toBe(UserStatus.Active);
     await expect(subjectOf(harness, tokens.accessToken)).resolves.toBeDefined();
+    expect(await closureNotices()).toEqual([]);
   });
 
   it('is refused to a staff member until an administrator removes the role', async () => {
