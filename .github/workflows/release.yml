@@ -115,7 +115,36 @@ jobs:
         run: |
           pnpm build
           FILE=$(npm pack --silent)
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
           echo "tarball=packages/contracts/$FILE" >> "$GITHUB_OUTPUT"
+
+      # v0.1.0 shipped a tarball containing only package.json and README.md.
+      # The job built the contracts twice, and the second `rimraf dist && tsc`
+      # trusted the incremental cache the first build had left outside `dist`,
+      # emitted nothing and exited 0. `npm pack` then packed an absent `dist`
+      # without complaint. That is the worst shape of failure available here:
+      # it publishes, it installs, and the frontend gets nothing.
+      #
+      # The cause is fixed (the cache now lives inside `dist`). This asserts
+      # the payload anyway, because the next way to ship an empty package will
+      # not be the one already fixed.
+      - name: The tarball must carry the types
+        working-directory: packages/contracts
+        env:
+          FILE: ${{ steps.pack.outputs.file }}
+        run: |
+          echo "Inspecting $FILE"
+          tar -tzf "$FILE"
+          for required in package/dist/index.js package/dist/index.d.ts; do
+            tar -tzf "$FILE" | grep -qx "$required" ||
+              { echo "::error::$FILE is missing $required"; exit 1; }
+          done
+          declarations=$(tar -tzf "$FILE" | grep -c '^package/dist/.*\.d\.ts$')
+          if [ "$declarations" -lt 2 ]; then
+            echo "::error::$FILE carries only $declarations declaration files"
+            exit 1
+          fi
+          echo "OK: $declarations declaration files"
 
       - name: Publish contracts to GitHub Packages
         working-directory: packages/contracts
