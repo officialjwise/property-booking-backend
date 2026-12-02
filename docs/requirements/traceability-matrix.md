@@ -155,9 +155,9 @@ Paths below are under `apps/api/`. `id/` is `src/modules/identity/`.
 
 ## ORG: phase 1 groundwork
 
-| ID      | Requirement                                                        | Implementation                                             | Tests                                     | Status      |
-| ------- | ------------------------------------------------------------------ | ---------------------------------------------------------- | ----------------------------------------- | ----------- |
-| ORG-006 | Organization scoping in the data access layer (ADR-0008, proposed) | `authorization/infrastructure/tenant-scoped-repository.ts` | `test/integration/tenant-scoping.spec.ts` | in-progress |
+| ID      | Requirement                                                                                                                                                                                   | Implementation                                             | Tests                                     | Status      |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- | ----------- |
+| ORG-006 | Organization scoping in the data access layer (ADR-0008, accepted; stays in-progress until the Phase 2 lint rule closes the bypass and the proof runs against real organization-owned tables) | `authorization/infrastructure/tenant-scoped-repository.ts` | `test/integration/tenant-scoping.spec.ts` | in-progress |
 
 The mechanism is proven against a fixture table. Phase 2 applies it to the organization
 tables and closes the row.

@@ -163,3 +163,19 @@ INV-D1, D4, D5 and D6 close in Phase 3, when the publish gate itself exists.
 
 `pnpm verify` passes, the ORG and TRU rows read `verified`, the three INV-D evidence
 items above are green, OpenAPI and Postman are regenerated and committed.
+
+Additionally, because this phase creates the first organization-owned tables:
+
+- An **ESLint rule makes the bypass unreachable**, not merely discouraged. The TypeORM
+  repository and the query runner must be unavailable for organization-owned entities
+  outside `TenantScopedRepository`, with no exceptions, and the list of those entities
+  lives beside the rule so adding a table without adding it to the list is visible in
+  review. ADR-0008 commits to this rule as part of this phase: that ADR chose an
+  application-layer mechanism for INV-E over row-level security, and accepted the
+  resulting bypass only on the condition that lint closes it, since `CLAUDE.md` holds
+  that code review is not evidence. Until the rule exists, ORG-006 is enforced by
+  convention and should not read `verified`.
+- `ORG-011` throws `LAST_ADMINISTRATOR`. The code is already published in the contracts
+  package and is currently returned by nothing.
+- The tenant-scoping proof is repeated against the real organization-owned tables, not
+  only the fixture table ADR-0008 cites.
