@@ -44,5 +44,15 @@ export function applyTestEnv(): void {
   process.env.JWT_REFRESH_SECRET ??= 'test-refresh-secret-at-least-32-characters-diff';
   // Rate limiting off by default: a shared counter across tests makes failures
   // depend on execution order. The throttling tests set their own limits.
-  process.env.THROTTLE_LIMIT ??= '100000';
+  // Assigned unconditionally, because a developer's .env sets production-like
+  // values and must not decide whether the suite passes.
+  process.env.THROTTLE_LIMIT = '100000';
+  process.env.AUTH_THROTTLE_LIMIT = '100000';
+  // Every request in a suite comes from one loopback address, so the
+  // per-address sign-in limits would trip on unrelated tests. The lockout
+  // tests construct their own policies; per-identifier limits stay real.
+  process.env.AUTH_ADDRESS_FREE_FAILURES = '100000';
+  process.env.AUTH_ADDRESS_MAX_FAILURES = '100001';
+  // Emails are held in memory so the suites can read the links they carry.
+  process.env.MAIL_DRIVER = 'memory';
 }

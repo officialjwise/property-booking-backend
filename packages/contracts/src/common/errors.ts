@@ -37,7 +37,11 @@ export const ErrorCode = {
   TOKEN_REUSE_DETECTED: 'TOKEN_REUSE_DETECTED',
   MFA_REQUIRED: 'MFA_REQUIRED',
   MFA_INVALID: 'MFA_INVALID',
+  /** A platform staff role is held but cannot be used until multi-factor is in force. */
+  MFA_ENROLMENT_REQUIRED: 'MFA_ENROLMENT_REQUIRED',
   STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
+  /** An emailed link token that is unknown, expired, superseded or already used. One code for all four. */
+  VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
 
   /* ------------------------------------------------- organization and authority */
   ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',

@@ -7,12 +7,15 @@ import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { LoggingModule } from './common/logging/logging.module';
+import { isSensitiveRoute } from './common/throttling/sensitive-rate-limit';
 import { APP_CONFIG, type AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuditModule } from './modules/audit/public';
+import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authorization/public';
 import { HealthModule } from './modules/health/health.module';
+import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
 import { OutboxModule } from './modules/outbox/public';
 
 /**
@@ -42,6 +45,13 @@ import { OutboxModule } from './modules/outbox/public';
             ttl: config.throttle.ttlSeconds * 1_000,
             limit: config.throttle.limit,
           },
+          {
+            // Unauthenticated routes that test a credential or send email.
+            name: 'sensitive',
+            ttl: config.throttle.ttlSeconds * 1_000,
+            limit: config.throttle.authLimit,
+            skipIf: (context) => !isSensitiveRoute(context),
+          },
         ],
       }),
     }),
@@ -51,12 +61,25 @@ import { OutboxModule } from './modules/outbox/public';
     OutboxModule,
     IdempotencyModule,
 
-    /* domain modules. Phase 1 adds identity and access here. */
+    /* domain modules */
+    AuthorizationModule,
+    IdentityModule,
     HealthModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    /*
+     * Global guards run in this order. Throttling first, so a flood is turned
+     * away before any token is checked. Authentication next, closed by
+     * default: every route needs a valid access token unless marked
+     * @Public(). Then the two early-rejection guards, which read @Roles and
+     * @RequireStepUp. None of them is the real authorization decision; that
+     * is made in each use-case against the specific resource.
+     */
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: AccessTokenGuard },
+    { provide: APP_GUARD, useExisting: RolesGuard },
+    { provide: APP_GUARD, useExisting: StepUpGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })

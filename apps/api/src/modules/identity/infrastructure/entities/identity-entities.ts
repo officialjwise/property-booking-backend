@@ -1,0 +1,18 @@
+import { ConsentRecordEntity } from './consent-record.entity';
+import { LoginAttemptEntity } from './login-attempt.entity';
+import { SessionEntity } from './session.entity';
+import { UserCredentialEntity } from './user-credential.entity';
+import { UserPlatformRoleEntity } from './user-platform-role.entity';
+import { UserEntity } from './user.entity';
+import { VerificationTokenEntity } from './verification-token.entity';
+
+/** Registered with the data source by name, never by glob. */
+export const IDENTITY_ENTITIES = [
+  UserEntity,
+  UserCredentialEntity,
+  UserPlatformRoleEntity,
+  SessionEntity,
+  VerificationTokenEntity,
+  LoginAttemptEntity,
+  ConsentRecordEntity,
+] as const;

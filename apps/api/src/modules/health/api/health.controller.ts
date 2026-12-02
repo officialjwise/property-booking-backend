@@ -7,13 +7,16 @@ import {
 } from '@nestjs/swagger';
 import { HealthStatus } from '@officialjwise/property-booking-contracts';
 import type { Response } from 'express';
+import { Public } from '@/modules/authorization/public';
 import { HealthService } from '../application/health.service';
 import { BuildInfoResponseDto, LivenessResponseDto, ReadinessResponseDto } from './health.dto';
 
 // Kept in step with apps/api/package.json by the release workflow.
 const APP_VERSION = '0.1.0';
 
+// Probes are called by the orchestrator, which holds no token.
 @ApiTags('Health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}

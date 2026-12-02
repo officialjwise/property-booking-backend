@@ -1,0 +1,62 @@
+import { ConsentPurpose, LawfulBasis, UserStatus } from '@officialjwise/property-booking-contracts';
+import { LAWFUL_BASIS_BY_PURPOSE, canTransition } from './account';
+import { emailLocalPart, normaliseEmail } from './email';
+
+describe('account lifecycle', () => {
+  const allowed: ReadonlyArray<[UserStatus, UserStatus]> = [
+    [UserStatus.PendingVerification, UserStatus.Active],
+    [UserStatus.PendingVerification, UserStatus.Closed],
+    [UserStatus.Active, UserStatus.Suspended],
+    [UserStatus.Active, UserStatus.Closed],
+    [UserStatus.Suspended, UserStatus.Active],
+    [UserStatus.Suspended, UserStatus.Closed],
+  ];
+
+  const statuses = Object.values(UserStatus);
+  const every = statuses.flatMap((from) => statuses.map((to) => [from, to] as const));
+
+  it.each(every)('%s -> %s is allowed only where the lifecycle says so', (from, to) => {
+    const expected = allowed.some(([a, b]) => a === from && b === to);
+
+    expect(canTransition(from, to)).toBe(expected);
+  });
+
+  it('treats closed as final', () => {
+    for (const to of statuses) {
+      expect(canTransition(UserStatus.Closed, to)).toBe(false);
+    }
+  });
+});
+
+describe('consent lawful bases (ACC-032, ACC-033)', () => {
+  it('rests marketing on consent alone, which is what makes it withdrawable', () => {
+    expect(LAWFUL_BASIS_BY_PURPOSE[ConsentPurpose.MarketingEmail]).toBe(LawfulBasis.Consent);
+    expect(LAWFUL_BASIS_BY_PURPOSE[ConsentPurpose.MarketingSms]).toBe(LawfulBasis.Consent);
+  });
+
+  it('keeps the service relationship on a different basis from marketing', () => {
+    expect(LAWFUL_BASIS_BY_PURPOSE[ConsentPurpose.TermsOfService]).toBe(LawfulBasis.Contract);
+    expect(LAWFUL_BASIS_BY_PURPOSE[ConsentPurpose.PrivacyNotice]).toBe(LawfulBasis.LegalObligation);
+  });
+
+  it('names a basis for every purpose', () => {
+    for (const purpose of Object.values(ConsentPurpose)) {
+      expect(LAWFUL_BASIS_BY_PURPOSE[purpose]).toBeDefined();
+    }
+  });
+});
+
+describe('email normalisation (ACC-003)', () => {
+  it('compares addresses case-insensitively and trimmed', () => {
+    expect(normaliseEmail('  Ama.Mensah@Example.TEST ')).toBe('ama.mensah@example.test');
+  });
+
+  it('folds compatibility characters so look-alikes cannot become two accounts', () => {
+    expect(normaliseEmail('ａｍａ＠example.test')).toBe('ama@example.test');
+  });
+
+  it('takes the local part from the last @', () => {
+    expect(emailLocalPart('ama@example.test')).toBe('ama');
+    expect(emailLocalPart('no-at-sign')).toBe('no-at-sign');
+  });
+});

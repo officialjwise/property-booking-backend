@@ -1,6 +1,519 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/auth/registrations": {
+      "post": {
+        "description": "Emails a link to the address. Answers 202 whether the address is new, pending or already registered, so it cannot be used to find out who has an account. Takes no password: the password, profile and consents are set when the link is completed at POST /auth/email-verifications, by whoever controls the inbox. At most one link a minute is sent to an address.",
+        "operationId": "Auth_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed address, locale or time zone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start a registration",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/email-verifications": {
+      "post": {
+        "description": "Verifies the address and activates the account with the password, display name and consents given here. The link works once, for 15 minutes. Notice versions must equal those from GET /legal-notices. Sign in afterwards with POST /auth/sessions.",
+        "operationId": "Auth_completeRegistration",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerificationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The account is active."
+          },
+          "422": {
+            "description": "VALIDATION_FAILED for the password policy or a stale notice version; VERIFICATION_TOKEN_INVALID for a link that is unknown, used, superseded or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Complete registration from the emailed link",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "post": {
+        "description": "Creates a session and returns an access token and a single-use refresh token. An unknown address, a wrong password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. Repeated failures slow the identifier and the address down (429 with Retry-After) and then lock the identifier (423).",
+        "operationId": "Auth_createSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED, only after a correct password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "ACCOUNT_LOCKED after repeated failures; retryAfterSeconds says when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED; Retry-After says when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with a password",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/tokens": {
+      "post": {
+        "description": "Exchanges a refresh token for a new access token and a new refresh token. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first.",
+        "operationId": "Auth_rotateTokens",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefreshRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rotate the refresh token",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/legal-notices": {
+      "get": {
+        "description": "The terms of service, privacy notice and marketing notice versions. Show the matching text, and send these exact strings back when the person accepts.",
+        "operationId": "LegalNotices_notices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalNoticesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Notice versions in force",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "description": "Profile, accepted notice versions and the platform roles held on the account.",
+        "operationId": "Me_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The signed-in account",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "patch": {
+        "description": "Absent fields are unchanged; `phone: null` removes the number. The email address is not editable here.",
+        "operationId": "Me_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the profile",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "get": {
+        "description": "Every unexpired, unrevoked session on the account, newest first. Cursor paginated.",
+        "operationId": "MeSessions_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Live sessions",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/current": {
+      "delete": {
+        "description": "Ends the session this request was made with. Its refresh token stops working at once.",
+        "operationId": "MeSessions_signOutCurrent",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{sessionId}": {
+      "delete": {
+        "description": "Ends one of your sessions, for example on a lost device. It stops working on its next request. Another person's session answers 404, exactly as one that does not exist.",
+        "operationId": "MeSessions_revoke",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "sessionId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a session",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -94,7 +607,11 @@
     },
     {
       "name": "Authentication",
-      "description": "Registration, login, tokens and multi-factor"
+      "description": "Registration, sign-in, token rotation and multi-factor"
+    },
+    {
+      "name": "Accounts",
+      "description": "The signed-in person: profile, sessions, factors and consents"
     },
     {
       "name": "Organizations",
@@ -150,6 +667,562 @@
       }
     },
     "schemas": {
+      "RegistrationRequestDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.mensah@example.test",
+            "maxLength": 254
+          },
+          "locale": {
+            "type": "string",
+            "example": "en-GH",
+            "description": "BCP 47. Defaults to en-GH."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "IANA. Defaults to Africa/Accra."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "AcceptedResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ],
+            "example": "accepted"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ApiErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "password"
+          },
+          "rule": {
+            "type": "string",
+            "example": "password_too_short"
+          },
+          "message": {
+            "type": "string",
+            "example": "Use at least 12 characters."
+          }
+        },
+        "required": [
+          "field",
+          "rule",
+          "message"
+        ]
+      },
+      "ApiErrorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_FAILED",
+              "UNAUTHENTICATED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "METHOD_NOT_ALLOWED",
+              "CONFLICT",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+              "SERVICE_UNAVAILABLE",
+              "FEATURE_DISABLED",
+              "IDEMPOTENCY_KEY_REQUIRED",
+              "IDEMPOTENCY_KEY_CONFLICT",
+              "IDEMPOTENT_REQUEST_IN_PROGRESS",
+              "STALE_VERSION",
+              "INVALID_CREDENTIALS",
+              "ACCOUNT_NOT_VERIFIED",
+              "ACCOUNT_LOCKED",
+              "ACCOUNT_SUSPENDED",
+              "TOKEN_EXPIRED",
+              "TOKEN_REUSE_DETECTED",
+              "MFA_REQUIRED",
+              "MFA_INVALID",
+              "MFA_ENROLMENT_REQUIRED",
+              "STEP_UP_REQUIRED",
+              "VERIFICATION_TOKEN_INVALID",
+              "ORGANIZATION_INACTIVE",
+              "LAST_ADMINISTRATOR",
+              "MEMBERSHIP_REQUIRED",
+              "MANDATE_MISSING",
+              "MANDATE_REVOKED",
+              "MANDATE_EXPIRED",
+              "EXCLUSIVE_MANDATE_CONFLICT",
+              "LICENCE_INVALID",
+              "VERIFICATION_REQUIRED",
+              "PUBLISH_GATE_FAILED",
+              "LISTING_NOT_PUBLISHED",
+              "LISTING_STATE_INVALID",
+              "MEDIA_REJECTED",
+              "UNIT_UNAVAILABLE",
+              "CAPACITY_EXCEEDED",
+              "RESTRICTION_VIOLATED",
+              "OUTSIDE_BOOKABLE_HORIZON",
+              "NO_ACTIVE_RATE_PLAN",
+              "QUOTE_EXPIRED",
+              "PRICE_MISMATCH",
+              "HOLD_EXPIRED",
+              "HOLD_LIMIT_REACHED",
+              "BOOKING_STATE_INVALID",
+              "CANCELLATION_NOT_PERMITTED",
+              "PAYMENT_NOT_VERIFIED",
+              "PAYMENT_INTENT_EXPIRED",
+              "WEBHOOK_SIGNATURE_INVALID",
+              "REFUND_EXCEEDS_CAPTURED",
+              "PAYOUT_SELF_APPROVAL",
+              "PAYOUT_WITHHELD",
+              "LEDGER_IMBALANCE",
+              "TRACKING_CONSENT_REQUIRED",
+              "TRACKING_SESSION_TERMINATED",
+              "TRACKING_NOT_PARTICIPANT",
+              "TRACKING_TASK_NOT_LIVE",
+              "PARTNER_SCOPE_DENIED",
+              "PARTNER_CONTRACT_INACTIVE"
+            ],
+            "example": "VALIDATION_FAILED"
+          },
+          "message": {
+            "type": "string",
+            "description": "For people. Switch on `code`, never on this."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorDetailDto"
+            }
+          },
+          "correlationId": {
+            "type": "string",
+            "example": "9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "unmetConditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retryAfterSeconds": {
+            "type": "number",
+            "example": 30
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "correlationId",
+          "timestamp"
+        ]
+      },
+      "ApiErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorDto"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "EmailVerificationRequestDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the emailed link."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "Not a known breached password, and not containing the email address."
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Ama Mensah",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "example": "+233201234567",
+            "description": "E.164."
+          },
+          "acceptedTermsVersion": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "From GET /legal-notices."
+          },
+          "acceptedPrivacyVersion": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "From GET /legal-notices."
+          },
+          "marketingEmailConsent": {
+            "type": "boolean",
+            "description": "Opt-in to marketing email. Absent or false records nothing."
+          },
+          "marketingSmsConsent": {
+            "type": "boolean",
+            "description": "Opt-in to marketing SMS. Absent or false records nothing."
+          }
+        },
+        "required": [
+          "token",
+          "password",
+          "displayName",
+          "acceptedTermsVersion",
+          "acceptedPrivacyVersion"
+        ]
+      },
+      "LoginRequestDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.mensah@example.test",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthTokensResponseDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "authenticated"
+            ]
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "Send as `Authorization: Bearer <accessToken>`."
+          },
+          "accessTokenExpiresInSeconds": {
+            "type": "number",
+            "example": 900
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Single use. Exchange at POST /auth/tokens and discard. Presenting a used one again revokes the session."
+          },
+          "refreshTokenExpiresAt": {
+            "type": "string",
+            "example": "2027-01-01T09:41:00.000Z"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assuranceLevel": {
+            "type": "string",
+            "enum": [
+              "aal1",
+              "aal2"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "tokenType",
+          "accessToken",
+          "accessTokenExpiresInSeconds",
+          "refreshToken",
+          "refreshTokenExpiresAt",
+          "sessionId",
+          "assuranceLevel"
+        ]
+      },
+      "TokenRefreshRequestDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "The refresh token from the last token response. Single use."
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "LegalNoticeVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "example": "2026-12-01"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "LegalNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "termsOfService": {
+            "$ref": "#/components/schemas/LegalNoticeVersionDto"
+          },
+          "privacyNotice": {
+            "$ref": "#/components/schemas/LegalNoticeVersionDto"
+          },
+          "marketing": {
+            "$ref": "#/components/schemas/LegalNoticeVersionDto"
+          }
+        },
+        "required": [
+          "termsOfService",
+          "privacyNotice",
+          "marketing"
+        ]
+      },
+      "CurrentUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "example": "ama.mensah@example.test"
+          },
+          "emailVerifiedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Ama Mensah"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+233201234567"
+          },
+          "locale": {
+            "type": "string",
+            "example": "en-GH"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "acceptedTermsVersion": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "acceptedPrivacyVersion": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "platformRoles": {
+            "type": "array",
+            "description": "Held on the account. Staff roles only take effect in a multi-factor session.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "platform_administrator",
+                "verification_officer",
+                "moderator",
+                "finance_operator",
+                "support_agent",
+                "analyst"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "email",
+          "emailVerifiedAt",
+          "displayName",
+          "phone",
+          "locale",
+          "timeZone",
+          "acceptedTermsVersion",
+          "acceptedPrivacyVersion",
+          "platformRoles",
+          "createdAt"
+        ]
+      },
+      "UpdateProfileRequestDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "example": "Ama Mensah",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+233201234567"
+          },
+          "locale": {
+            "type": "string",
+            "example": "en-GH"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          }
+        }
+      },
+      "SessionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "description": "The session this request was made with."
+          },
+          "assuranceLevel": {
+            "type": "string",
+            "enum": [
+              "aal1",
+              "aal2"
+            ]
+          },
+          "authenticationMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "password",
+                "totp",
+                "recovery_code"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "lastRefreshedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02T09:56:00.000Z"
+          },
+          "expiresAt": {
+            "type": "string",
+            "example": "2027-01-01T09:41:00.000Z"
+          },
+          "userAgent": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceAddress": {
+            "type": "string",
+            "nullable": true,
+            "example": "203.0.113.7"
+          }
+        },
+        "required": [
+          "id",
+          "isCurrent",
+          "assuranceLevel",
+          "authenticationMethods",
+          "createdAt",
+          "lastRefreshedAt",
+          "expiresAt",
+          "userAgent",
+          "sourceAddress"
+        ]
+      },
+      "PageInfoDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNextPage",
+          "limit"
+        ]
+      },
+      "SessionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
       "LivenessResponseDto": {
         "type": "object",
         "properties": {

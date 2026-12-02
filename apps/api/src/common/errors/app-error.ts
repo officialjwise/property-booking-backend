@@ -41,7 +41,9 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   TOKEN_REUSE_DETECTED: 401,
   MFA_REQUIRED: 401,
   MFA_INVALID: 401,
+  MFA_ENROLMENT_REQUIRED: 403,
   STEP_UP_REQUIRED: 403,
+  VERIFICATION_TOKEN_INVALID: 422,
 
   /* organization and authority */
   ORGANIZATION_INACTIVE: 403,
@@ -154,6 +156,12 @@ function defaultMessage(code: ErrorCode): string {
     // the account is unverified, or which half of the pair was wrong.
     case ErrorCode.INVALID_CREDENTIALS:
       return 'Those credentials are not valid.';
+    case ErrorCode.VERIFICATION_TOKEN_INVALID:
+      return 'That link is invalid or has expired. Request a new one.';
+    case ErrorCode.STEP_UP_REQUIRED:
+      return 'Confirm it is you before making this change.';
+    case ErrorCode.MFA_ENROLMENT_REQUIRED:
+      return 'Set up two-step verification to use this role.';
     default:
       return humanise(code);
   }

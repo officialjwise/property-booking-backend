@@ -35,6 +35,8 @@ export const envSchema = z
     PORT: port.default(3000),
     API_PREFIX: z.string().default('api'),
     APP_URL: z.url().default('http://localhost:3000'),
+    /** The frontend origin. Emailed links point here, never at the API. */
+    WEB_APP_URL: z.url().default('http://localhost:5173'),
     CORS_ORIGINS: csv.default([]),
     GIT_COMMIT: z.string().default('unknown'),
 
@@ -55,13 +57,27 @@ export const envSchema = z
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
     JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
     JWT_ACCESS_TTL: positiveInt.default(900),
+    /** The absolute lifetime of a session. Refreshing never extends it. */
     JWT_REFRESH_TTL: positiveInt.default(2_592_000),
+    /** A session not refreshed for this long is over, whatever its absolute lifetime. */
+    SESSION_IDLE_TIMEOUT: positiveInt.default(1_209_600),
     MFA_ISSUER: z.string().default('PropertyBooking'),
 
     /* -------------------------------------------------------- rate limit */
     THROTTLE_TTL: positiveInt.default(60),
     THROTTLE_LIMIT: positiveInt.default(120),
     AUTH_THROTTLE_LIMIT: positiveInt.default(10),
+    /* Failed sign-ins tolerated from one source address within fifteen
+       minutes before progressive delay starts, and before the address is
+       refused outright. Generous on purpose: mobile carriers put many people
+       behind one address. The per-identifier limits are fixed in code. */
+    AUTH_ADDRESS_FREE_FAILURES: positiveInt.default(20),
+    AUTH_ADDRESS_MAX_FAILURES: positiveInt.default(100),
+
+    /* -------------------------------------------------------- legal notices */
+    TERMS_OF_SERVICE_VERSION: z.string().min(1).default('2026-12-01'),
+    PRIVACY_NOTICE_VERSION: z.string().min(1).default('2026-12-01'),
+    MARKETING_NOTICE_VERSION: z.string().min(1).default('2026-12-01'),
 
     /* ----------------------------------------------------- domain settings */
     BOOKING_HOLD_TTL_SECONDS: positiveInt.default(900),
@@ -86,7 +102,8 @@ export const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().default(''),
 
     /* ------------------------------------------------------ notifications */
-    MAIL_DRIVER: z.enum(['log', 'smtp', 'provider']).default('log'),
+    /* `memory` holds messages in process for the test suites to read. */
+    MAIL_DRIVER: z.enum(['log', 'memory', 'smtp', 'provider']).default('log'),
     SMS_DRIVER: z.enum(['log', 'provider']).default('log'),
     MAIL_FROM: z.string().default('no-reply@example.test'),
 
@@ -102,8 +119,31 @@ export const envSchema = z
     FEATURE_CHANNEL_SYNC: booleanish.default(false),
   })
   .superRefine((env, ctx) => {
+    if (env.SESSION_IDLE_TIMEOUT > env.JWT_REFRESH_TTL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SESSION_IDLE_TIMEOUT'],
+        message:
+          'SESSION_IDLE_TIMEOUT cannot exceed JWT_REFRESH_TTL, the absolute session lifetime',
+      });
+    }
+    if (env.AUTH_ADDRESS_FREE_FAILURES >= env.AUTH_ADDRESS_MAX_FAILURES) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_ADDRESS_FREE_FAILURES'],
+        message: 'AUTH_ADDRESS_FREE_FAILURES must be lower than AUTH_ADDRESS_MAX_FAILURES',
+      });
+    }
+
     if (env.NODE_ENV !== 'production') {
       return;
+    }
+    if (env.MAIL_DRIVER === 'memory') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_DRIVER'],
+        message: 'MAIL_DRIVER=memory drops every message and must never run in production',
+      });
     }
     // Production is where a careless default becomes an incident.
     if (env.LOG_PRETTY) {

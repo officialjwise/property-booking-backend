@@ -44,6 +44,61 @@ export const ConsentPurpose = {
 } as const;
 export type ConsentPurpose = (typeof ConsentPurpose)[keyof typeof ConsentPurpose];
 
+/** A consent record is an event. Withdrawal is a new record, never an edit (ACC-034). */
+export const ConsentDecision = {
+  Granted: 'granted',
+  Withdrawn: 'withdrawn',
+} as const;
+export type ConsentDecision = (typeof ConsentDecision)[keyof typeof ConsentDecision];
+
+/** The lawful basis a consent record rests on (ACC-032). */
+export const LawfulBasis = {
+  Consent: 'consent',
+  Contract: 'contract',
+  LegalObligation: 'legal_obligation',
+  LegitimateInterests: 'legitimate_interests',
+} as const;
+export type LawfulBasis = (typeof LawfulBasis)[keyof typeof LawfulBasis];
+
+/** Where a consent decision was captured (ACC-032). */
+export const ConsentCaptureMechanism = {
+  RegistrationForm: 'registration_form',
+  AccountSettings: 'account_settings',
+} as const;
+export type ConsentCaptureMechanism =
+  (typeof ConsentCaptureMechanism)[keyof typeof ConsentCaptureMechanism];
+
+/** How a session was authenticated. */
+export const AuthenticationMethod = {
+  Password: 'password',
+  Totp: 'totp',
+  RecoveryCode: 'recovery_code',
+} as const;
+export type AuthenticationMethod = (typeof AuthenticationMethod)[keyof typeof AuthenticationMethod];
+
+/**
+ * Authenticator assurance, after NIST SP 800-63B: `aal1` is a single factor,
+ * `aal2` is two. Platform staff roles only take effect at `aal2` (ACC-025).
+ */
+export const AssuranceLevel = {
+  SingleFactor: 'aal1',
+  MultiFactor: 'aal2',
+} as const;
+export type AssuranceLevel = (typeof AssuranceLevel)[keyof typeof AssuranceLevel];
+
+export const SessionRevocationReason = {
+  Logout: 'logout',
+  RevokedByUser: 'revoked_by_user',
+  PasswordChanged: 'password_changed',
+  PasswordReset: 'password_reset',
+  MfaChanged: 'mfa_changed',
+  RefreshTokenReuse: 'refresh_token_reuse',
+  AccountSuspended: 'account_suspended',
+  AccountClosed: 'account_closed',
+} as const;
+export type SessionRevocationReason =
+  (typeof SessionRevocationReason)[keyof typeof SessionRevocationReason];
+
 /* ------------------------------------------------------------ organizations */
 
 export const OrganizationType = {
@@ -306,9 +361,16 @@ export type PartnerScope = (typeof PartnerScope)[keyof typeof PartnerScope];
 /* -------------------------------------------------------------------- audit */
 
 export const AuditAction = {
+  AuthRegistrationRequested: 'auth.registration.requested',
+  /** Someone tried to register an address that already has an account. */
+  AuthRegistrationExistingAccount: 'auth.registration.existing_account',
+  AuthRegistrationCompleted: 'auth.registration.completed',
   AuthLoginSucceeded: 'auth.login.succeeded',
   AuthLoginFailed: 'auth.login.failed',
+  AuthLogout: 'auth.logout',
+  AuthSessionRevoked: 'auth.session.revoked',
   AuthTokenReuseDetected: 'auth.token.reuse_detected',
+  UserProfileUpdated: 'user.profile_updated',
   ConsentGranted: 'consent.granted',
   ConsentWithdrawn: 'consent.withdrawn',
   MandateGranted: 'mandate.granted',

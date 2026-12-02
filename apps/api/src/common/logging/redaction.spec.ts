@@ -9,7 +9,14 @@ describe('log redaction', () => {
       expect(keys.has(key)).toBe(true);
     }
     // One-time and recovery values
-    for (const key of ['otp', 'recoveryCode', 'mfaSecret', 'totpSecret']) {
+    for (const key of [
+      'otp',
+      'recoveryCode',
+      'mfaSecret',
+      'totpSecret',
+      'challengeToken',
+      'otpauthUri',
+    ]) {
       expect(keys.has(key)).toBe(true);
     }
     // Payment instruments

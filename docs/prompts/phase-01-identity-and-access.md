@@ -53,7 +53,7 @@ Entities: `User`, `UserCredential`, `Session`, `MfaFactor`, `ConsentRecord`,
 - `POST /auth/register`, `POST /auth/verify-email`, `POST /auth/login`,
   `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/password-reset/request`,
   `POST /auth/password-reset/confirm`, `GET /me`, `GET /me/sessions`,
-  `DELETE /me/sessions/:id`.
+  `DELETE /me/sessions/:id`. _Built on resource paths; see Amendments below._
 - **Uniform failures.** Unknown identifier, wrong credential and unverified account are
   indistinguishable in content _and in timing_. Compare against a dummy hash when the
   user does not exist, so the response time does not reveal existence (ACC-014).
@@ -161,3 +161,52 @@ starts, because Phase 2's authority model is built on them:
 `pnpm verify` passes, the traceability matrix rows for ACC and the named ADM and PLT rows
 read `verified`, OpenAPI and Postman are regenerated and committed, and the evidence
 above is green.
+
+## Amendments made during the build
+
+The prompt was written before the code. Where the build differs, the difference and its
+reason are recorded here, as `docs/prompts/README.md` asks.
+
+### Endpoints are resource paths
+
+`CLAUDE.md` and the REST standard forbid verbs in paths, and this prompt says
+`CLAUDE.md` carries the standards. Every capability above exists, on these paths:
+
+| Prompt                                                   | Built                                      | Notes                              |
+| -------------------------------------------------------- | ------------------------------------------ | ---------------------------------- |
+| `POST /auth/register`                                    | `POST /auth/registrations`                 | `202`, identical for every address |
+| `POST /auth/verify-email`                                | `POST /auth/email-verifications`           | completes registration             |
+| `POST /auth/login`                                       | `POST /auth/sessions`                      | creates a session                  |
+| `POST /auth/refresh`                                     | `POST /auth/tokens`                        | rotates the refresh token          |
+| `POST /auth/logout`                                      | `DELETE /me/sessions/current`              | ends this session                  |
+| `POST /auth/password-reset/request`                      | `POST /auth/password-resets`               |                                    |
+| `POST /auth/password-reset/confirm`                      | `POST /auth/password-resets/confirmations` |                                    |
+| `GET /me`, `GET /me/sessions`, `DELETE /me/sessions/:id` | unchanged                                  |                                    |
+
+Added because the flows need them: `PATCH /me` (profile), and `GET /legal-notices`, which
+tells a client which notice versions an acceptance must name.
+
+### Registration takes no password
+
+`POST /auth/registrations` reserves the address; `POST /auth/email-verifications` sets the
+password, profile and consents. Taking the password at registration allows account
+pre-hijacking: an attacker registers a victim's address with a password of their choice,
+and the victim activates it by clicking the email that arrives in their own inbox.
+
+### Revocation is immediate
+
+"Session revocation takes effect within the access token lifetime" is met more strictly:
+the session is read on every request, so revocation, suspension and role changes take
+effect on the next request rather than at token expiry.
+
+### Sessions also have an idle timeout
+
+OWASP session guidance asks for an idle timeout as well as an absolute one. A session not
+refreshed for 14 days (`SESSION_IDLE_TIMEOUT`) ends, inside its 30-day absolute lifetime.
+
+### Cross-organization tests before organizations exist
+
+Organizations arrive in phase 2. The "another organization" negative tests give users
+memberships through `MembershipResolverRegistry`, the contract the organizations module
+will implement, and prove that an administrator of another organization, and of the
+owner's own, is refused. Phase 2 reruns them with real memberships.
