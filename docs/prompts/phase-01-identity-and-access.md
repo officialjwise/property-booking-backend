@@ -292,8 +292,10 @@ answers `409 ACCOUNT_CLOSURE_BLOCKED` with every reason in `unmetConditions`, as
 administrator may remove. The registry's contract is exported now so the frontend can
 handle all four reasons from the start.
 
-### Closure is immediate and sends no email
+### Closure is immediate, and the person is told by email
 
-The address is erased in the closing transaction, so there is no confirmation email: the
-outbox carries identifiers, never an address. A new error code, `ACCOUNT_CLOSURE_BLOCKED`,
-and audit action, `user.closed`, were added to the contracts.
+The address is erased in the closing transaction, so the notice cannot look it up later.
+It is queued in that transaction as `identity.account_closed`, the one outbox event whose
+payload carries an address, and its row is deleted once the email is sent
+(`eraseOnDelivery`). A new error code, `ACCOUNT_CLOSURE_BLOCKED`, and audit action,
+`user.closed`, were added to the contracts.

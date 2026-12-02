@@ -139,7 +139,9 @@ export class MeController {
       'such as a staff role or, once those exist, an active booking, an open payment or an open dispute. ' +
       'Otherwise every session ends at once, marketing consent is withdrawn, and the profile is anonymised: the ' +
       'email address, name and phone number are erased and the address can register again as a new account. ' +
-      'Booking, payment, consent and audit records are kept, without those details. This cannot be undone.',
+      'Booking, payment, consent and audit records are kept, without those details. An email telling the ' +
+      'person their account was closed is sent to the erased address after the closure commits. ' +
+      'This cannot be undone.',
   })
   @ApiNoContentResponse({ description: 'Closed. The access token stops working at once.' })
   @ApiErrors(

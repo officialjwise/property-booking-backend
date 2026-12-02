@@ -11,6 +11,14 @@ export interface DomainEventInput {
   readonly payload: Record<string, unknown>;
   /** Delay first delivery, for example a reminder. Defaults to immediately. */
   readonly availableAt?: Date;
+  /**
+   * The payload carries personal data that exists nowhere else and is needed
+   * only to deliver this event, such as the address of an account that was
+   * just anonymised. The relay deletes the row once it is delivered, so the
+   * data outlives the delivery by no more than a statement. A payload should
+   * carry identifiers only; this is for the case where none is left.
+   */
+  readonly eraseOnDelivery?: boolean;
 }
 
 /**
@@ -45,6 +53,7 @@ export class OutboxService {
           correlationId,
           status: 'pending' as const,
           attempts: 0,
+          eraseOnDelivery: event.eraseOnDelivery ?? false,
           // An immediate event takes the column default, the database's own
           // now(), because the relay decides what is due by the database
           // clock. Stamping it from this process instead made delivery depend

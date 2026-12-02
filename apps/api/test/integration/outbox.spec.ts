@@ -36,11 +36,15 @@ describe('transactional outbox', () => {
     await closeTestDataSource();
   });
 
-  const publish = async (eventType: string, payload: Record<string, unknown> = {}) =>
+  const publish = async (
+    eventType: string,
+    payload: Record<string, unknown> = {},
+    options: { eraseOnDelivery?: boolean } = {},
+  ) =>
     runWithContext({ correlationId: 'corr-outbox' }, () =>
       dataSource.transaction((manager) =>
         outbox.publish(
-          { aggregateType: 'booking', aggregateId: 'booking-1', eventType, payload },
+          { aggregateType: 'booking', aggregateId: 'booking-1', eventType, payload, ...options },
           manager,
         ),
       ),
@@ -160,6 +164,70 @@ describe('transactional outbox', () => {
 
     expect(await relay.drain()).toBe(0);
     expect(invocations).toBe(0);
+  });
+
+  describe('an event erased on delivery (ACC-036)', () => {
+    const personal = { email: 'person@example.test' };
+    const rows = () => dataSource.getRepository(OutboxEventEntity).find();
+
+    it('is written like any other, marked to be erased', async () => {
+      await publish('account.closed', personal, { eraseOnDelivery: true });
+      await publish('booking.confirmed');
+
+      expect(
+        (await rows()).map(({ eventType, eraseOnDelivery }) => ({ eventType, eraseOnDelivery })),
+      ).toEqual(
+        expect.arrayContaining([
+          { eventType: 'account.closed', eraseOnDelivery: true },
+          { eventType: 'booking.confirmed', eraseOnDelivery: false },
+        ]),
+      );
+    });
+
+    it('reaches its handler with the payload, then the row is deleted', async () => {
+      const received: Array<Record<string, unknown>> = [];
+      registry.register('account.closed', async (event) => {
+        received.push(event.payload);
+        await Promise.resolve();
+      });
+      await publish('account.closed', personal, { eraseOnDelivery: true });
+      await publish('booking.confirmed');
+
+      expect(await relay.drain()).toBe(2);
+
+      expect(received).toEqual([personal]);
+      expect(await rows()).toEqual([
+        expect.objectContaining({ eventType: 'booking.confirmed', status: 'delivered' }),
+      ]);
+    });
+
+    it('is kept, payload and all, while its handler fails, and deleted once it succeeds', async () => {
+      let failing = true;
+      registry.register('account.closed', async () => {
+        if (failing) {
+          throw new Error('mail provider down');
+        }
+        await Promise.resolve();
+      });
+      await publish('account.closed', personal, { eraseOnDelivery: true });
+
+      expect(await relay.drain()).toBe(0);
+      expect(await rows()).toEqual([
+        expect.objectContaining({ status: 'pending', attempts: 1, payload: personal }),
+      ]);
+
+      failing = false;
+      await dataSource.query(`UPDATE outbox_events SET available_at = now()`);
+      expect(await relay.drain()).toBe(1);
+      expect(await rows()).toEqual([]);
+    });
+
+    it('is deleted when nobody handles it', async () => {
+      await publish('nobody.listens', personal, { eraseOnDelivery: true });
+
+      expect(await relay.drain()).toBe(1);
+      expect(await rows()).toEqual([]);
+    });
   });
 
   describe('failure handling', () => {

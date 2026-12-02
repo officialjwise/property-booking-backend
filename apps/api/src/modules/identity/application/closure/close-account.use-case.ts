@@ -13,12 +13,14 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { OutboxService } from '@/modules/outbox/public';
 import { isAccountConsentPurpose, isWithdrawable } from '../../domain/account';
 import { UserCredentialEntity } from '../../infrastructure/entities/user-credential.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
 import { ConsentLedger } from '../consent/consent-ledger';
 import { latestDecisions } from '../consent/consent-state';
 import { retireFactors } from '../mfa/factors';
+import { IdentityEvent, USER_AGGREGATE } from '../notifications/identity-events';
 import { RecoveryCodesService } from '../mfa/recovery-codes.service';
 import { SessionRevoker } from '../sessions/session-revoker';
 import { lockOwnActiveAccount } from '../shared/account-locks';
@@ -36,6 +38,12 @@ import { AccountClosureBlockerRegistry, describeBlockers } from './closure-block
  * account keeps its id and status but loses every personal detail. The
  * address is then free to register again, as a new account.
  *
+ * The person is told, at the address the closure erases: the notice is
+ * queued in the same transaction, carrying the address, and the outbox row is
+ * deleted once the email is sent. Closure needs only a session and a fresh
+ * step-up, so without the notice a stolen session could close an account and
+ * free its address with nobody the wiser.
+ *
  * What is kept, and why, is stated in docs/architecture/identity-and-access.md.
  */
 @Injectable()
@@ -50,13 +58,14 @@ export class CloseAccountUseCase {
     private readonly tokens: OneTimeTokenService,
     private readonly revoker: SessionRevoker,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async execute(subject: UserSubject, origin: RequestOrigin): Promise<void> {
     this.authorization.ensure(subject, Action.AccountClose, { type: 'user', id: subject.userId });
 
     await this.dataSource.transaction(async (manager) => {
-      await lockOwnActiveAccount(manager, subject.userId);
+      const account = await lockOwnActiveAccount(manager, subject.userId);
       const blockers = await this.blockers.blockersFor(manager, subject.userId);
       if (blockers.length > 0) {
         throw new AppError(ErrorCode.ACCOUNT_CLOSURE_BLOCKED, describeBlockers(blockers), {
@@ -66,6 +75,7 @@ export class CloseAccountUseCase {
 
       const withdrawn = await this.withdrawConsent(manager, subject.userId);
       const sessionsEnded = await this.endAccess(manager, subject.userId);
+      await this.queueNotice(manager, account);
       await this.anonymise(manager, subject.userId);
       await this.audit.record(
         {
@@ -122,6 +132,27 @@ export class CloseAccountUseCase {
     await this.recoveryCodes.discardAll(manager, userId);
     await manager.getRepository(UserCredentialEntity).delete({ userId });
     return sessionsEnded;
+  }
+
+  /**
+   * Read under the account lock, before it is erased. Every active account has
+   * an address; one without would be a broken row, and closing it should not
+   * fail for want of a notice nobody could receive.
+   */
+  private async queueNotice(manager: EntityManager, account: UserEntity): Promise<void> {
+    if (!account.email) {
+      return;
+    }
+    await this.outbox.publish(
+      {
+        aggregateType: USER_AGGREGATE,
+        aggregateId: account.id,
+        eventType: IdentityEvent.AccountClosed,
+        payload: { email: account.email },
+        eraseOnDelivery: true,
+      },
+      manager,
+    );
   }
 
   /** The database refuses a closed account that still holds any of these (ACC-036). */

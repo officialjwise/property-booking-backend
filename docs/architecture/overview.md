@@ -103,12 +103,12 @@ PLT-006.
 
 ## Cross-cutting services
 
-| Service     | Guarantee                                                                    |
-| ----------- | ---------------------------------------------------------------------------- |
-| Audit       | Append-only, enforced by a trigger that refuses UPDATE and DELETE            |
-| Outbox      | At-least-once delivery, with backoff and a dead letter after eight attempts  |
-| Idempotency | One effect per key, per endpoint, per caller, arbitrated by a unique index   |
-| Clock       | Injected everywhere, so expiry is tested in a millisecond rather than waited |
+| Service     | Guarantee                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit       | Append-only, enforced by a trigger that refuses UPDATE and DELETE                                                                     |
+| Outbox      | At-least-once delivery, with backoff and a dead letter after eight attempts; a row marked `eraseOnDelivery` is deleted once delivered |
+| Idempotency | One effect per key, per endpoint, per caller, arbitrated by a unique index                                                            |
+| Clock       | Injected everywhere, so expiry is tested in a millisecond rather than waited                                                          |
 
 ## External dependencies
 

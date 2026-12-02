@@ -1,4 +1,4 @@
-import { securityNoticeEmail } from './email-templates';
+import { accountClosedEmail, securityNoticeEmail } from './email-templates';
 import { SecurityNotice } from './identity-events';
 
 describe('security notice emails', () => {
@@ -35,5 +35,16 @@ describe('security notice emails', () => {
       expect(text).toContain('contact support');
       expect(text).not.toContain('change your password now');
     }
+  });
+});
+
+describe('the account closed email', () => {
+  it('says what happened and what to do if it was not them, with no link', () => {
+    const email = accountClosedEmail();
+
+    expect(email.template).toBe('account_closed');
+    expect(email.subject).toBe('Your account was closed');
+    expect(email.text).toContain('If this was not you, contact support straight away');
+    expect(email.text).not.toMatch(/https?:\/\/|#token=|secret=/i);
   });
 });
