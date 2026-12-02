@@ -3,7 +3,7 @@
 ## With Docker, which is the normal path
 
 ```bash
-pnpm setup      # install, build contracts, create .env from the example
+pnpm bootstrap      # install, build contracts, create .env from the example
 pnpm db:up      # Postgres with PostGIS, and Redis
 pnpm db:migrate
 pnpm db:seed
@@ -42,7 +42,7 @@ touches a system-wide Postgres you may already run.
 
 ## Environment
 
-`.env` is created from `.env.example` by `pnpm setup` and is never committed. Every key is
+`.env` is created from `.env.example` by `pnpm bootstrap` and is never committed. Every key is
 validated at boot; a missing or malformed one fails startup with a message naming it
 rather than a stack trace.
 

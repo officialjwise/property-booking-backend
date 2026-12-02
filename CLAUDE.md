@@ -34,7 +34,7 @@ not evidence.
 ## Commands
 
 ```bash
-pnpm setup          # install, build contracts, create .env from the example
+pnpm bootstrap          # install, build contracts, create .env from the example
 pnpm db:up          # start Postgres and Redis in Docker
 pnpm db:migrate     # apply migrations
 pnpm db:seed        # deterministic synthetic seed data

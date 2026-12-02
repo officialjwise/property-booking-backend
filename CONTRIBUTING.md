@@ -3,7 +3,7 @@
 ## Before your first change
 
 ```bash
-pnpm setup
+pnpm bootstrap
 pnpm db:up
 pnpm db:migrate && pnpm db:seed
 pnpm verify      # confirm a clean baseline before you change anything

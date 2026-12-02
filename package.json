@@ -10,7 +10,7 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "setup": "pnpm install && pnpm --filter @pmtp/contracts build && cp -n .env.example .env || true",
+    "bootstrap": "pnpm install && pnpm --filter @officialjwise/property-booking-contracts build && ([ -f .env ] || cp .env.example .env) && echo '\\nReady. Next: pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm verify\\n'",
     "dev": "pnpm --filter @pmtp/api start:dev",
     "dev:worker": "pnpm --filter @pmtp/api start:worker",
     "build": "pnpm --filter @pmtp/contracts build && pnpm --filter @pmtp/api build",
@@ -36,7 +36,6 @@
     "postman:generate": "node scripts/generate-postman.mjs",
     "docs:api": "pnpm openapi:generate && pnpm postman:generate",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test:all",
-    "prepare": "husky || true",
     "make:migration": "node scripts/make-migration.mjs"
   },
   "devDependencies": {

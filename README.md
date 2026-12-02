@@ -22,7 +22,7 @@ Needs Node 22 LTS, pnpm 10 and Docker.
 git clone https://github.com/officialjwise/property-booking-backend.git
 cd property-booking-backend
 
-pnpm setup          # install, build contracts, create .env
+pnpm bootstrap          # install, build contracts, create .env
 pnpm db:up          # Postgres with PostGIS, and Redis
 pnpm db:migrate     # build the schema from migrations
 pnpm db:seed        # deterministic synthetic data

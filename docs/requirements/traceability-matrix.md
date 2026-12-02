@@ -72,7 +72,7 @@ approved.
 | NFR-047            | Lint, types and tests block merge                                     | `.github/workflows/ci.yml`                    | CI                                     | verified    |
 | NFR-049            | Decisions recorded as ADRs                                            | `docs/architecture/adr/`                      | Inspection                             | verified    |
 | NFR-050            | No provider type in domain code                                       | ports and adapters, fakes in tests            | Inspection                             | in-progress |
-| NFR-051            | Runs locally with one documented command                              | `pnpm setup`, `docker-compose.yml`            | Demonstration                          | verified    |
+| NFR-051            | Runs locally with one documented command                              | `pnpm bootstrap`, `docker-compose.yml`        | Demonstration                          | verified    |
 | Remaining NFR rows | Performance, capacity, availability, security, privacy, observability | —                                             | —                                      | not-started |
 
 ## INV: invariant evidence
