@@ -31,6 +31,23 @@ The publish gate is the most important control in this phase and closes most of 
 
 ### 1. Property and unit (`src/modules/properties`)
 
+**Check whether `properties` already exists before writing the migration.** Phase 2 needs
+property identity to hang a mandate on: ORG-020 forbids a second active exclusive mandate
+for the same property and intent, and that has to be a database constraint, which needs a
+real column and a real foreign key rather than a loose uuid. So Phase 2 may have created a
+minimal `properties` table carrying identity and ownership only.
+
+If it exists, **extend it, do not recreate it.** Migrations are forward-only, so a second
+`CREATE TABLE` is not an option and neither is editing Phase 2's migration. Add the
+columns below with `ALTER TABLE` in a new migration, and add the constraints and indexes
+that the fuller model needs.
+
+What Phase 2 is not allowed to have modelled, and what therefore belongs here whatever it
+did: address, coordinates, time zone, property type, tenure, units, capacity, media,
+publication state. If you find any of those already present, stop and report it rather
+than working around it, because it means the two phases disagree about who owns the model
+and that is worth a human deciding.
+
 - Property: type, structured address, coordinates, country, administrative area, **IANA
   time zone**, creating organization (PROP-001).
 - Store the national addressing identifier where the market uses one, such as Ghana's
