@@ -78,7 +78,7 @@ jobs:
         env:
           NODE_ENV: test
         run: |
-          pnpm --filter @officialjwise/property-booking-contracts build
+          pnpm --filter "./packages/*" build
           pnpm format:check
           pnpm lint
           pnpm typecheck

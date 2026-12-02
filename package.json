@@ -10,10 +10,10 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "bootstrap": "pnpm install && pnpm --filter @officialjwise/property-booking-contracts build && ([ -f .env ] || cp .env.example .env) && echo '\\nReady. Next: pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm verify\\n'",
+    "bootstrap": "pnpm install && pnpm --filter \"./packages/*\" build && ([ -f .env ] || cp .env.example .env) && echo '\\nReady. Next: pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm verify\\n'",
     "dev": "pnpm --filter @pmtp/api start:dev",
     "dev:worker": "pnpm --filter @pmtp/api start:worker",
-    "build": "pnpm --filter @pmtp/contracts build && pnpm --filter @pmtp/api build",
+    "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -26,8 +26,9 @@
     "test:smoke": "pnpm --filter @pmtp/api test:smoke",
     "test:all": "pnpm test:unit && pnpm test:integration && pnpm test:e2e",
     "test:cov": "pnpm --filter @pmtp/api test:cov",
-    "db:up": "docker compose up -d postgres redis",
+    "db:up": "docker compose up -d --wait --wait-timeout 180 postgres redis",
     "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && pnpm db:up && pnpm db:migrate && pnpm db:seed",
     "db:migrate": "pnpm --filter @pmtp/api migration:run",
     "db:revert": "pnpm --filter @pmtp/api migration:revert",
     "db:fresh": "pnpm --filter @pmtp/api db:fresh",

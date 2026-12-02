@@ -19,8 +19,7 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "jest --passWithNoTests"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "sideEffects": false
 }
