@@ -16,11 +16,14 @@ type AccountAction =
   | 'mfa.enrol'
   | 'mfa.activate'
   | 'mfa.remove'
-  | 'mfa.recovery_codes.regenerate';
+  | 'mfa.recovery_codes.regenerate'
+  | 'consent.read'
+  | 'consent.record'
+  | 'account.close';
 
 /**
- * A person's own account: profile, sessions, credentials, second factors and
- * data. Nobody else acts on these, platform staff and administrators of an
+ * A person's own account: profile, sessions, credentials, second factors,
+ * consent and data, and closing it. Nobody else acts on these, platform staff and administrators of an
  * organization the person belongs to included: staff act through the
  * administration area, and organization roles govern organization resources
  * only.
@@ -46,6 +49,9 @@ export const ACCOUNT_POLICIES: AreaPolicies<AccountAction> = {
       () => staffKeepTheirLastFactor(subject, factor),
     ),
   'mfa.recovery_codes.regenerate': (subject, user) => isOwnerActingInPerson(subject, user.id),
+  'consent.read': (subject, user) => isOwner(subject, user.id),
+  'consent.record': (subject, user) => isOwnerActingInPerson(subject, user.id),
+  'account.close': (subject, user) => isOwnerActingInPerson(subject, user.id),
 };
 
 /**

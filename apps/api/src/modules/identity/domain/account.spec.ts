@@ -1,5 +1,10 @@
 import { ConsentPurpose, LawfulBasis, UserStatus } from '@officialjwise/property-booking-contracts';
-import { LAWFUL_BASIS_BY_PURPOSE, canTransition } from './account';
+import {
+  LAWFUL_BASIS_BY_PURPOSE,
+  canTransition,
+  isAccountConsentPurpose,
+  isWithdrawable,
+} from './account';
 import { emailLocalPart, normaliseEmail } from './email';
 
 describe('account lifecycle', () => {
@@ -43,6 +48,20 @@ describe('consent lawful bases (ACC-032, ACC-033)', () => {
     for (const purpose of Object.values(ConsentPurpose)) {
       expect(LAWFUL_BASIS_BY_PURPOSE[purpose]).toBeDefined();
     }
+  });
+
+  it('lets marketing alone be withdrawn on the account', () => {
+    expect(Object.values(ConsentPurpose).filter(isWithdrawable)).toEqual([
+      ConsentPurpose.MarketingEmail,
+      ConsentPurpose.MarketingSms,
+      ConsentPurpose.LocationSharing,
+    ]);
+    expect(Object.values(ConsentPurpose).filter(isAccountConsentPurpose)).toEqual([
+      ConsentPurpose.TermsOfService,
+      ConsentPurpose.PrivacyNotice,
+      ConsentPurpose.MarketingEmail,
+      ConsentPurpose.MarketingSms,
+    ]);
   });
 });
 

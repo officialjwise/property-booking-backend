@@ -2,6 +2,9 @@ import {
   asIsoDateTime,
   asUuid,
   type AccountStatusChangeResponse,
+  type ConsentRecordView,
+  type ConsentState,
+  type ConsentStateResponse,
   type CurrentUserResponse,
   type MfaFactorView,
   type PlatformRoleAssignmentView,
@@ -9,6 +12,9 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { AccountView } from '../application/account/account-view';
 import type { AccountStatusChange } from '../application/administration/account-status-changer';
+import type { PurposeState } from '../application/consent/get-consent-state.use-case';
+import { LAWFUL_BASIS_BY_PURPOSE, isWithdrawable } from '../domain/account';
+import type { ConsentRecordEntity } from '../infrastructure/entities/consent-record.entity';
 import type { MfaFactorEntity } from '../infrastructure/entities/mfa-factor.entity';
 import type { SessionEntity } from '../infrastructure/entities/session.entity';
 import type { UserPlatformRoleEntity } from '../infrastructure/entities/user-platform-role.entity';
@@ -79,6 +85,42 @@ export function presentRoleAssignment(
     role: assignment.role,
     grantedAt: asIsoDateTime(assignment.grantedAt),
     grantedBy: assignment.grantedBy ? asUuid(assignment.grantedBy) : null,
+  };
+}
+
+export function presentConsentRecord(record: ConsentRecordEntity): ConsentRecordView {
+  return {
+    id: asUuid(record.id),
+    purpose: record.purpose,
+    decision: record.decision,
+    lawfulBasis: record.lawfulBasis,
+    noticeVersion: record.noticeVersion,
+    captureMechanism: record.captureMechanism,
+    recordedAt: asIsoDateTime(record.recordedAt),
+  };
+}
+
+export function presentConsentState(states: readonly PurposeState[]): ConsentStateResponse {
+  const byPurpose = new Map(states.map((state) => [state.purpose, state]));
+  const present = (purpose: PurposeState['purpose']): ConsentState => {
+    const state = byPurpose.get(purpose);
+    if (!state) {
+      throw new Error(`No consent state was loaded for ${purpose}`);
+    }
+    return {
+      decision: state.latest?.decision ?? null,
+      noticeVersion: state.latest?.noticeVersion ?? null,
+      decidedAt: state.latest ? asIsoDateTime(state.latest.recordedAt) : null,
+      lawfulBasis: LAWFUL_BASIS_BY_PURPOSE[purpose],
+      currentNoticeVersion: state.currentNoticeVersion,
+      isWithdrawable: isWithdrawable(purpose),
+    };
+  };
+  return {
+    termsOfService: present('terms_of_service'),
+    privacyNotice: present('privacy_notice'),
+    marketingEmail: present('marketing_email'),
+    marketingSms: present('marketing_sms'),
   };
 }
 

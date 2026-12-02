@@ -97,6 +97,9 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'mfa.activate': { type: 'mfa_factor', id: FACTOR, ownerId: OWNER, isLastActiveFactor: false },
     'mfa.remove': { type: 'mfa_factor', id: FACTOR, ownerId: OWNER, isLastActiveFactor: true },
     'mfa.recovery_codes.regenerate': { type: 'user', id: OWNER },
+    'consent.read': { type: 'user', id: OWNER },
+    'consent.record': { type: 'user', id: OWNER },
+    'account.close': { type: 'user', id: OWNER },
     'user.suspend': { type: 'managed_account', id: OWNER, platformRoles: [] },
     'user.reinstate': { type: 'managed_account', id: OWNER, platformRoles: [] },
     'platform_role.grant': {
@@ -232,7 +235,12 @@ describe('authorization decision (ADM-003, NFR-026)', () => {
   describe('impersonation', () => {
     const impersonated = user(OWNER, { impersonatorId: STRANGER });
 
-    const lookingOnly: readonly Action[] = [Action.ProfileRead, Action.SessionList, Action.MfaRead];
+    const lookingOnly: readonly Action[] = [
+      Action.ProfileRead,
+      Action.SessionList,
+      Action.MfaRead,
+      Action.ConsentRead,
+    ];
 
     it.each(lookingOnly)('still allows %s', (action) => {
       expect(evaluate(impersonated, action, ownersResource(action), NOW)).toEqual({
@@ -484,9 +492,10 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, and staff role changes', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes and closure', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
+        Action.AccountClose,
         Action.CredentialChange,
         Action.MfaActivate,
         Action.MfaEnrol,

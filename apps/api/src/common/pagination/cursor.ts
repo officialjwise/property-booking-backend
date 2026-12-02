@@ -66,7 +66,12 @@ export function decodeCursor(cursor: string): KeysetPosition {
   } catch {
     // fall through to the uniform rejection
   }
-  throw new AppError(ErrorCode.VALIDATION_FAILED, 'The request failed validation.', {
+  throw invalidCursor();
+}
+
+/** The one answer to anything that is not a cursor this API issued. */
+export function invalidCursor(): AppError {
+  return new AppError(ErrorCode.VALIDATION_FAILED, 'The request failed validation.', {
     details: [
       { field: 'cursor', rule: 'cursor', message: 'cursor is not a cursor this API issued' },
     ],

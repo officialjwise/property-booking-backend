@@ -38,4 +38,14 @@ export class ConsentRecordEntity {
 
   @Column({ name: 'correlation_id', type: 'text' })
   correlationId!: string;
+
+  /** Insertion order, assigned by the database. The driver returns bigint as a string. */
+  @Column({
+    type: 'bigint',
+    generated: 'identity',
+    generatedIdentity: 'ALWAYS',
+    insert: false,
+    update: false,
+  })
+  sequence!: string;
 }

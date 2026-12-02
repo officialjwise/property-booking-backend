@@ -96,6 +96,8 @@ describe('authorization on every route (NFR-026, e2e)', () => {
         'POST /api/v1/me/mfa-factors/{factorId}/activations',
         'POST /api/v1/admin/users/{userId}/suspensions',
         'DELETE /api/v1/admin/users/{userId}/platform-roles/{role}',
+        'DELETE /api/v1/me',
+        'POST /api/v1/me/consent-records',
       ]),
     );
   });

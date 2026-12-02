@@ -2,6 +2,10 @@ import type { IsoDateTime, Uuid } from './common/branded';
 import type {
   AssuranceLevel,
   AuthenticationMethod,
+  ConsentCaptureMechanism,
+  ConsentDecision,
+  ConsentPurpose,
+  LawfulBasis,
   MfaFactorStatus,
   MfaFactorType,
   PlatformRole,
@@ -285,6 +289,60 @@ export interface MfaFactorActivationResponse {
 export interface RecoveryCodesResponse {
   readonly recoveryCodes: readonly string[];
   readonly generatedAt: IsoDateTime;
+}
+
+/* ----------------------------------------------------------------- consent */
+
+/** A person's current position on one purpose: their latest decision, if any. */
+export interface ConsentState {
+  /** Null when the person has never been asked. */
+  readonly decision: ConsentDecision | null;
+  readonly noticeVersion: string | null;
+  readonly decidedAt: IsoDateTime | null;
+  readonly lawfulBasis: LawfulBasis;
+  /**
+   * The notice version in force, which a new decision must name. A granted
+   * decision on an older version means the person should be asked again.
+   */
+  readonly currentNoticeVersion: string;
+  /**
+   * Whether it can be withdrawn at `POST /me/consent-records`. Marketing can;
+   * the terms and the privacy notice end only with the account.
+   */
+  readonly isWithdrawable: boolean;
+}
+
+/**
+ * `GET /me/consents`. Every purpose decided on the account. Location sharing
+ * is not among them: it is consented per viewing, never account-wide.
+ */
+export interface ConsentStateResponse {
+  readonly termsOfService: ConsentState;
+  readonly privacyNotice: ConsentState;
+  readonly marketingEmail: ConsentState;
+  readonly marketingSms: ConsentState;
+}
+
+/** One entry in `GET /me/consent-records`, newest first. Records are never edited. */
+export interface ConsentRecordView {
+  readonly id: Uuid;
+  readonly purpose: ConsentPurpose;
+  readonly decision: ConsentDecision;
+  readonly lawfulBasis: LawfulBasis;
+  readonly noticeVersion: string;
+  readonly captureMechanism: ConsentCaptureMechanism;
+  readonly recordedAt: IsoDateTime;
+}
+
+/**
+ * `POST /me/consent-records`. A new decision, appended beside the earlier
+ * ones (ACC-034). Grant or withdraw marketing; accept a newer version of the
+ * terms or the privacy notice. `noticeVersion` must be the one in force.
+ */
+export interface ConsentDecisionRequest {
+  readonly purpose: ConsentPurpose;
+  readonly decision: ConsentDecision;
+  readonly noticeVersion: string;
 }
 
 /* ---------------------------------------------------------- administration */

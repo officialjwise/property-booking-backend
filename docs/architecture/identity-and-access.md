@@ -161,6 +161,62 @@ DELETE /admin/users/{userId}/platform-roles/{role}        → 204  administrator
 - Each is audited with the actor, the reason or role, and the source address, and the
   person acted on is emailed. The reason is never shown to them.
 
+### Consent
+
+```
+GET  /me/consents                                             → 200 latest decision per purpose
+GET  /me/consent-records                                      → 200 every decision, newest first
+POST /me/consent-records { purpose, decision, noticeVersion } → 201 one more record
+```
+
+- **A record per decision** (ACC-032): purpose, decision, lawful basis, notice version,
+  time, how it was captured, and the request's correlation id. Registration writes the
+  first ones.
+- **Append-only** (ACC-034). A trigger refuses `UPDATE` and `DELETE` on `consent_records`;
+  a withdrawal is a new record beside the grant. The current decision is the latest by
+  insertion order (an identity column), never by timestamp, and decisions on one account
+  are recorded one at a time under its lock.
+- **Marketing is separate** (ACC-033). Each purpose rests on one lawful basis. Marketing by
+  email and by SMS rest on consent and can be granted and withdrawn here, without touching
+  the service; the database refuses marketing on any other basis. The terms (contract) and
+  the privacy notice (legal obligation) can be accepted again at the version in force,
+  which moves the account's accepted version on, but end only with the account.
+- **Location sharing is not an account setting.** It is agreed per viewing, by the
+  tracking module, and ends with the viewing (INV-C).
+- Every decision names the notice version in force (`GET /legal-notices`), and every
+  grant and withdrawal is audited (PLT-002).
+
+### Closing an account
+
+```
+DELETE /me → 204   (fresh step-up)
+           → 409 ACCOUNT_CLOSURE_BLOCKED, unmetConditions: every reason
+```
+
+**Refused while anything stands in the way** (ACC-037). Reasons come from an open
+registry, `AccountClosureBlockerRegistry`, which each module contributes to from its own
+`onModuleInit`; the checks run inside the closure's transaction, under the account lock.
+Identity contributes `staff_role`; bookings, payments and disputes contribute
+`active_booking`, `open_payment` and `open_dispute` when those modules exist. Every reason
+is returned, not just the first.
+
+**Otherwise, in one transaction** (ACC-036): marketing consent still granted is withdrawn
+as new records; every session ends and loses its device and address; every emailed link
+and sign-in challenge is voided; the credential is deleted, second factors lose their
+secrets and recovery codes go; and the account row is anonymised. The address is then free
+to register again, as a new account with a new id. The database refuses a closed account
+that keeps its email, name or phone (`users_closed_is_anonymised`), and refuses a
+credential ever being attached to it again.
+
+| Kept after closure                                                                                           | Why                                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| The account row: id, status, locale, time zone, accepted notice versions and times, created and closed times | Bookings, payments and audit entries reference the id; nothing in it identifies the person |
+| Consent records                                                                                              | Proof of what processing rested on, and when it ended                                      |
+| Audit events, with source addresses                                                                          | Append-only by design (ADM-005): the security and legal record                             |
+| Sign-in attempts: a keyed digest of the address, the source address, the outcome                             | Throttling and investigation; to be purged on a schedule, not yet built                    |
+| Sessions (revoked, no device or address), factors (no secret), spent tokens (digests)                        | The audit trail refers to them; none can authenticate anyone                               |
+| Booking, payment and dispute records, from their phases                                                      | Financial and legal retention; they hold the id, not the person's details                  |
+
 ## Tokens and lifetimes
 
 | Thing         | Form                                                        | Lifetime                                  |
@@ -231,6 +287,8 @@ Every check-then-act in this module is closed by the database, not by timing.
 | Two answers to one challenge   | the challenge row is locked; the second finds it spent                                                       |
 | Role grant and factor removal  | both lock the user row; the use-case re-reads roles under it; DB triggers re-check, the factor one at commit |
 | Staff acting on each other     | staff-actions advisory lock; the actor's standing re-read under it                                           |
+| Two consent decisions at once  | the account row is locked; an identity column orders them                                                    |
+| Closure racing a sign-in       | both lock the user row; sign-in re-reads the status and refuses                                              |
 
 **Lock order.** Staff actions take the staff-actions advisory lock first. Every
 transaction that changes an account then locks the user row, then anything belonging to
@@ -266,35 +324,37 @@ written from shared rules (`domain/policies/rules.ts`). There is no permissions 
 
 Each line names the control, where it lives, and the test that would fail without it.
 
-| OWASP reference                                 | Control                                                                   | Evidence                                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| ASVS 2.1.1–2.1.9, Authentication CS             | 12–128 characters, no composition rules, breach corpus, NFKC              | `domain/password-policy.spec.ts`                                                   |
-| ASVS 2.4.1, Password Storage CS                 | Argon2id 19 MiB/t2/p1, scrypt fallback, rehash on sign-in                 | `infrastructure/password-hashers.spec.ts`                                          |
-| ASVS 2.2.1, Credential Stuffing CS              | per-identifier and per-address throttling, race-proof                     | `integration/identity-lockout.spec.ts`                                             |
-| ASVS 2.2.1 (account lockout DoS)                | temporary lock only; progressive delay first                              | `domain/login-throttle.spec.ts`                                                    |
-| Authentication CS (enumeration)                 | uniform response and timing; registration answers 202 for all             | `e2e/identity-uniform-failure.e2e-spec.ts`, registration                           |
-| ASVS 2.5.x, Forgot Password CS (links)          | single use, 15 minutes, digest only, URL fragment, configured origin      | `integration/identity-registration.spec.ts`                                        |
-| ASVS 2.1.6 (change needs the current password)  | `PUT /me/password` takes the current password as well as a step-up        | `integration/identity-credentials.spec.ts`                                         |
-| ASVS 2.5.x, Forgot Password CS (reset)          | uniform 202, per-account cooldown, ends sessions, notifies, no lock lift  | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
-| ASVS 3.3.4 and 2.4 (re-authentication)          | step-up before ending another session or changing a credential, throttled | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
-| ASVS 3.2.1, Session Management CS (fixation)    | fresh server-generated session per sign-in                                | `integration/identity-sessions.spec.ts`                                            |
-| ASVS 3.3.1–3.3.2 (timeouts)                     | 15-minute access, 14-day idle, 30-day absolute                            | `integration/identity-sessions.spec.ts`                                            |
-| ASVS 3.3.4 (view and end sessions)              | `GET /me/sessions`, `DELETE /me/sessions/{id}`                            | `e2e/identity-journey.e2e-spec.ts`                                                 |
-| ASVS 3.5.x, JWT CS                              | HS256 pinned, `aud`/`iss`/`exp` checked, `none` refused                   | `application/sessions/access-token.service.spec.ts`                                |
-| OAuth 2.0 Security BCP (refresh tokens)         | rotation, single use, reuse revokes the family and alerts the user        | `integration/identity-sessions.spec.ts`                                            |
-| ASVS 4.1.1–4.1.5, Authorization CS              | deny by default, decision in the use-case, per resource                   | `domain/evaluate.spec.ts`, `e2e/identity-authorization`                            |
-| ASVS 4.2.1, IDOR                                | another person's resource answers 404                                     | `e2e/identity-authorization.e2e-spec.ts`                                           |
-| ASVS 5.1.2, Mass Assignment CS                  | DTO allowlists; unknown fields rejected                                   | `e2e/identity-journey.e2e-spec.ts`                                                 |
-| ASVS 7.1.1, Logging CS                          | redaction list includes every token and secret field                      | `common/logging/redaction.spec.ts`                                                 |
-| ASVS 7.2.1, Logging CS                          | every authentication event audited, with source address                   | `integration/identity-lockout.spec.ts`                                             |
-| ASVS 8.3.4, REST Security CS                    | `no-store`, `nosniff`, `frame-ancestors 'none'`, `no-referrer`, HSTS      | `e2e/api-contract.e2e-spec.ts`                                                     |
-| ASVS 2.8.1, 2.8.3, 2.8.4 (time-based OTP)       | RFC 6238 tested against its vectors; one step of drift; each step once    | `domain/totp.spec.ts`, `integration/identity-mfa.spec.ts`                          |
-| ASVS 2.8.5 (OTP replay)                         | a replayed code is refused, audited, and the person emailed               | `integration/identity-mfa.spec.ts`                                                 |
-| ASVS 2.6.1–2.6.3 (look-up secrets)              | recovery codes: 120 bits from the CSPRNG, single use, keyed digests only  | `domain/recovery-codes.spec.ts`, `integration/identity-mfa.spec.ts`                |
-| ASVS 6.2.x, 6.4.x (secrets at rest)             | TOTP secrets AES-256-GCM under their own key, bound to their row          | `infrastructure/secret-box.spec.ts`, `integration/identity-mfa.spec.ts`            |
-| ASVS 5.0 7.4.3 (sessions after a factor change) | confirming or removing an authenticator ends every other session          | `integration/identity-mfa.spec.ts`                                                 |
-| ASVS 4.3.1 (administrative interfaces)          | staff roles effective only with two factors; a role needs a factor        | `domain/evaluate.spec.ts`, `integration/identity-administration.spec.ts`           |
-| ASVS 4.1.3, Authorization CS (least privilege)  | no staff action on oneself; support cannot act on staff; serialised       | `domain/evaluate.spec.ts`, `e2e/identity-authorization.e2e-spec.ts`                |
+| OWASP reference                                  | Control                                                                   | Evidence                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ASVS 2.1.1–2.1.9, Authentication CS              | 12–128 characters, no composition rules, breach corpus, NFKC              | `domain/password-policy.spec.ts`                                                   |
+| ASVS 2.4.1, Password Storage CS                  | Argon2id 19 MiB/t2/p1, scrypt fallback, rehash on sign-in                 | `infrastructure/password-hashers.spec.ts`                                          |
+| ASVS 2.2.1, Credential Stuffing CS               | per-identifier and per-address throttling, race-proof                     | `integration/identity-lockout.spec.ts`                                             |
+| ASVS 2.2.1 (account lockout DoS)                 | temporary lock only; progressive delay first                              | `domain/login-throttle.spec.ts`                                                    |
+| Authentication CS (enumeration)                  | uniform response and timing; registration answers 202 for all             | `e2e/identity-uniform-failure.e2e-spec.ts`, registration                           |
+| ASVS 2.5.x, Forgot Password CS (links)           | single use, 15 minutes, digest only, URL fragment, configured origin      | `integration/identity-registration.spec.ts`                                        |
+| ASVS 2.1.6 (change needs the current password)   | `PUT /me/password` takes the current password as well as a step-up        | `integration/identity-credentials.spec.ts`                                         |
+| ASVS 2.5.x, Forgot Password CS (reset)           | uniform 202, per-account cooldown, ends sessions, notifies, no lock lift  | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
+| ASVS 3.3.4 and 2.4 (re-authentication)           | step-up before ending another session or changing a credential, throttled | `integration/identity-credentials.spec.ts`, `e2e/identity-credentials.e2e-spec.ts` |
+| ASVS 3.2.1, Session Management CS (fixation)     | fresh server-generated session per sign-in                                | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 3.3.1–3.3.2 (timeouts)                      | 15-minute access, 14-day idle, 30-day absolute                            | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 3.3.4 (view and end sessions)               | `GET /me/sessions`, `DELETE /me/sessions/{id}`                            | `e2e/identity-journey.e2e-spec.ts`                                                 |
+| ASVS 3.5.x, JWT CS                               | HS256 pinned, `aud`/`iss`/`exp` checked, `none` refused                   | `application/sessions/access-token.service.spec.ts`                                |
+| OAuth 2.0 Security BCP (refresh tokens)          | rotation, single use, reuse revokes the family and alerts the user        | `integration/identity-sessions.spec.ts`                                            |
+| ASVS 4.1.1–4.1.5, Authorization CS               | deny by default, decision in the use-case, per resource                   | `domain/evaluate.spec.ts`, `e2e/identity-authorization`                            |
+| ASVS 4.2.1, IDOR                                 | another person's resource answers 404                                     | `e2e/identity-authorization.e2e-spec.ts`                                           |
+| ASVS 5.1.2, Mass Assignment CS                   | DTO allowlists; unknown fields rejected                                   | `e2e/identity-journey.e2e-spec.ts`                                                 |
+| ASVS 7.1.1, Logging CS                           | redaction list includes every token and secret field                      | `common/logging/redaction.spec.ts`                                                 |
+| ASVS 7.2.1, Logging CS                           | every authentication event audited, with source address                   | `integration/identity-lockout.spec.ts`                                             |
+| ASVS 8.3.4, REST Security CS                     | `no-store`, `nosniff`, `frame-ancestors 'none'`, `no-referrer`, HSTS      | `e2e/api-contract.e2e-spec.ts`                                                     |
+| ASVS 2.8.1, 2.8.3, 2.8.4 (time-based OTP)        | RFC 6238 tested against its vectors; one step of drift; each step once    | `domain/totp.spec.ts`, `integration/identity-mfa.spec.ts`                          |
+| ASVS 2.8.5 (OTP replay)                          | a replayed code is refused, audited, and the person emailed               | `integration/identity-mfa.spec.ts`                                                 |
+| ASVS 2.6.1–2.6.3 (look-up secrets)               | recovery codes: 120 bits from the CSPRNG, single use, keyed digests only  | `domain/recovery-codes.spec.ts`, `integration/identity-mfa.spec.ts`                |
+| ASVS 6.2.x, 6.4.x (secrets at rest)              | TOTP secrets AES-256-GCM under their own key, bound to their row          | `infrastructure/secret-box.spec.ts`, `integration/identity-mfa.spec.ts`            |
+| ASVS 5.0 7.4.3 (sessions after a factor change)  | confirming or removing an authenticator ends every other session          | `integration/identity-mfa.spec.ts`                                                 |
+| ASVS 4.3.1 (administrative interfaces)           | staff roles effective only with two factors; a role needs a factor        | `domain/evaluate.spec.ts`, `integration/identity-administration.spec.ts`           |
+| ASVS 4.1.3, Authorization CS (least privilege)   | no staff action on oneself; support cannot act on staff; serialised       | `domain/evaluate.spec.ts`, `e2e/identity-authorization.e2e-spec.ts`                |
+| ASVS 8.3.2 (removing personal data on request)   | closure anonymises at once, keeps what law and the ledger need            | `integration/identity-closure.spec.ts`                                             |
+| ASVS 8.3.3, User Privacy Protection CS (consent) | opt-in marketing, a record per decision, withdrawal as a new record       | `integration/identity-consent.spec.ts`, `integration/identity-schema.spec.ts`      |
 
 ## Trade-offs, stated
 
@@ -320,6 +380,11 @@ Each line names the control, where it lives, and the test that would fail withou
   the same moment race, and the slower is asked to start again.
 - **TOTP uses SHA-1**, because every authenticator app supports it. HMAC-SHA-1 is not
   touched by SHA-1's collision weakness.
+- **Closure sends no confirmation email.** The address is erased in the same transaction,
+  and an outbox payload must not carry it. The person sees the `204`, and every session
+  ends at once.
+- **There is no data export yet.** `personal_data.export` exists as an action, with a
+  step-up requirement, so the route can be added without a policy change.
 - **`MFA_ENCRYPTION_KEY` cannot rotate yet.** Sealed secrets carry a `v1` prefix, so a `v2`
   key can be introduced and secrets re-sealed on use; until that exists, changing the key
   strands every enrolled authenticator.

@@ -99,6 +99,23 @@ export const MfaFactorStatus = {
 } as const;
 export type MfaFactorStatus = (typeof MfaFactorStatus)[keyof typeof MfaFactorStatus];
 
+/**
+ * Why an account cannot be closed yet (ACC-037), in `unmetConditions` of a
+ * `409 ACCOUNT_CLOSURE_BLOCKED`. The booking, payment and dispute reasons are
+ * reported once those modules exist; each means "finish or resolve it first".
+ */
+export const AccountClosureBlocker = {
+  /** A stay or viewing that is booked and not yet over. */
+  ActiveBooking: 'active_booking',
+  /** A payment or refund still being processed. */
+  OpenPayment: 'open_payment',
+  OpenDispute: 'open_dispute',
+  /** A staff role is held: an administrator must remove it first. */
+  StaffRole: 'staff_role',
+} as const;
+export type AccountClosureBlocker =
+  (typeof AccountClosureBlocker)[keyof typeof AccountClosureBlocker];
+
 export const SessionRevocationReason = {
   Logout: 'logout',
   RevokedByUser: 'revoked_by_user',
@@ -402,6 +419,7 @@ export const AuditAction = {
   UserPlatformRoleGranted: 'user.platform_role_granted',
   UserPlatformRoleRevoked: 'user.platform_role_revoked',
   UserProfileUpdated: 'user.profile_updated',
+  UserClosed: 'user.closed',
   ConsentGranted: 'consent.granted',
   ConsentWithdrawn: 'consent.withdrawn',
   MandateGranted: 'mandate.granted',

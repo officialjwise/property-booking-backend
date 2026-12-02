@@ -42,6 +42,8 @@ export const ErrorCode = {
   STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
   /** An emailed link token that is unknown, expired, superseded or already used. One code for all four. */
   VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
+  /** The account cannot be closed yet. `unmetConditions` lists every reason, as `AccountClosureBlocker` values. */
+  ACCOUNT_CLOSURE_BLOCKED: 'ACCOUNT_CLOSURE_BLOCKED',
 
   /* ------------------------------------------------- organization and authority */
   ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',
@@ -115,7 +117,10 @@ export interface ApiErrorBody {
     /** Echoes `X-Correlation-Id`. Quote this when reporting a problem. */
     readonly correlationId: string;
     readonly timestamp: IsoDateTime;
-    /** Present on `PUBLISH_GATE_FAILED`: every unmet condition, not just the first. */
+    /**
+     * Present on `PUBLISH_GATE_FAILED` and `ACCOUNT_CLOSURE_BLOCKED`: every
+     * unmet condition, not just the first.
+     */
     readonly unmetConditions?: readonly string[];
     /** Present on `RATE_LIMITED`: seconds until the next attempt is allowed. */
     readonly retryAfterSeconds?: number;

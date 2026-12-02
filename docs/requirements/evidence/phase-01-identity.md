@@ -50,12 +50,12 @@ e2e          test/e2e/health.e2e-spec.ts                                   13
 
 The phase prompt names four things that must be green before phase 2 starts.
 
-| Evidence                                                  | Test                                                                                                                                                                                                                                                                                                                      | Status                                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Uniform authentication failure, on body and on timing     | `e2e/identity-uniform-failure.e2e-spec.ts` (identical body; medians within 1.5x), `integration/identity-registration.spec.ts` (one hash verification per failure, same cost)                                                                                                                                              | passing                                       |
-| Refresh reuse detection                                   | `integration/identity-sessions.spec.ts` (refresh rotation, concurrent use, audit, notice), `e2e/identity-journey.e2e-spec.ts`                                                                                                                                                                                             | passing                                       |
-| A negative authorization test on every route of the phase | `e2e/identity-authorization.e2e-spec.ts`: every operation in the OpenAPI document is either allowlisted public or refuses no session, a forged, an unsigned, an expired and a revoked token; identifier routes refuse another user, another organization's administrator and the owner's own organization's administrator | passing for the routes so far                 |
-| Audit events for authentication                           | login success and failure, `integration/identity-lockout.spec.ts`; token reuse, `identity-sessions.spec.ts`; consent grant, `identity-registration.spec.ts`; MFA changes, `identity-mfa.spec.ts` (slice 3)                                                                                                                | passing; consent withdrawal pending its slice |
+| Evidence                                                  | Test                                                                                                                                                                                                                                                                                                                      | Status                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Uniform authentication failure, on body and on timing     | `e2e/identity-uniform-failure.e2e-spec.ts` (identical body; medians within 1.5x), `integration/identity-registration.spec.ts` (one hash verification per failure, same cost)                                                                                                                                              | passing                              |
+| Refresh reuse detection                                   | `integration/identity-sessions.spec.ts` (refresh rotation, concurrent use, audit, notice), `e2e/identity-journey.e2e-spec.ts`                                                                                                                                                                                             | passing                              |
+| A negative authorization test on every route of the phase | `e2e/identity-authorization.e2e-spec.ts`: every operation in the OpenAPI document is either allowlisted public or refuses no session, a forged, an unsigned, an expired and a revoked token; identifier routes refuse another user, another organization's administrator and the owner's own organization's administrator | passing for every route of the phase |
+| Audit events for authentication                           | login success and failure, `integration/identity-lockout.spec.ts`; token reuse, `identity-sessions.spec.ts`; consent grant, `identity-registration.spec.ts`; MFA changes, `identity-mfa.spec.ts` (slice 3); consent withdrawal, `identity-consent.spec.ts` (slice 4)                                                      | passing                              |
 
 ## Slice 2: password reset, password change and step-up
 
@@ -128,3 +128,37 @@ e2e          test/e2e/identity-authorization.e2e-spec.ts            14 -> 23
 | Audit events for MFA changes (phase exit evidence)             | `identity-mfa.spec.ts`: `auth.mfa.enrolled`, `auth.mfa.removed`, `auth.mfa.recovery_codes_regenerated`, `auth.mfa.recovery_code_used`, `auth.mfa.challenge_*`, `auth.mfa.code_replayed`; staff actions, `identity-administration.spec.ts`                                                                |
 | Negative authorization on the new routes (NFR-026)             | `identity-authorization.e2e-spec.ts`: factor routes answer another user as for no factor, refuse both organizations' administrators; admin routes refuse non-staff, organization administrators, a password-only staff session and the actor's own account; every new route refuses every bad credential |
 | Seeded accounts work as documented                             | `identity-seed.spec.ts`: guest signs in; administrator signs in with the documented secret and a recovery code, with the role effective; re-runs cleanly                                                                                                                                                 |
+
+## Slice 4: consent and account closure
+
+**Command:** `pnpm verify`. **Where:** as slice 1, on `ccce596` plus this slice. **Result:**
+exit 0. The integration and end-to-end suites were then run twice more: every test passed
+on every run. OpenAPI: 27 paths; Postman: 31 requests.
+
+| Suite       | Files | Tests | Duration |
+| ----------- | ----- | ----- | -------- |
+| unit        | 21    | 449   | 2.7s     |
+| integration | 15    | 205   | 60.4s    |
+| end-to-end  | 8     | 71    | 32.4s    |
+
+New or grown in this slice:
+
+```
+unit         src/modules/authorization/domain/evaluate.spec.ts     164 -> 191
+unit         src/modules/identity/domain/account.spec.ts            23 -> 24
+integration  test/integration/identity-consent.spec.ts                      9
+integration  test/integration/identity-closure.spec.ts                      7
+e2e          test/e2e/identity-consent-closure.e2e-spec.ts                  4
+```
+
+| Evidence                                                       | Test                                                                                                                                                                                                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Consent withdrawal writes a new record and leaves the original | `identity-consent.spec.ts`: withdraws marketing as a new record, leaving the grant and the service untouched                                                                                                                     |
+| Marketing separate from service consent (ACC-033)              | `identity-consent.spec.ts`: sign-in still works after withdrawal; terms and privacy cannot be withdrawn; `identity-schema.spec.ts`: marketing rests on consent                                                                   |
+| The current decision is the last recorded (ACC-034)            | `identity-consent.spec.ts`: by order of recording, not timestamp; concurrent decisions one at a time                                                                                                                             |
+| Consent state and history (ACC-035)                            | `identity-consent.spec.ts`: state against the versions in force; history newest first, paged, never another person's; `identity-consent-closure.e2e-spec.ts`                                                                     |
+| Closure anonymises and keeps what must be kept (ACC-036)       | `identity-closure.spec.ts`: erases the person, ends every way in, keeps consent and audit records; frees the address; refuses a credential for the closed account                                                                |
+| Closure refused while blocked, with every reason (ACC-037)     | `identity-closure.spec.ts`: contributed reasons, deduplicated, nothing changed; staff role; `identity-consent-closure.e2e-spec.ts`: 409 over HTTP                                                                                |
+| Closure wins over a sign-in it overtakes                       | `identity-closure.spec.ts`: wins over a sign-in whose password check it overtakes                                                                                                                                                |
+| Audit events for consent grant and withdrawal (phase exit)     | `identity-consent.spec.ts`: `consent.withdrawn`; `identity-registration.spec.ts`: `consent.granted`; `identity-closure.spec.ts`: `user.closed`                                                                                   |
+| Negative authorization on the new routes (NFR-026)             | `identity-authorization.e2e-spec.ts` route inventory: `GET /me/consents`, `GET` and `POST /me/consent-records`, `DELETE /me` refuse every bad credential; `identity-consent-closure.e2e-spec.ts`: never another person's records |

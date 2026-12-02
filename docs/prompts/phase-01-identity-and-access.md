@@ -269,3 +269,31 @@ Staff actions on accounts run one at a time under an advisory lock, with the act
 standing re-read, so two administrators cannot remove each other at once. A support agent
 can suspend ordinary accounts, not staff ones. Both go beyond the prompt to keep the
 platform from being left without an administrator.
+
+### Consent and closure endpoints
+
+| Capability                                | Built                                                     |
+| ----------------------------------------- | --------------------------------------------------------- |
+| See consent state                         | `GET /me/consents`, the latest decision per purpose       |
+| See consent history                       | `GET /me/consent-records`, newest first, cursor paginated |
+| Grant or withdraw marketing; accept terms | `POST /me/consent-records`, always a new record           |
+| Close the account                         | `DELETE /me`, with a fresh step-up                        |
+
+Location sharing is refused as an account-wide decision: INV-C makes it consented per
+viewing, and the tracking module will record it. The terms and the privacy notice cannot
+be withdrawn on their own; they end with the account.
+
+### Closure reasons are an open set
+
+ACC-037 names bookings, payments and disputes, none of which exist yet. Closure asks an
+`AccountClosureBlockerRegistry` that those modules contribute to when they are built, and
+answers `409 ACCOUNT_CLOSURE_BLOCKED` with every reason in `unmetConditions`, as
+`AccountClosureBlocker` values. Identity's own reason is a held staff role, which only an
+administrator may remove. The registry's contract is exported now so the frontend can
+handle all four reasons from the start.
+
+### Closure is immediate and sends no email
+
+The address is erased in the closing transaction, so there is no confirmation email: the
+outbox carries identifiers, never an address. A new error code, `ACCOUNT_CLOSURE_BLOCKED`,
+and audit action, `user.closed`, were added to the contracts.

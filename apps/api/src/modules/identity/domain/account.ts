@@ -39,3 +39,28 @@ export const LAWFUL_BASIS_BY_PURPOSE: Readonly<Record<ConsentPurpose, LawfulBasi
 };
 
 export const DEFAULT_LOCALE = 'en-GH';
+
+/**
+ * The purposes decided on the account itself. Location sharing is agreed per
+ * viewing and ends with it (INV-C), so it is never an account-wide setting.
+ */
+export const ACCOUNT_CONSENT_PURPOSES = [
+  ConsentPurpose.TermsOfService,
+  ConsentPurpose.PrivacyNotice,
+  ConsentPurpose.MarketingEmail,
+  ConsentPurpose.MarketingSms,
+] as const;
+export type AccountConsentPurpose = (typeof ACCOUNT_CONSENT_PURPOSES)[number];
+
+export function isAccountConsentPurpose(purpose: ConsentPurpose): purpose is AccountConsentPurpose {
+  return (ACCOUNT_CONSENT_PURPOSES as readonly ConsentPurpose[]).includes(purpose);
+}
+
+/**
+ * ACC-033. Only what rests on consent can be withdrawn on its own. The terms
+ * are a contract and the privacy notice a duty to inform: both end only with
+ * the account, so withdrawing marketing never touches the service.
+ */
+export function isWithdrawable(purpose: ConsentPurpose): boolean {
+  return LAWFUL_BASIS_BY_PURPOSE[purpose] === LawfulBasis.Consent;
+}

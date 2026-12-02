@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -14,6 +24,7 @@ import { ApiErrors, ApiSession } from '@/common/http/openapi';
 import { SensitiveRateLimit } from '@/common/throttling/sensitive-rate-limit';
 import { CurrentUser, RequireStepUp, type UserSubject } from '@/modules/authorization/public';
 import { GetCurrentUserUseCase } from '../application/account/get-current-user.use-case';
+import { CloseAccountUseCase } from '../application/closure/close-account.use-case';
 import { UpdateProfileUseCase } from '../application/account/update-profile.use-case';
 import { ChangePasswordUseCase } from '../application/credentials/change-password.use-case';
 import { StepUpUseCase } from '../application/sessions/step-up.use-case';
@@ -37,6 +48,7 @@ export class MeController {
     private readonly updateProfile: UpdateProfileUseCase,
     private readonly stepUpSession: StepUpUseCase,
     private readonly changePassword: ChangePasswordUseCase,
+    private readonly closeAccount: CloseAccountUseCase,
   ) {}
 
   @Get()
@@ -115,5 +127,26 @@ export class MeController {
     @Origin() origin: RequestOrigin,
   ): Promise<void> {
     await this.changePassword.execute(subject, body, origin);
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'Close the account',
+    description:
+      'Needs a step-up within the last five minutes. Refused with every reason while anything stands in the way, ' +
+      'such as a staff role or, once those exist, an active booking, an open payment or an open dispute. ' +
+      'Otherwise every session ends at once, marketing consent is withdrawn, and the profile is anonymised: the ' +
+      'email address, name and phone number are erased and the address can register again as a new account. ' +
+      'Booking, payment, consent and audit records are kept, without those details. This cannot be undone.',
+  })
+  @ApiNoContentResponse({ description: 'Closed. The access token stops working at once.' })
+  @ApiErrors(
+    [403, 'STEP_UP_REQUIRED: confirm it is you at POST /me/step-ups first'],
+    [409, 'ACCOUNT_CLOSURE_BLOCKED: unmetConditions lists every reason'],
+  )
+  async close(@CurrentUser() subject: UserSubject, @Origin() origin: RequestOrigin): Promise<void> {
+    await this.closeAccount.execute(subject, origin);
   }
 }
