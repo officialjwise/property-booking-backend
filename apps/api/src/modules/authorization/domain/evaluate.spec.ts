@@ -207,6 +207,17 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'unit.read': { type: 'unit', organizationId: ORG_A },
     'unit.update': { type: 'unit', organizationId: ORG_A },
     'unit.archive': { type: 'unit', organizationId: ORG_A },
+    'listing.create': { type: 'organization', id: ORG_A },
+    'listing.list': { type: 'organization', id: ORG_A },
+    'listing.read': { type: 'listing', organizationId: ORG_A },
+    'listing.update': { type: 'listing', organizationId: ORG_A },
+    'listing.submit': { type: 'listing', organizationId: ORG_A },
+    'listing.publish': { type: 'listing', organizationId: ORG_A },
+    'listing.pause': { type: 'listing', organizationId: ORG_A },
+    'listing.withdraw': { type: 'listing', organizationId: ORG_A },
+    'listing.complete': { type: 'listing', organizationId: ORG_A },
+    'listing.archive': { type: 'listing', organizationId: ORG_A },
+    'listing_revision.list': { type: 'listing', organizationId: ORG_A },
   };
   return resources[action];
 }

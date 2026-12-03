@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { VerificationSubjectType } from '@officialjwise/property-booking-contracts';
-import { In, type EntityManager } from 'typeorm';
+import { PropertyType, VerificationSubjectType } from '@officialjwise/property-booking-contracts';
+import { In, IsNull, type EntityManager } from 'typeorm';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { VerificationSubjectRegistry } from '@/modules/verification/public';
 import type { PropertyEntity } from '../infrastructure/property.entities';
@@ -88,4 +88,103 @@ export class PropertyDirectory implements OnModuleInit {
       { id, organizationId: owner.organizationId, createdBy: owner.createdBy, createdAt: now },
     );
   }
+
+  /**
+   * A property's model, for the listings on it, whichever organization lists
+   * them. Never the land title reference. Null when there is no such property.
+   */
+  async describe(manager: EntityManager, propertyId: string): Promise<PropertyFacts | null> {
+    const property = await properties.findOne(
+      manager,
+      OrganizationScope.forSystem('catalogue-presentation'),
+      { id: propertyId },
+    );
+    return property ? factsOf(property) : null;
+  }
+
+  /** A unit's facts, for the listings on it. */
+  async unitFacts(manager: EntityManager, unitId: string): Promise<UnitFacts | null> {
+    const unit = await PropertyTables.units.findOne(
+      manager,
+      OrganizationScope.forSystem('catalogue-presentation'),
+      { id: unitId },
+    );
+    return unit
+      ? {
+          id: unit.id,
+          propertyId: unit.propertyId,
+          organizationId: unit.organizationId,
+          type: unit.type,
+          bedrooms: unit.bedrooms,
+          bathrooms: unit.bathrooms,
+          maxOccupancy: unit.maxOccupancy,
+          capacity: unit.capacity,
+          archived: unit.archivedAt !== null,
+        }
+      : null;
+  }
+
+  /** A single dwelling's one live unit, or null for anything else. PROP-006. */
+  async singleDwellingUnit(manager: EntityManager, propertyId: string): Promise<string | null> {
+    const scope = OrganizationScope.forSystem('catalogue-presentation');
+    const property = await properties.findOne(manager, scope, { id: propertyId });
+    if (property?.type !== PropertyType.SingleDwelling) {
+      return null;
+    }
+    const unit = await PropertyTables.units.findOne(manager, scope, {
+      propertyId,
+      archivedAt: IsNull(),
+    });
+    return unit?.id ?? null;
+  }
+}
+
+/** What a listing needs to know about its property. No title reference. */
+export interface PropertyFacts {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly type: PropertyType | null;
+  readonly archived: boolean;
+  readonly streetLine: string | null;
+  readonly streetLine2: string | null;
+  readonly locality: string | null;
+  readonly administrativeArea: string | null;
+  readonly postalCode: string | null;
+  readonly country: string | null;
+  readonly nationalAddressCode: string | null;
+  /** Canonical, exact. Never leaves the server for a listing whose policy forbids it. */
+  readonly latitude: number | null;
+  readonly longitude: number | null;
+  readonly timeZone: string | null;
+}
+
+export interface UnitFacts {
+  readonly id: string;
+  readonly propertyId: string;
+  readonly organizationId: string;
+  readonly type: string;
+  readonly bedrooms: number | null;
+  readonly bathrooms: number | null;
+  readonly maxOccupancy: number | null;
+  readonly capacity: number;
+  readonly archived: boolean;
+}
+
+function factsOf(property: PropertyEntity): PropertyFacts {
+  return {
+    id: property.id,
+    organizationId: property.organizationId,
+    type: property.type,
+    archived: property.archivedAt !== null,
+    streetLine: property.streetLine,
+    streetLine2: property.streetLine2,
+    locality: property.locality,
+    administrativeArea: property.administrativeArea,
+    postalCode: property.postalCode,
+    country: property.country,
+    nationalAddressCode: property.nationalAddressCode,
+    latitude: property.latitude === null ? null : Number(property.latitude),
+    longitude: property.longitude === null ? null : Number(property.longitude),
+    timeZone: property.timeZone,
+  };
 }

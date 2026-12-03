@@ -1,5 +1,9 @@
 export { PropertiesModule } from './properties.module';
-export { PropertyDirectory } from './application/property-directory';
+export {
+  PropertyDirectory,
+  type PropertyFacts,
+  type UnitFacts,
+} from './application/property-directory';
 export {
   PropertyChangeHooks,
   type PropertyChange,

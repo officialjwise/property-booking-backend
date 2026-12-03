@@ -16,6 +16,7 @@ import { AuditModule } from './modules/audit/public';
 import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authorization/public';
 import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
+import { ListingsModule } from './modules/listings/public';
 import { MandatesModule } from './modules/mandates/public';
 import { ModerationModule } from './modules/moderation/public';
 import { OrganizationsModule } from './modules/organizations/public';
@@ -74,6 +75,7 @@ import { VerificationModule } from './modules/verification/public';
     PropertiesModule,
     MandatesModule,
     ModerationModule,
+    ListingsModule,
     HealthModule,
   ],
   providers: [

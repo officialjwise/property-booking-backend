@@ -114,6 +114,31 @@ export const envSchema = z
     LICENCE_REGISTRY: z.enum(['none', 'deterministic_fake']).default('none'),
     EVIDENCE_RETENTION_DAYS: positiveInt.default(365),
 
+    /* --------------------------------------------------------- catalogue */
+    /* How long a publication lasts unless renewed, and how long before that
+       the organization is warned. PROP-016. */
+    LISTING_PUBLICATION_DAYS: positiveInt.default(90),
+    LISTING_EXPIRY_WARNING_DAYS: positiveInt.default(7),
+    /* A price change of at least this percentage on a published listing
+       returns it to review before the change is public. PROP-015. */
+    LISTING_MATERIAL_PRICE_CHANGE_PERCENT: positiveInt.max(1000).default(10),
+    /* The intents whose publication a moderator reviews first: the publish
+       gate's moderation condition. Comma-separated; empty for none. */
+    LISTING_REVIEW_REQUIRED_INTENTS: z
+      .string()
+      .default('sale,long_term_rent,commercial_lease,short_stay')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((intent) => intent.trim())
+          .filter((intent) => intent.length > 0),
+      )
+      .pipe(z.array(z.enum(['sale', 'long_term_rent', 'commercial_lease', 'short_stay']))),
+    /* How often published listings are re-checked against the gate's
+       authority conditions, which bounds how long a lapse that emits no
+       event, such as a licence passing its expiry date, stays public. PROP-022. */
+    LISTING_ELIGIBILITY_SWEEP_MINUTES: positiveInt.max(1440).default(15),
+
     /* ------------------------------------------------------ notifications */
     /* `memory` holds messages in process for the test suites to read. */
     MAIL_DRIVER: z.enum(['log', 'memory', 'smtp', 'provider']).default('log'),

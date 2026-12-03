@@ -77,6 +77,26 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "ListingEntity",
+      "table": "listings",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingPublicationEntity",
+      "table": "listing_publications",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingRevisionEntity",
+      "table": "listing_revisions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingReviewEntity",
+      "table": "listing_reviews",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "MandateEntity",
       "table": "mandates",
       "scopedBy": ["granting_organization_id", "receiving_organization_id"]

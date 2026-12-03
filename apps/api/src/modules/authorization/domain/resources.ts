@@ -135,8 +135,15 @@ export interface UnitResource {
   readonly organizationId: string;
 }
 
+/** A listing, by its publishing organization. PROP-010 to PROP-024. */
+export interface ListingResource {
+  readonly type: 'listing';
+  readonly organizationId: string;
+}
+
 export type Resource =
   | PropertyResource
+  | ListingResource
   | UnitResource
   | ModeratedContentResource
   | ModerationFlagResource
@@ -231,6 +238,17 @@ export const ACTION_RESOURCE_TYPES = {
   'unit.read': 'unit',
   'unit.update': 'unit',
   'unit.archive': 'unit',
+  'listing.create': 'organization',
+  'listing.list': 'organization',
+  'listing.read': 'listing',
+  'listing.update': 'listing',
+  'listing.submit': 'listing',
+  'listing.publish': 'listing',
+  'listing.pause': 'listing',
+  'listing.withdraw': 'listing',
+  'listing.complete': 'listing',
+  'listing.archive': 'listing',
+  'listing_revision.list': 'listing',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

@@ -1,9 +1,11 @@
 import {
+  ListingIntent,
   OrganizationRole,
   OrganizationType,
   PropertyType,
   UnitType,
   type InvitationView,
+  type ListingView,
   type OrganizationView,
   type PropertyView,
   type UnitView,
@@ -31,6 +33,7 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     readonly rivalAdmin: string;
     readonly property: PropertyView;
     readonly unit: UnitView;
+    readonly listing: ListingView;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -38,6 +41,7 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     /^\/api\/v1\/organizations\/\{organizationId\}\/(properties|listings)\b/,
     /^\/api\/v1\/properties\//,
     /^\/api\/v1\/units\//,
+    /^\/api\/v1\/listings\//,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -147,6 +151,104 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    'GET /api/v1/organizations/{organizationId}/listings': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/organizations/${w.victim.id}/listings`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/organizations/{organizationId}/listings': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/organizations/${w.victim.id}/listings`))
+            .set('Authorization', as)
+            .send({
+              propertyId: w.property.id,
+              intent: ListingIntent.Sale,
+              title: 'Intruder listing',
+            }),
+      ],
+    },
+    'GET /api/v1/listings/{listingId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/listings/${w.listing.id}`))
+            .set('Authorization', as),
+      ],
+    },
+    'PATCH /api/v1/listings/{listingId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .patch(api(`/listings/${w.listing.id}`))
+            .set('Authorization', as)
+            .send({ title: 'Tampered title' }),
+      ],
+    },
+    'DELETE /api/v1/listings/{listingId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .delete(api(`/listings/${w.listing.id}`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/submissions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/submissions`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/pauses': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/pauses`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/withdrawals': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/withdrawals`))
+            .set('Authorization', as)
+            .send({ reason: 'Not yours to withdraw' }),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/completions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/completions`))
+            .set('Authorization', as)
+            .send({ outcome: 'sold' }),
+      ],
+    },
+    'GET /api/v1/listings/{listingId}/revisions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/listings/${w.listing.id}/revisions`))
+            .set('Authorization', as),
+      ],
+    },
   };
 
   function identifierRoutes(): string[] {
@@ -214,7 +316,21 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
         .expect(201)
     ).body as UnitView;
 
-    world = { victim, victimAdmin, rivalAdmin, property, unit };
+    const listing = (
+      await http()
+        .post(api(`/organizations/${victim.id}/listings`))
+        .set('Authorization', victimAgent)
+        .send({
+          propertyId: property.id,
+          unitId: unit.id,
+          intent: ListingIntent.LongTermRent,
+          title: 'Two-bedroom flat in Osu',
+          price: { amount: { amountMinor: 8_500_00, currency: 'GHS' }, basis: 'per_month' },
+        })
+        .expect(201)
+    ).body as ListingView;
+
+    world = { victim, victimAdmin, rivalAdmin, property, unit, listing };
   });
 
   afterAll(async () => {
@@ -255,5 +371,12 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
         .expect(200)
     ).body as { items: PropertyView[] };
     expect(properties.items).toHaveLength(1);
+    const listing = (
+      await http()
+        .get(api(`/listings/${world.listing.id}`))
+        .set('Authorization', world.victimAdmin)
+        .expect(200)
+    ).body as ListingView;
+    expect(listing).toEqual(world.listing);
   });
 });

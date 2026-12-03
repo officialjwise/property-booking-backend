@@ -50,6 +50,7 @@ type CatalogueAction = keyof typeof CATALOGUE_POLICIES;
 
 const PROPERTY = { type: 'property', organizationId: OWNER } as const;
 const UNIT = { type: 'unit', organizationId: OWNER } as const;
+const LISTING = { type: 'listing', organizationId: OWNER } as const;
 
 const RESOURCES: { [A in CatalogueAction]: ResourceFor<A> } = {
   'property.create': { type: 'organization', id: OWNER },
@@ -62,6 +63,17 @@ const RESOURCES: { [A in CatalogueAction]: ResourceFor<A> } = {
   'unit.read': UNIT,
   'unit.update': UNIT,
   'unit.archive': UNIT,
+  'listing.create': { type: 'organization', id: OWNER },
+  'listing.list': { type: 'organization', id: OWNER },
+  'listing.read': LISTING,
+  'listing.update': LISTING,
+  'listing.submit': LISTING,
+  'listing.publish': LISTING,
+  'listing.pause': LISTING,
+  'listing.withdraw': LISTING,
+  'listing.complete': LISTING,
+  'listing.archive': LISTING,
+  'listing_revision.list': LISTING,
 };
 
 const CALLERS = {
@@ -96,6 +108,17 @@ const MATRIX: { [K in CatalogueAction]: readonly Outcome[] } = {
   'unit.read': [A, A, A, A, C, A, C, A],
   'unit.update': [A, A, R, R, C, C, C, R],
   'unit.archive': [A, A, R, R, C, C, C, R],
+  'listing.create': [A, A, R, R, C, C, C, R],
+  'listing.list': [A, A, A, A, C, A, C, A],
+  'listing.read': [A, A, A, A, C, A, C, A],
+  'listing.update': [A, A, R, R, C, C, C, R],
+  'listing.submit': [A, A, R, R, C, C, C, R],
+  'listing.publish': [A, A, R, R, C, C, C, R],
+  'listing.pause': [A, A, R, R, C, C, C, R],
+  'listing.withdraw': [A, A, R, R, C, C, C, R],
+  'listing.complete': [A, A, R, R, C, C, C, R],
+  'listing.archive': [A, A, R, R, C, C, C, R],
+  'listing_revision.list': [A, A, A, A, C, A, C, A],
 };
 
 describe('catalogue policies: properties and units (PROP-001 to PROP-009, NFR-026)', () => {

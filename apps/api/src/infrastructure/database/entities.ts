@@ -1,6 +1,7 @@
 import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
 import { AuditEventEntity } from '@/modules/audit/public';
 import { IDENTITY_ENTITIES } from '@/modules/identity/public';
+import { LISTINGS_ENTITIES } from '@/modules/listings/public';
 import { MANDATES_ENTITIES } from '@/modules/mandates/public';
 import { MODERATION_ENTITIES } from '@/modules/moderation/public';
 import { ORGANIZATIONS_ENTITIES } from '@/modules/organizations/public';
@@ -26,4 +27,5 @@ export const ENTITIES = [
   ...PROPERTIES_ENTITIES,
   ...MANDATES_ENTITIES,
   ...MODERATION_ENTITIES,
+  ...LISTINGS_ENTITIES,
 ];

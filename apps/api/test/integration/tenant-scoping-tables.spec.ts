@@ -10,6 +10,9 @@ import {
   ListingIntent,
   PayoutSchedule,
   UnitType,
+  AddressDisplayPolicy,
+  ListingReviewStatus,
+  ListingStatus,
   VerificationOutcome,
   VerificationSubjectType,
   asIsoDate,
@@ -35,6 +38,7 @@ import { ModerationTables } from '../../src/modules/moderation/infrastructure/mo
 import { SetCommercialTermsUseCase } from '../../src/modules/organizations/application/commercial-terms/commercial-terms.use-cases';
 import { PropertyEntity } from '../../src/modules/properties/infrastructure/property.entities';
 import { PropertyTables } from '../../src/modules/properties/infrastructure/property-tables';
+import { ListingTables } from '../../src/modules/listings/infrastructure/listing-tables';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -171,6 +175,30 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: PropertyTables.units,
       ownersOf: byOrganization,
       touch: { capacity: 2 },
+    },
+    {
+      table: 'listings',
+      repository: ListingTables.listings,
+      ownersOf: byOrganization,
+      touch: { title: 'Tampered' },
+    },
+    {
+      table: 'listing_publications',
+      repository: ListingTables.publications,
+      ownersOf: byOrganization,
+      touch: { contentVersion: 9 },
+    },
+    {
+      table: 'listing_revisions',
+      repository: ListingTables.revisions,
+      ownersOf: byOrganization,
+      touch: { material: true },
+    },
+    {
+      table: 'listing_reviews',
+      repository: ListingTables.reviews,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
     },
     {
       table: 'mandates',
@@ -321,6 +349,55 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           updatedAt: harness.clock.now(),
         },
       );
+      // A listing on it, with one row in each of its tables, inserted directly.
+      const listingScope = OrganizationScope.forSystem('event-reaction', [organizationId]);
+      const actorId = (await administrator.subject()).userId;
+      const listingId = crypto.randomUUID();
+      await ListingTables.listings.insert(harness.dataSource.manager, listingScope, {
+        id: listingId,
+        organizationId,
+        propertyId,
+        intent: ListingIntent.Sale,
+        status: ListingStatus.Draft,
+        title: 'Scoping fixture',
+        addressDisplayPolicy: AddressDisplayPolicy.ApproximateArea,
+        contentVersion: 1,
+        createdBy: actorId,
+        createdAt: harness.clock.now(),
+        updatedAt: harness.clock.now(),
+      });
+      await ListingTables.publications.insert(harness.dataSource.manager, listingScope, {
+        id: crypto.randomUUID(),
+        listingId,
+        organizationId,
+        contentVersion: 1,
+        authorityBasis: 'ownership',
+        mandateId: null,
+        agentUserId: actorId,
+        publishedBy: actorId,
+        publishedAt: harness.clock.now(),
+        expiresAt: harness.clock.now(),
+      });
+      await ListingTables.revisions.insert(harness.dataSource.manager, listingScope, {
+        id: crypto.randomUUID(),
+        listingId,
+        organizationId,
+        actorId,
+        changedAt: harness.clock.now(),
+        changed: ['title'],
+        material: false,
+        previous: { title: 'Before' },
+        contentVersion: 1,
+      });
+      await ListingTables.reviews.insert(harness.dataSource.manager, listingScope, {
+        id: crypto.randomUUID(),
+        listingId,
+        organizationId,
+        contentVersion: 1,
+        status: ListingReviewStatus.Pending,
+        requestedBy: actorId,
+        requestedAt: harness.clock.now(),
+      });
       await harness.moduleRef
         .get(SetCommercialTermsUseCase)
         .execute(await finance.subject(), organizationId, {

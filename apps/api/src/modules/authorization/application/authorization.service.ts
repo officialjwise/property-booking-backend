@@ -27,6 +27,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   moderation_appeal: 'Appeal',
   property: 'Property',
   unit: 'Unit',
+  listing: 'Listing',
 };
 
 /**

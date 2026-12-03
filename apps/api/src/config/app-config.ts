@@ -103,6 +103,15 @@ export interface AppConfig {
     readonly evidenceRetentionDays: number;
   };
 
+  /** The catalogue's publication rules. PROP-015, PROP-016, PROP-020 to PROP-022. */
+  readonly catalogue: {
+    readonly publicationDays: number;
+    readonly expiryWarningDays: number;
+    readonly materialPriceChangePercent: number;
+    readonly reviewRequiredIntents: readonly Env['LISTING_REVIEW_REQUIRED_INTENTS'][number][];
+    readonly eligibilitySweepMinutes: number;
+  };
+
   readonly notifications: {
     readonly mailDriver: Env['MAIL_DRIVER'];
     readonly smsDriver: Env['SMS_DRIVER'];
@@ -200,6 +209,13 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       malwareScanner: env.MALWARE_SCANNER,
       licenceRegistry: env.LICENCE_REGISTRY,
       evidenceRetentionDays: env.EVIDENCE_RETENTION_DAYS,
+    },
+    catalogue: {
+      publicationDays: env.LISTING_PUBLICATION_DAYS,
+      expiryWarningDays: env.LISTING_EXPIRY_WARNING_DAYS,
+      materialPriceChangePercent: env.LISTING_MATERIAL_PRICE_CHANGE_PERCENT,
+      reviewRequiredIntents: env.LISTING_REVIEW_REQUIRED_INTENTS,
+      eligibilitySweepMinutes: env.LISTING_ELIGIBILITY_SWEEP_MINUTES,
     },
     notifications: {
       mailDriver: env.MAIL_DRIVER,

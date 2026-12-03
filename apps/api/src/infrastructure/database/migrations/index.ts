@@ -8,6 +8,7 @@ import { VerificationAndEvidence1796250000000 } from './1796250000000-Verificati
 import { PropertiesMandatesAndTerms1796260000000 } from './1796260000000-PropertiesMandatesAndTerms';
 import { Moderation1796270000000 } from './1796270000000-Moderation';
 import { PropertyModelAndUnits1796280000000 } from './1796280000000-PropertyModelAndUnits';
+import { Listings1796290000000 } from './1796290000000-Listings';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -27,4 +28,5 @@ export const MIGRATIONS = [
   PropertiesMandatesAndTerms1796260000000,
   Moderation1796270000000,
   PropertyModelAndUnits1796280000000,
+  Listings1796290000000,
 ];

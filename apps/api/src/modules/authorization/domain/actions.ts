@@ -81,6 +81,17 @@ export const Action = {
   UnitRead: 'unit.read',
   UnitUpdate: 'unit.update',
   UnitArchive: 'unit.archive',
+  ListingCreate: 'listing.create',
+  ListingList: 'listing.list',
+  ListingRead: 'listing.read',
+  ListingUpdate: 'listing.update',
+  ListingSubmit: 'listing.submit',
+  ListingPublish: 'listing.publish',
+  ListingPause: 'listing.pause',
+  ListingWithdraw: 'listing.withdraw',
+  ListingComplete: 'listing.complete',
+  ListingArchive: 'listing.archive',
+  ListingRevisionList: 'listing_revision.list',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 
