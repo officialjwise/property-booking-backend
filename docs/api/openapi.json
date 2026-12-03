@@ -1,6 +1,233 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me/photo": {
+      "put": {
+        "description": "Multipart, one field `file`: a JPEG or PNG, checked by its content. Location and device metadata are stripped and the file is malware-scanned before anything is stored. An infected file is refused. A file no scanner could clear is kept `quarantined` and served to nobody. Replaces any previous photo.",
+        "operationId": "ProfilePhoto_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the configured maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED with no file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or replace my profile photo",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "get": {
+        "operationId": "ProfilePhoto_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No photo set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My profile photo: its status and where it is served",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "delete": {
+        "description": "The file is deleted. Removing none changes nothing.",
+        "operationId": "ProfilePhoto_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove my profile photo",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/v1/users/{userId}/photo": {
+      "get": {
+        "description": "Public for agents. Otherwise shown only to the person, to members of an organization they belong to, and to platform support staff: send your access token to be recognised. Anyone else gets `404`.",
+        "operationId": "ProfilePhoto_serve",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "401": {
+            "description": "An access token was sent but is not valid: refresh it, or send none\n\nUNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No approved photo, or not one you may see",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "userId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A person's profile photo",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
     "/api/v1/auth/registrations": {
       "post": {
         "description": "Emails a link to the address. Answers 202 whether the address is new, pending or already registered, so it cannot be used to find out who has an account. Takes no password: the password, profile and consents are set when the link is completed at POST /auth/email-verifications, by whoever controls the inbox. At most one link a minute is sent to an address.",
@@ -1793,6 +2020,254 @@
         "summary": "Take a staff role away",
         "tags": [
           "Administration"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/logo": {
+      "put": {
+        "description": "Administrators only. Multipart, one field `file`: a JPEG or PNG, checked by its content, stripped of metadata and malware-scanned before anything is stored. An infected file is refused; a file no scanner could clear is kept `quarantined` and served to nobody.",
+        "operationId": "OrganizationLogo_put",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the configured maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or replace the organization's logo",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "delete": {
+        "description": "Administrators only.",
+        "operationId": "OrganizationLogo_remove",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the organization's logo",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "get": {
+        "description": "Public while the organization is active. Otherwise only its members and platform staff see it: send your access token to be recognised. Anyone else gets `404`.",
+        "operationId": "OrganizationLogo_serve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "401": {
+            "description": "An access token was sent but is not valid\n\nUNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No approved logo, or not one you may see",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The organization's logo",
+        "tags": [
+          "Organizations"
         ]
       }
     },
@@ -9824,42 +10299,43 @@
       }
     },
     "schemas": {
-      "RegistrationRequestDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "example": "ama.mensah@example.test",
-            "maxLength": 254
-          },
-          "locale": {
-            "type": "string",
-            "example": "en-GH",
-            "description": "BCP 47. Defaults to en-GH."
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Africa/Accra",
-            "description": "IANA. Defaults to Africa/Accra."
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
-      "AcceptedResponseDto": {
+      "ProfileImageViewDto": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
             "enum": [
-              "accepted"
-            ],
-            "example": "accepted"
+              "approved",
+              "quarantined"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "example": 48213
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "/users/3f0c1a2e-0c55-4b8e-9d55-0f0b3a1c2d4e/photo",
+            "description": "Relative to /api/v1. Null while quarantined."
           }
         },
         "required": [
-          "status"
+          "status",
+          "contentType",
+          "byteSize",
+          "uploadedAt",
+          "url"
         ]
       },
       "ApiErrorDetailDto": {
@@ -10011,6 +10487,44 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "RegistrationRequestDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.mensah@example.test",
+            "maxLength": 254
+          },
+          "locale": {
+            "type": "string",
+            "example": "en-GH",
+            "description": "BCP 47. Defaults to en-GH."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "IANA. Defaults to Africa/Accra."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "AcceptedResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ],
+            "example": "accepted"
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "EmailVerificationRequestDto": {

@@ -67,6 +67,11 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "OrganizationLogoEntity",
+      "table": "organization_logos",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "PropertyEntity",
       "table": "properties",
       "scopedBy": ["organization_id"]

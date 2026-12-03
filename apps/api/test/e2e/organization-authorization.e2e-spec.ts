@@ -28,6 +28,25 @@ import {
  * rival organization, with real identifiers belonging to the victim, and is
  * answered as if the resource did not exist; staff routes refuse outright.
  */
+
+/** A minimal PNG for the logo routes. */
+const LOGO = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  ...[
+    ['IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])],
+    ['IDAT', Buffer.from([0x78, 0x9c, 0x63, 0, 0, 0, 2, 0, 1])],
+    ['IEND', Buffer.alloc(0)],
+  ].map(([type, data]) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE((data as Buffer).length);
+    return Buffer.concat([
+      length,
+      Buffer.from(type as string, 'latin1'),
+      data as Buffer,
+      Buffer.alloc(4),
+    ]);
+  }),
+]);
 describe('cross-organization denial on every phase 2 identifier route (NFR-026, e2e)', () => {
   let harness: HttpHarness;
   let world: World;
@@ -428,6 +447,39 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    // The victim has a logo, so a 404 means hidden, not absent.
+    'PUT /api/v1/organizations/{organizationId}/logo': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .put(api(`/organizations/${w.victim.id}/logo`))
+            .set('Authorization', as)
+            .attach('file', LOGO, 'rival.png'),
+      ],
+    },
+    'DELETE /api/v1/organizations/{organizationId}/logo': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .delete(api(`/organizations/${w.victim.id}/logo`))
+            .set('Authorization', as),
+      ],
+    },
+    // Public only while the organization is active; the victim is a draft.
+    'GET /api/v1/organizations/{organizationId}/logo': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/logo`))
+            .set('Authorization', as),
+      ],
+    },
     'GET /api/v1/moderation-flags/{flagId}': {
       status: 403,
       requests: [
@@ -563,6 +615,12 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     const rivalAdmin = await signedUp('rival.admin@example.test');
     const victim = await organizationOf(victimAdmin, 'Victim Homes');
     const rivalOrganization = await organizationOf(rivalAdmin, 'Rival Homes');
+    await harness
+      .http()
+      .put(api(`/organizations/${victim.id}/logo`))
+      .set('Authorization', victimAdmin)
+      .attach('file', LOGO, 'logo.png')
+      .expect(200);
 
     const toAgent = (
       await harness

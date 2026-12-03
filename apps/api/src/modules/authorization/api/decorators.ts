@@ -12,12 +12,22 @@ import { subjectFrom } from './subject-request';
 export const IS_PUBLIC_KEY = 'pmtp:public';
 export const ROLES_KEY = 'pmtp:roles';
 export const STEP_UP_KEY = 'pmtp:step-up';
+export const OPTIONAL_SESSION_KEY = 'pmtp:optional-session';
 
 /**
  * Opt a route out of authentication. Every other route requires a valid
  * access token: the default is closed, and opening one is a visible decision.
  */
 export const Public = (): CustomDecorator => SetMetadata(IS_PUBLIC_KEY, true);
+
+/**
+ * With `@Public()`: anyone may call, and a caller who sends an access token is
+ * recognised by it, so what they are shown may depend on who they are (a
+ * member sees what the public may not). A token that is sent but not valid is
+ * refused with `401`, never quietly treated as anonymous, so a client knows
+ * to refresh it. Public routes without this ignore any token.
+ */
+export const OptionalSession = (): CustomDecorator => SetMetadata(OPTIONAL_SESSION_KEY, true);
 
 /**
  * Early rejection for callers holding none of the roles. Never the only

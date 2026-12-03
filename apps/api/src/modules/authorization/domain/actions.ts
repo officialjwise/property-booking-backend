@@ -42,6 +42,8 @@ export const Action = {
   AgentProfileWrite: 'agent_profile.write',
   BranchCreate: 'branch.create',
   BranchList: 'branch.list',
+  OrganizationLogoUpdate: 'organization_logo.update',
+  OrganizationLogoRemove: 'organization_logo.remove',
 
   VerificationCaseOpen: 'verification_case.open',
   VerificationCaseRead: 'verification_case.read',

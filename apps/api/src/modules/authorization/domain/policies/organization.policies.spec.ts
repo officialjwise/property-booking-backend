@@ -93,6 +93,8 @@ const RESOURCES: { [A in OrgAction]: ResourceFor<A> } = {
   'agent_profile.write': { type: 'agent_profile', organizationId: ORG, userId: SOMEONE },
   'branch.create': { type: 'organization', id: ORG },
   'branch.list': { type: 'organization', id: ORG },
+  'organization_logo.update': { type: 'organization', id: ORG },
+  'organization_logo.remove': { type: 'organization', id: ORG },
 };
 
 type Outcome = 'allow' | 'conceal' | 'refuse';
@@ -258,6 +260,26 @@ const MATRIX: { [A in OrgAction]: Record<string, Outcome> } = {
     officer: 'allow',
     moderator: 'conceal',
     platformAdmin: 'allow',
+  },
+  'organization_logo.update': {
+    outsider: 'conceal',
+    agent: 'refuse',
+    admin: 'allow',
+    otherAdmin: 'conceal',
+    support: 'conceal',
+    officer: 'conceal',
+    moderator: 'conceal',
+    platformAdmin: 'conceal',
+  },
+  'organization_logo.remove': {
+    outsider: 'conceal',
+    agent: 'refuse',
+    admin: 'allow',
+    otherAdmin: 'conceal',
+    support: 'conceal',
+    officer: 'conceal',
+    moderator: 'conceal',
+    platformAdmin: 'conceal',
   },
 };
 

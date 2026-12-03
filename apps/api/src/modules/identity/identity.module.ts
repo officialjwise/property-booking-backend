@@ -33,6 +33,15 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/infrastructure.provid
  * capability under `application/` declares its own providers, so adding one
  * is a folder and a line here, not an edit to a long list.
  */
+import { ProfilePhotoController } from './api/profile-photo.controller';
+import {
+  GetMyProfilePhotoUseCase,
+  PutProfilePhotoUseCase,
+  RemoveProfilePhotoUseCase,
+  ServeUserPhotoUseCase,
+} from './application/account/profile-photo.use-cases';
+import { ProfileImageFiles } from './infrastructure/profile-image-files';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([...IDENTITY_ENTITIES]),
@@ -42,6 +51,7 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/infrastructure.provid
     OutboxModule,
   ],
   controllers: [
+    ProfilePhotoController,
     AuthController,
     LegalNoticesController,
     MeController,
@@ -51,6 +61,11 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/infrastructure.provid
     AdminUsersController,
   ],
   providers: [
+    ProfileImageFiles,
+    PutProfilePhotoUseCase,
+    GetMyProfilePhotoUseCase,
+    RemoveProfilePhotoUseCase,
+    ServeUserPhotoUseCase,
     ...INFRASTRUCTURE_PROVIDERS,
     ...SHARED_PROVIDERS,
     ...CREDENTIAL_PROVIDERS,
@@ -64,6 +79,6 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/infrastructure.provid
     ...CLOSURE_PROVIDERS,
     AccessTokenGuard,
   ],
-  exports: [AccessTokenGuard, AccountClosureBlockerRegistry, AccountDirectory],
+  exports: [AccessTokenGuard, AccountClosureBlockerRegistry, AccountDirectory, ProfileImageFiles],
 })
 export class IdentityModule {}

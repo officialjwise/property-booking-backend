@@ -271,6 +271,13 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       touch: { statement: 'Tampered' },
     },
     {
+      table: 'organization_logos',
+      repository: OrganizationTables.logos,
+      ownersOf: byOrganization,
+      touch: { byteSize: 9 },
+      keyIsOrganization: 'organizationId',
+    },
+    {
       table: 'search_documents',
       repository: SearchTables.documents,
       ownersOf: byOrganization,
@@ -341,6 +348,20 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       await harness.moduleRef
         .get(CreateBranchUseCase)
         .execute(subject, organizationId, 'Head office');
+      await OrganizationTables.logos.insert(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('event-reaction', [organizationId]),
+        {
+          organizationId,
+          status: 'approved',
+          contentType: 'image/png',
+          byteSize: 10,
+          storageKey: `org-logos/${organizationId}/fixture`,
+          uploadedBy: subject.userId,
+          uploadedAt: harness.clock.now(),
+          scannedAt: harness.clock.now(),
+        },
+      );
       await harness.moduleRef.get(InviteMemberUseCase).execute(subject, organizationId, {
         email: `pending@${organizationId}.test`,
         role: OrganizationRole.ReadOnly,

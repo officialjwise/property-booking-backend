@@ -19,3 +19,13 @@ export {
 export { IDENTITY_ENTITIES } from './infrastructure/entities/identity-entities';
 // Local development only: the seed runner refuses production.
 export { IDENTITY_SEED, seedIdentity } from './identity.seed';
+// Profile photos and organization logos share one image pipeline: content
+// checked, metadata stripped, malware-scanned, stored privately.
+export { ProfileImageFiles, type AcceptedImage } from './infrastructure/profile-image-files';
+export {
+  IMAGE_UPLOAD_BODY,
+  IMAGE_UPLOAD_CEILING_BYTES,
+  ProfileImageViewDto,
+  requireFile,
+  sendImage,
+} from './api/profile-photo.controller';

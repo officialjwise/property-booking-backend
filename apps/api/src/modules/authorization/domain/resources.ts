@@ -227,6 +227,8 @@ export const ACTION_RESOURCE_TYPES = {
   'agent_profile.write': 'agent_profile',
   'branch.create': 'organization',
   'branch.list': 'organization',
+  'organization_logo.update': 'organization',
+  'organization_logo.remove': 'organization',
   'verification_case.open': 'verification_case',
   'verification_case.read': 'verification_case',
   'verification_case.submit': 'verification_case',

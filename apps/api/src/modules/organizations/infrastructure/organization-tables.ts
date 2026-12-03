@@ -5,6 +5,7 @@ import {
   CommercialTermsEntity,
   OrganizationEntity,
   OrganizationInvitationEntity,
+  OrganizationLogoEntity,
   OrganizationMembershipEntity,
   OrganizationNoticeEntity,
   OwnerProfileEntity,
@@ -24,4 +25,5 @@ export const OrganizationTables = {
   branches: new TenantScopedRepository(BranchEntity),
   notices: new TenantScopedRepository(OrganizationNoticeEntity),
   commercialTerms: new TenantScopedRepository(CommercialTermsEntity),
+  logos: new TenantScopedRepository(OrganizationLogoEntity),
 } as const;

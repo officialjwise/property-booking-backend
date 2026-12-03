@@ -4,7 +4,12 @@ import { ErrorCode } from '@officialjwise/property-booking-contracts';
 import type { Request } from 'express';
 import { setContextIdentity } from '@/common/correlation/request-context';
 import { AppError } from '@/common/errors/app-error';
-import { ANONYMOUS, IS_PUBLIC_KEY, attachSubject } from '@/modules/authorization/public';
+import {
+  ANONYMOUS,
+  IS_PUBLIC_KEY,
+  OPTIONAL_SESSION_KEY,
+  attachSubject,
+} from '@/modules/authorization/public';
 import { AuthenticateAccessTokenUseCase } from '../application/sessions/authenticate-access-token.use-case';
 
 /** Base64url segments separated by dots: the only characters a JWT contains. */
@@ -32,12 +37,17 @@ export class AccessTokenGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) {
+    const optional = this.reflector.getAllAndOverride<boolean | undefined>(OPTIONAL_SESSION_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const header = request.headers.authorization?.trim() ?? '';
+    if (isPublic && !(optional && header !== '')) {
       attachSubject(request, ANONYMOUS);
       return true;
     }
 
-    const match = BEARER.exec(request.headers.authorization?.trim() ?? '');
+    const match = BEARER.exec(header);
     const token = match?.[1];
     if (!token) {
       throw new AppError(ErrorCode.UNAUTHENTICATED);
