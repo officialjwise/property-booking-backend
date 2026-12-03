@@ -44,17 +44,17 @@ The migration `1796240000000-OrganizationsAndMemberships` was applied to a fresh
 (the suites' global setup), to the seeded development database, then reverted and applied
 again; `pnpm db:seed` ran cleanly after it.
 
-| Evidence                                                       | Test                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The lint rule makes the bypass unreachable (ORG-006, ADR-0008) | `tenant-scoped-access-rule.spec.ts`: refuses a repository, an entity manager read and write, a query builder, a join, an instance, an alias, injection, feature registration, names, raw SQL and the query runner; allows the sanctioned uses |
-| The rule's list matches the schema                             | `tenant-scoping-tables.spec.ts`: covers every table that carries an organization column                                                                                                                                                       |
-| Scoping holds on the real tables (ORG-006)                     | `tenant-scoping-tables.spec.ts`, for each of the seven tables: only the caller's rows for an unfiltered query; scope kept through count and builder; `where()`/`orWhere()` refused; no update or insert into another tenant                   |
-| The last administrator, under concurrency (ORG-011)            | `organizations.spec.ts`: cannot be demoted, removed or leave; survives two administrators demoting each other at once; kept by the database when the use-case is bypassed, under concurrency                                                  |
-| `LAST_ADMINISTRATOR` over HTTP                                 | `organizations.e2e-spec.ts`: answers LAST_ADMINISTRATOR when the last administrator would be removed or demoted                                                                                                                               |
-| The prompt's journey                                           | `organizations.e2e-spec.ts`: creates an organization, invites, accepts, assigns a role and removes the member                                                                                                                                 |
-| Removal ends access at once and keeps history (ORG-012)        | `organizations.spec.ts`: ends a removed member's access at once, keeps their history, and publishes it for their leads                                                                                                                        |
-| Cross-organization denial on every identifier route (NFR-026)  | `organization-authorization.e2e-spec.ts`: a case for every identifier-bearing route of this phase, taken from the OpenAPI document; each refused; the victim left exactly as it was                                                           |
-| Every organization action against every caller                 | `organization.policies.spec.ts`: the full matrix, a member leaving and keeping their own licence, impersonation refused, inert staff roles                                                                                                    |
+| Evidence                                                       | Test                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The lint rule makes the bypass unreachable (ORG-006, ADR-0008) | `tenant-scoped-access-rule.spec.ts`: refuses a repository, an entity manager read and write, a query builder, a join, an instance, an alias, injection, feature registration, names, raw SQL and the query runner; allows the sanctioned uses. Routes found around it before merge are closed in the last section |
+| The rule's list matches the schema                             | `tenant-scoping-tables.spec.ts`: covers every table that carries an organization column                                                                                                                                                                                                                           |
+| Scoping holds on the real tables (ORG-006)                     | `tenant-scoping-tables.spec.ts`, for each of the seven tables: only the caller's rows for an unfiltered query; scope kept through count and builder; `where()`/`orWhere()` refused; no update or insert into another tenant                                                                                       |
+| The last administrator, under concurrency (ORG-011)            | `organizations.spec.ts`: cannot be demoted, removed or leave; survives two administrators demoting each other at once; kept by the database when the use-case is bypassed, under concurrency                                                                                                                      |
+| `LAST_ADMINISTRATOR` over HTTP                                 | `organizations.e2e-spec.ts`: answers LAST_ADMINISTRATOR when the last administrator would be removed or demoted                                                                                                                                                                                                   |
+| The prompt's journey                                           | `organizations.e2e-spec.ts`: creates an organization, invites, accepts, assigns a role and removes the member                                                                                                                                                                                                     |
+| Removal ends access at once and keeps history (ORG-012)        | `organizations.spec.ts`: ends a removed member's access at once, keeps their history, and publishes it for their leads                                                                                                                                                                                            |
+| Cross-organization denial on every identifier route (NFR-026)  | `organization-authorization.e2e-spec.ts`: a case for every identifier-bearing route of this phase, taken from the OpenAPI document; each refused; the victim left exactly as it was                                                                                                                               |
+| Every organization action against every caller                 | `organization.policies.spec.ts`: the full matrix, a member leaving and keeping their own licence, impersonation refused, inert staff roles                                                                                                                                                                        |
 
 ## Slice 2: verification, evidence handling, licensing checks, queues and claims
 
@@ -259,3 +259,53 @@ Not closed here: TRU-029's public search and partner feeds, which do not exist (
 filter by `ModerationQueries.takenDownAmong` and react to `moderation.content_taken_down` and
 `moderation.appeal_decided`); TRU-033's listings, media and reviews, which arrive in later
 phases.
+
+## Review before merge: routes around the lint rule, closed (ORG-006, ADR-0008)
+
+Before merging, the coordinating session probed `pmtp/tenant-scoped-access` through the
+repository's real ESLint configuration, with a direct `getRepository(OrganizationEntity)`
+as the control. The control was refused. Five other routes passed `pnpm lint` with no
+error from any rule:
+
+| Route                                                                     | Before | Now                                                                                         |
+| ------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| `import { OrganizationEntity as Org }`, then `getRepository(Org)`         | passed | refused (`renamed`)                                                                         |
+| `import * as entities`, then `getRepository(entities.OrganizationEntity)` | passed | refused (`renamed`)                                                                         |
+| `// eslint-disable-next-line pmtp/tenant-scoped-access`                   | passed | refused by test: no directive in application code may name the rule, or name no rule        |
+| `/* eslint-disable pmtp/tenant-scoped-access */` at the top of a file     | passed | refused by the same test                                                                    |
+| A literal SQL string held in a variable, then `.query(sql)`               | passed | unchanged: raw SQL is the residue ADR-0008 accepts until row-level security, before phase 8 |
+
+Reading the rule found more. Each is now refused, and proven in
+`test/unit/tenant-scoped-access-rule.spec.ts`:
+
+- An entity read back out of a registry (`ORGANIZATIONS_ENTITIES[0]`,
+  `ENTITIES.find(...)`), or a registry renamed. A registry may now only be spread into an
+  entity list, passed as the data source's `entities`, or re-exported under its own name.
+- A second entity class mapping an organization-owned table, by
+  `@Entity('organization_memberships')` or by TypeORM's default naming
+  (`@Entity() class OrganizationMemberships`), and a `@ViewEntity` or `@JoinTable` over
+  one. Slice 1's spec allowed `@Entity({ name: "branches" }) class BranchRow {}` as "the
+  table's own declaration". That case was one of the routes: it now sits among the
+  refusals, and the listed entity declaring its table is the allowed case.
+- An entity's name, or its Nest repository token, as a string inside a decorator
+  (`@InjectRepository('OrganizationEntity')`, `@Inject('BranchEntityRepository')`).
+  Decorator strings had been exempt.
+- A renaming destructure (`const { AgentProfileEntity: A } = await import(...)`), and a
+  read off a dynamically imported module.
+
+Two repository-wide tests make "with no exceptions" mechanical rather than a convention:
+
+- No comment in application code is a directive that names the rule, or names no rule.
+- The repository's own configuration applies the rule, as an error, to every application
+  file: everything under `apps/api/src` except migrations and `*.spec.ts`.
+
+Both were mutation-tested. A directive planted in an organizations file, and a config
+block switching the rule off for `modules/organizations`, each failed its test, naming the
+file. Removing them passed.
+
+What a lint rule still cannot see, and ADR-0008 accepts until row-level security: SQL and
+names assembled at runtime from parts, and reflection over the data source's runtime
+metadata.
+
+Recorded run, on the fix: `pnpm format:check` 0, `pnpm lint` 0, `pnpm typecheck` 0,
+`pnpm test:unit` 949 passed. Integration and e2e are unchanged by it and run in CI.
