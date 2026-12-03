@@ -129,6 +129,41 @@ jobs:
       - name: End-to-end tests
         run: pnpm test:e2e
 
+      # The deployable artifact, actually executed. `pnpm build` only ever
+      # type-checked and emitted it, so for four phases `node dist/main.js`
+      # crashed on 564 unresolved `@/` requires and every check stayed green:
+      # dev runs through ts-node, tests run through Vitest, and neither touches
+      # dist. This boots the real thing and asks it whether it is healthy.
+      - name: The built artifact boots and reports healthy
+        env:
+          NODE_ENV: development
+          DATABASE_URL: postgresql://pmtp:pmtp@localhost:5432/pmtp_test
+          PORT: 3100
+        run: |
+          pnpm --filter @pmtp/api build
+          if grep -rq 'require("@/' apps/api/dist; then
+            echo "::error::dist still contains unresolved @/ requires; tsc-alias did not run"
+            exit 1
+          fi
+          node apps/api/dist/main.js > /tmp/boot.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:3100/api/v1/health/ready" -o /tmp/ready.json; then
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::error::the process exited before serving a request"
+              cat /tmp/boot.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/ready.json
+          grep -q '"status":"ok"' /tmp/ready.json || {
+            echo "::error::/health/ready did not report ok"; cat /tmp/boot.log; exit 1; }
+          curl -fsS "http://127.0.0.1:3100/api/v1/health/info"
+          kill "$pid"
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
