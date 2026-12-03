@@ -316,6 +316,8 @@ Its title-reference assertions are unchanged.
 - `pnpm verify`, 2026-12-03, exit code 0: unit 41 files and 1,364 tests; integration 28
   files and 522 tests; e2e 18 files and 178 tests. The latency figures above are from this
   run, inside the full suite.
-- `test/integration/search-performance.spec.ts`: the table above.
+- `test/integration/search-performance.spec.ts`: the table above. On CI (pull request
+  #16, GitHub's `ubuntu-latest`, PostGIS 16-3.4 service) the same test measured search p95
+  176.9 ms and map p95 70.4 ms.
 - `test/integration/search-geo-parity.spec.ts`: 7 of 7 passed, against PostGIS 3.4 and the
   fallback.
