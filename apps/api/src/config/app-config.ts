@@ -119,6 +119,15 @@ export interface AppConfig {
     readonly linkProviders: readonly string[];
   };
 
+  /** Public search and the map. SEA-001 to SEA-029. */
+  readonly search: {
+    readonly maxResults: number;
+    readonly promotedMaxPercent: number;
+    readonly throttleLimit: number;
+    readonly mapMaxCells: number;
+    readonly mapMaxPoints: number;
+  };
+
   readonly notifications: {
     readonly mailDriver: Env['MAIL_DRIVER'];
     readonly smsDriver: Env['SMS_DRIVER'];
@@ -228,6 +237,13 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       maxBytes: env.MEDIA_MAX_BYTES,
       uploadIntentMinutes: env.MEDIA_UPLOAD_INTENT_MINUTES,
       linkProviders: env.MEDIA_LINK_PROVIDERS,
+    },
+    search: {
+      maxResults: env.SEARCH_MAX_RESULTS,
+      promotedMaxPercent: env.SEARCH_PROMOTED_MAX_PERCENT,
+      throttleLimit: env.SEARCH_THROTTLE_LIMIT,
+      mapMaxCells: env.SEARCH_MAP_MAX_CELLS,
+      mapMaxPoints: env.SEARCH_MAP_MAX_POINTS,
     },
     notifications: {
       mailDriver: env.MAIL_DRIVER,

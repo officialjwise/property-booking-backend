@@ -1,5 +1,7 @@
 export { ListingsModule } from './listings.module';
 export { ListingDirectory, type ListingFacts } from './application/listing-directory';
+export { PublishedListingReader } from './application/public-listings';
+export { approximateArea, DEFAULT_GRID_DEGREES } from './domain/public-location';
 export {
   AddressReleaseGrounds,
   ListingConditionProviders,
@@ -13,6 +15,16 @@ export {
   LISTING_AGGREGATE,
   ListingEvent,
   type ListingPublicationPayload,
+  type ListingRevisedPayload,
 } from './application/listing-support';
 // Exported as values: the data source registry needs the constructors.
 export { LISTINGS_ENTITIES } from './infrastructure/listing.entities';
+// The public read's view models, reused where search shows the same things,
+// so the two describe them with one schema.
+export { ListingMoneyViewDto, ListingPriceViewDto } from './api/listing.dto';
+export {
+  ApproximateAreaDto,
+  PublicCoordinatesDto,
+  PublicFloorAreaDto,
+  PublicLandDto,
+} from './api/public-listing.dto';

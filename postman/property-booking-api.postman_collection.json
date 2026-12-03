@@ -2885,6 +2885,496 @@
       ]
     },
     {
+      "name": "Search",
+      "description": "Discovery and map",
+      "item": [
+        {
+          "name": "Search published listings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/published-listings?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "published-listings"
+              ],
+              "query": [
+                {
+                  "key": "intent",
+                  "value": "",
+                  "description": "Required. One intent per result set: prices of different intents are never mixed.",
+                  "disabled": false
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Free text over title, description, locality and type.",
+                  "disabled": true
+                },
+                {
+                  "key": "country",
+                  "value": "",
+                  "description": "ISO 3166-1 alpha-2.",
+                  "disabled": true
+                },
+                {
+                  "key": "administrativeArea",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "locality",
+                  "value": "",
+                  "description": "Matched fuzzily.",
+                  "disabled": true
+                },
+                {
+                  "key": "propertyType",
+                  "value": "",
+                  "description": "Comma-separated: residential_building, apartment_block, single_dwelling, land, retail, office, industrial, mixed_use.",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "",
+                  "description": "Integer minor units. Needs currency.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "",
+                  "description": "Integer minor units. Needs currency.",
+                  "disabled": true
+                },
+                {
+                  "key": "currency",
+                  "value": "",
+                  "description": "ISO 4217. Only prices in it are returned.",
+                  "disabled": true
+                },
+                {
+                  "key": "minBedrooms",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "minBathrooms",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "minFloorAreaSqm",
+                  "value": "",
+                  "description": "Square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxFloorAreaSqm",
+                  "value": "",
+                  "description": "Square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "minParcelSqm",
+                  "value": "",
+                  "description": "Land parcel, square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxParcelSqm",
+                  "value": "",
+                  "description": "Land parcel, square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "tenure",
+                  "value": "",
+                  "description": "Comma-separated: freehold, leasehold, customary, state.",
+                  "disabled": true
+                },
+                {
+                  "key": "guests",
+                  "value": "",
+                  "description": "Short stay only.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrival",
+                  "value": "",
+                  "description": "Short stay only, with departure. Validated; until dated inventory exists (phase 6) it does not yet filter by availability, and no stay total is resolved.",
+                  "disabled": true
+                },
+                {
+                  "key": "departure",
+                  "value": "",
+                  "description": "Short stay only, with arrival.",
+                  "disabled": true
+                },
+                {
+                  "key": "near",
+                  "value": "",
+                  "description": "latitude,longitude. With radiusKm, a radius search; alone, distances are shown.",
+                  "disabled": true
+                },
+                {
+                  "key": "radiusKm",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "bbox",
+                  "value": "",
+                  "description": "minLatitude,minLongitude,maxLatitude,maxLongitude.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "relevance",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque: the previous page’s pageInfo.nextCursor, for the same query.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"placement\": \"promoted\",\n      \"intent\": \"sale\",\n      \"title\": \"\",\n      \"price\": {\n        \"amount\": null,\n        \"basis\": null\n      },\n      \"propertyType\": \"residential_building\",\n      \"bedrooms\": 0,\n      \"bathrooms\": 0,\n      \"floorArea\": {},\n      \"maxOccupancy\": 0,\n      \"land\": {},\n      \"location\": null,\n      \"distanceKm\": 0,\n      \"stayTotal\": {},\n      \"publishedAt\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: an unknown, malformed or contradictory parameter, or a cursor from another query",
+              "status": "VALIDATION_FAILED: an unknown, malformed or contradictory parameter, or a cursor from another query",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "429 Too many search requests from this address in the window",
+              "status": "Too many search requests from this address in the window",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The map: published listings in a viewport, clustered",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/published-listing-clusters?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "published-listing-clusters"
+              ],
+              "query": [
+                {
+                  "key": "intent",
+                  "value": "",
+                  "description": "Required. One intent per result set: prices of different intents are never mixed.",
+                  "disabled": false
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Free text over title, description, locality and type.",
+                  "disabled": true
+                },
+                {
+                  "key": "country",
+                  "value": "",
+                  "description": "ISO 3166-1 alpha-2.",
+                  "disabled": true
+                },
+                {
+                  "key": "administrativeArea",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "locality",
+                  "value": "",
+                  "description": "Matched fuzzily.",
+                  "disabled": true
+                },
+                {
+                  "key": "propertyType",
+                  "value": "",
+                  "description": "Comma-separated: residential_building, apartment_block, single_dwelling, land, retail, office, industrial, mixed_use.",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "",
+                  "description": "Integer minor units. Needs currency.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "",
+                  "description": "Integer minor units. Needs currency.",
+                  "disabled": true
+                },
+                {
+                  "key": "currency",
+                  "value": "",
+                  "description": "ISO 4217. Only prices in it are returned.",
+                  "disabled": true
+                },
+                {
+                  "key": "minBedrooms",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "minBathrooms",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "minFloorAreaSqm",
+                  "value": "",
+                  "description": "Square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxFloorAreaSqm",
+                  "value": "",
+                  "description": "Square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "minParcelSqm",
+                  "value": "",
+                  "description": "Land parcel, square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "maxParcelSqm",
+                  "value": "",
+                  "description": "Land parcel, square metres.",
+                  "disabled": true
+                },
+                {
+                  "key": "tenure",
+                  "value": "",
+                  "description": "Comma-separated: freehold, leasehold, customary, state.",
+                  "disabled": true
+                },
+                {
+                  "key": "guests",
+                  "value": "",
+                  "description": "Short stay only.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrival",
+                  "value": "",
+                  "description": "Short stay only, with departure. Validated; until dated inventory exists (phase 6) it does not yet filter by availability, and no stay total is resolved.",
+                  "disabled": true
+                },
+                {
+                  "key": "departure",
+                  "value": "",
+                  "description": "Short stay only, with arrival.",
+                  "disabled": true
+                },
+                {
+                  "key": "near",
+                  "value": "",
+                  "description": "latitude,longitude. With radiusKm, a radius search; alone, distances are shown.",
+                  "disabled": true
+                },
+                {
+                  "key": "radiusKm",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "bbox",
+                  "value": "",
+                  "description": "Required. The viewport.",
+                  "disabled": false
+                },
+                {
+                  "key": "zoom",
+                  "value": "",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Public. The same filters as search, plus the viewport and zoom. Below zoom 15, or when a viewport holds too many to show singly, listings are counted in cells of a fixed global grid, each cluster placed at its cell’s centre and counting the whole cell. From zoom 15, a viewport with few enough listings shows each at its display precision. Nothing is located more finely than its address policy allows.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"zoom\": 0,\n  \"mode\": \"clusters\",\n  \"clusters\": [\n    {\n      \"latitude\": 0,\n      \"longitude\": 0,\n      \"cellDegrees\": 0,\n      \"count\": 0\n    }\n  ],\n  \"points\": [\n    {\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"location\": null\n    }\n  ]\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: an unknown or malformed parameter, or a viewport wider than the cap at that zoom",
+              "status": "VALIDATION_FAILED: an unknown or malformed parameter, or a viewport wider than the cap at that zoom",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "429 Too many search requests from this address in the window",
+              "status": "Too many search requests from this address in the window",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Administration",
       "description": "Moderation, verification and audit",
       "item": [
@@ -3905,6 +4395,388 @@
             {
               "name": "422 organizationId is not a UUID, or the reason is missing",
               "status": "organizationId is not a UUID, or the reason is missing",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Every promotion, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/search-promotions?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "search-promotions"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Requires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"startsAt\": \"\",\n      \"endsAt\": \"\",\n      \"reason\": \"\",\n      \"createdBy\": \"00000000-0000-4000-8000-000000000000\",\n      \"createdAt\": \"\",\n      \"endedAt\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed cursor or limit",
+              "status": "A malformed cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promote a published listing for a period",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"startsAt\": \"2027-01-01T00:00:00.000Z\",\n  \"endsAt\": \"2027-01-31T00:00:00.000Z\",\n  \"reason\": \"Order 2027-0142, January featured slot.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/search-promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "search-promotions"
+              ]
+            },
+            "description": "While it lasts and the listing stays public, the listing may take a slot at the top of the first page of any search it matches, labelled placement=promoted. Its organic position does not change.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"startsAt\": \"\",\n  \"endsAt\": \"\",\n  \"reason\": \"\",\n  \"createdBy\": \"00000000-0000-4000-8000-000000000000\",\n  \"createdAt\": \"\",\n  \"endedAt\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such listing",
+              "status": "No such listing",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 LISTING_STATE_INVALID: the listing is not public now",
+              "status": "LISTING_STATE_INVALID: the listing is not public now",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed body, or a period that is not in the future or runs past 90 days",
+              "status": "A malformed body, or a period that is not in the future or runs past 90 days",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "End a promotion now",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/search-promotions/:promotionId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "search-promotions",
+                ":promotionId"
+              ],
+              "variable": [
+                {
+                  "key": "promotionId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "The promotion is kept, with who ended it and when. Ending one already ended changes nothing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such promotion",
+              "status": "No such promotion",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 promotionId is not a UUID",
+              "status": "promotionId is not a UUID",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -12257,7 +13129,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"intent\": \"sale\",\n  \"title\": \"\",\n  \"description\": \"\",\n  \"price\": {\n    \"amount\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"basis\": \"total_sale_price\"\n  },\n  \"propertyType\": \"residential_building\",\n  \"unit\": {\n    \"type\": \"apartment\",\n    \"bedrooms\": 0,\n    \"bathrooms\": 0,\n    \"floorArea\": {},\n    \"maxOccupancy\": 0\n  },\n  \"location\": {\n    \"precision\": \"full_address\",\n    \"address\": {\n      \"houseNumber\": null,\n      \"streetLine\": null,\n      \"streetLine2\": null,\n      \"locality\": null,\n      \"administrativeArea\": null,\n      \"postalCode\": null,\n      \"country\": null,\n      \"nationalAddressCode\": null\n    },\n    \"coordinates\": {\n      \"latitude\": null,\n      \"longitude\": null\n    }\n  },\n  \"media\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"kind\": \"image\",\n      \"caption\": \"\",\n      \"url\": \"\"\n    }\n  ],\n  \"publishedAt\": \"\",\n  \"expiresAt\": \"\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"intent\": \"sale\",\n  \"title\": \"\",\n  \"description\": \"\",\n  \"price\": {\n    \"amount\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"basis\": \"total_sale_price\"\n  },\n  \"propertyType\": \"residential_building\",\n  \"unit\": {\n    \"type\": \"apartment\",\n    \"bedrooms\": 0,\n    \"bathrooms\": 0,\n    \"floorArea\": {},\n    \"maxOccupancy\": 0\n  },\n  \"land\": {\n    \"parcelSizeSqm\": 650.5,\n    \"tenure\": \"freehold\"\n  },\n  \"location\": {\n    \"precision\": \"full_address\",\n    \"address\": {\n      \"houseNumber\": null,\n      \"streetLine\": null,\n      \"streetLine2\": null,\n      \"locality\": null,\n      \"administrativeArea\": null,\n      \"postalCode\": null,\n      \"country\": null,\n      \"nationalAddressCode\": null\n    },\n    \"coordinates\": {\n      \"latitude\": null,\n      \"longitude\": null\n    }\n  },\n  \"media\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"kind\": \"image\",\n      \"caption\": \"\",\n      \"url\": \"\"\n    }\n  ],\n  \"publishedAt\": \"\",\n  \"expiresAt\": \"\"\n}"
             },
             {
               "name": "404 No such listing, or not public now",

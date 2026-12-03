@@ -22,8 +22,16 @@ export interface UnitArchived {
   readonly at: Date;
 }
 
+export interface UnitUpdated {
+  readonly unit: Readonly<UnitEntity>;
+  readonly changed: readonly string[];
+  readonly actorId: string;
+  readonly at: Date;
+}
+
 export type PropertyChangeHook = (manager: EntityManager, change: PropertyChange) => Promise<void>;
 export type UnitArchivedHook = (manager: EntityManager, change: UnitArchived) => Promise<void>;
+export type UnitUpdatedHook = (manager: EntityManager, change: UnitUpdated) => Promise<void>;
 
 /**
  * Lets a module that depends on properties react to a change inside the
@@ -36,6 +44,7 @@ export type UnitArchivedHook = (manager: EntityManager, change: UnitArchived) =>
 export class PropertyChangeHooks {
   private readonly propertyHooks: PropertyChangeHook[] = [];
   private readonly unitHooks: UnitArchivedHook[] = [];
+  private readonly unitUpdateHooks: UnitUpdatedHook[] = [];
 
   onPropertyChange(hook: PropertyChangeHook): void {
     this.propertyHooks.push(hook);
@@ -43,6 +52,17 @@ export class PropertyChangeHooks {
 
   onUnitArchived(hook: UnitArchivedHook): void {
     this.unitHooks.push(hook);
+  }
+
+  /** A unit's facts changed: what shows them publicly reads them again. */
+  onUnitUpdated(hook: UnitUpdatedHook): void {
+    this.unitUpdateHooks.push(hook);
+  }
+
+  async unitUpdated(manager: EntityManager, change: UnitUpdated): Promise<void> {
+    for (const hook of this.unitUpdateHooks) {
+      await hook(manager, change);
+    }
   }
 
   async propertyChanged(manager: EntityManager, change: PropertyChange): Promise<void> {

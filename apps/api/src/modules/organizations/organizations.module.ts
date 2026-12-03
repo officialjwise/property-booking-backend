@@ -42,6 +42,7 @@ import {
   ReinstateOrganizationUseCase,
   SuspendOrganizationUseCase,
 } from './application/organizations/organization-status-changer';
+import { OrganizationStatusHooks } from './application/organizations/organization-status-hooks';
 import { GetPublicOrganizationProfileUseCase } from './application/organizations/public-profile.use-case';
 import {
   GetOrganizationUseCase,
@@ -81,6 +82,7 @@ import {
     CommercialTermsController,
   ],
   providers: [
+    OrganizationStatusHooks,
     OrganizationMembershipResolver,
     CreateOrganizationUseCase,
     GetOrganizationUseCase,
@@ -113,6 +115,7 @@ import {
     OrganizationQueries,
   ],
   exports: [
+    OrganizationStatusHooks,
     OrganizationStatusChanger,
     OrganizationNoticeWriter,
     AgentLicences,

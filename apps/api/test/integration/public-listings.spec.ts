@@ -159,7 +159,10 @@ describe('published listings: address privacy and visibility (PROP-034 to PROP-0
     const shown = JSON.stringify(await read(listing));
     expect(shown).not.toContain('GA-T-2019/4421');
     expect(shown).not.toContain('titleReference');
-    expect(shown).not.toContain('tenure');
+    // PROP-008 keeps the title reference private, and only it: parcel size
+    // and tenure are what a land listing shows (phase 4, SEA-007). The land
+    // block holds exactly those two fields.
+    expect((await read(listing)).land).toEqual({ parcelSizeSqm: 650, tenure: 'leasehold' });
   });
 
   it('hides a listing and its photos the moment its organization is suspended, before any reaction (INV-D4)', async () => {

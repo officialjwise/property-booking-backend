@@ -3,6 +3,7 @@ import {
   PropertyType,
   VerificationSubjectType,
   type FloorArea,
+  type LandTenure,
   type UnitType,
 } from '@officialjwise/property-booking-contracts';
 import { In, IsNull, type EntityManager } from 'typeorm';
@@ -166,6 +167,9 @@ export interface PropertyFacts {
   readonly latitude: number | null;
   readonly longitude: number | null;
   readonly timeZone: string | null;
+  /** Land only. Never the title reference, which no other module reads. */
+  readonly landParcelSizeSqm: number | null;
+  readonly landTenure: LandTenure | null;
 }
 
 export interface UnitFacts {
@@ -198,5 +202,8 @@ function factsOf(property: PropertyEntity): PropertyFacts {
     latitude: property.latitude === null ? null : Number(property.latitude),
     longitude: property.longitude === null ? null : Number(property.longitude),
     timeZone: property.timeZone,
+    landParcelSizeSqm:
+      property.landParcelSizeSqm === null ? null : Number(property.landParcelSizeSqm),
+    landTenure: property.landTenure,
   };
 }

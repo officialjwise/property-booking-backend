@@ -37,7 +37,12 @@ export type SystemTask =
    * it, which may hold a mandate rather than own it, or to the public as the
    * listing's display policy allows. Never the land title reference.
    */
-  | 'catalogue-presentation';
+  | 'catalogue-presentation'
+  /**
+   * The public search index: kept in step with publication by events, and
+   * read by anyone. Its rows hold only what a public read may show.
+   */
+  | 'search-index';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

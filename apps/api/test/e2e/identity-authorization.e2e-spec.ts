@@ -66,6 +66,11 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'GET /api/v1/published-listings/{listingId}',
     // A served photo variant of a public listing, never an original (PROP-028).
     'GET /api/v1/media/{mediaId}/variants/{name}',
+    // Public search and the map: only public listings, at their display
+    // precision, the same with or without a session (SEA-001, SEA-023).
+    // search.e2e-spec.ts.
+    'GET /api/v1/published-listings',
+    'GET /api/v1/published-listing-clusters',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

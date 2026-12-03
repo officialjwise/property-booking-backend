@@ -5,12 +5,13 @@ import {
   AuditAction,
   ErrorCode,
   ModeratedContentType,
+  PropertyType,
   asIsoDateTime,
   type PreciseAddressRelease,
   type PublicListing,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
@@ -52,36 +53,38 @@ function located(property: PropertyFacts | null): LocatedProperty | null {
 }
 
 /**
- * `GET /published-listings/{listingId}`. Public. What anyone may see of a
- * listing: only while it is public at the instant of reading (published, its
- * organization active, nothing taken down: INV-D4, TRU-029), and its
- * location only at the precision its policy allows (PROP-035). Never a land
- * title reference, never evidence (INV-D7).
+ * What anyone may see of a listing, read in the caller's transaction: only
+ * while it is public at that instant (published, its organization active,
+ * nothing taken down: INV-D4, TRU-029), and its location only at the
+ * precision its policy allows (PROP-035). Never a land title reference,
+ * never evidence (INV-D7). The direct read and the search index both build
+ * from this, so neither can show what the other would not.
  */
 @Injectable()
-export class GetPublishedListingUseCase {
+export class PublishedListingReader {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
     private readonly listings: ListingDirectory,
     private readonly properties: PropertyDirectory,
     private readonly conditions: ListingConditionProviders,
   ) {}
 
-  async execute(listingId: string): Promise<PublicListing> {
-    const manager = this.dataSource.manager;
+  async read(manager: EntityManager, listingId: string): Promise<PublicListing | null> {
     if (!(await this.listings.isPublic(manager, listingId))) {
-      throw notFound('Listing');
+      return null;
     }
     const listing = await ListingTables.listings.findOne(
       manager,
       OrganizationScope.forSystem('public-read'),
       { id: listingId },
     );
-    const property = await this.properties.describe(manager, listing!.propertyId);
+    if (!listing) {
+      return null;
+    }
+    const property = await this.properties.describe(manager, listing.propertyId);
     const place = located(property);
-    const price = priceOf(listing!);
-    if (!listing || !place || !price || !listing.publishedAt || !listing.expiresAt) {
-      throw notFound('Listing');
+    const price = priceOf(listing);
+    if (!place || !price || !listing.publishedAt || !listing.expiresAt) {
+      return null;
     }
     const unit = listing.unitId ? await this.properties.unitFacts(manager, listing.unitId) : null;
     return {
@@ -101,11 +104,32 @@ export class GetPublishedListingUseCase {
             maxOccupancy: unit.maxOccupancy,
           }
         : null,
+      land:
+        property?.type === PropertyType.Land
+          ? { parcelSizeSqm: property.landParcelSizeSqm, tenure: property.landTenure }
+          : null,
       location: publicLocation(place, listing.addressDisplayPolicy),
       media: await this.conditions.publicMedia(manager, listing.id),
       publishedAt: asIsoDateTime(listing.publishedAt),
       expiresAt: asIsoDateTime(listing.expiresAt),
     };
+  }
+}
+
+/** `GET /published-listings/{listingId}`. Public; `404` unless public now. */
+@Injectable()
+export class GetPublishedListingUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly reader: PublishedListingReader,
+  ) {}
+
+  async execute(listingId: string): Promise<PublicListing> {
+    const listing = await this.reader.read(this.dataSource.manager, listingId);
+    if (!listing) {
+      throw notFound('Listing');
+    }
+    return listing;
   }
 }
 

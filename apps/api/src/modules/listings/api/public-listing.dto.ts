@@ -3,6 +3,7 @@ import {
   AddressDisplayPolicy,
   AddressReleaseGround,
   AreaUnit,
+  LandTenure,
   ListingIntent,
   MediaKind,
   PropertyType,
@@ -12,6 +13,7 @@ import {
   type FloorArea,
   type IsoDateTime,
   type PreciseAddressRelease,
+  type PublicLand,
   type PublicListing,
   type PublicLocation,
   type PublicMediaItem,
@@ -139,6 +141,14 @@ export class PublicUnitDto implements PublicUnit {
   maxOccupancy!: number | null;
 }
 
+export class PublicLandDto implements PublicLand {
+  @ApiProperty({ type: Number, nullable: true, example: 650.5 })
+  parcelSizeSqm!: number | null;
+
+  @ApiProperty({ enum: Object.values(LandTenure), nullable: true })
+  tenure!: LandTenure | null;
+}
+
 export class PublicMediaItemDto implements PublicMediaItem {
   @ApiProperty({ format: 'uuid' })
   id!: Uuid;
@@ -177,6 +187,9 @@ export class PublicListingDto implements PublicListing {
 
   @ApiProperty({ type: PublicUnitDto, nullable: true })
   unit!: PublicUnitDto | null;
+
+  @ApiProperty({ type: PublicLandDto, nullable: true, description: 'Land listings only.' })
+  land!: PublicLandDto | null;
 
   @ApiProperty({
     oneOf: [

@@ -128,6 +128,7 @@ export class UpdateUnitUseCase {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
+    private readonly hooks: PropertyChangeHooks,
   ) {}
 
   async execute(
@@ -195,6 +196,12 @@ export class UpdateUnitUseCase {
       if (!after) {
         throw notFound('Unit');
       }
+      await this.hooks.unitUpdated(manager, {
+        unit: after,
+        changed,
+        actorId: actor.userId,
+        at: now,
+      });
       return after;
     });
   }

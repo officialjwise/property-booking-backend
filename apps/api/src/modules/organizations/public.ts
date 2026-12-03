@@ -13,6 +13,11 @@ export {
   type NoticeInput,
 } from './application/notices/organization-notices';
 export { OrganizationStatusChanger } from './application/organizations/organization-status-changer';
+export {
+  OrganizationStatusHooks,
+  type ChangedOrganizationStatus,
+  type OrganizationStatusHook,
+} from './application/organizations/organization-status-hooks';
 export { OrganizationTransition } from './domain/organization-lifecycle';
 // A module acting on an organization's rows takes the organization's lock and
 // re-reads the actor's memberships under it, as this module does (ORG-012).

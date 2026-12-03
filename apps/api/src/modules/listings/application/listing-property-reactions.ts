@@ -8,6 +8,7 @@ import {
   type PropertyChange,
   type PropertyEntity,
   type UnitArchived,
+  type UnitUpdated,
 } from '@/modules/properties/public';
 import type { ListingEntity } from '../infrastructure/listing.entities';
 import { ListingTables } from '../infrastructure/listing-tables';
@@ -52,6 +53,15 @@ export class ListingPropertyReactions implements OnModuleInit {
   onModuleInit(): void {
     this.hooks.onPropertyChange((manager, change) => this.propertyChanged(manager, change));
     this.hooks.onUnitArchived((manager, change) => this.unitArchived(manager, change));
+    this.hooks.onUnitUpdated((manager, change) => this.unitUpdated(manager, change));
+  }
+
+  /** A published listing on the unit shows its facts: whatever copies it reads them again. */
+  private async unitUpdated(manager: EntityManager, change: UnitUpdated): Promise<void> {
+    const listings = await this.listingsWhere(manager, { unitId: change.unit.id });
+    for (const listing of listings.filter((each) => each.status === ListingStatus.Published)) {
+      await this.lifecycle.announceRevised(manager, listing, ['unit']);
+    }
   }
 
   private listingsWhere(

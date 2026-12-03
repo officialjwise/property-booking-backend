@@ -8,6 +8,7 @@ import { MODERATION_ENTITIES } from '@/modules/moderation/public';
 import { ORGANIZATIONS_ENTITIES } from '@/modules/organizations/public';
 import { OutboxEventEntity } from '@/modules/outbox/public';
 import { PROPERTIES_ENTITIES } from '@/modules/properties/public';
+import { SEARCH_ENTITIES } from '@/modules/search/public';
 import { VERIFICATION_ENTITIES } from '@/modules/verification/public';
 
 /**
@@ -30,4 +31,5 @@ export const ENTITIES = [
   ...MODERATION_ENTITIES,
   ...LISTINGS_ENTITIES,
   ...MEDIA_ENTITIES,
+  ...SEARCH_ENTITIES,
 ];

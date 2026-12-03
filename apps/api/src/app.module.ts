@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { LoggingModule } from './common/logging/logging.module';
+import { isSearchRoute } from './common/throttling/search-rate-limit';
 import { isSensitiveRoute } from './common/throttling/sensitive-rate-limit';
 import { APP_CONFIG, type AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/config.module';
@@ -24,6 +25,7 @@ import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
 import { PropertiesModule } from './modules/properties/public';
 import { VerificationModule } from './modules/verification/public';
+import { SearchModule } from './modules/search/public';
 
 /**
  * The composition root.
@@ -59,6 +61,13 @@ import { VerificationModule } from './modules/verification/public';
             limit: config.throttle.authLimit,
             skipIf: (context) => !isSensitiveRoute(context),
           },
+          {
+            // Public search and the map. SEA-029.
+            name: 'search',
+            ttl: config.throttle.ttlSeconds * 1_000,
+            limit: config.search.throttleLimit,
+            skipIf: (context) => !isSearchRoute(context),
+          },
         ],
       }),
     }),
@@ -78,6 +87,7 @@ import { VerificationModule } from './modules/verification/public';
     ModerationModule,
     ListingsModule,
     MediaModule,
+    SearchModule,
     HealthModule,
   ],
   providers: [

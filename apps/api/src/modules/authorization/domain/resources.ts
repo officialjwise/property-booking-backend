@@ -153,7 +153,17 @@ export interface ListingReviewResource {
   readonly organizationId: string;
 }
 
+/**
+ * Paid placement in search (SEA-021, SEA-022): every promotion on the
+ * platform, or one by the organization whose listing it promotes.
+ */
+export interface SearchPromotionResource {
+  readonly type: 'search_promotion';
+  readonly organizationId: string | null;
+}
+
 export type Resource =
+  | SearchPromotionResource
   | ListingReviewResource
   | PropertyResource
   | ListingResource
@@ -270,6 +280,9 @@ export const ACTION_RESOURCE_TYPES = {
   'listing_review_queue.read': 'work_queue',
   'listing_review.claim': 'listing_review',
   'listing_review.decide': 'listing_review',
+  'search_promotion.create': 'search_promotion',
+  'search_promotion.list': 'search_promotion',
+  'search_promotion.end': 'search_promotion',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

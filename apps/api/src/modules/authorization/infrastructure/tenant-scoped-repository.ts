@@ -28,7 +28,7 @@ export interface ScopedFindOptions<T extends ObjectLiteral> {
  * Three rules make "a query cannot accidentally span tenants" true rather
  * than aspirational:
  *
- *  1. Every read, count, update and insert takes an `OrganizationScope` and
+ *  1. Every read, count, update, insert and delete takes an `OrganizationScope` and
  *     merges it into every branch of the `where`, including each branch of
  *     an OR.
  *  2. A caller may not filter on an organization column itself. Narrowing is
@@ -130,6 +130,29 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
       .getRepository(this.target)
       .update(scoped.length === 1 ? scoped[0]! : scoped, patch);
     return result.affected ?? 0;
+  }
+
+  /**
+   * Removes rows inside the scope and returns how many went, zero for
+   * anything out of it. Only for a table that is derived and rebuildable,
+   * such as the search index: nothing that has carried a transaction is
+   * deleted, and those tables refuse it with a trigger.
+   */
+  async delete(
+    manager: EntityManager,
+    scope: OrganizationScope,
+    where: FindOptionsWhere<T>,
+  ): Promise<number> {
+    const scoped = this.scopedWhere(scope, where);
+    if (scoped === null) {
+      return 0;
+    }
+    let removed = 0;
+    for (const branch of scoped) {
+      const result = await manager.getRepository(this.target).delete(branch);
+      removed += result.affected ?? 0;
+    }
+    return removed;
   }
 
   /**

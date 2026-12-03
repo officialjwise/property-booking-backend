@@ -4,6 +4,7 @@ import { AUTHORITY_POLICIES } from './policies/authority.policies';
 import { CATALOGUE_POLICIES } from './policies/catalogue.policies';
 import { MODERATION_POLICIES } from './policies/moderation.policies';
 import { ORGANIZATION_POLICIES } from './policies/organization.policies';
+import { SEARCH_POLICIES } from './policies/search.policies';
 import { VERIFICATION_POLICIES } from './policies/verification.policies';
 import type { PolicyTable } from './policy';
 
@@ -19,4 +20,5 @@ export const POLICIES: PolicyTable = {
   ...AUTHORITY_POLICIES,
   ...MODERATION_POLICIES,
   ...CATALOGUE_POLICIES,
+  ...SEARCH_POLICIES,
 };
