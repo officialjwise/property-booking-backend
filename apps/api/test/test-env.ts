@@ -62,4 +62,6 @@ export function applyTestEnv(): void {
   process.env.STORAGE_DRIVER = 'memory';
   process.env.MALWARE_SCANNER = 'signature_fake';
   process.env.LICENCE_REGISTRY = 'deterministic_fake';
+  // A small photo limit, so an oversized upload is cheap to send.
+  process.env.MEDIA_MAX_BYTES = String(1024 * 1024);
 }

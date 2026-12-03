@@ -204,6 +204,13 @@ export const OrganizationNoticeKind = {
   ContentTakenDown: 'content_taken_down',
   /** Its appeal was decided: upheld, so the content stays down, or overturned and restored (TRU-031). */
   ModerationAppealDecided: 'moderation_appeal_decided',
+  /** A listing left publication, with the cause and reason (PROP-022). */
+  ListingWithdrawn: 'listing_withdrawn',
+  /** A published listing expires soon unless renewed (PROP-016). */
+  ListingExpiring: 'listing_expiring',
+  ListingExpired: 'listing_expired',
+  /** A moderator decided a listing's review, with the reason on a rejection. */
+  ListingReviewDecided: 'listing_review_decided',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -513,6 +520,29 @@ export const AuditAction = {
   ModerationDecided: 'moderation.decided',
   ModerationAppealed: 'moderation.appealed',
   ModerationAppealDecided: 'moderation.appeal_decided',
+  PropertyCreated: 'property.created',
+  PropertyUpdated: 'property.updated',
+  PropertyArchived: 'property.archived',
+  UnitCreated: 'unit.created',
+  UnitUpdated: 'unit.updated',
+  UnitArchived: 'unit.archived',
+  ListingCreated: 'listing.created',
+  ListingUpdated: 'listing.updated',
+  ListingSubmitted: 'listing.submitted',
+  ListingPublicationRefused: 'listing.publication_refused',
+  ListingPaused: 'listing.paused',
+  ListingExpired: 'listing.expired',
+  ListingCompleted: 'listing.completed',
+  ListingArchived: 'listing.archived',
+  ListingReviewDecided: 'listing.review_decided',
+  ListingReviewClaimed: 'listing.review_claimed',
+  ListingAddressReleased: 'listing.address_released',
+  ListingReviewReleased: 'listing.review_released',
+  MediaUploadRequested: 'media.upload_requested',
+  MediaUploaded: 'media.uploaded',
+  MediaApproved: 'media.approved',
+  MediaRejected: 'media.rejected',
+  MediaRemoved: 'media.removed',
   ListingPublished: 'listing.published',
   ListingWithdrawn: 'listing.withdrawn',
   BookingStateChanged: 'booking.state_changed',

@@ -5425,6 +5425,821 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/properties": {
+      "post": {
+        "description": "Administrators and agents. A single dwelling is made with its one unit. Land details are accepted for land only. Coordinates are stored exactly: more than six decimals is refused. The type cannot change afterwards.",
+        "operationId": "Properties_create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePropertyRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID when the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed address, coordinates or time zone, or land details on anything but land",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Not archived. Newest first.",
+        "operationId": "Properties_list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The properties",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/properties/{propertyId}": {
+      "get": {
+        "description": "Members of its organization, and support.",
+        "operationId": "Properties_get",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "propertyId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "patch": {
+        "description": "Administrators and agents. An address change on a property with a published listing writes that listing a revision and returns it to review (PROP-014, PROP-015).",
+        "operationId": "Properties_update",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePropertyRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The property is archived, or was recorded with its identity only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed address, coordinates or time zone, or land details on anything but land",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "delete": {
+        "description": "Administrators only. Archives, never deletes: the row and its history stay. Its units are archived with it, and any listing it carries is withdrawn. Archiving again changes nothing.",
+        "operationId": "Properties_archive",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a property",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/properties/{propertyId}/units": {
+      "post": {
+        "description": "Administrators and agents. Not for a single dwelling, which has its one unit already. `capacity` pools identical units (PROP-007).",
+        "operationId": "Properties_addUnit",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The property is archived, a single dwelling, or recorded with its identity only; or the reference is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed unit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Not archived. Oldest first.",
+        "operationId": "Properties_units",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "propertyId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A property’s units",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/units/{unitId}": {
+      "get": {
+        "operationId": "Properties_unit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "unitId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "patch": {
+        "description": "Administrators and agents.",
+        "operationId": "Properties_changeUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The unit is archived, or the reference is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed unit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "delete": {
+        "description": "Administrators and agents. Archives, never deletes; any listing on it is withdrawn. A single dwelling’s unit goes only with the dwelling.",
+        "operationId": "Properties_removeUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The unit belongs to a single dwelling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a unit",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/mandates": {
       "post": {
         "description": "An administrator of the owning organization, over properties it owns. It confers no authority until the receiving organization accepts it. A live mandate overlapping an exclusive one for the same property and intent is refused with EXCLUSIVE_MANDATE_CONFLICT, naming each conflict.",
@@ -6122,6 +6937,1903 @@
         "summary": "May we publish this property for this intent now?",
         "tags": [
           "Mandates"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/publications": {
+      "post": {
+        "description": "The only way to published. One evaluation of every condition, in one transaction: the organization active and verified, a valid licence where the market requires one, ownership or an in-date mandate for the property and intent, a complete listing, an approved photo or link, a moderator’s approval of this version where the intent is reviewed, no takedown, and for a short stay a rate plan and availability (not yet available, so a short stay is refused). Restores a withdrawn, paused or expired listing without re-entering it. Starts a publication that expires unless renewed.",
+        "operationId": "Listings_publish",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PUBLISH_GATE_FAILED: every unmet condition in unmetConditions, and what the listing lacks in details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish a listing: the publish gate",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/listings": {
+      "post": {
+        "description": "Administrators and agents of an organization that owns the property, or holds an accepted mandate over it for this intent. Exactly one intent. A price is a figure and its basis, and the basis must fit the intent. Residential supply never defaults to its full address.",
+        "operationId": "Listings_create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateListingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or property, or no authority over the property",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The property or unit is archived, or the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A price basis that does not fit the intent, an intent the property type cannot take, or a unit of another property",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Draft a listing",
+        "tags": [
+          "Listings"
+        ]
+      },
+      "get": {
+        "description": "Every status. Newest first.",
+        "operationId": "Listings_list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The listings",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}": {
+      "get": {
+        "description": "Members of its organization, and support.",
+        "operationId": "Listings_get",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "listingId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A listing",
+        "tags": [
+          "Listings"
+        ]
+      },
+      "patch": {
+        "description": "Administrators and agents. There is no status here. On a published listing, a change to its title, description or price writes a revision with the previous values; a price change past the configured threshold takes it out of publication and back to review.",
+        "operationId": "Listings_update",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A price basis that does not fit the intent, or an unknown field such as status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a listing",
+        "tags": [
+          "Listings"
+        ]
+      },
+      "delete": {
+        "description": "Archives, never deletes. A published listing is withdrawn or completed first.",
+        "operationId": "Listings_archive",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a listing",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/submissions": {
+      "post": {
+        "description": "Where the intent is reviewed, it goes to a moderator first; otherwise it waits for the publish gate.",
+        "operationId": "Listings_submit",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a draft",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/pauses": {
+      "post": {
+        "description": "Out of public view until republished through the gate.",
+        "operationId": "Listings_pause",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause a published listing",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/withdrawals": {
+      "post": {
+        "description": "From publication or a pause, with a reason. The content stays: it can be restored through the gate without re-entering it.",
+        "operationId": "Listings_withdraw",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawListingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraw a listing",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/completions": {
+      "post": {
+        "operationId": "Listings_complete",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteListingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the lifecycle does not permit it from here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The outcome is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark a published listing let or sold",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/revisions": {
+      "get": {
+        "description": "Every change made while it was published, with the previous values. Oldest first.",
+        "operationId": "Listings_revisions",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingRevisionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "listingId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A listing’s revisions",
+        "tags": [
+          "Listings"
+        ]
+      }
+    },
+    "/api/v1/listing-reviews": {
+      "get": {
+        "description": "Oldest first, with what is to be reviewed: the listing’s content and the area it is in, never its street, coordinates or a title reference.",
+        "operationId": "ListingReviews_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReviewPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listings waiting for review",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/listing-reviews/{reviewId}/claims": {
+      "post": {
+        "description": "Exclusive while it lasts; it lapses back to the queue if not decided.",
+        "operationId": "ListingReviews_take",
+        "parameters": [
+          {
+            "name": "reviewId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReviewQueueItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED, or the review is not pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim a review",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/listing-reviews/{reviewId}/claims/current": {
+      "delete": {
+        "operationId": "ListingReviews_letGo",
+        "parameters": [
+          {
+            "name": "reviewId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Released."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED: you do not hold it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let a review go back to the queue",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/listing-reviews/{reviewId}/decisions": {
+      "post": {
+        "description": "By the moderator holding its claim. Approval readies the listing for the publish gate; rejection returns it to draft with the reason, which the organization is told.",
+        "operationId": "ListingReviews_decision",
+        "parameters": [
+          {
+            "name": "reviewId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideListingReviewRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReviewQueueItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED, the review is not pending, or the listing changed since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A rejection without a reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decide a review",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/published-listings/{listingId}": {
+      "get": {
+        "description": "Public. Only while the listing is published, its organization active, and nothing taken down. Its location is given only at the precision its display policy allows: a precise coordinate appears for full_address alone, and is otherwise absent, not rounded.",
+        "operationId": "PublishedListings_get",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicListingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or not public now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "listingId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A published listing",
+        "tags": [
+          "Published listings"
+        ]
+      }
+    },
+    "/api/v1/published-listings/{listingId}/address-releases": {
+      "post": {
+        "description": "Only on an accepted viewing or a confirmed booking, and every release is logged. Viewings and bookings are not yet available, so this is refused for everyone until they are.",
+        "operationId": "PublishedListings_releaseAddress",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciseAddressReleaseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: no accepted viewing or confirmed booking of this listing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "listingId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Release a listing’s precise address to you",
+        "tags": [
+          "Published listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/media": {
+      "post": {
+        "description": "Administrators and agents. Records what is coming and that you hold the right to publish it, and returns a single-use URL to send the file to before it lapses. The photo is unpublished until its content is validated and its malware scan passes.",
+        "operationId": "Media_requestPhoto",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestMediaUploadRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaUploadIntentDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the listing is archived or completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "rightsConfirmed is not true, the size is over the maximum, or not a JPEG or PNG",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to upload a photo",
+        "tags": [
+          "Media"
+        ]
+      },
+      "get": {
+        "description": "Every status, oldest first. Members of its organization, and support.",
+        "operationId": "Media_list",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "listingId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A listing’s media",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/v1/media-uploads/{token}": {
+      "post": {
+        "description": "Single use, with the session of a member who may add the listing’s media. Accepted by its content, not its name or declared type. Location and device metadata are removed before it is stored. It is quarantined until the malware scan passes. A refused file leaves the media rejected with the reason, and nothing published.",
+        "operationId": "Media_receive",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such upload intent, or not one you may use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This upload was already received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED with the reason: corrupted, unsupported_content, content_type_mismatch or upload_expired; or VALIDATION_FAILED when there is no file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the photo for an upload intent",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/media-links": {
+      "post": {
+        "description": "Administrators and agents. HTTPS, at an allowlisted provider only. The right to publish it is confirmed and recorded.",
+        "operationId": "Media_link",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMediaLinkRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the listing is archived or completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not an HTTPS link to an allowlisted provider, or rightsConfirmed is not true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a video or tour link",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/v1/media/{mediaId}": {
+      "delete": {
+        "description": "Kept as a record, never deleted. A published listing left with no approved media leaves publication.",
+        "operationId": "Media_remove",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such media, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a media item",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/v1/media/{mediaId}/variants/{name}": {
+      "get": {
+        "description": "Public. A variant of an approved photo, only while its listing is published, its organization active, and neither is taken down. Never the original upload.",
+        "operationId": "Media_variant",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "404": {
+            "description": "No such photo, or not public now",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "mediaId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A served photo",
+        "tags": [
+          "Media"
         ]
       }
     },
@@ -7628,7 +10340,11 @@
               "mandate_expired",
               "verification_expired",
               "content_taken_down",
-              "moderation_appeal_decided"
+              "moderation_appeal_decided",
+              "listing_withdrawn",
+              "listing_expiring",
+              "listing_expired",
+              "listing_review_decided"
             ]
           },
           "reason": {
@@ -9032,6 +11748,666 @@
           "expiresAt"
         ]
       },
+      "StructuredAddressInputDto": {
+        "type": "object",
+        "properties": {
+          "houseNumber": {
+            "type": "object",
+            "example": "14",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "The house or plot number. Needs a street."
+          },
+          "streetLine": {
+            "type": "object",
+            "example": "Liberation Road",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "The street name, without the number."
+          },
+          "streetLine2": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "locality": {
+            "type": "string",
+            "example": "Airport Residential Area",
+            "maxLength": 100
+          },
+          "administrativeArea": {
+            "type": "string",
+            "example": "Greater Accra",
+            "maxLength": 100
+          },
+          "postalCode": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 20
+          },
+          "country": {
+            "type": "string",
+            "example": "GH",
+            "description": "ISO 3166-1 alpha-2."
+          },
+          "nationalAddressCode": {
+            "type": "object",
+            "example": "GA-183-8164",
+            "nullable": true,
+            "description": "The national addressing identifier, such as Ghana's digital address code."
+          }
+        },
+        "required": [
+          "locality",
+          "administrativeArea",
+          "country"
+        ]
+      },
+      "CoordinatesDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 5.603717,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "At most six decimals."
+          },
+          "longitude": {
+            "type": "number",
+            "example": -0.186964,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "At most six decimals."
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "LandDetailsInputDto": {
+        "type": "object",
+        "properties": {
+          "parcelSizeSqm": {
+            "type": "object",
+            "example": 650.5,
+            "nullable": true,
+            "description": "Square metres."
+          },
+          "boundaryDescription": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "tenure": {
+            "type": "string",
+            "enum": [
+              "freehold",
+              "leasehold",
+              "customary",
+              "state"
+            ],
+            "nullable": true
+          },
+          "titleReference": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Never displayed publicly, nor to a moderator."
+          }
+        }
+      },
+      "CreatePropertyRequestDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "example": "single_dwelling"
+          },
+          "address": {
+            "$ref": "#/components/schemas/StructuredAddressInputDto"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "IANA time zone of the property."
+          },
+          "land": {
+            "description": "Land only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsInputDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "address",
+          "coordinates",
+          "timeZone"
+        ]
+      },
+      "StructuredAddressDto": {
+        "type": "object",
+        "properties": {
+          "houseNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "streetLine": {
+            "type": "string",
+            "nullable": true
+          },
+          "streetLine2": {
+            "type": "string",
+            "nullable": true
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "example": "GH"
+          },
+          "nationalAddressCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "GA-183-8164"
+          }
+        },
+        "required": [
+          "houseNumber",
+          "streetLine",
+          "streetLine2",
+          "locality",
+          "administrativeArea",
+          "postalCode",
+          "country",
+          "nationalAddressCode"
+        ]
+      },
+      "CoordinatesViewDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 5.603717
+          },
+          "longitude": {
+            "type": "number",
+            "example": -0.186964
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "LandDetailsDto": {
+        "type": "object",
+        "properties": {
+          "parcelSizeSqm": {
+            "type": "number",
+            "nullable": true
+          },
+          "boundaryDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenure": {
+            "type": "string",
+            "enum": [
+              "freehold",
+              "leasehold",
+              "customary",
+              "state"
+            ],
+            "nullable": true
+          },
+          "titleReference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown to the owning organization only."
+          }
+        },
+        "required": [
+          "parcelSizeSqm",
+          "boundaryDescription",
+          "tenure",
+          "titleReference"
+        ]
+      },
+      "PropertyViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "address": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAddressDto"
+              }
+            ]
+          },
+          "coordinates": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoordinatesViewDto"
+              }
+            ]
+          },
+          "timeZone": {
+            "type": "string",
+            "nullable": true,
+            "example": "Africa/Accra"
+          },
+          "land": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsDto"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "type",
+          "address",
+          "coordinates",
+          "timeZone",
+          "land",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ]
+      },
+      "PropertyPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PropertyViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdatePropertyRequestDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Replaces the address.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAddressInputDto"
+              }
+            ]
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "land": {
+            "description": "Only what is given changes.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsInputDto"
+              }
+            ]
+          }
+        }
+      },
+      "FloorAreaDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "example": 84.5,
+            "description": "At most two decimals."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "sqm",
+              "sqft"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ]
+      },
+      "CreateUnitRequestDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "example": "Flat 2B",
+            "maxLength": 50
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "bathrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "object",
+            "nullable": true,
+            "minimum": -20,
+            "maximum": 300,
+            "description": "Ground is 0."
+          },
+          "maxOccupancy": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000,
+            "default": 1,
+            "description": "How many identical units this record pools. PROP-007."
+          }
+        },
+        "required": [
+          "reference",
+          "type"
+        ]
+      },
+      "FloorAreaViewDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "example": 84.5
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "sqm",
+              "sqft"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ]
+      },
+      "UnitViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "bathrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaViewDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxOccupancy": {
+            "type": "number",
+            "nullable": true
+          },
+          "capacity": {
+            "type": "number",
+            "example": 1
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "propertyId",
+          "organizationId",
+          "reference",
+          "type",
+          "bedrooms",
+          "bathrooms",
+          "floorArea",
+          "floorLevel",
+          "maxOccupancy",
+          "capacity",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ]
+      },
+      "UnitPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnitViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdateUnitRequestDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "bathrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "object",
+            "nullable": true,
+            "minimum": -20,
+            "maximum": 300
+          },
+          "maxOccupancy": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
       "MoneyDto": {
         "type": "object",
         "properties": {
@@ -9384,6 +12760,1323 @@
           "unmetConditions",
           "authority",
           "evaluatedAt"
+        ]
+      },
+      "ListingMoneyViewDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 45000000
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "ListingPriceViewDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/ListingMoneyViewDto"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "total_sale_price",
+              "per_month",
+              "per_annum",
+              "per_sqm_per_annum",
+              "per_night"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "basis"
+        ]
+      },
+      "ListingWithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "gate_failure",
+              "moderation",
+              "property_archived"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cause",
+          "reason",
+          "at"
+        ]
+      },
+      "ListingReviewSummaryDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "requestedAt",
+          "decidedAt"
+        ]
+      },
+      "ListingViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "in_review",
+              "published",
+              "paused",
+              "expired",
+              "withdrawn",
+              "let_or_sold",
+              "archived"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceViewDto"
+              }
+            ]
+          },
+          "addressDisplayPolicy": {
+            "type": "string",
+            "enum": [
+              "full_address",
+              "street_only",
+              "approximate_area"
+            ]
+          },
+          "contentVersion": {
+            "type": "number",
+            "example": 1
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "pausedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiredAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "withdrawal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingWithdrawalDto"
+              }
+            ]
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "review": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReviewSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "propertyId",
+          "propertyType",
+          "unitId",
+          "intent",
+          "status",
+          "title",
+          "description",
+          "price",
+          "addressDisplayPolicy",
+          "contentVersion",
+          "createdAt",
+          "updatedAt",
+          "submittedAt",
+          "publishedAt",
+          "expiresAt",
+          "pausedAt",
+          "expiredAt",
+          "withdrawal",
+          "completedAt",
+          "archivedAt",
+          "review"
+        ]
+      },
+      "ListingMoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 45000000,
+            "description": "Integer minor units. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "ListingPriceDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/ListingMoneyDto"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "total_sale_price",
+              "per_month",
+              "per_annum",
+              "per_sqm_per_annum",
+              "per_night"
+            ],
+            "description": "Always shown beside the figure. Must fit the intent."
+          }
+        },
+        "required": [
+          "amount",
+          "basis"
+        ]
+      },
+      "CreateListingRequestDto": {
+        "type": "object",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A unit of the property."
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Three-bedroom house in Airport Residential",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 5000
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceDto"
+              }
+            ]
+          },
+          "addressDisplayPolicy": {
+            "type": "string",
+            "enum": [
+              "full_address",
+              "street_only",
+              "approximate_area"
+            ],
+            "description": "Defaults to approximate_area for residential supply, street_only otherwise."
+          }
+        },
+        "required": [
+          "propertyId",
+          "intent",
+          "title"
+        ]
+      },
+      "ListingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdateListingRequestDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 5000
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceDto"
+              }
+            ]
+          },
+          "addressDisplayPolicy": {
+            "type": "string",
+            "enum": [
+              "full_address",
+              "street_only",
+              "approximate_area"
+            ]
+          },
+          "unitId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "WithdrawListingRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "The owner has decided not to let it this year.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CompleteListingRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "let",
+              "sold"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "ListingRevisionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "changedAt": {
+            "type": "string"
+          },
+          "changed": {
+            "example": [
+              "price"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "material": {
+            "type": "boolean"
+          },
+          "previous": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "actorId",
+          "changedAt",
+          "changed",
+          "material",
+          "previous"
+        ]
+      },
+      "ListingRevisionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingRevisionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ReviewedListingDto": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceViewDto"
+              }
+            ]
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "locality": {
+            "type": "string",
+            "nullable": true,
+            "description": "The area only: never a street."
+          },
+          "administrativeArea": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "intent",
+          "title",
+          "description",
+          "price",
+          "propertyType",
+          "locality",
+          "administrativeArea",
+          "country"
+        ]
+      },
+      "ListingReviewQueueItemDto": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentVersion": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "claimedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "claimedUntil": {
+            "type": "string",
+            "nullable": true
+          },
+          "listing": {
+            "$ref": "#/components/schemas/ReviewedListingDto"
+          }
+        },
+        "required": [
+          "reviewId",
+          "listingId",
+          "organizationId",
+          "contentVersion",
+          "status",
+          "requestedAt",
+          "claimedBy",
+          "claimedUntil",
+          "listing"
+        ]
+      },
+      "ListingReviewPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingReviewQueueItemDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "DecideListingReviewRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required for a rejection; shown to the organization."
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "PublicAddressDto": {
+        "type": "object",
+        "properties": {
+          "houseNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "streetLine": {
+            "type": "string",
+            "nullable": true
+          },
+          "streetLine2": {
+            "type": "string",
+            "nullable": true
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string"
+          },
+          "nationalAddressCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "houseNumber",
+          "streetLine",
+          "streetLine2",
+          "locality",
+          "administrativeArea",
+          "postalCode",
+          "country",
+          "nationalAddressCode"
+        ]
+      },
+      "PublicCoordinatesDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "FullAddressLocationDto": {
+        "type": "object",
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "full_address"
+            ]
+          },
+          "address": {
+            "$ref": "#/components/schemas/PublicAddressDto"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/PublicCoordinatesDto"
+          }
+        },
+        "required": [
+          "precision",
+          "address",
+          "coordinates"
+        ]
+      },
+      "ApproximateAreaDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "The centre of the grid cell the property is in."
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "radiusMetres": {
+            "type": "number",
+            "description": "How far the cell reaches from its centre."
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "radiusMetres"
+        ]
+      },
+      "StreetOnlyLocationDto": {
+        "type": "object",
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "street_only"
+            ]
+          },
+          "streetLine": {
+            "type": "string",
+            "nullable": true,
+            "description": "The street name; never the number."
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "area": {
+            "$ref": "#/components/schemas/ApproximateAreaDto"
+          }
+        },
+        "required": [
+          "precision",
+          "streetLine",
+          "locality",
+          "administrativeArea",
+          "country",
+          "area"
+        ]
+      },
+      "ApproximateAreaLocationDto": {
+        "type": "object",
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "approximate_area"
+            ]
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "area": {
+            "$ref": "#/components/schemas/ApproximateAreaDto"
+          }
+        },
+        "required": [
+          "precision",
+          "locality",
+          "administrativeArea",
+          "country",
+          "area"
+        ]
+      },
+      "PublicFloorAreaDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "sqm",
+              "sqft"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ]
+      },
+      "PublicUnitDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "bathrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicFloorAreaDto"
+              }
+            ]
+          },
+          "maxOccupancy": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "bedrooms",
+          "bathrooms",
+          "floorArea",
+          "maxOccupancy"
+        ]
+      },
+      "PublicMediaItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video_link",
+              "tour_link"
+            ]
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "description": "A served variant of a photo, or the provider’s URL of a link."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "caption",
+          "url"
+        ]
+      },
+      "PublicListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "description": "The figure and its basis, together.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceViewDto"
+              }
+            ]
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "unit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicUnitDto"
+              }
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FullAddressLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/StreetOnlyLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/ApproximateAreaLocationDto"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "precision"
+            },
+            "description": "Only full_address carries coordinates; the others have no field for one."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMediaItemDto"
+            }
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "intent",
+          "title",
+          "description",
+          "price",
+          "propertyType",
+          "unit",
+          "location",
+          "media",
+          "publishedAt",
+          "expiresAt"
+        ]
+      },
+      "AddressReleaseGroundDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "accepted_viewing",
+              "confirmed_booking"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "PreciseAddressReleaseDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "$ref": "#/components/schemas/PublicAddressDto"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/PublicCoordinatesDto"
+          },
+          "ground": {
+            "$ref": "#/components/schemas/AddressReleaseGroundDto"
+          },
+          "releasedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listingId",
+          "address",
+          "coordinates",
+          "ground",
+          "releasedAt"
+        ]
+      },
+      "RequestMediaUploadRequestDto": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "example": 2400000,
+            "description": "Bytes, at most the configured maximum."
+          },
+          "rightsConfirmed": {
+            "type": "boolean",
+            "example": true,
+            "description": "You hold the right to publish this photo. Must be true; it is recorded."
+          },
+          "caption": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "contentType",
+          "byteSize",
+          "rightsConfirmed"
+        ]
+      },
+      "MediaViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video_link",
+              "tour_link"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_upload",
+              "scanning",
+              "pending_review",
+              "approved",
+              "rejected"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ],
+            "nullable": true
+          },
+          "byteSize": {
+            "type": "number",
+            "nullable": true
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "linkUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "linkProvider": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejection": {
+            "type": "string",
+            "enum": [
+              "corrupted",
+              "unsupported_content",
+              "content_type_mismatch",
+              "infected",
+              "upload_expired"
+            ],
+            "nullable": true
+          },
+          "rightsConfirmedAt": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "removedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "variants": {
+            "example": [
+              "display"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "kind",
+          "status",
+          "contentType",
+          "byteSize",
+          "caption",
+          "linkUrl",
+          "linkProvider",
+          "rejection",
+          "rightsConfirmedAt",
+          "createdAt",
+          "approvedAt",
+          "removedAt",
+          "variants"
+        ]
+      },
+      "MediaUploadTargetDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/api/v1/media-uploads/Zm9vYmFy",
+            "description": "Single use."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "POST"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "file"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "maxBytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "field",
+          "expiresAt",
+          "maxBytes"
+        ]
+      },
+      "MediaUploadIntentDto": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "$ref": "#/components/schemas/MediaViewDto"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/MediaUploadTargetDto"
+          }
+        },
+        "required": [
+          "media",
+          "upload"
+        ]
+      },
+      "AddMediaLinkRequestDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "video_link",
+              "tour_link"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "example": "https://www.youtube.com/watch?v=abc123",
+            "description": "HTTPS, at an allowlisted provider."
+          },
+          "rightsConfirmed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Must be true; it is recorded."
+          },
+          "caption": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "rightsConfirmed"
+        ]
+      },
+      "MediaPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "LivenessResponseDto": {

@@ -61,6 +61,11 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'GET /api/v1/verification-evidence/{evidenceId}/content',
     // What anyone may see of an active organization (TRU-022 to TRU-025).
     'GET /api/v1/organizations/{organizationId}/public-profile',
+    // A published listing, at the precision its policy allows; anything not
+    // public at this instant answers 404 (PROP-035, INV-D4). public-listings.spec.ts.
+    'GET /api/v1/published-listings/{listingId}',
+    // A served photo variant of a public listing, never an original (PROP-028).
+    'GET /api/v1/media/{mediaId}/variants/{name}',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

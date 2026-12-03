@@ -60,6 +60,13 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/moderation-/,
   ];
 
+  /**
+   * Routes under a phase 2 prefix that a later phase added. Each is proven in
+   * that phase's own cross-organization test, which covers it by prefix:
+   * phase 3's catalogue routes in catalogue-authorization.e2e-spec.ts.
+   */
+  const LATER_PHASES = [/^\/api\/v1\/organizations\/\{organizationId\}\/(properties|listings)\b/];
+
   type Case = (w: World, as: string) => Test;
 
   /** One or more requests per route, each expected to be refused. */
@@ -685,7 +692,11 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     const document = buildOpenApiDocument(harness.app);
     const keys: string[] = [];
     for (const [path, item] of Object.entries(document.paths)) {
-      if (!path.includes('{') || !PHASE_2.some((prefix) => prefix.test(path))) {
+      if (
+        !path.includes('{') ||
+        !PHASE_2.some((prefix) => prefix.test(path)) ||
+        LATER_PHASES.some((later) => later.test(path))
+      ) {
         continue;
       }
       for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {

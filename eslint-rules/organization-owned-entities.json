@@ -72,6 +72,46 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "UnitEntity",
+      "table": "units",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingEntity",
+      "table": "listings",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingPublicationEntity",
+      "table": "listing_publications",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingRevisionEntity",
+      "table": "listing_revisions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingReviewEntity",
+      "table": "listing_reviews",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingAddressReleaseEntity",
+      "table": "listing_address_releases",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "MediaItemEntity",
+      "table": "media_items",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "MediaVariantEntity",
+      "table": "media_variants",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "MandateEntity",
       "table": "mandates",
       "scopedBy": ["granting_organization_id", "receiving_organization_id"]

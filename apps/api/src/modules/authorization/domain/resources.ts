@@ -88,7 +88,7 @@ export interface VerificationCaseResource {
 /** A staff work queue as a whole: verification cases, moderation flags. */
 export interface WorkQueueResource {
   readonly type: 'work_queue';
-  readonly queue: 'verification' | 'moderation';
+  readonly queue: 'verification' | 'moderation' | 'listing_review';
 }
 
 /** A mandate: both parties may see it; the owner that granted it governs it. */
@@ -123,7 +123,42 @@ export interface ModerationAppealResource {
   readonly originalDeciderId: string;
 }
 
+/** A property, by its owning organization. PROP-001 to PROP-009. */
+export interface PropertyResource {
+  readonly type: 'property';
+  readonly organizationId: string;
+}
+
+/** A unit, by its property's organization. PROP-006, PROP-007. */
+export interface UnitResource {
+  readonly type: 'unit';
+  readonly organizationId: string;
+}
+
+/** A listing, by its publishing organization. PROP-010 to PROP-024. */
+export interface ListingResource {
+  readonly type: 'listing';
+  readonly organizationId: string;
+}
+
+/** A listing's media item, by the listing's organization. PROP-025 to PROP-033. */
+export interface MediaResource {
+  readonly type: 'media';
+  readonly organizationId: string;
+}
+
+/** A moderator's review of one version of a listing. PROP-015, gate condition 7. */
+export interface ListingReviewResource {
+  readonly type: 'listing_review';
+  readonly organizationId: string;
+}
+
 export type Resource =
+  | ListingReviewResource
+  | PropertyResource
+  | ListingResource
+  | MediaResource
+  | UnitResource
   | ModeratedContentResource
   | ModerationFlagResource
   | ModerationDecisionResource
@@ -207,6 +242,34 @@ export const ACTION_RESOURCE_TYPES = {
   'moderation_decision.list': 'organization',
   'moderation_appeal.create': 'moderation_decision',
   'moderation_appeal.decide': 'moderation_appeal',
+  'property.create': 'organization',
+  'property.list': 'organization',
+  'property.read': 'property',
+  'property.update': 'property',
+  'property.archive': 'property',
+  'unit.create': 'property',
+  'unit.list': 'property',
+  'unit.read': 'unit',
+  'unit.update': 'unit',
+  'unit.archive': 'unit',
+  'listing.create': 'organization',
+  'listing.list': 'organization',
+  'listing.read': 'listing',
+  'listing.update': 'listing',
+  'listing.submit': 'listing',
+  'listing.publish': 'listing',
+  'listing.pause': 'listing',
+  'listing.withdraw': 'listing',
+  'listing.complete': 'listing',
+  'listing.archive': 'listing',
+  'listing_revision.list': 'listing',
+  'media.create': 'listing',
+  'media.upload': 'media',
+  'media.list': 'listing',
+  'media.remove': 'media',
+  'listing_review_queue.read': 'work_queue',
+  'listing_review.claim': 'listing_review',
+  'listing_review.decide': 'listing_review',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

@@ -1,6 +1,7 @@
 import { ACCOUNT_POLICIES } from './policies/account.policies';
 import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
 import { AUTHORITY_POLICIES } from './policies/authority.policies';
+import { CATALOGUE_POLICIES } from './policies/catalogue.policies';
 import { MODERATION_POLICIES } from './policies/moderation.policies';
 import { ORGANIZATION_POLICIES } from './policies/organization.policies';
 import { VERIFICATION_POLICIES } from './policies/verification.policies';
@@ -17,4 +18,5 @@ export const POLICIES: PolicyTable = {
   ...VERIFICATION_POLICIES,
   ...AUTHORITY_POLICIES,
   ...MODERATION_POLICIES,
+  ...CATALOGUE_POLICIES,
 };

@@ -31,7 +31,13 @@ export type SystemTask =
    */
   | 'content-report'
   /** What anyone may see of an organization: its public profile. */
-  | 'public-read';
+  | 'public-read'
+  /**
+   * Describing a listing's property and unit: to the organization that lists
+   * it, which may hold a mandate rather than own it, or to the public as the
+   * listing's display policy allows. Never the land title reference.
+   */
+  | 'catalogue-presentation';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

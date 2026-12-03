@@ -1,0 +1,87 @@
+import { Injectable } from '@nestjs/common';
+import {
+  ListingStatus,
+  ModeratedContentType,
+  OrganizationStatus,
+  type ListingIntent,
+} from '@officialjwise/property-booking-contracts';
+import type { EntityManager } from 'typeorm';
+import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
+import { ModerationQueries } from '@/modules/moderation/public';
+import { OrganizationQueries } from '@/modules/organizations/public';
+import type { ListingEntity } from '../infrastructure/listing.entities';
+import { ListingTables } from '../infrastructure/listing-tables';
+
+/** What another module may know of a listing. */
+export interface ListingFacts {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly propertyId: string;
+  readonly intent: ListingIntent;
+  readonly status: ListingStatus;
+}
+
+function factsOf(listing: ListingEntity): ListingFacts {
+  return {
+    id: listing.id,
+    organizationId: listing.organizationId,
+    propertyId: listing.propertyId,
+    intent: listing.intent,
+    status: listing.status,
+  };
+}
+
+/**
+ * Listings as other modules see them: media attaches to one, and serves only
+ * while it is public.
+ */
+@Injectable()
+export class ListingDirectory {
+  constructor(
+    private readonly organizations: OrganizationQueries,
+    private readonly moderation: ModerationQueries,
+  ) {}
+
+  /** A listing the subject's memberships reach, locked for the caller's transaction. */
+  async lockForSubject(
+    manager: EntityManager,
+    subject: UserSubject,
+    listingId: string,
+  ): Promise<ListingFacts | null> {
+    const listing = await ListingTables.listings.findOne(
+      manager,
+      OrganizationScope.ofSubject(subject),
+      { id: listingId },
+      { lock: 'pessimistic_write' },
+    );
+    return listing ? factsOf(listing) : null;
+  }
+
+  /** A listing by id, for a reaction or a public read. */
+  async facts(manager: EntityManager, listingId: string): Promise<ListingFacts | null> {
+    const listing = await ListingTables.listings.findOne(
+      manager,
+      OrganizationScope.forSystem('catalogue-presentation'),
+      { id: listingId },
+    );
+    return listing ? factsOf(listing) : null;
+  }
+
+  /**
+   * Whether anyone may see the listing right now: published, its
+   * organization active, and not taken down. Read at the moment of asking,
+   * so a suspension or a takedown hides it at once, before any reaction to
+   * it has run (INV-D4, TRU-029).
+   */
+  async isPublic(manager: EntityManager, listingId: string): Promise<boolean> {
+    const listing = await this.facts(manager, listingId);
+    if (!listing || listing.status !== ListingStatus.Published) {
+      return false;
+    }
+    const standing = await this.organizations.standingOf(manager, listing.organizationId);
+    if (standing?.status !== OrganizationStatus.Active) {
+      return false;
+    }
+    return !(await this.moderation.isTakenDown(manager, ModeratedContentType.Listing, listing.id));
+  }
+}
