@@ -2,7 +2,17 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { VerificationModule } from '@/modules/verification/public';
+import { IdentityModule } from '@/modules/identity/public';
 import { PropertiesController } from './api/properties.controller';
+import { PropertyImagesController } from './api/property-images.controller';
+import {
+  AddPropertyImageUseCase,
+  GetPropertyImageUseCase,
+  ListPropertyImagesUseCase,
+  PropertyGallery,
+  RemovePropertyImageUseCase,
+  ServePropertyImageUseCase,
+} from './application/property-image.use-cases';
 import { PropertyChangeHooks } from './application/property-change-hooks';
 import { PropertyDirectory } from './application/property-directory';
 import {
@@ -26,8 +36,8 @@ import {
  * property's identity and ownership; phase 3 extends it with the model.
  */
 @Module({
-  imports: [AuditModule, AuthorizationModule, VerificationModule],
-  controllers: [PropertiesController],
+  imports: [AuditModule, AuthorizationModule, VerificationModule, IdentityModule],
+  controllers: [PropertiesController, PropertyImagesController],
   providers: [
     PropertyDirectory,
     PropertyChangeHooks,
@@ -41,7 +51,13 @@ import {
     ArchiveUnitUseCase,
     GetUnitUseCase,
     ListUnitsUseCase,
+    AddPropertyImageUseCase,
+    ListPropertyImagesUseCase,
+    GetPropertyImageUseCase,
+    ServePropertyImageUseCase,
+    RemovePropertyImageUseCase,
+    PropertyGallery,
   ],
-  exports: [PropertyDirectory, PropertyChangeHooks],
+  exports: [PropertyDirectory, PropertyChangeHooks, PropertyGallery],
 })
 export class PropertiesModule {}

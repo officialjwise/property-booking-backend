@@ -39,6 +39,7 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     readonly linkId: string;
     readonly uploadToken: string;
     readonly reviewId: string;
+    readonly imageId: string;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -51,6 +52,7 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     /^\/api\/v1\/media-uploads\//,
     /^\/api\/v1\/listing-reviews\//,
     /^\/api\/v1\/published-listings\//,
+    /^\/api\/v1\/property-images\//,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -286,6 +288,82 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    'POST /api/v1/properties/{propertyId}/images': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/properties/${w.property.id}/images`))
+            .set('Authorization', as)
+            .attach('file', jpegWithLocation(), 'rival.jpg'),
+      ],
+    },
+    'GET /api/v1/properties/{propertyId}/images': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/properties/${w.property.id}/images`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/units/{unitId}/images': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/units/${w.unit.id}/images`))
+            .set('Authorization', as)
+            .attach('file', jpegWithLocation(), 'rival.jpg'),
+      ],
+    },
+    'GET /api/v1/units/{unitId}/images': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/units/${w.unit.id}/images`))
+            .set('Authorization', as),
+      ],
+    },
+    // The victim's gallery holds a photo, so a 404 means hidden, not absent.
+    'GET /api/v1/property-images/{imageId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/property-images/${w.imageId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/property-images/{imageId}/content': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/property-images/${w.imageId}/content`))
+            .set('Authorization', as),
+      ],
+    },
+    'DELETE /api/v1/property-images/{imageId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .delete(api(`/property-images/${w.imageId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/gallery-photos': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/gallery-photos`))
+            .set('Authorization', as)
+            .send({ propertyImageId: w.imageId }),
+      ],
+    },
     'POST /api/v1/listings/{listingId}/media-links': {
       status: 404,
       requests: [
@@ -485,6 +563,14 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
         .expect(200)
     ).body as ListingView;
 
+    const image = (
+      await http()
+        .post(api(`/properties/${property.id}/images`))
+        .set('Authorization', victimAdmin)
+        .attach('file', jpegWithLocation(), 'front.jpg')
+        .expect(201)
+    ).body as { id: string };
+
     world = {
       victim,
       victimAdmin,
@@ -495,6 +581,7 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
       linkId: link.id,
       uploadToken: intent.upload.url.split('/').pop()!,
       reviewId: review!.id,
+      imageId: image.id,
     };
   });
 

@@ -40,6 +40,7 @@ import { uuidParam } from '@/common/validation/uuid.pipe';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { CurrentUser, Public, type UserSubject } from '@/modules/authorization/public';
 import {
+  AddGalleryPhotoUseCase,
   AddMediaLinkUseCase,
   ListListingMediaUseCase,
   ReceiveMediaUploadUseCase,
@@ -48,6 +49,7 @@ import {
   ServeMediaVariantUseCase,
 } from '../application/media.use-cases';
 import {
+  AddGalleryPhotoRequestDto,
   AddMediaLinkRequestDto,
   MediaPageDto,
   MediaUploadIntentDto,
@@ -78,6 +80,7 @@ export class MediaController {
     private readonly requestUpload: RequestMediaUploadUseCase,
     private readonly receiveUpload: ReceiveMediaUploadUseCase,
     private readonly addLink: AddMediaLinkUseCase,
+    private readonly addGalleryPhoto: AddGalleryPhotoUseCase,
     private readonly listMedia: ListListingMediaUseCase,
     private readonly removeMedia: RemoveMediaUseCase,
     private readonly serveVariant: ServeMediaVariantUseCase,
@@ -196,6 +199,35 @@ export class MediaController {
     @Body() body: AddMediaLinkRequestDto,
   ): Promise<MediaView> {
     return presentMedia(await this.addLink.execute(subject, listingId, body));
+  }
+
+  @Post('listings/:listingId/gallery-photos')
+  @ApiSession()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Use a photo from the property's gallery",
+    description:
+      "Administrators and agents. Copies an approved photo from the listing's own property gallery, or its unit's, " +
+      'into the listing as an approved photo; it was checked and scanned when it entered the gallery. The copy is ' +
+      'independent: removing the gallery photo later leaves it. At most 50 media items per listing.',
+  })
+  @ApiCreatedResponse({ type: MediaViewDto })
+  @ApiErrors(
+    NO_LISTING,
+    NOT_EDITOR,
+    [404, 'No approved photo by that id in this organization'],
+    [
+      409,
+      'MEDIA_LIMIT_REACHED: the listing already holds 50 media items; or LISTING_STATE_INVALID',
+    ],
+    [422, "propertyImageId is not a photo of this listing's property or unit"],
+  )
+  async fromGallery(
+    @CurrentUser() subject: UserSubject,
+    @Param('listingId', uuidParam('listingId')) listingId: string,
+    @Body() body: AddGalleryPhotoRequestDto,
+  ): Promise<MediaView> {
+    return presentMedia(await this.addGalleryPhoto.execute(subject, listingId, body));
   }
 
   @Get('listings/:listingId/media')

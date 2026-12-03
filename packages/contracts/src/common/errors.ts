@@ -96,6 +96,8 @@ export const ErrorCode = {
   LISTING_NOT_PUBLISHED: 'LISTING_NOT_PUBLISHED',
   LISTING_STATE_INVALID: 'LISTING_STATE_INVALID',
   MEDIA_REJECTED: 'MEDIA_REJECTED',
+  /** A gallery or a listing already holds the most images it may: 50. */
+  MEDIA_LIMIT_REACHED: 'MEDIA_LIMIT_REACHED',
 
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',

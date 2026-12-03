@@ -17,6 +17,7 @@ export interface ListingFacts {
   readonly id: string;
   readonly organizationId: string;
   readonly propertyId: string;
+  readonly unitId: string | null;
   readonly intent: ListingIntent;
   readonly status: ListingStatus;
 }
@@ -26,6 +27,7 @@ function factsOf(listing: ListingEntity): ListingFacts {
     id: listing.id,
     organizationId: listing.organizationId,
     propertyId: listing.propertyId,
+    unitId: listing.unitId,
     intent: listing.intent,
     status: listing.status,
   };
