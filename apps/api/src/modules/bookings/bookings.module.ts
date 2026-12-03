@@ -1,0 +1,98 @@
+import { Module } from '@nestjs/common';
+import { JobsModule } from '@/common/jobs/jobs.module';
+import { AuditModule } from '@/modules/audit/public';
+import { AuthorizationModule } from '@/modules/authorization/public';
+import { ListingsModule } from '@/modules/listings/public';
+import { OrganizationsModule } from '@/modules/organizations/public';
+import { RatesModule } from '@/modules/rates/public';
+import { BookingsController } from './api/bookings.controller';
+import { PaymentsController } from './api/payments.controller';
+import { BookingAddressRelease } from './application/booking-address-release';
+import {
+  AmendBookingUseCase,
+  CancelBookingUseCase,
+  GetCancellationTermsUseCase,
+  RecordStayProgressUseCase,
+} from './application/booking-changes.use-cases';
+import {
+  Allocations,
+  BookingTransitions,
+  HoldEndings,
+  Reconciliation,
+} from './application/booking-support';
+import {
+  CreateBookingUseCase,
+  GetBookingUseCase,
+  GetReceiptUseCase,
+  ListBookingEventsUseCase,
+  ListMyBookingsUseCase,
+  ListOrganizationBookingsUseCase,
+} from './application/booking.use-cases';
+import { ChannelInventoryEntry } from './application/channel-inventory';
+import { HoldExpiryJob } from './application/hold-expiry.job';
+import {
+  CompleteSandboxPaymentUseCase,
+  ReceivePaymentEventUseCase,
+} from './application/payment.use-cases';
+import {
+  CreateHoldUseCase,
+  CreateQuoteUseCase,
+  GetHoldUseCase,
+  GetQuoteUseCase,
+  ReleaseHoldUseCase,
+} from './application/quote-hold.use-cases';
+import { ListReconciliationItemsUseCase } from './application/reconciliation.use-cases';
+import { PAYMENT_GATEWAY } from './domain/payment-gateway';
+import { SandboxPaymentGateway } from './infrastructure/sandbox-payment-gateway';
+
+/**
+ * Quotes, holds, bookings and the payments that confirm them (BOOK-001 to
+ * BOOK-042, INV-A, INV-B1, INV-B5). Inventory is consumed only by
+ * allocation rows, which the database refuses when a night is gone; nothing
+ * in this module decides that a night is free.
+ *
+ * The payment provider sits behind `PAYMENT_GATEWAY`. The only
+ * implementation is the sandbox: deterministic, in-process, no credentials.
+ */
+@Module({
+  imports: [
+    AuditModule,
+    AuthorizationModule,
+    OrganizationsModule,
+    ListingsModule,
+    RatesModule,
+    JobsModule,
+  ],
+  controllers: [BookingsController, PaymentsController],
+  providers: [
+    SandboxPaymentGateway,
+    { provide: PAYMENT_GATEWAY, useExisting: SandboxPaymentGateway },
+    BookingTransitions,
+    Allocations,
+    Reconciliation,
+    HoldEndings,
+    BookingAddressRelease,
+    ChannelInventoryEntry,
+    HoldExpiryJob,
+    CreateQuoteUseCase,
+    GetQuoteUseCase,
+    CreateHoldUseCase,
+    GetHoldUseCase,
+    ReleaseHoldUseCase,
+    CreateBookingUseCase,
+    GetBookingUseCase,
+    ListMyBookingsUseCase,
+    ListOrganizationBookingsUseCase,
+    ListBookingEventsUseCase,
+    GetReceiptUseCase,
+    GetCancellationTermsUseCase,
+    CancelBookingUseCase,
+    AmendBookingUseCase,
+    RecordStayProgressUseCase,
+    ReceivePaymentEventUseCase,
+    CompleteSandboxPaymentUseCase,
+    ListReconciliationItemsUseCase,
+  ],
+  exports: [ChannelInventoryEntry],
+})
+export class BookingsModule {}

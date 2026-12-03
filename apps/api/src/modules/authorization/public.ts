@@ -17,6 +17,7 @@ export { OrganizationScope, type SystemTask } from './domain/organization-scope'
 export {
   ACTION_RESOURCE_TYPES,
   type AgentProfileResource,
+  type BookingResource,
   type ConversationResource,
   type LeadResource,
   type OfferResource,

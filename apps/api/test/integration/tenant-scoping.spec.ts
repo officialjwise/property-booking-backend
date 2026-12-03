@@ -155,6 +155,29 @@ describe('tenant scoping in the data access layer (ORG-006)', () => {
     expect(b1.label).toBe('shared');
   });
 
+  it('creates rows only for organizations in the scope, and a batch with one outside creates none', async () => {
+    const scope = OrganizationScope.ofSubject(memberOf(ORG_A));
+
+    await expect(
+      repository.insert(dataSource.manager, scope, { id: 'b3', organizationId: ORG_B, label: 'x' }),
+    ).rejects.toThrow(/inside the scope/);
+    await expect(
+      repository.insertMany(dataSource.manager, scope, [
+        { id: 'a3', organizationId: ORG_A, label: 'mine' },
+        { id: 'b3', organizationId: ORG_B, label: 'theirs' },
+      ]),
+    ).rejects.toThrow(/inside the scope/);
+    expect(await dataSource.getRepository(TenancyFixture).countBy({ id: 'a3' })).toBe(0);
+
+    await repository.insertMany(dataSource.manager, scope, [
+      { id: 'a3', organizationId: ORG_A, label: 'mine' },
+      { id: 'a4', organizationId: ORG_A, label: 'mine' },
+    ]);
+    expect(
+      ids(await repository.find(dataSource.manager, scope, { where: { label: 'mine' } })),
+    ).toEqual(['a3', 'a4']);
+  });
+
   it('refuses to move a row between organizations through an update', async () => {
     const scope = OrganizationScope.ofSubject(memberOf(ORG_A, ORG_B));
 

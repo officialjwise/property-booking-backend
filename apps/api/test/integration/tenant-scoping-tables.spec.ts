@@ -44,6 +44,12 @@ import { SearchTables } from '../../src/modules/search/infrastructure/search-tab
 import { LeadTables } from '../../src/modules/leads/infrastructure/lead-tables';
 import { ViewingTables } from '../../src/modules/viewings/infrastructure/viewing-tables';
 import { TrackingTables } from '../../src/modules/tracking/infrastructure/tracking-tables';
+import { RateTables } from '../../src/modules/rates/infrastructure/rate-tables';
+import { BookingTables } from '../../src/modules/bookings/infrastructure/booking-tables';
+import {
+  StayHoldEntity,
+  StayQuoteEntity,
+} from '../../src/modules/bookings/infrastructure/booking.entities';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -392,6 +398,34 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       ownersOf: byOrganization,
       touch: { revokedAt: new Date(0) },
     },
+    {
+      // Immutable by trigger as well: a change is a new version.
+      table: 'cancellation_policies',
+      repository: RateTables.policies,
+      ownersOf: byOrganization,
+      touch: { name: 'Tampered' },
+    },
+    {
+      table: 'rate_plans',
+      repository: RateTables.ratePlans,
+      ownersOf: byOrganization,
+      touch: { name: 'Tampered', version: 2 },
+    },
+    {
+      // Keyed by (unit, date): each fixture unit has one date.
+      table: 'availability_days',
+      repository: RateTables.availability,
+      ownersOf: byOrganization,
+      touch: { closed: true },
+      key: 'unitId',
+    },
+    {
+      // The organization that sold the stay and the one whose unit it is.
+      table: 'bookings',
+      repository: BookingTables.bookings,
+      ownersOf: (row) => [row.organizationId as string, row.hostOrganizationId as string],
+      touch: { listingTitle: 'Tampered', version: 2 },
+    },
   ];
 
   function byOrganization(row: ObjectLiteral): string[] {
@@ -628,6 +662,161 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     });
   }
 
+  let bookingReferences = 0;
+
+  /**
+   * Phase 6's rows for a stay, inserted directly: a cancellation policy, a
+   * rate plan and one date of the calendar for `host`'s unit, and a booking
+   * of it sold by `seller` (the host itself, unless an agency sold it), with
+   * the quote and hold it was made from. The quote and hold belong to the
+   * guest, not to an organization, and are written without a scope.
+   */
+  async function stayFixture(input: {
+    readonly seller: string;
+    readonly host: string;
+    readonly listingId: string;
+    readonly propertyId: string;
+    readonly unitId: string;
+    readonly memberId: string;
+    readonly guestId: string;
+    /** False when the host's policy, plan and date already exist. */
+    readonly calendar: boolean;
+  }): Promise<void> {
+    const m = harness.dataSource.manager;
+    const hostScope = OrganizationScope.forSystem('stay-inventory', [input.host]);
+    const now = harness.clock.now();
+    const later = new Date(harness.clock.nowMs() + 86_400_000);
+    const [arrival, departure] = ['2026-07-01', '2026-07-03'];
+    const policyId = crypto.randomUUID();
+    const ratePlanId = crypto.randomUUID();
+    if (input.calendar) {
+      await RateTables.policies.insert(m, hostScope, {
+        id: policyId,
+        policyId,
+        organizationId: input.host,
+        version: 1,
+        name: 'Scoping fixture',
+        wording: 'Scoping fixture',
+        tiers: [{ daysBeforeArrival: 1, refundPercent: 100 }],
+        createdBy: input.memberId,
+        createdAt: now,
+      });
+      await RateTables.ratePlans.insert(m, hostScope, {
+        id: ratePlanId,
+        organizationId: input.host,
+        unitId: input.unitId,
+        name: 'Scoping fixture',
+        currency: 'GHS',
+        baseAmountMinor: '100',
+        occupancyBasis: 'per_unit',
+        cancellationPolicyId: policyId,
+        activeFrom: arrival,
+        activeUntil: null,
+        status: 'active',
+        overrides: [],
+        charges: [],
+        version: 1,
+        createdBy: input.memberId,
+        createdAt: now,
+        updatedBy: input.memberId,
+        updatedAt: now,
+      });
+      await RateTables.availability.insert(m, hostScope, {
+        unitId: input.unitId,
+        date: arrival,
+        organizationId: input.host,
+        capacity: 1,
+        availableCount: 1,
+        closed: false,
+        minStay: null,
+        maxStay: null,
+        closedToArrival: false,
+        closedToDeparture: false,
+        updatedBy: input.memberId,
+        updatedAt: now,
+      });
+    }
+    const [plan] = await RateTables.ratePlans.find(m, hostScope, {
+      where: { unitId: input.unitId },
+    });
+    const snapshot = {
+      arrival,
+      departure,
+      total: { amountMinor: 200, currency: 'GHS' },
+    } as unknown as StayQuoteEntity['snapshot'];
+    const quoteId = crypto.randomUUID();
+    const holdId = crypto.randomUUID();
+    await m.getRepository(StayQuoteEntity).insert({
+      id: quoteId,
+      guestUserId: input.guestId,
+      listingId: input.listingId,
+      unitId: input.unitId,
+      ratePlanId: plan!.id,
+      ratePlanVersion: 1,
+      cancellationPolicyId: plan!.cancellationPolicyId,
+      arrivalDate: arrival,
+      departureDate: departure,
+      guests: 1,
+      currency: 'GHS',
+      totalMinor: '200',
+      snapshot,
+      createdAt: now,
+      expiresAt: later,
+    });
+    await m.getRepository(StayHoldEntity).insert({
+      id: holdId,
+      quoteId,
+      guestUserId: input.guestId,
+      listingId: input.listingId,
+      unitId: input.unitId,
+      arrivalDate: arrival,
+      departureDate: departure,
+      status: 'expired',
+      createdAt: now,
+      expiresAt: later,
+      endedAt: now,
+    });
+    bookingReferences += 1;
+    await BookingTables.bookings.insert(
+      m,
+      OrganizationScope.forSystem('stay-inventory', [input.seller]),
+      {
+        id: crypto.randomUUID(),
+        reference: `SCPE-000${bookingReferences}`,
+        organizationId: input.seller,
+        hostOrganizationId: input.host,
+        listingId: input.listingId,
+        propertyId: input.propertyId,
+        unitId: input.unitId,
+        guestUserId: input.guestId,
+        holdId,
+        quoteId,
+        status: 'pending_payment',
+        exclusive: false,
+        arrivalDate: arrival,
+        departureDate: departure,
+        guests: 1,
+        timeZone: 'Africa/Accra',
+        currency: 'GHS',
+        totalMinor: '200',
+        paidMinor: '0',
+        refundedMinor: '0',
+        paymentState: 'awaiting_payment',
+        priceSnapshot: snapshot,
+        listingTitle: 'Scoping fixture',
+        confirmedAt: null,
+        cancelledAt: null,
+        cancelledBy: null,
+        cancelledByUserId: null,
+        cancellationReason: null,
+        cancelledOn: null,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      },
+    );
+  }
+
   beforeAll(async () => {
     harness = await bootApplication();
     await truncateAll(harness.dataSource);
@@ -667,6 +856,8 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     ]);
     const reporter = await person(harness, 'reporter@example.test');
     const propertyOf = new Map<string, string>();
+    const unitOf = new Map<string, string>();
+    const listingOf = new Map<string, string>();
     for (const [administrator, organizationId] of [
       [agencyFounder, agency],
       [ownerFounder, owner],
@@ -718,11 +909,13 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       propertyOf.set(organizationId, propertyId);
       // A unit on it, inserted directly: the use-case refuses a unit on an
       // identity-only property, but the table's scoping is what is proven here.
+      const unitId = crypto.randomUUID();
+      unitOf.set(organizationId, unitId);
       await PropertyTables.units.insert(
         harness.dataSource.manager,
         OrganizationScope.forSystem('event-reaction', [organizationId]),
         {
-          id: crypto.randomUUID(),
+          id: unitId,
           organizationId,
           propertyId,
           reference: 'Scoping fixture',
@@ -757,6 +950,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       const listingScope = OrganizationScope.forSystem('event-reaction', [organizationId]);
       const actorId = (await administrator.subject()).userId;
       const listingId = crypto.randomUUID();
+      listingOf.set(organizationId, listingId);
       await ListingTables.listings.insert(harness.dataSource.manager, listingScope, {
         id: listingId,
         organizationId,
@@ -900,11 +1094,32 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         endedBy: null,
       });
       await engagementFixture(organizationId, listingId, propertyId, actorId, reporter.userId);
+      await stayFixture({
+        seller: organizationId,
+        host: organizationId,
+        listingId,
+        propertyId,
+        unitId,
+        memberId: actorId,
+        guestId: reporter.userId,
+        calendar: true,
+      });
       const { decisionId } = await takenDownProfile(harness, reporter, moderator, organizationId);
       await harness.moduleRef
         .get(AppealModerationDecisionUseCase)
         .execute(await administrator.subject(), decisionId, 'Scoping fixture appeal.');
     }
+    // A stay of the owner's unit that the agency sold: a booking of both.
+    await stayFixture({
+      seller: agency,
+      host: owner,
+      listingId: listingOf.get(agency)!,
+      propertyId: propertyOf.get(owner)!,
+      unitId: unitOf.get(owner)!,
+      memberId: agencyFounder.userId,
+      guestId: reporter.userId,
+      calendar: false,
+    });
     // Mandates to the agency: one the caller's organization granted, one it is no party to.
     for (const [grantor, organizationId] of [
       [ownerFounder, owner],

@@ -17,6 +17,8 @@ import { Viewings1796340000000 } from './1796340000000-Viewings';
 import { LiveTracking1796350000000 } from './1796350000000-LiveTracking';
 import { ProfileImages1796360000000 } from './1796360000000-ProfileImages';
 import { PropertyImages1796370000000 } from './1796370000000-PropertyImages';
+import { RatesAndAvailability1796380000000 } from './1796380000000-RatesAndAvailability';
+import { StayBookings1796390000000 } from './1796390000000-StayBookings';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -45,4 +47,6 @@ export const MIGRATIONS = [
   LiveTracking1796350000000,
   ProfileImages1796360000000,
   PropertyImages1796370000000,
+  RatesAndAvailability1796380000000,
+  StayBookings1796390000000,
 ];

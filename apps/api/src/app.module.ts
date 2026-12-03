@@ -29,6 +29,8 @@ import { VerificationModule } from './modules/verification/public';
 import { SearchModule } from './modules/search/public';
 import { TrackingModule } from './modules/tracking/public';
 import { ViewingsModule } from './modules/viewings/public';
+import { RatesModule } from './modules/rates/public';
+import { BookingsModule } from './modules/bookings/public';
 
 /**
  * The composition root.
@@ -94,6 +96,8 @@ import { ViewingsModule } from './modules/viewings/public';
     LeadsModule,
     ViewingsModule,
     TrackingModule,
+    RatesModule,
+    BookingsModule,
     HealthModule,
   ],
   providers: [

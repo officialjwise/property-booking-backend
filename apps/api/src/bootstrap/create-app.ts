@@ -23,6 +23,9 @@ export const APP_OPTIONS = {
   // The filter turns everything into the typed envelope; Nest's own
   // formatter never sees a request.
   abortOnError: false,
+  // The bytes each JSON body arrived as, kept beside the parsed body: a
+  // payment webhook's signature is over those bytes, not over a re-encoding.
+  rawBody: true,
 } as const;
 
 /**

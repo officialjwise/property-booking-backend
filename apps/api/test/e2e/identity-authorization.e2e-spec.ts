@@ -78,6 +78,14 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // otherwise 404; a token, when sent, is checked. profile-images.e2e-spec.ts.
     'GET /api/v1/users/{userId}/photo',
     'GET /api/v1/organizations/{organizationId}/logo',
+    // Which nights of a published listing can be had, and nothing about why:
+    // no price, no capacity, no hold (RATE-018, RATE-024). stays-journey.e2e-spec.ts.
+    'GET /api/v1/published-listings/{listingId}/availability',
+    // A payment provider has no session. Its signature over the exact body is
+    // its credential; an unsigned or mis-signed event answers 401
+    // WEBHOOK_SIGNATURE_INVALID and changes nothing (BOOK-019, BOOK-020).
+    // stays-journey.e2e-spec.ts.
+    'POST /api/v1/payment-webhooks/sandbox',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -128,10 +136,14 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     const open: string[] = [];
     for (const { method, path, key } of operations()) {
       const response = await send(method, path);
-      if (response.status !== 401) {
+      // Refused for want of a session, and saying so. Any other answer means
+      // the operation dealt with the caller on its own terms, which only an
+      // allowlisted one may: the payment webhook, for one, checks a signature
+      // instead and refuses a missing one with its own 401.
+      const refusedForSession =
+        response.status === 401 && response.body.error.code === ErrorCode.UNAUTHENTICATED;
+      if (!refusedForSession) {
         open.push(key);
-      } else {
-        expect(response.body.error.code).toBe(ErrorCode.UNAUTHENTICATED);
       }
     }
 

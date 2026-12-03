@@ -245,6 +245,26 @@
       "entity": "TrackingConsentEntity",
       "table": "tracking_consents",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "CancellationPolicyEntity",
+      "table": "cancellation_policies",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "RatePlanEntity",
+      "table": "rate_plans",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AvailabilityDayEntity",
+      "table": "availability_days",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "BookingEntity",
+      "table": "bookings",
+      "scopedBy": ["organization_id", "host_organization_id"]
     }
   ],
   "notOrganizationOwned": {

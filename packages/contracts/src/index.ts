@@ -31,3 +31,4 @@ export * from './property-images';
 export * from './leads';
 export * from './viewings';
 export * from './tracking';
+export * from './stays';

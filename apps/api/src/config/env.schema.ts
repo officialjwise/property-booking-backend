@@ -114,6 +114,10 @@ export const envSchema = z
     /* ----------------------------------------------------- domain settings */
     BOOKING_HOLD_TTL_SECONDS: positiveInt.default(900),
     QUOTE_TTL_SECONDS: positiveInt.default(1_800),
+    /* How far ahead a stay may be booked, in days, on the property's clock (RATE-023). */
+    BOOKING_HORIZON_DAYS: positiveInt.max(1_095).default(730),
+    /* The most holds one guest may have at once, so nobody floods inventory (BOOK-014). */
+    BOOKING_HOLD_LIMIT: positiveInt.max(20).default(3),
     /* The longest a tracking consent may last, whatever is asked for (TRK-020). */
     TRACKING_SESSION_MAX_MINUTES: positiveInt.max(480).default(180),
     /* Raw samples are deleted this long after their session ends: 24 at most (TRK-037). */
@@ -371,6 +375,20 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_PROVIDER'],
         message: 'The sandbox payment adapter must never be enabled in production',
+      });
+    }
+    // A webhook signed with a secret anyone can read in this repository is
+    // forged by anyone: no payment is taken on its word.
+    if (
+      env.FEATURE_PAYMENTS &&
+      (env.PAYMENT_WEBHOOK_SECRET === 'sandbox-webhook-secret-placeholder' ||
+        env.PAYMENT_WEBHOOK_SECRET.startsWith('replace-me'))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_WEBHOOK_SECRET'],
+        message:
+          'PAYMENT_WEBHOOK_SECRET is a placeholder, which must never verify a payment in production',
       });
     }
   });

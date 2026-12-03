@@ -205,12 +205,25 @@ export interface TrackingSessionResource {
   readonly participantUserIds: readonly string[];
 }
 
+/**
+ * A short-stay booking: the organization that sold it (the listing's), the
+ * organization whose unit it is, which differs under a mandate, and the
+ * guest. BOOK-001 to BOOK-042.
+ */
+export interface BookingResource {
+  readonly type: 'booking';
+  readonly organizationId: string;
+  readonly hostOrganizationId: string;
+  readonly guestUserId: string;
+}
+
 /** Wording and settings platform administrators keep for the whole platform. */
 export interface PlatformSettingResource {
   readonly type: 'platform_setting';
 }
 
 export type Resource =
+  | BookingResource
   | LeadResource
   | ConversationResource
   | OfferResource
@@ -382,6 +395,28 @@ export const ACTION_RESOURCE_TYPES = {
   'tracking_consent.revoke': 'tracking_session',
   'tracking_sample.submit': 'tracking_session',
   'tracking_stream.open': 'tracking_session',
+  'cancellation_policy.create': 'organization',
+  'cancellation_policy.read': 'organization',
+  'rate_plan.create': 'unit',
+  'rate_plan.read': 'unit',
+  'rate_plan.update': 'unit',
+  'availability.read': 'unit',
+  'availability.update': 'unit',
+  'tax_rule.manage': 'platform_setting',
+  'tax_rule.read': 'platform_setting',
+  'stay_quote.create': 'listing',
+  'stay_quote.read': 'user',
+  'stay_hold.create': 'user',
+  'stay_hold.read': 'user',
+  'stay_hold.release': 'user',
+  'booking.create': 'user',
+  'booking.list_own': 'user',
+  'booking.list': 'organization',
+  'booking.read': 'booking',
+  'booking.cancel': 'booking',
+  'booking.amend': 'booking',
+  'booking.record_stay': 'booking',
+  'reconciliation.read': 'platform_setting',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

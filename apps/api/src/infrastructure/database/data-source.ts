@@ -1,10 +1,32 @@
 import 'reflect-metadata';
 import '@/config/load-env';
+import { types as pgTypes } from 'pg';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { buildAppConfig } from '@/config/app-config';
 import { parseEnv } from '@/config/env.schema';
 import { ENTITIES } from './entities';
 import { MIGRATIONS } from './migrations';
+
+/** PostgreSQL's `date`. */
+const DATE_OID = 1082;
+
+type TypeParser = (value: string) => unknown;
+
+/** The driver's own parsers. pg-types declares them as returning `any`; they are typed once, here. */
+const driverParser = pgTypes.getTypeParser as (
+  oid: number,
+  format?: 'text' | 'binary',
+) => TypeParser;
+
+/**
+ * A `date` is a calendar date and is read as the text it is, `YYYY-MM-DD`.
+ * The driver's default makes it midnight on the server's clock, and a stay
+ * date or a cancellation deadline is the property's date, never the
+ * server's (RATE-016, BOOK-038).
+ */
+function typeParser(oid: number, format?: 'text' | 'binary'): TypeParser {
+  return oid === DATE_OID ? (value: string) => value : driverParser(oid, format);
+}
 
 /**
  * One place that knows how to connect.
@@ -41,6 +63,7 @@ export function buildDataSourceOptions(
       statement_timeout: 60_000,
       idle_in_transaction_session_timeout: 30_000,
       application_name: `pmtp-${config.role}`,
+      types: { getTypeParser: typeParser },
     },
     ...overrides,
   } as DataSourceOptions;
