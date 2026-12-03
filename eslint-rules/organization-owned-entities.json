@@ -72,6 +72,11 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "UnitEntity",
+      "table": "units",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "MandateEntity",
       "table": "mandates",
       "scopedBy": ["granting_organization_id", "receiving_organization_id"]

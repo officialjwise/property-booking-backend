@@ -1,11 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { VerificationSubjectType } from '@officialjwise/property-booking-contracts';
 import { In, type EntityManager } from 'typeorm';
-import { OrganizationScope, TenantScopedRepository } from '@/modules/authorization/public';
+import { OrganizationScope } from '@/modules/authorization/public';
 import { VerificationSubjectRegistry } from '@/modules/verification/public';
-import { PropertyEntity } from '../infrastructure/property.entities';
+import type { PropertyEntity } from '../infrastructure/property.entities';
+import { PropertyTables } from '../infrastructure/property-tables';
 
-const properties = new TenantScopedRepository(PropertyEntity);
+const properties = PropertyTables.properties;
 
 /**
  * Who owns a property. Phase 2 needs nothing else of one: a mandate is

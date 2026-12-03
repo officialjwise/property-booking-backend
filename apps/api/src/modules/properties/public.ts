@@ -1,5 +1,14 @@
-/** The properties module's public surface: who owns a property. */
 export { PropertiesModule } from './properties.module';
 export { PropertyDirectory } from './application/property-directory';
+export {
+  PropertyChangeHooks,
+  type PropertyChange,
+  type PropertyChangeHook,
+  type PropertyPart,
+  type UnitArchived,
+  type UnitArchivedHook,
+} from './application/property-change-hooks';
+export { fromNumeric } from './domain/property-model';
+export type { PropertyEntity, UnitEntity } from './infrastructure/property.entities';
 // Exported as values: the data source registry needs the constructors.
 export { PROPERTIES_ENTITIES } from './infrastructure/property.entities';

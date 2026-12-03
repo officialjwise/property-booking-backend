@@ -123,7 +123,21 @@ export interface ModerationAppealResource {
   readonly originalDeciderId: string;
 }
 
+/** A property, by its owning organization. PROP-001 to PROP-009. */
+export interface PropertyResource {
+  readonly type: 'property';
+  readonly organizationId: string;
+}
+
+/** A unit, by its property's organization. PROP-006, PROP-007. */
+export interface UnitResource {
+  readonly type: 'unit';
+  readonly organizationId: string;
+}
+
 export type Resource =
+  | PropertyResource
+  | UnitResource
   | ModeratedContentResource
   | ModerationFlagResource
   | ModerationDecisionResource
@@ -207,6 +221,16 @@ export const ACTION_RESOURCE_TYPES = {
   'moderation_decision.list': 'organization',
   'moderation_appeal.create': 'moderation_decision',
   'moderation_appeal.decide': 'moderation_appeal',
+  'property.create': 'organization',
+  'property.list': 'organization',
+  'property.read': 'property',
+  'property.update': 'property',
+  'property.archive': 'property',
+  'unit.create': 'property',
+  'unit.list': 'property',
+  'unit.read': 'unit',
+  'unit.update': 'unit',
+  'unit.archive': 'unit',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

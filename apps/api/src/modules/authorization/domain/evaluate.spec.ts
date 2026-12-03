@@ -196,6 +196,17 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       organizationId: ORG_A,
       originalDeciderId: COLLEAGUE,
     },
+    // Catalogue, in ORG_A; catalogue.policies.spec.ts covers them.
+    'property.create': { type: 'organization', id: ORG_A },
+    'property.list': { type: 'organization', id: ORG_A },
+    'property.read': { type: 'property', organizationId: ORG_A },
+    'property.update': { type: 'property', organizationId: ORG_A },
+    'property.archive': { type: 'property', organizationId: ORG_A },
+    'unit.create': { type: 'property', organizationId: ORG_A },
+    'unit.list': { type: 'property', organizationId: ORG_A },
+    'unit.read': { type: 'unit', organizationId: ORG_A },
+    'unit.update': { type: 'unit', organizationId: ORG_A },
+    'unit.archive': { type: 'unit', organizationId: ORG_A },
   };
   return resources[action];
 }

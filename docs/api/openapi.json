@@ -5425,6 +5425,821 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/properties": {
+      "post": {
+        "description": "Administrators and agents. A single dwelling is made with its one unit. Land details are accepted for land only. Coordinates are stored exactly: more than six decimals is refused. The type cannot change afterwards.",
+        "operationId": "Properties_create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePropertyRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID when the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed address, coordinates or time zone, or land details on anything but land",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Not archived. Newest first.",
+        "operationId": "Properties_list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The properties",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/properties/{propertyId}": {
+      "get": {
+        "description": "Members of its organization, and support.",
+        "operationId": "Properties_get",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "propertyId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "patch": {
+        "description": "Administrators and agents. An address change on a property with a published listing writes that listing a revision and returns it to review (PROP-014, PROP-015).",
+        "operationId": "Properties_update",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePropertyRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The property is archived, or was recorded with its identity only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed address, coordinates or time zone, or land details on anything but land",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a property",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "delete": {
+        "description": "Administrators only. Archives, never deletes: the row and its history stay. Its units are archived with it, and any listing it carries is withdrawn. Archiving again changes nothing.",
+        "operationId": "Properties_archive",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a property",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/properties/{propertyId}/units": {
+      "post": {
+        "description": "Administrators and agents. Not for a single dwelling, which has its one unit already. `capacity` pools identical units (PROP-007).",
+        "operationId": "Properties_addUnit",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The property is archived, a single dwelling, or recorded with its identity only; or the reference is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed unit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Not archived. Oldest first.",
+        "operationId": "Properties_units",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "propertyId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A property’s units",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/units/{unitId}": {
+      "get": {
+        "operationId": "Properties_unit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "unitId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "patch": {
+        "description": "Administrators and agents.",
+        "operationId": "Properties_changeUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The unit is archived, or the reference is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed unit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a unit",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "delete": {
+        "description": "Administrators and agents. Archives, never deletes; any listing on it is withdrawn. A single dwelling’s unit goes only with the dwelling.",
+        "operationId": "Properties_removeUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or it is not your organization’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The unit belongs to a single dwelling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a unit",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/mandates": {
       "post": {
         "description": "An administrator of the owning organization, over properties it owns. It confers no authority until the receiving organization accepts it. A live mandate overlapping an exclusive one for the same property and intent is refused with EXCLUSIVE_MANDATE_CONFLICT, naming each conflict.",
@@ -9031,6 +9846,653 @@
           "url",
           "expiresAt"
         ]
+      },
+      "StructuredAddressInputDto": {
+        "type": "object",
+        "properties": {
+          "streetLine": {
+            "type": "object",
+            "example": "14 Liberation Road",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "streetLine2": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "locality": {
+            "type": "string",
+            "example": "Airport Residential Area",
+            "maxLength": 100
+          },
+          "administrativeArea": {
+            "type": "string",
+            "example": "Greater Accra",
+            "maxLength": 100
+          },
+          "postalCode": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 20
+          },
+          "country": {
+            "type": "string",
+            "example": "GH",
+            "description": "ISO 3166-1 alpha-2."
+          },
+          "nationalAddressCode": {
+            "type": "object",
+            "example": "GA-183-8164",
+            "nullable": true,
+            "description": "The national addressing identifier, such as Ghana's digital address code."
+          }
+        },
+        "required": [
+          "locality",
+          "administrativeArea",
+          "country"
+        ]
+      },
+      "CoordinatesDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 5.603717,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "At most six decimals."
+          },
+          "longitude": {
+            "type": "number",
+            "example": -0.186964,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "At most six decimals."
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "LandDetailsInputDto": {
+        "type": "object",
+        "properties": {
+          "parcelSizeSqm": {
+            "type": "object",
+            "example": 650.5,
+            "nullable": true,
+            "description": "Square metres."
+          },
+          "boundaryDescription": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "tenure": {
+            "type": "string",
+            "enum": [
+              "freehold",
+              "leasehold",
+              "customary",
+              "state"
+            ],
+            "nullable": true
+          },
+          "titleReference": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Never displayed publicly, nor to a moderator."
+          }
+        }
+      },
+      "CreatePropertyRequestDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "example": "single_dwelling"
+          },
+          "address": {
+            "$ref": "#/components/schemas/StructuredAddressInputDto"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "IANA time zone of the property."
+          },
+          "land": {
+            "description": "Land only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsInputDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "address",
+          "coordinates",
+          "timeZone"
+        ]
+      },
+      "StructuredAddressDto": {
+        "type": "object",
+        "properties": {
+          "streetLine": {
+            "type": "string",
+            "nullable": true
+          },
+          "streetLine2": {
+            "type": "string",
+            "nullable": true
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "example": "GH"
+          },
+          "nationalAddressCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "GA-183-8164"
+          }
+        },
+        "required": [
+          "streetLine",
+          "streetLine2",
+          "locality",
+          "administrativeArea",
+          "postalCode",
+          "country",
+          "nationalAddressCode"
+        ]
+      },
+      "CoordinatesViewDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 5.603717
+          },
+          "longitude": {
+            "type": "number",
+            "example": -0.186964
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "LandDetailsDto": {
+        "type": "object",
+        "properties": {
+          "parcelSizeSqm": {
+            "type": "number",
+            "nullable": true
+          },
+          "boundaryDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenure": {
+            "type": "string",
+            "enum": [
+              "freehold",
+              "leasehold",
+              "customary",
+              "state"
+            ],
+            "nullable": true
+          },
+          "titleReference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown to the owning organization only."
+          }
+        },
+        "required": [
+          "parcelSizeSqm",
+          "boundaryDescription",
+          "tenure",
+          "titleReference"
+        ]
+      },
+      "PropertyViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "address": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAddressDto"
+              }
+            ]
+          },
+          "coordinates": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoordinatesViewDto"
+              }
+            ]
+          },
+          "timeZone": {
+            "type": "string",
+            "nullable": true,
+            "example": "Africa/Accra"
+          },
+          "land": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsDto"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "type",
+          "address",
+          "coordinates",
+          "timeZone",
+          "land",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ]
+      },
+      "PropertyPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PropertyViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdatePropertyRequestDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Replaces the address.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAddressInputDto"
+              }
+            ]
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "land": {
+            "description": "Only what is given changes.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandDetailsInputDto"
+              }
+            ]
+          }
+        }
+      },
+      "FloorAreaDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "example": 84.5,
+            "description": "At most two decimals."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "sqm",
+              "sqft"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ]
+      },
+      "CreateUnitRequestDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "example": "Flat 2B",
+            "maxLength": 50
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "bathrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "object",
+            "nullable": true,
+            "minimum": -20,
+            "maximum": 300,
+            "description": "Ground is 0."
+          },
+          "maxOccupancy": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000,
+            "default": 1,
+            "description": "How many identical units this record pools. PROP-007."
+          }
+        },
+        "required": [
+          "reference",
+          "type"
+        ]
+      },
+      "FloorAreaViewDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "example": 84.5
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "sqm",
+              "sqft"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ]
+      },
+      "UnitViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "bathrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaViewDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxOccupancy": {
+            "type": "number",
+            "nullable": true
+          },
+          "capacity": {
+            "type": "number",
+            "example": 1
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "propertyId",
+          "organizationId",
+          "reference",
+          "type",
+          "bedrooms",
+          "bathrooms",
+          "floorArea",
+          "floorLevel",
+          "maxOccupancy",
+          "capacity",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ]
+      },
+      "UnitPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnitViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdateUnitRequestDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "apartment",
+              "house",
+              "room",
+              "studio",
+              "shop",
+              "office_suite",
+              "warehouse",
+              "other"
+            ]
+          },
+          "bedrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "bathrooms": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FloorAreaDto"
+              }
+            ]
+          },
+          "floorLevel": {
+            "type": "object",
+            "nullable": true,
+            "minimum": -20,
+            "maximum": 300
+          },
+          "maxOccupancy": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
       },
       "MoneyDto": {
         "type": "object",

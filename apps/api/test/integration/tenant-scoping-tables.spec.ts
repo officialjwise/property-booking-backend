@@ -9,6 +9,7 @@ import {
   CommissionBasis,
   ListingIntent,
   PayoutSchedule,
+  UnitType,
   VerificationOutcome,
   VerificationSubjectType,
   asIsoDate,
@@ -33,6 +34,7 @@ import { AppealModerationDecisionUseCase } from '../../src/modules/moderation/ap
 import { ModerationTables } from '../../src/modules/moderation/infrastructure/moderation-tables';
 import { SetCommercialTermsUseCase } from '../../src/modules/organizations/application/commercial-terms/commercial-terms.use-cases';
 import { PropertyEntity } from '../../src/modules/properties/infrastructure/property.entities';
+import { PropertyTables } from '../../src/modules/properties/infrastructure/property-tables';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -165,6 +167,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       touch: { createdAt: new Date(0) },
     },
     {
+      table: 'units',
+      repository: PropertyTables.units,
+      ownersOf: byOrganization,
+      touch: { capacity: 2 },
+    },
+    {
       table: 'mandates',
       repository: MandateTables.mandates,
       ownersOf: byParties,
@@ -294,9 +302,24 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           outcome: VerificationOutcome.Rejected,
           reason: 'Scoping fixture',
         });
-      propertyOf.set(
-        organizationId,
-        await registerProperty(harness, administrator, organizationId),
+      const propertyId = await registerProperty(harness, administrator, organizationId);
+      propertyOf.set(organizationId, propertyId);
+      // A unit on it, inserted directly: the use-case refuses a unit on an
+      // identity-only property, but the table's scoping is what is proven here.
+      await PropertyTables.units.insert(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('event-reaction', [organizationId]),
+        {
+          id: crypto.randomUUID(),
+          organizationId,
+          propertyId,
+          reference: 'Scoping fixture',
+          type: UnitType.Apartment,
+          capacity: 1,
+          createdBy: (await administrator.subject()).userId,
+          createdAt: harness.clock.now(),
+          updatedAt: harness.clock.now(),
+        },
       );
       await harness.moduleRef
         .get(SetCommercialTermsUseCase)

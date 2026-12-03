@@ -70,6 +70,17 @@ export const Action = {
   ModerationDecisionList: 'moderation_decision.list',
   ModerationAppealCreate: 'moderation_appeal.create',
   ModerationAppealDecide: 'moderation_appeal.decide',
+
+  PropertyCreate: 'property.create',
+  PropertyList: 'property.list',
+  PropertyRead: 'property.read',
+  PropertyUpdate: 'property.update',
+  PropertyArchive: 'property.archive',
+  UnitCreate: 'unit.create',
+  UnitList: 'unit.list',
+  UnitRead: 'unit.read',
+  UnitUpdate: 'unit.update',
+  UnitArchive: 'unit.archive',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 
