@@ -252,7 +252,9 @@ describe('media (PROP-025 to PROP-033)', () => {
         rightsConfirmed: true,
       });
     const accepted = await add('https://www.youtube.com/watch?v=abc123');
-    // PROP-029: kept in the order added, each with its caption.
+    // PROP-029: kept in the order added, each with its caption. The clock moves
+    // on first: two additions at one instant would tie, and ties break by id.
+    harness.clock.advanceMinutes(1);
     const tour = await use(AddMediaLinkUseCase).execute(await world.owner.subject(), listingId, {
       kind: MediaKind.TourLink,
       url: 'https://my.matterport.com/show/?m=abc',

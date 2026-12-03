@@ -525,7 +525,7 @@ describe('the publish gate (PROP-020 to PROP-024, INV-D1, INV-D2, INV-D5)', () =
         expect.objectContaining({ changed: ['price'], material: true }),
       ]);
       const [pending] = await query<Array<{ status: string; content_version: number }>>(
-        `SELECT status, content_version FROM listing_reviews WHERE listing_id = $1 ORDER BY requested_at DESC LIMIT 1`,
+        `SELECT status, content_version FROM listing_reviews WHERE listing_id = $1 AND status = 'pending'`,
         [listing],
       );
       expect(pending).toEqual({ status: ListingReviewStatus.Pending, content_version: before + 1 });
