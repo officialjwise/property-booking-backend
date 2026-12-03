@@ -259,4 +259,7 @@ measured latency at 250,000 listings: `docs/requirements/evidence/phase-04-searc
 SEA-005 waits on phase 6's dated inventory; SEA-011 and SEA-030 to SEA-034 (P1) are not
 built. INV-D4 stays `in-progress` until partner feeds and bookings exist.
 
-Start at `docs/prompts/phase-05-leads-viewings-tracking.md`.
+Phase 5 is not started. Read `docs/requirements/evidence/phase-05-leads-viewings-tracking.md`
+first: it lists what needs a human (legal wording for LEAD-018, the impact assessment
+before `FEATURE_LIVE_TRACKING`, a second node in CI). Then start at
+`docs/prompts/phase-05-leads-viewings-tracking.md`.
