@@ -1,5 +1,9 @@
 import { ACCOUNT_POLICIES } from './policies/account.policies';
 import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
+import { AUTHORITY_POLICIES } from './policies/authority.policies';
+import { MODERATION_POLICIES } from './policies/moderation.policies';
+import { ORGANIZATION_POLICIES } from './policies/organization.policies';
+import { VERIFICATION_POLICIES } from './policies/verification.policies';
 import type { PolicyTable } from './policy';
 
 /**
@@ -9,4 +13,8 @@ import type { PolicyTable } from './policy';
 export const POLICIES: PolicyTable = {
   ...ACCOUNT_POLICIES,
   ...ADMINISTRATION_POLICIES,
+  ...ORGANIZATION_POLICIES,
+  ...VERIFICATION_POLICIES,
+  ...AUTHORITY_POLICIES,
+  ...MODERATION_POLICIES,
 };

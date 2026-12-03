@@ -32,4 +32,9 @@ regexes = [
   '''test-mfa-encryption-key-at-least-32-characters''',
   '''ci-access-secret-at-least-32-characters-long''',
   '''ci-refresh-secret-at-least-32-characters-diff''',
+  # The HKDF salt that keeps the evidence-link signing key apart from the
+  # access-token key (TRU-010, evidence.use-cases.ts). A fixed, public
+  # domain-separation label by design, not a credential: the secret is the
+  # access secret it is derived from, which only the environment holds.
+  '''pmtp/verification/v1''',
 ]

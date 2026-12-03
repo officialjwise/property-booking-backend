@@ -67,6 +67,8 @@ const SENSITIVE_KEYS = [
   'evidence',
   'documentUrl',
   'dateOfBirth',
+  // where an evidence file is stored
+  'storageKey',
 
   // precise location. Never logged, at any level, for any reason.
   'latitude',

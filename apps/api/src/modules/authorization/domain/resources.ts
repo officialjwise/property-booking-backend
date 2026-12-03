@@ -1,4 +1,4 @@
-import type { PlatformRole } from '@officialjwise/property-booking-contracts';
+import type { OrganizationRole, PlatformRole } from '@officialjwise/property-booking-contracts';
 import type { Action } from './actions';
 
 /**
@@ -47,12 +47,99 @@ export interface PlatformRoleAssignmentResource {
   readonly role: PlatformRole;
 }
 
+/** An organization, as the target of reading it or acting on it as a whole. */
+export interface OrganizationResource {
+  readonly type: 'organization';
+  readonly id: string;
+}
+
+/** A person's membership of an organization. */
+export interface MembershipResource {
+  readonly type: 'organization_membership';
+  readonly organizationId: string;
+  readonly userId: string;
+  readonly role: OrganizationRole;
+}
+
+/**
+ * An invitation to join an organization. Whether it is addressed to the
+ * subject is decided by the use-case, which alone can compare the address
+ * with the subject's verified one.
+ */
+export interface InvitationResource {
+  readonly type: 'organization_invitation';
+  readonly organizationId: string;
+  readonly isAddressedToSubject: boolean;
+}
+
+/** The licence details an agent practises under, within one organization. */
+export interface AgentProfileResource {
+  readonly type: 'agent_profile';
+  readonly organizationId: string;
+  readonly userId: string;
+}
+
+/** A verification case, opened by an organization about something it answers for. */
+export interface VerificationCaseResource {
+  readonly type: 'verification_case';
+  readonly organizationId: string;
+}
+
+/** A staff work queue as a whole: verification cases, moderation flags. */
+export interface WorkQueueResource {
+  readonly type: 'work_queue';
+  readonly queue: 'verification' | 'moderation';
+}
+
+/** A mandate: both parties may see it; the owner that granted it governs it. */
+export interface MandateResource {
+  readonly type: 'mandate';
+  readonly grantingOrganizationId: string;
+  readonly receivingOrganizationId: string;
+}
+
+/** Published content anyone signed in may report: whose it is. */
+export interface ModeratedContentResource {
+  readonly type: 'moderated_content';
+  readonly organizationId: string;
+}
+
+/** A flag in the moderation queue, about an organization's content. */
+export interface ModerationFlagResource {
+  readonly type: 'moderation_flag';
+  readonly organizationId: string;
+}
+
+/** A moderator's decision about an organization's content. */
+export interface ModerationDecisionResource {
+  readonly type: 'moderation_decision';
+  readonly organizationId: string;
+}
+
+/** An appeal against a decision. Whoever made the decision may not decide it (TRU-030). */
+export interface ModerationAppealResource {
+  readonly type: 'moderation_appeal';
+  readonly organizationId: string;
+  readonly originalDeciderId: string;
+}
+
 export type Resource =
+  | ModeratedContentResource
+  | ModerationFlagResource
+  | ModerationDecisionResource
+  | ModerationAppealResource
+  | MandateResource
+  | VerificationCaseResource
+  | WorkQueueResource
   | UserResource
   | SessionResource
   | MfaFactorResource
   | ManagedAccountResource
-  | PlatformRoleAssignmentResource;
+  | PlatformRoleAssignmentResource
+  | OrganizationResource
+  | MembershipResource
+  | InvitationResource
+  | AgentProfileResource;
 export type ResourceType = Resource['type'];
 
 /**
@@ -79,6 +166,47 @@ export const ACTION_RESOURCE_TYPES = {
   'user.reinstate': 'managed_account',
   'platform_role.grant': 'platform_role_assignment',
   'platform_role.revoke': 'platform_role_assignment',
+  'organization.create': 'user',
+  'organization.read': 'organization',
+  'organization.notices.read': 'organization',
+  'organization.suspend': 'organization',
+  'organization.reinstate': 'organization',
+  'organization.close': 'organization',
+  'membership.list': 'organization',
+  'membership.change_role': 'organization_membership',
+  'membership.remove': 'organization_membership',
+  'invitation.create': 'organization',
+  'invitation.revoke': 'organization_invitation',
+  'invitation.list_own': 'user',
+  'invitation.accept': 'organization_invitation',
+  'agent_profile.write': 'agent_profile',
+  'branch.create': 'organization',
+  'branch.list': 'organization',
+  'verification_case.open': 'verification_case',
+  'verification_case.read': 'verification_case',
+  'verification_case.submit': 'verification_case',
+  'verification_evidence.upload': 'verification_case',
+  'verification_evidence.list': 'verification_case',
+  'verification_queue.read': 'work_queue',
+  'verification_case.claim': 'verification_case',
+  'verification_case.decide': 'verification_case',
+  'verification_evidence.access': 'verification_case',
+  'mandate.grant': 'organization',
+  'mandate.read': 'mandate',
+  'mandate.accept': 'mandate',
+  'mandate.revise': 'mandate',
+  'mandate.revoke': 'mandate',
+  'commercial_terms.read': 'organization',
+  'commercial_terms.set': 'organization',
+  'authority.read': 'organization',
+  'content.report': 'moderated_content',
+  'moderation_queue.read': 'work_queue',
+  'moderation_flag.read': 'moderation_flag',
+  'moderation_flag.claim': 'moderation_flag',
+  'moderation_flag.decide': 'moderation_flag',
+  'moderation_decision.list': 'organization',
+  'moderation_appeal.create': 'moderation_decision',
+  'moderation_appeal.decide': 'moderation_appeal',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

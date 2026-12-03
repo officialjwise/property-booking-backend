@@ -56,4 +56,10 @@ export function applyTestEnv(): void {
   process.env.AUTH_ADDRESS_MAX_FAILURES = '100001';
   // Emails are held in memory so the suites can read the links they carry.
   process.env.MAIL_DRIVER = 'memory';
+  // Evidence kept in process, scanned by the deterministic signature fake and
+  // pre-checked against the deterministic register fake: no file on disk and
+  // no provider in reach. Production refuses all three.
+  process.env.STORAGE_DRIVER = 'memory';
+  process.env.MALWARE_SCANNER = 'signature_fake';
+  process.env.LICENCE_REGISTRY = 'deterministic_fake';
 }

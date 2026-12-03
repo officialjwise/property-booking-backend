@@ -56,6 +56,11 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'POST /api/v1/auth/tokens',
     'POST /api/v1/auth/password-resets',
     'POST /api/v1/auth/password-resets/confirmations',
+    // A signed, logged, two-minute link is its own credential (TRU-010);
+    // anything else it is given answers 404. verification.e2e-spec.ts.
+    'GET /api/v1/verification-evidence/{evidenceId}/content',
+    // What anyone may see of an active organization (TRU-022 to TRU-025).
+    'GET /api/v1/organizations/{organizationId}/public-profile',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

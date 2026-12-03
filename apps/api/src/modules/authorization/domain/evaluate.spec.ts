@@ -9,6 +9,7 @@ import {
 import { ALL_ACTIONS, Action } from './actions';
 import { DenialReason } from './decision';
 import { evaluate } from './evaluate';
+import { ACCOUNT_POLICIES } from './policies/account.policies';
 import type { ResourceFor } from './resources';
 import {
   STEP_UP_ACTIONS,
@@ -112,18 +113,105 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       userId: OWNER,
       role: PlatformRole.Moderator,
     },
+    // Organization resources, in ORG_A; organization.policies.spec.ts covers them.
+    'organization.create': { type: 'user', id: OWNER },
+    'organization.read': { type: 'organization', id: ORG_A },
+    'organization.notices.read': { type: 'organization', id: ORG_A },
+    'organization.suspend': { type: 'organization', id: ORG_A },
+    'organization.reinstate': { type: 'organization', id: ORG_A },
+    'organization.close': { type: 'organization', id: ORG_A },
+    'membership.list': { type: 'organization', id: ORG_A },
+    'membership.change_role': {
+      type: 'organization_membership',
+      organizationId: ORG_A,
+      userId: OWNER,
+      role: OrganizationRole.Agent,
+    },
+    'membership.remove': {
+      type: 'organization_membership',
+      organizationId: ORG_A,
+      userId: OWNER,
+      role: OrganizationRole.Agent,
+    },
+    'invitation.create': { type: 'organization', id: ORG_A },
+    'invitation.revoke': {
+      type: 'organization_invitation',
+      organizationId: ORG_A,
+      isAddressedToSubject: false,
+    },
+    'invitation.list_own': { type: 'user', id: OWNER },
+    'invitation.accept': {
+      type: 'organization_invitation',
+      organizationId: ORG_A,
+      isAddressedToSubject: true,
+    },
+    'agent_profile.write': { type: 'agent_profile', organizationId: ORG_A, userId: OWNER },
+    'branch.create': { type: 'organization', id: ORG_A },
+    'branch.list': { type: 'organization', id: ORG_A },
+    // Verification, in ORG_A; verification.policies.spec.ts covers them.
+    'verification_case.open': { type: 'verification_case', organizationId: ORG_A },
+    'verification_case.read': { type: 'verification_case', organizationId: ORG_A },
+    'verification_case.submit': { type: 'verification_case', organizationId: ORG_A },
+    'verification_evidence.upload': { type: 'verification_case', organizationId: ORG_A },
+    'verification_evidence.list': { type: 'verification_case', organizationId: ORG_A },
+    'verification_queue.read': { type: 'work_queue', queue: 'verification' },
+    'verification_case.claim': { type: 'verification_case', organizationId: ORG_A },
+    'verification_case.decide': { type: 'verification_case', organizationId: ORG_A },
+    'verification_evidence.access': { type: 'verification_case', organizationId: ORG_A },
+    // Authority, in ORG_A; authority.policies.spec.ts covers them.
+    'mandate.grant': { type: 'organization', id: ORG_A },
+    'mandate.read': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.accept': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.revise': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.revoke': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'commercial_terms.read': { type: 'organization', id: ORG_A },
+    'commercial_terms.set': { type: 'organization', id: ORG_A },
+    'authority.read': { type: 'organization', id: ORG_A },
+    // Moderation, in ORG_A; moderation.policies.spec.ts covers them.
+    'content.report': { type: 'moderated_content', organizationId: ORG_A },
+    'moderation_queue.read': { type: 'work_queue', queue: 'moderation' },
+    'moderation_flag.read': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_flag.claim': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_flag.decide': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_decision.list': { type: 'organization', id: ORG_A },
+    'moderation_appeal.create': { type: 'moderation_decision', organizationId: ORG_A },
+    'moderation_appeal.decide': {
+      type: 'moderation_appeal',
+      organizationId: ORG_A,
+      originalDeciderId: COLLEAGUE,
+    },
   };
   return resources[action];
 }
 
-/** Staff acting on other people's accounts. Everything else is a person's own account. */
+/** Staff acting on other people's accounts. */
 const ADMINISTRATION_ACTIONS: readonly Action[] = [
   Action.UserSuspend,
   Action.UserReinstate,
   Action.PlatformRoleGrant,
   Action.PlatformRoleRevoke,
 ];
-const ACCOUNT_ACTIONS = ALL_ACTIONS.filter((action) => !ADMINISTRATION_ACTIONS.includes(action));
+/**
+ * A person's own account. Taken from the account area's policy table, so an
+ * action added to another area is never mistaken for one of these.
+ */
+const ACCOUNT_ACTIONS = Object.keys(ACCOUNT_POLICIES) as Action[];
 
 /** The roles that may take each staff action on an ordinary account. */
 const MAY_ACT: Readonly<Record<string, readonly PlatformRole[]>> = {

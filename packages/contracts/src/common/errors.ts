@@ -48,9 +48,9 @@ export const ErrorCode = {
   /* ------------------------------------------------- organization and authority */
   ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',
   /**
-   * Not yet returned by any endpoint. Belongs to ORG-011, which forbids
-   * removing or demoting an organization's last administrator, and should start
-   * being thrown when Phase 2 implements membership roles.
+   * ORG-011: the change would leave an organization with no active
+   * administrator, whether by removing, demoting or the last administrator
+   * leaving. Promote someone else first.
    *
    * It is not needed for *platform* staff roles, where the condition is
    * unreachable rather than merely guarded: no subject may act on its own
@@ -62,12 +62,34 @@ export const ErrorCode = {
    */
   LAST_ADMINISTRATOR: 'LAST_ADMINISTRATOR',
   MEMBERSHIP_REQUIRED: 'MEMBERSHIP_REQUIRED',
+  /**
+   * An organization invitation that is unknown, expired, revoked, already
+   * accepted, or addressed to someone else. One code for all five, so an
+   * invitation's existence is not revealed to anyone it was not sent to.
+   */
+  INVITATION_INVALID: 'INVITATION_INVALID',
+  /** The organization's status does not allow this change, for example suspending a draft. */
+  ORGANIZATION_STATE_INVALID: 'ORGANIZATION_STATE_INVALID',
   MANDATE_MISSING: 'MANDATE_MISSING',
   MANDATE_REVOKED: 'MANDATE_REVOKED',
   MANDATE_EXPIRED: 'MANDATE_EXPIRED',
   EXCLUSIVE_MANDATE_CONFLICT: 'EXCLUSIVE_MANDATE_CONFLICT',
+  /** The mandate's status does not allow this, for example accepting one already accepted. */
+  MANDATE_STATE_INVALID: 'MANDATE_STATE_INVALID',
   LICENCE_INVALID: 'LICENCE_INVALID',
   VERIFICATION_REQUIRED: 'VERIFICATION_REQUIRED',
+
+  /* --------------------------------------------------------- verification */
+  /** TRU-006: a case of the same type is already open for that subject. */
+  VERIFICATION_CASE_OPEN: 'VERIFICATION_CASE_OPEN',
+  /** The case's status does not allow this, for example evidence for a submitted case. */
+  VERIFICATION_STATE_INVALID: 'VERIFICATION_STATE_INVALID',
+  /** TRU-011: the file is not a PDF, JPEG or PNG by its content, or is malformed. */
+  EVIDENCE_REJECTED: 'EVIDENCE_REJECTED',
+  /** ADM-007: another member of staff holds this queue item. */
+  QUEUE_ITEM_CLAIMED: 'QUEUE_ITEM_CLAIMED',
+  /** TRU-030: a decision already appealed, or one that cannot be appealed. */
+  APPEAL_NOT_PERMITTED: 'APPEAL_NOT_PERMITTED',
 
   /* ------------------------------------------------------------- listing */
   PUBLISH_GATE_FAILED: 'PUBLISH_GATE_FAILED',

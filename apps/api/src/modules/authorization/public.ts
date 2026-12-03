@@ -13,17 +13,28 @@ export {
 export { Action, ALL_ACTIONS } from './domain/actions';
 export { DenialReason, type Decision, type Denial } from './domain/decision';
 export { evaluate } from './domain/evaluate';
-export { OrganizationScope } from './domain/organization-scope';
+export { OrganizationScope, type SystemTask } from './domain/organization-scope';
 export {
   ACTION_RESOURCE_TYPES,
+  type AgentProfileResource,
+  type InvitationResource,
   type ManagedAccountResource,
+  type MandateResource,
+  type MembershipResource,
   type MfaFactorResource,
+  type ModeratedContentResource,
+  type ModerationAppealResource,
+  type ModerationDecisionResource,
+  type ModerationFlagResource,
+  type OrganizationResource,
   type PlatformRoleAssignmentResource,
   type Resource,
   type ResourceFor,
   type ResourceType,
   type SessionResource,
   type UserResource,
+  type VerificationCaseResource,
+  type WorkQueueResource,
 } from './domain/resources';
 export {
   STEP_UP_ACTIONS,
@@ -59,4 +70,5 @@ export { attachSubject, subjectFrom } from './api/subject-request';
 export {
   TenantScopedRepository,
   type ScopedFindOptions,
+  type ScopedLock,
 } from './infrastructure/tenant-scoped-repository';

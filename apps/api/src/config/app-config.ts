@@ -95,6 +95,14 @@ export interface AppConfig {
     };
   };
 
+  /** Providers behind the verification module's ports. TRU-008 to TRU-013. */
+  readonly verification: {
+    readonly malwareScanner: Env['MALWARE_SCANNER'];
+    readonly licenceRegistry: Env['LICENCE_REGISTRY'];
+    /** How long evidence is kept after its case is decided, or after upload if it never is. */
+    readonly evidenceRetentionDays: number;
+  };
+
   readonly notifications: {
     readonly mailDriver: Env['MAIL_DRIVER'];
     readonly smsDriver: Env['SMS_DRIVER'];
@@ -187,6 +195,11 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
         accessKeyId: env.S3_ACCESS_KEY_ID,
         secretAccessKey: env.S3_SECRET_ACCESS_KEY,
       },
+    },
+    verification: {
+      malwareScanner: env.MALWARE_SCANNER,
+      licenceRegistry: env.LICENCE_REGISTRY,
+      evidenceRetentionDays: env.EVIDENCE_RETENTION_DAYS,
     },
     notifications: {
       mailDriver: env.MAIL_DRIVER,

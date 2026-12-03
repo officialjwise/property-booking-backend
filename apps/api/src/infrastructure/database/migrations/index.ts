@@ -3,6 +3,10 @@ import { IdentityAccountsAndSessions1796210469806 } from './1796210469806-Identi
 import { MfaFactorsAndStaffRoles1796216991309 } from './1796216991309-MfaFactorsAndStaffRoles';
 import { ConsentOrderAndClosure1796223000000 } from './1796223000000-ConsentOrderAndClosure';
 import { OutboxEraseOnDelivery1796230000000 } from './1796230000000-OutboxEraseOnDelivery';
+import { OrganizationsAndMemberships1796240000000 } from './1796240000000-OrganizationsAndMemberships';
+import { VerificationAndEvidence1796250000000 } from './1796250000000-VerificationAndEvidence';
+import { PropertiesMandatesAndTerms1796260000000 } from './1796260000000-PropertiesMandatesAndTerms';
+import { Moderation1796270000000 } from './1796270000000-Moderation';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -17,4 +21,8 @@ export const MIGRATIONS = [
   MfaFactorsAndStaffRoles1796216991309,
   ConsentOrderAndClosure1796223000000,
   OutboxEraseOnDelivery1796230000000,
+  OrganizationsAndMemberships1796240000000,
+  VerificationAndEvidence1796250000000,
+  PropertiesMandatesAndTerms1796260000000,
+  Moderation1796270000000,
 ];

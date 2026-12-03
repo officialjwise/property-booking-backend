@@ -1,0 +1,443 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  OrganizationNoticeKind,
+  OrganizationRole,
+  OrganizationType,
+  OwnerKind,
+  PlatformRole,
+  CommissionBasis,
+  ListingIntent,
+  PayoutSchedule,
+  VerificationOutcome,
+  VerificationSubjectType,
+  asIsoDate,
+} from '@officialjwise/property-booking-contracts';
+import type { ObjectLiteral } from 'typeorm';
+import { OrganizationScope } from '../../src/modules/authorization/domain/organization-scope';
+import type { UserSubject } from '../../src/modules/authorization/domain/subject';
+import { TenantScopedRepository } from '../../src/modules/authorization/infrastructure/tenant-scoped-repository';
+import { CreateBranchUseCase } from '../../src/modules/organizations/application/branches/branch.use-cases';
+import { InviteMemberUseCase } from '../../src/modules/organizations/application/invitations/invitation.use-cases';
+import { OrganizationNoticeWriter } from '../../src/modules/organizations/application/notices/organization-notices';
+import { PutAgentProfileUseCase } from '../../src/modules/organizations/application/profiles/put-agent-profile.use-case';
+import { OrganizationTables } from '../../src/modules/organizations/infrastructure/organization-tables';
+import {
+  ClaimVerificationCaseUseCase,
+  DecideVerificationCaseUseCase,
+} from '../../src/modules/verification/application/review.use-cases';
+import { VerificationTables } from '../../src/modules/verification/infrastructure/verification-tables';
+import { GrantMandateUseCase } from '../../src/modules/mandates/application/mandate.use-cases';
+import { MandateTables } from '../../src/modules/mandates/infrastructure/mandate-tables';
+import { AppealModerationDecisionUseCase } from '../../src/modules/moderation/application/appeal.use-cases';
+import { ModerationTables } from '../../src/modules/moderation/infrastructure/moderation-tables';
+import { SetCommercialTermsUseCase } from '../../src/modules/organizations/application/commercial-terms/commercial-terms.use-cases';
+import { PropertyEntity } from '../../src/modules/properties/infrastructure/property.entities';
+import { truncateAll } from '../database-harness';
+import { registerProperty } from '../support/authority-flows';
+import { takenDownProfile } from '../support/moderation-flows';
+import { submittedCase, verifyOrganization } from '../support/verification-flows';
+import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
+import { addMember, createOrganization, person, staffPerson } from '../support/organization-flows';
+
+interface OwnershipList {
+  readonly entities: ReadonlyArray<{ entity: string; table: string; scopedBy: readonly string[] }>;
+  readonly notOrganizationOwned: Readonly<Record<string, string>>;
+}
+
+const OWNERSHIP = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../../../eslint-rules/organization-owned-entities.json'),
+    'utf8',
+  ),
+) as OwnershipList;
+
+/**
+ * ORG-006 and ADR-0008, proven on the real organization-owned tables rather
+ * than only on the fixture in tenant-scoping.spec.ts: through every table's
+ * `TenantScopedRepository`, a query with no organization filter of its own
+ * still returns only the caller's rows, a write cannot reach another tenant's
+ * row, and the list the lint rule enforces matches the schema exactly.
+ */
+describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-0008)', () => {
+  let harness: ApplicationHarness;
+  let agency: string;
+  let owner: string;
+  let other: string;
+  let member: UserSubject;
+  let staff: UserSubject;
+
+  /** Every organization-owned table, with the column its rows belong to an organization by. */
+  const TABLES: ReadonlyArray<{
+    readonly table: string;
+    readonly repository: TenantScopedRepository<ObjectLiteral>;
+    /** Every organization the row belongs to: one, or both parties of a mandate. */
+    readonly ownersOf: (row: ObjectLiteral) => string[];
+    /** A change that would land if the row were reachable. */
+    readonly touch: Record<string, unknown>;
+    /** Set when the row's key is its organization column itself. */
+    readonly keyIsOrganization?: string;
+  }> = [
+    {
+      table: 'organizations',
+      repository: OrganizationTables.organizations,
+      ownersOf: (row) => [row.id as string],
+      touch: { displayName: 'Tampered' },
+      keyIsOrganization: 'id',
+    },
+    {
+      table: 'owner_profiles',
+      repository: OrganizationTables.ownerProfiles,
+      ownersOf: byOrganization,
+      touch: { ownerKind: 'individual' },
+      keyIsOrganization: 'organizationId',
+    },
+    {
+      table: 'organization_invitations',
+      repository: OrganizationTables.invitations,
+      ownersOf: byOrganization,
+      touch: { role: 'org_administrator' },
+    },
+    {
+      table: 'organization_memberships',
+      repository: OrganizationTables.memberships,
+      ownersOf: byOrganization,
+      touch: { role: 'org_read_only' },
+    },
+    {
+      table: 'agent_profiles',
+      repository: OrganizationTables.agentProfiles,
+      ownersOf: byOrganization,
+      touch: { licenceClass: 'tampered' },
+    },
+    {
+      table: 'branches',
+      repository: OrganizationTables.branches,
+      ownersOf: byOrganization,
+      touch: { name: 'Tampered' },
+    },
+    {
+      table: 'organization_notices',
+      repository: OrganizationTables.notices,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'verification_cases',
+      repository: VerificationTables.cases,
+      ownersOf: byOrganization,
+      touch: { decisionReason: 'Tampered' },
+    },
+    {
+      table: 'verification_case_transitions',
+      repository: VerificationTables.transitions,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'verification_decisions',
+      repository: VerificationTables.decisions,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'verification_evidence',
+      repository: VerificationTables.evidence,
+      ownersOf: byOrganization,
+      touch: { kind: 'other' },
+    },
+    {
+      table: 'verification_prechecks',
+      repository: VerificationTables.prechecks,
+      ownersOf: byOrganization,
+      touch: { detail: 'Tampered' },
+    },
+    {
+      table: 'commercial_terms',
+      repository: OrganizationTables.commercialTerms,
+      ownersOf: byOrganization,
+      touch: { commissionRateBasisPoints: 1 },
+    },
+    {
+      table: 'properties',
+      repository: new TenantScopedRepository(PropertyEntity),
+      ownersOf: byOrganization,
+      touch: { createdAt: new Date(0) },
+    },
+    {
+      table: 'mandates',
+      repository: MandateTables.mandates,
+      ownersOf: byParties,
+      touch: { revocationReason: 'Tampered' },
+    },
+    {
+      table: 'mandate_versions',
+      repository: MandateTables.versions,
+      ownersOf: byParties,
+      touch: { commissionRateBasisPoints: 1 },
+    },
+    {
+      table: 'mandate_coverages',
+      repository: MandateTables.coverages,
+      ownersOf: byParties,
+      touch: { isLive: false },
+    },
+    {
+      table: 'content_flags',
+      repository: ModerationTables.flags,
+      ownersOf: byOrganization,
+      touch: { reportCount: 99 },
+    },
+    {
+      table: 'content_reports',
+      repository: ModerationTables.reports,
+      ownersOf: byOrganization,
+      touch: { details: 'Tampered' },
+    },
+    {
+      table: 'moderation_decisions',
+      repository: ModerationTables.decisions,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'content_takedowns',
+      repository: ModerationTables.takedowns,
+      ownersOf: byOrganization,
+      touch: { takenDownAt: new Date(0) },
+    },
+    {
+      table: 'moderation_appeals',
+      repository: ModerationTables.appeals,
+      ownersOf: byOrganization,
+      touch: { statement: 'Tampered' },
+    },
+  ];
+
+  function byOrganization(row: ObjectLiteral): string[] {
+    return [row.organizationId as string];
+  }
+
+  function byParties(row: ObjectLiteral): string[] {
+    return [row.grantingOrganizationId as string, row.receivingOrganizationId as string];
+  }
+
+  beforeAll(async () => {
+    harness = await bootApplication();
+    await truncateAll(harness.dataSource);
+
+    // Three organizations with a row in every table: the owner the caller
+    // belongs to, and an agency and another owner the caller has nothing to
+    // do with. Owners, because only an owner has an owner profile.
+    const agencyFounder = await person(harness, 'agency@example.test');
+    const ownerFounder = await person(harness, 'owner@example.test');
+    const otherFounder = await person(harness, 'other@example.test');
+    const caller = await person(harness, 'caller@example.test');
+    agency = await createOrganization(harness, agencyFounder);
+    owner = await createOrganization(harness, ownerFounder, {
+      type: OrganizationType.Owner,
+      ownerKind: OwnerKind.Individual,
+      displayName: 'Mensah Family',
+    });
+    other = await createOrganization(harness, otherFounder, {
+      type: OrganizationType.Owner,
+      ownerKind: OwnerKind.Company,
+      displayName: 'Osei Holdings',
+    });
+    const licence = {
+      licenceNumber: 'REAC/B/2026/1',
+      licenceClass: 'broker',
+      issuingAuthority: 'Real Estate Agency Council',
+      licenceExpiresOn: asIsoDate('2027-06-30'),
+    };
+    const officer = await staffPerson(harness, 'officer@example.test', [
+      PlatformRole.VerificationOfficer,
+    ]);
+    const finance = await staffPerson(harness, 'finance@example.test', [
+      PlatformRole.FinanceOperator,
+    ]);
+    const moderator = await staffPerson(harness, 'moderator@example.test', [
+      PlatformRole.Moderator,
+    ]);
+    const reporter = await person(harness, 'reporter@example.test');
+    const propertyOf = new Map<string, string>();
+    for (const [administrator, organizationId] of [
+      [agencyFounder, agency],
+      [ownerFounder, owner],
+      [otherFounder, other],
+    ] as const) {
+      const subject = await administrator.subject();
+      await harness.moduleRef
+        .get(CreateBranchUseCase)
+        .execute(subject, organizationId, 'Head office');
+      await harness.moduleRef.get(InviteMemberUseCase).execute(subject, organizationId, {
+        email: `pending@${organizationId}.test`,
+        role: OrganizationRole.ReadOnly,
+      });
+      const { profile } = await harness.moduleRef
+        .get(PutAgentProfileUseCase)
+        .execute(subject, organizationId, administrator.userId, licence);
+      // A licence case, evidenced, submitted (a pre-check) and decided.
+      const caseId = await submittedCase(
+        harness,
+        administrator,
+        organizationId,
+        VerificationSubjectType.AgencyLicence,
+        profile.id,
+      );
+      await harness.moduleRef
+        .get(ClaimVerificationCaseUseCase)
+        .execute(await officer.subject(), caseId);
+      await harness.moduleRef
+        .get(DecideVerificationCaseUseCase)
+        .execute(await officer.subject(), caseId, {
+          outcome: VerificationOutcome.Rejected,
+          reason: 'Scoping fixture',
+        });
+      propertyOf.set(
+        organizationId,
+        await registerProperty(harness, administrator, organizationId),
+      );
+      await harness.moduleRef
+        .get(SetCommercialTermsUseCase)
+        .execute(await finance.subject(), organizationId, {
+          commissionRateBasisPoints: 1000,
+          payoutSchedule: PayoutSchedule.Monthly,
+        });
+      await harness.dataSource.transaction((manager) =>
+        harness.moduleRef.get(OrganizationNoticeWriter).record(manager, {
+          organizationId,
+          kind: OrganizationNoticeKind.OrganizationStatusChanged,
+          reason: 'Scoping fixture',
+          reference: { type: 'organization', id: organizationId },
+          sourceEventId: crypto.randomUUID(),
+        }),
+      );
+      // Active, so its profile is published: reported, taken down and appealed.
+      await verifyOrganization(harness, administrator, officer, organizationId);
+      const { decisionId } = await takenDownProfile(harness, reporter, moderator, organizationId);
+      await harness.moduleRef
+        .get(AppealModerationDecisionUseCase)
+        .execute(await administrator.subject(), decisionId, 'Scoping fixture appeal.');
+    }
+    // Mandates to the agency: one the caller's organization granted, one it is no party to.
+    for (const [grantor, organizationId] of [
+      [ownerFounder, owner],
+      [otherFounder, other],
+    ] as const) {
+      await harness.moduleRef.get(GrantMandateUseCase).execute(await grantor.subject(), {
+        grantingOrganizationId: organizationId,
+        receivingOrganizationId: agency,
+        propertyIds: [propertyOf.get(organizationId)!],
+        intents: [ListingIntent.Sale],
+        isExclusive: false,
+        startsAt: harness.clock.now(),
+        endsAt: new Date(harness.clock.nowMs() + 86_400_000),
+        commission: { basis: CommissionBasis.Percentage, rateBasisPoints: 250 },
+      });
+    }
+    await addMember(harness, ownerFounder, owner, caller);
+    member = await caller.subject();
+    staff = await officer.subject();
+  });
+
+  afterAll(async () => {
+    await harness.close();
+  });
+
+  const manager = () => harness.dataSource.manager;
+
+  it('covers every table that carries an organization column, and the lint list matches the schema', async () => {
+    const rows = await harness.dataSource.query<Array<{ table_name: string }>>(
+      `SELECT DISTINCT table_name FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND (column_name = 'organization_id' OR column_name LIKE '%\\_organization\\_id' ESCAPE '\\')
+       UNION SELECT 'organizations'`,
+    );
+    const withOrganizationColumn = rows.map((row) => row.table_name).sort();
+    const listed = OWNERSHIP.entities.map((entry) => entry.table);
+    const excused = Object.keys(OWNERSHIP.notOrganizationOwned);
+
+    // A table with an organization column must be listed, or excused with a reason.
+    expect(
+      withOrganizationColumn.filter((table) => !listed.includes(table) && !excused.includes(table)),
+    ).toEqual([]);
+    // Everything listed exists, and is proven below.
+    expect(listed.filter((table) => !withOrganizationColumn.includes(table))).toEqual([]);
+    expect(TABLES.map((entry) => entry.table).sort()).toEqual([...listed].sort());
+  });
+
+  describe.each(TABLES)('$table', ({ repository, ownersOf, touch, keyIsOrganization }) => {
+    it('returns only the caller’s organization’s rows to a query with no filter of its own', async () => {
+      const rows = await repository.find(manager(), OrganizationScope.ofSubject(member));
+
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((row) => ownersOf(row).includes(owner))).toBe(true);
+    });
+
+    it('keeps the scope through counting and the query builder, and refuses where() and orWhere()', async () => {
+      const scope = OrganizationScope.ofSubject(member);
+      const all = await repository.find(manager(), OrganizationScope.forSystem('scheduled-sweep'));
+      const mine = all.filter((row) => ownersOf(row).includes(owner));
+
+      expect(await repository.count(manager(), scope)).toBe(mine.length);
+      const built = await repository.createQueryBuilder(manager(), scope, 'row').getMany();
+      expect(built.every((row) => ownersOf(row).includes(owner))).toBe(true);
+      expect(built).toHaveLength(mine.length);
+      const builder = repository.createQueryBuilder(manager(), scope, 'row');
+      expect(() => builder.where('1 = 1')).toThrow(/organization scope/);
+      expect(() => builder.orWhere('1 = 1')).toThrow(/organization scope/);
+    });
+
+    it('cannot change another organization’s row, and cannot create one there', async () => {
+      const theirs = (
+        await repository.find(manager(), OrganizationScope.forSystem('scheduled-sweep'))
+      ).find((row) => ownersOf(row).includes(other) && !ownersOf(row).includes(owner))!;
+      const scope = OrganizationScope.ofSubject(member);
+
+      if (keyIsOrganization) {
+        // The row's key is its organization: filtering on it is refused, so
+        // the only way to it is a scope that contains it.
+        await expect(
+          repository.update(manager(), scope, { [keyIsOrganization]: ownersOf(theirs)[0] }, touch),
+        ).rejects.toThrow(/narrowTo/);
+      } else {
+        expect(await repository.update(manager(), scope, { id: theirs.id as string }, touch)).toBe(
+          0,
+        );
+      }
+      await expect(
+        repository.insert(manager(), OrganizationScope.ofSubject(member), {
+          ...theirs,
+          id: crypto.randomUUID(),
+        }),
+      ).rejects.toThrow(/inside the scope/);
+    });
+
+    it('matches nothing for an empty scope, and everything only for an explicit wide one', async () => {
+      expect(await repository.find(manager(), OrganizationScope.none())).toEqual([]);
+      const wide = await repository.find(
+        manager(),
+        OrganizationScope.platformWide(staff, [PlatformRole.VerificationOfficer]),
+      );
+      // Across tenants: the caller's organization and at least one other.
+      expect(wide.some((row) => ownersOf(row).includes(owner))).toBe(true);
+      expect(wide.some((row) => ownersOf(row).includes(other))).toBe(true);
+      expect(new Set(wide.flatMap(ownersOf)).has(agency) || ownersOf === byOrganization).toBe(true);
+    });
+  });
+
+  it('owner profiles exist only for owners, and an owner sees only its own', async () => {
+    const mine = await OrganizationTables.ownerProfiles.find(
+      manager(),
+      OrganizationScope.ofSubject(member),
+    );
+    const agencies = await OrganizationTables.ownerProfiles.find(
+      manager(),
+      OrganizationScope.forSystem('scheduled-sweep').restrictTo([agency]),
+    );
+
+    expect(mine.map((profile) => profile.organizationId)).toEqual([owner]);
+    expect(agencies).toEqual([]);
+  });
+});

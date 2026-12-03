@@ -5,6 +5,8 @@
  */
 export { IdentityModule } from './identity.module';
 export { AccessTokenGuard } from './api/access-token.guard';
+// The verified address and the display name of an account, for organizations.
+export { AccountDirectory } from './application/account/account-directory';
 export { IdentityEvent } from './application/notifications/identity-events';
 // Other modules contribute the reasons an account cannot be closed yet:
 // an active booking, an open payment, an open dispute.

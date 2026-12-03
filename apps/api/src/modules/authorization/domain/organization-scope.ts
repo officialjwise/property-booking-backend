@@ -2,6 +2,38 @@ import type { OrganizationRole, PlatformRole } from '@officialjwise/property-boo
 import { holdsEffectiveRole, type Subject } from './subject';
 
 /**
+ * Work the system does across tenants on nobody's request: resolving whose
+ * memberships a session carries, reacting to a committed event, sweeping for
+ * expiry. Each is named here so that every cross-tenant read by the system is
+ * greppable and adding one is a reviewed line, as ADR-0008 requires of every
+ * bypass.
+ */
+export type SystemTask =
+  /** Building a subject: which organizations a person belongs to. Runs before any scope exists. */
+  | 'membership-resolution'
+  /** Invitations addressed to the signed-in person, across the organizations that sent them. */
+  | 'own-invitations'
+  /** Creating an organization, whose id no scope can contain until it exists. */
+  | 'organization-creation'
+  /** Accepting an invitation, by a person who is not yet a member. */
+  | 'invitation-acceptance'
+  /** Reacting to an event that names the organizations concerned. */
+  | 'event-reaction'
+  /** Deciding whether an organization may act: publish, be assigned a viewing. */
+  | 'eligibility-evaluation'
+  /** Scheduled expiry and retention sweeps. */
+  | 'scheduled-sweep'
+  /** Resolving the owner of something verified, reported or moderated. */
+  | 'subject-resolution'
+  /**
+   * Recording a report about an organization's published content, made by
+   * someone outside it. The organization comes from the content, never the request.
+   */
+  | 'content-report'
+  /** What anyone may see of an organization: its public profile. */
+  | 'public-read';
+
+/**
  * The set of organizations a query may read or write. ORG-006.
  *
  * Derived from the subject, never from request input, and consumed by the
@@ -45,6 +77,20 @@ export class OrganizationScope {
     return new OrganizationScope(new Set(), true);
   }
 
+  /**
+   * For the system acting on nobody's request, named by `task`. With
+   * `organizationIds`, exactly those organizations; without, every
+   * organization, which is for sweeps and resolution only. Never built from
+   * request input: the ids come from committed state, such as an event or a
+   * row the caller was authorized to act on.
+   */
+  static forSystem(task: SystemTask, organizationIds?: readonly string[]): OrganizationScope {
+    void task; // the name is for the reader and for grep, not for the scope
+    return organizationIds === undefined
+      ? new OrganizationScope(new Set(), true)
+      : new OrganizationScope(new Set(organizationIds), false);
+  }
+
   get isEmpty(): boolean {
     return !this.isPlatformWide && this.ids.size === 0;
   }
@@ -63,5 +109,13 @@ export class OrganizationScope {
     return this.includes(organizationId)
       ? new OrganizationScope(new Set([organizationId]), false)
       : OrganizationScope.none();
+  }
+
+  /** Restrict to several organizations. Those outside the scope are dropped, never added. */
+  restrictTo(organizationIds: readonly string[]): OrganizationScope {
+    return new OrganizationScope(
+      new Set(organizationIds.filter((organizationId) => this.includes(organizationId))),
+      false,
+    );
   }
 }
