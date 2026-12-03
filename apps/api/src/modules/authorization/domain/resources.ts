@@ -91,7 +91,15 @@ export interface WorkQueueResource {
   readonly queue: 'verification' | 'moderation';
 }
 
+/** A mandate: both parties may see it; the owner that granted it governs it. */
+export interface MandateResource {
+  readonly type: 'mandate';
+  readonly grantingOrganizationId: string;
+  readonly receivingOrganizationId: string;
+}
+
 export type Resource =
+  | MandateResource
   | VerificationCaseResource
   | WorkQueueResource
   | UserResource
@@ -154,6 +162,14 @@ export const ACTION_RESOURCE_TYPES = {
   'verification_case.claim': 'verification_case',
   'verification_case.decide': 'verification_case',
   'verification_evidence.access': 'verification_case',
+  'mandate.grant': 'organization',
+  'mandate.read': 'mandate',
+  'mandate.accept': 'mandate',
+  'mandate.revise': 'mandate',
+  'mandate.revoke': 'mandate',
+  'commercial_terms.read': 'organization',
+  'commercial_terms.set': 'organization',
+  'authority.read': 'organization',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

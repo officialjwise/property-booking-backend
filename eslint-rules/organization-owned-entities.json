@@ -1,8 +1,16 @@
 {
   "$comment": "Every organization-owned table and its TypeORM entity. Reachable only through TenantScopedRepository (ADR-0008); the pmtp/tenant-scoped-access rule enforces it. test/integration/tenant-scoping-tables.spec.ts fails when a table with an organization column is missing from this list, so a new table cannot be added without a reviewer seeing this file change.",
   "entities": [
-    { "entity": "OrganizationEntity", "table": "organizations", "scopedBy": ["id"] },
-    { "entity": "OwnerProfileEntity", "table": "owner_profiles", "scopedBy": ["organization_id"] },
+    {
+      "entity": "OrganizationEntity",
+      "table": "organizations",
+      "scopedBy": ["id"]
+    },
+    {
+      "entity": "OwnerProfileEntity",
+      "table": "owner_profiles",
+      "scopedBy": ["organization_id"]
+    },
     {
       "entity": "OrganizationInvitationEntity",
       "table": "organization_invitations",
@@ -13,8 +21,16 @@
       "table": "organization_memberships",
       "scopedBy": ["organization_id"]
     },
-    { "entity": "AgentProfileEntity", "table": "agent_profiles", "scopedBy": ["organization_id"] },
-    { "entity": "BranchEntity", "table": "branches", "scopedBy": ["organization_id"] },
+    {
+      "entity": "AgentProfileEntity",
+      "table": "agent_profiles",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "BranchEntity",
+      "table": "branches",
+      "scopedBy": ["organization_id"]
+    },
     {
       "entity": "OrganizationNoticeEntity",
       "table": "organization_notices",
@@ -44,6 +60,31 @@
       "entity": "VerificationPrecheckEntity",
       "table": "verification_prechecks",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "CommercialTermsEntity",
+      "table": "commercial_terms",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "PropertyEntity",
+      "table": "properties",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "MandateEntity",
+      "table": "mandates",
+      "scopedBy": ["granting_organization_id", "receiving_organization_id"]
+    },
+    {
+      "entity": "MandateVersionEntity",
+      "table": "mandate_versions",
+      "scopedBy": ["granting_organization_id", "receiving_organization_id"]
+    },
+    {
+      "entity": "MandateCoverageEntity",
+      "table": "mandate_coverages",
+      "scopedBy": ["granting_organization_id", "receiving_organization_id"]
     }
   ],
   "notOrganizationOwned": {

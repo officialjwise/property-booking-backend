@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   OrganizationRole,
   OrganizationType,
@@ -8,6 +9,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { Test } from 'supertest';
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
+import { getTestDataSource } from '../database-harness';
 import { pdf } from '../support/evidence-files';
 import {
   api,
@@ -40,6 +42,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     readonly victimInvitation: InvitationView;
     readonly victimCaseId: string;
     readonly victimEvidenceId: string;
+    readonly victimMandateId: string;
+    readonly victimPropertyId: string;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -48,6 +52,7 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/admin\/organizations/,
     /^\/api\/v1\/organization-invitations/,
     /^\/api\/v1\/verification-/,
+    /^\/api\/v1\/mandates/,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -302,6 +307,91 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    // Mandates: both parties see one, nobody else does.
+    'GET /api/v1/mandates/{mandateId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/mandates/${w.victimMandateId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/mandates/{mandateId}/versions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/mandates/${w.victimMandateId}/versions`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/mandates/{mandateId}/acceptances': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/mandates/${w.victimMandateId}/acceptances`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/mandates/{mandateId}/versions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/mandates/${w.victimMandateId}/versions`))
+            .set('Authorization', as)
+            .send({ endsAt: new Date(Date.now() + 400 * 86_400_000).toISOString() }),
+      ],
+    },
+    'POST /api/v1/mandates/{mandateId}/revocations': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/mandates/${w.victimMandateId}/revocations`))
+            .set('Authorization', as)
+            .send({ reason: 'Hostile revocation' }),
+      ],
+    },
+    'GET /api/v1/organizations/{organizationId}/publishing-eligibility': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/publishing-eligibility`))
+            .query({ propertyId: w.victimPropertyId, intent: 'sale' })
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/organizations/{organizationId}/commercial-terms': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/commercial-terms`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/admin/organizations/{organizationId}/commercial-terms': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/admin/organizations/${w.victim.id}/commercial-terms`))
+            .set('Authorization', as)
+            .send({ commissionRateBasisPoints: 0, payoutSchedule: 'weekly' }),
+      ],
+    },
     // Staff routes: refused outright to anyone without the staff role.
     'POST /api/v1/admin/organizations/{organizationId}/suspensions': {
       status: 403,
@@ -422,6 +512,37 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
         .expect(201)
     ).body as { id: string };
 
+    // The victim owns a property, recorded as phase 3's catalogue will, and
+    // has offered a mandate over it to a partner the rival has nothing to do with.
+    const victimPropertyId = randomUUID();
+    const database = await getTestDataSource();
+    const [victimAdminRow] = await database.query<Array<{ id: string }>>(
+      `SELECT id FROM users WHERE email_normalized = 'victim.admin@example.test'`,
+    );
+    await database.query(
+      `INSERT INTO properties (id, organization_id, created_by, created_at) VALUES ($1, $2, $3, now())`,
+      [victimPropertyId, victim.id, victimAdminRow!.id],
+    );
+    const partnerAdmin = await signedUp('partner.admin@example.test');
+    const partner = await organizationOf(partnerAdmin, 'Partner Homes');
+    const victimMandate = (
+      await harness
+        .http()
+        .post(api('/mandates'))
+        .set('Authorization', victimAdmin)
+        .send({
+          grantingOrganizationId: victim.id,
+          receivingOrganizationId: partner.id,
+          propertyIds: [victimPropertyId],
+          intents: ['sale'],
+          isExclusive: true,
+          startsAt: new Date().toISOString(),
+          endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+          commission: { basis: 'percentage', rateBasisPoints: 250 },
+        })
+        .expect(201)
+    ).body as { id: string };
+
     world = {
       victim,
       rivalOrganization,
@@ -432,6 +553,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       victimInvitation,
       victimCaseId: victimCase.id,
       victimEvidenceId: victimEvidence.id,
+      victimMandateId: victimMandate.id,
+      victimPropertyId,
     };
   });
 
@@ -474,6 +597,30 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       .query({ organizationId: world.victim.id })
       .set('Authorization', world.rivalAdmin);
     expect(response.status).toBe(404);
+  });
+
+  it('refuses another organization’s administrator the victim’s mandate list, and granting in its name', async () => {
+    await harness
+      .http()
+      .get(api('/mandates'))
+      .query({ organizationId: world.victim.id })
+      .set('Authorization', world.rivalAdmin)
+      .expect(404);
+    await harness
+      .http()
+      .post(api('/mandates'))
+      .set('Authorization', world.rivalAdmin)
+      .send({
+        grantingOrganizationId: world.victim.id,
+        receivingOrganizationId: world.rivalOrganization.id,
+        propertyIds: [world.victimPropertyId],
+        intents: ['sale'],
+        isExclusive: false,
+        startsAt: new Date().toISOString(),
+        endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        commission: { basis: 'percentage', rateBasisPoints: 100 },
+      })
+      .expect(404);
   });
 
   it('left the victim exactly as it was', async () => {

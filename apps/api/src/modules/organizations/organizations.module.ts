@@ -46,6 +46,12 @@ import {
 import { AgentLicences } from './application/profiles/agent-licences';
 import { PutAgentProfileUseCase } from './application/profiles/put-agent-profile.use-case';
 import { VerificationBridge } from './application/verification-bridge';
+import { CommercialTermsController } from './api/commercial-terms.controller';
+import {
+  ListCommercialTermsUseCase,
+  OrganizationQueries,
+  SetCommercialTermsUseCase,
+} from './application/commercial-terms/commercial-terms.use-cases';
 
 /**
  * Organizations: the boundary of data access, the employer of agents and
@@ -60,6 +66,7 @@ import { VerificationBridge } from './application/verification-bridge';
     AdminOrganizationsController,
     OrganizationMembersController,
     InvitationResponsesController,
+    CommercialTermsController,
   ],
   providers: [
     OrganizationMembershipResolver,
@@ -87,12 +94,16 @@ import { VerificationBridge } from './application/verification-bridge';
     CreateBranchUseCase,
     ListBranchesUseCase,
     VerificationBridge,
+    SetCommercialTermsUseCase,
+    ListCommercialTermsUseCase,
+    OrganizationQueries,
   ],
   exports: [
     OrganizationStatusChanger,
     OrganizationNoticeWriter,
     AgentLicences,
     PutAgentProfileUseCase,
+    OrganizationQueries,
   ],
 })
 export class OrganizationsModule {}

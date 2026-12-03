@@ -14,6 +14,11 @@ export {
 } from './application/notices/organization-notices';
 export { OrganizationStatusChanger } from './application/organizations/organization-status-changer';
 export { OrganizationTransition } from './domain/organization-lifecycle';
+export {
+  OrganizationQueries,
+  type OrganizationStanding,
+} from './application/commercial-terms/commercial-terms.use-cases';
+export { LICENSED_AGENCY_MARKETS, requiresPractisingLicence } from './domain/licensing';
 export { AgentLicences, type AgentProfileRecord } from './application/profiles/agent-licences';
 export { PutAgentProfileUseCase } from './application/profiles/put-agent-profile.use-case';
 export type { LicenceVerificationState } from './domain/licensing';

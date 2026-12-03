@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  LicenceStatus as LicenceStatusValues,
   VerificationSubjectType,
   type LicenceStatus,
 } from '@officialjwise/property-booking-contracts';
@@ -37,11 +38,12 @@ export class AgentLicences {
   async describe(
     manager: EntityManager,
     profiles: readonly AgentProfileEntity[],
+    at?: Date,
   ): Promise<ReadonlyMap<string, AgentProfileRecord>> {
     if (profiles.length === 0) {
       return new Map();
     }
-    const now = this.clock.now();
+    const now = at ?? this.clock.now();
     const organizationIds = [...new Set(profiles.map((profile) => profile.organizationId))];
     const organizations = await OrganizationTables.organizations.find(
       manager,
@@ -74,5 +76,26 @@ export class AgentLicences {
         return [profile.id, { profile, licenceStatus: status, lapsesAt }];
       }),
     );
+  }
+
+  /**
+   * The licence status of a member's agent profile at `at`, or `not_recorded`
+   * when they have none. TRU-017, INV-D3: read at the instant asked.
+   */
+  async statusOf(
+    manager: EntityManager,
+    organizationId: string,
+    userId: string,
+    at: Date,
+  ): Promise<LicenceStatus> {
+    const profile = await OrganizationTables.agentProfiles.findOne(
+      manager,
+      OrganizationScope.forSystem('eligibility-evaluation', [organizationId]),
+      { userId },
+    );
+    if (!profile) {
+      return LicenceStatusValues.NotRecorded;
+    }
+    return (await this.describe(manager, [profile], at)).get(profile.id)!.licenceStatus;
   }
 }

@@ -20,6 +20,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   agent_profile: 'Agent profile',
   verification_case: 'Verification case',
   work_queue: 'Queue',
+  mandate: 'Mandate',
 };
 
 /**

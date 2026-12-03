@@ -98,3 +98,79 @@ the seeded development database, reverted and applied again; the seed ran cleanl
 | A moderator attempting to read verification evidence is refused         | `verification.e2e-spec.ts`: refuses a moderator every way to verification evidence                                                                                                                                           |
 | Cross-organization denial on the new identifier routes                  | `organization-authorization.e2e-spec.ts`: every verification route; and the case list for another organization                                                                                                               |
 | Scoping on the new organization-owned tables (ORG-006)                  | `tenant-scoping-tables.spec.ts`: the five verification tables, each proven as the others                                                                                                                                     |
+
+## Slice 3: mandates, commercial terms, properties' identity, and eligibility (INV-D2, INV-D3)
+
+**Command:** `pnpm verify`. **Where:** as slice 1, on `d8bcb4c` plus this slice. **Result:**
+exit 0.
+
+| Suite       | Files | Tests | Duration |
+| ----------- | ----- | ----- | -------- |
+| unit        | 28    | 841   | 1.4s     |
+| integration | 19    | 338   | 84.4s    |
+| end-to-end  | 12    | 113   | 35.4s    |
+
+New or grown in this slice:
+
+```
+unit         src/modules/mandates/domain/mandates.spec.ts                             11
+unit         src/modules/authorization/domain/policies/authority.policies.spec.ts     56
+integration  test/integration/mandates.spec.ts                                        18
+integration  test/integration/tenant-scoping-tables.spec.ts                    50 -> 70
+e2e          test/e2e/mandates.e2e-spec.ts                                             1
+e2e          test/e2e/organization-authorization.e2e-spec.ts                   26 -> 35
+```
+
+The migration `1796260000000-PropertiesMandatesAndTerms` was applied to a fresh database, to
+the seeded development database, reverted and applied again. `properties` carries identity
+and ownership only: `id`, `organization_id`, `created_by`, `created_at`.
+
+A concurrency defect found and fixed in this slice: two exclusive offers for one property
+racing could meet inside the exclusion constraint's check, where each waits on the other's
+uncommitted row, and one was aborted as a deadlock (`40P01`) rather than refused as a
+conflict. The constraint held throughout (only one offer ever committed); the fix takes the
+properties' row locks in id order before reading coverage, so the second offer queues, then
+sees the first and is refused by name. The race test passed three runs in a row after it,
+and a further test proves the constraint refuses the overlap on its own with the use-case
+bypassed.
+
+### INV-D2: mandate revocation withdraws dependent listings within the stated period
+
+**Phase 2 half, green.** **Listing half, phase 3: not verified here.**
+
+| Evidence                                                                | Test                                                                                                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Authority and eligibility gone at once on revocation (ORG-017)          | `mandates.spec.ts`: removes authority at once, for publishing and viewing assignment, before anything is delivered                                                             |
+| The event written in the revoking transaction, with what depended on it | `mandates.spec.ts`: the `mandate.revoked` row is committed with the revocation, naming the property, intent, both organizations and the reason; none when the revocation fails |
+| Delivered by the relay, and the organization told with the reason       | `mandates.spec.ts`: delivered on the next drain; a `mandate_revoked` notice with the reason and the coverage                                                                   |
+| Expiry: authority gone at the period's end, before any sweep            | `mandates.spec.ts`: removes authority at the end of the period                                                                                                                 |
+| Expiry detected by a recorded sweep within its interval                 | `mandates.spec.ts`: the `mandate-expiry` run is recorded in `job_runs`, started within `MANDATE_EXPIRY_INTERVAL_MS` of the end, and announces it to both organizations         |
+| Over HTTP                                                               | `mandates.e2e-spec.ts`: grants, is eligible to publish, revokes, is ineligible at once, and delivers the withdrawal event as a notice                                          |
+
+The test that must close the listing half, in phase 3: the integration test the phase 3
+prompt lists as "loss of each condition after publication withdraws the listing", run for a
+mandate revoked, a mandate expired, and a licence verification ended, consuming
+`mandate.revoked`, `mandate.expired` and `verification.approval_ended`, and asserting the
+reason recorded on the listing within the stated period.
+
+### INV-D3: licence expiry blocks publication and viewing assignment
+
+**Green as phase 2 states it.** Withdrawing already published listings on licence expiry, the
+further clause in `invariants.md`, is phase 3's consumer of `verification.approval_ended`.
+
+| Evidence                                                        | Test                                                                                                                                         |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Licence verification lapses: both blocked at once               | `mandates.spec.ts`: blocks publication and viewing assignment at once when the licence verification lapses; the sweep tells the organization |
+| Licence details change: its approval ends, both blocked at once | `mandates.spec.ts`: blocks them at once when the licence's details change                                                                    |
+| The organization leaves active: both blocked at once (ORG-004)  | `mandates.spec.ts`: blocks them at once when the organization leaves active                                                                  |
+| Verification expiry propagates to publishing eligibility        | `mandates.spec.ts`: propagates the organization's verification expiry to publishing eligibility                                              |
+| An owner needs no licence for its own property                  | `mandates.spec.ts`: needs no licence for an owner acting on its own property                                                                 |
+
+| Other evidence                                                   | Test                                                                                                                                          |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mandate validity as a pure function of dates, status and intent  | `mand/domain/mandates.spec.ts` (mandate validity)                                                                                             |
+| Exclusivity conflict detection (ORG-020)                         | `mand/domain/mandates.spec.ts` (exclusivity); `mandates.spec.ts` (refused and named; two offers racing; the database itself)                  |
+| Immutable versions, readable after revocation (ORG-021, ORG-023) | `mandates.spec.ts` (versions)                                                                                                                 |
+| Commercial terms as versions, in force by instant                | `mandates.spec.ts` (commercial terms)                                                                                                         |
+| Scoping on the new tables, including two-party rows              | `tenant-scoping-tables.spec.ts`: `properties`, `commercial_terms`, `mandates`, `mandate_versions`, `mandate_coverages`                        |
+| Cross-organization denial on the new routes                      | `organization-authorization.e2e-spec.ts`: every mandate route, eligibility, commercial terms, the mandate list and granting in another's name |

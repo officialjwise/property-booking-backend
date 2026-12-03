@@ -124,6 +124,50 @@ support agents, verification officers and administrators may read any organizati
 here is open to an impersonating support agent. Organization roles reach organization
 resources only, never a member's personal account.
 
+## Mandates and authority (ORG-016 to ORG-028, INV-D2, INV-D3)
+
+**Authority over a property is ownership or a mandate, and nothing else.** Ownership is the
+property's owning organization, proven by an in-date `property_authority` verification. A
+mandate is granted by that owner to another organization, for named properties and intents,
+for a period (instants: no time zone is assumed), on commission terms in basis points or
+integer minor units with a currency. It confers authority only once accepted, only for its
+intents, only inside its period, and only while the owner's ownership is itself verified.
+
+```
+offered (draft) ──accept──▶ active ──revoke──▶ revoked
+      └──────────revoke────────┘  └──period ends──▶ expired
+```
+
+- **Versions (ORG-021).** Changing the terms or the end date makes a new version, effective
+  now; no version is edited (`mandate_versions` is append-only), so the terms in force on any
+  past date are read back with `inForceAt`, after revocation included (ORG-023).
+- **Exclusivity (ORG-020).** An exclusion constraint on `mandate_coverages` refuses any live
+  mandate overlapping an exclusive one for the same property and intent: an exclusive mandate
+  occupies the whole lane, `int8range(NULL, NULL)`, a non-exclusive one a lane of its own. The
+  use-case checks first and names every conflict; the constraint holds when two offers race.
+- **Revocation and expiry take effect at once (ORG-017).** The authority query reads the
+  mandate's status and period when asked, so a revoked mandate, or one past its end, gives no
+  authority from that instant, before anything has reacted.
+
+### The boundary phase 2 owns, and where the rest closes
+
+Phase 2 builds no listing and no publication state: the phase 3 prompt reserves them, and
+this phase's own "publish under it, confirm withdrawal" test cannot be built without them.
+So INV-D2 and INV-D3 are proven up to the boundary, and the rest is phase 3's.
+
+| Step                                        | Where                                                                                                                                                                                                                                    | Proven by                                                                                                                                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authority and eligibility flip at once      | `EligibilityQueries.forPublishing` and `forViewingAssignment`, exported for phases 3 and 5: organization active, its legal verification in date, the agent's licence valid where the market requires it, ownership or a mandate in force | `mandates.spec.ts` (INV-D2, INV-D3), `mandates.e2e-spec.ts`                                                                                                                            |
+| The event, in the same transaction          | `mandate.revoked` and `mandate.expired`, naming every property and intent, both organizations and the reason; `verification.approval_ended`; `organization.status_changed`                                                               | `mandates.spec.ts` (written with the revocation, and not when it fails)                                                                                                                |
+| Expiry detected by a recorded sweep         | `MandateExpiryJob` and `ApprovalExpiryJob` every 60 seconds in the worker role, each run in `job_runs`                                                                                                                                   | `mandates.spec.ts`, `verification.spec.ts`                                                                                                                                             |
+| Delivered within a bounded period, and told | The relay polls every two seconds; a failed delivery retries with backoff and dead-letters after eight attempts, counted by `backlog()`; the organization gets a notice with the reason                                                  | `mandates.spec.ts`, `mandates.e2e-spec.ts`                                                                                                                                             |
+| **Listings withdrawn**                      | **Phase 3**: a handler for the same events withdraws every listing resting on the authority lost, reason recorded (PROP-022)                                                                                                             | **Phase 3**: the integration test "loss of each condition after publication withdraws the listing" must cover revocation and expiry of a mandate and the end of a licence verification |
+
+The stated period: an expiry is detected within one sweep interval (60 seconds) of the
+instant it happens; a revocation's event is committed with it; either is delivered on the
+relay's next poll (2 seconds) when the relay is healthy, and the eligibility queries never
+wait for either.
+
 ## Verification (TRU-001 to TRU-008, TRU-017 to TRU-021)
 
 An organization's administrators open a case for something the organization answers for:

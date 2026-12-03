@@ -2,6 +2,7 @@ import { TenantScopedRepository } from '@/modules/authorization/public';
 import {
   AgentProfileEntity,
   BranchEntity,
+  CommercialTermsEntity,
   OrganizationEntity,
   OrganizationInvitationEntity,
   OrganizationMembershipEntity,
@@ -22,4 +23,5 @@ export const OrganizationTables = {
   agentProfiles: new TenantScopedRepository(AgentProfileEntity),
   branches: new TenantScopedRepository(BranchEntity),
   notices: new TenantScopedRepository(OrganizationNoticeEntity),
+  commercialTerms: new TenantScopedRepository(CommercialTermsEntity),
 } as const;

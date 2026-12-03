@@ -3257,6 +3257,191 @@
         ]
       }
     },
+    "/api/v1/admin/organizations/{organizationId}/commercial-terms": {
+      "post": {
+        "description": "Platform administrators and finance operators. A new version, effective now; earlier versions are never edited, so the terms in force at any past instant can be read back for settlement.",
+        "operationId": "CommercialTerms_set",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCommercialTermsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommercialTermsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or terms out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set an organization’s commercial terms",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/commercial-terms": {
+      "get": {
+        "description": "Every version, newest first: the first is in force. Its administrators and finance members, and platform administrators and finance operators. Cursor paginated.",
+        "operationId": "CommercialTerms_list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommercialTermsPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member without the administrator or finance role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s commercial terms",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
     "/api/v1/verification-cases": {
       "post": {
         "description": "Administrators of the organization only, for something it answers for: itself, an agent’s licence, a member’s identity, a property it owns. One open case per kind per subject (VERIFICATION_CASE_OPEN). Add evidence, then submit it for an officer.",
@@ -4327,6 +4512,706 @@
         ]
       }
     },
+    "/api/v1/mandates": {
+      "post": {
+        "description": "An administrator of the owning organization, over properties it owns. It confers no authority until the receiving organization accepts it. A live mandate overlapping an exclusive one for the same property and intent is refused with EXCLUSIVE_MANDATE_CONFLICT, naming each conflict.",
+        "operationId": "Mandates_grant",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantMandateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not an administrator of the granting organization; ORGANIZATION_INACTIVE when a party is suspended or closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such granting or receiving organization, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EXCLUSIVE_MANDATE_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, including a property the grantor does not own, a period that ends before it starts, or malformed commission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Offer a mandate",
+        "tags": [
+          "Mandates"
+        ]
+      },
+      "get": {
+        "description": "Those it granted and those it holds, newest first. Members only. Cursor paginated.",
+        "operationId": "Mandates_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "query",
+            "description": "Mandates this organization granted or holds.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandatePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You are not a member of that organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId missing or malformed, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s mandates",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
+    "/api/v1/mandates/{mandateId}": {
+      "get": {
+        "description": "Both parties may read it, with the terms in force now.",
+        "operationId": "Mandates_read",
+        "parameters": [
+          {
+            "name": "mandateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mandate, or your organization is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "mandateId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A mandate",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
+    "/api/v1/mandates/{mandateId}/acceptances": {
+      "post": {
+        "description": "An administrator of the receiving organization. From now, within its period, it confers authority.",
+        "operationId": "Mandates_accept",
+        "parameters": [
+          {
+            "name": "mandateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a party, but not an administrator of the receiving organization; MANDATE_EXPIRED when its period has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mandate, or your organization is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MANDATE_STATE_INVALID: not an open offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "mandateId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept a mandate",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
+    "/api/v1/mandates/{mandateId}/versions": {
+      "post": {
+        "description": "An administrator of the granting organization. A new version, effective now; earlier versions are kept unchanged, so the terms in force on any past date can be read back.",
+        "operationId": "Mandates_revise",
+        "parameters": [
+          {
+            "name": "mandateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseMandateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a party, but not an administrator of the granting organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mandate, or your organization is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MANDATE_STATE_INVALID: no longer live; EXCLUSIVE_MANDATE_CONFLICT when a longer period would overlap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a mandate’s terms",
+        "tags": [
+          "Mandates"
+        ]
+      },
+      "get": {
+        "description": "Newest first. Cursor paginated.",
+        "operationId": "Mandates_versions",
+        "parameters": [
+          {
+            "name": "mandateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateVersionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mandate, or your organization is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "mandateId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every version of a mandate’s terms",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
+    "/api/v1/mandates/{mandateId}/revocations": {
+      "post": {
+        "description": "The owner, at any time, with immediate effect on publishing and viewing authority. What rested on it is withdrawn by reaction to the revocation, within the relay’s bounded delay; the receiving organization is told with the reason. Confirmed bookings and payments are untouched: settlement follows the terms in force when each transaction occurred.",
+        "operationId": "Mandates_revoke",
+        "parameters": [
+          {
+            "name": "mandateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeMandateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a party, but not an administrator of the granting organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mandate, or your organization is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MANDATE_STATE_INVALID: it has already ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "mandateId is not a UUID, or the reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a mandate",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/publishing-eligibility": {
+      "get": {
+        "description": "For the caller as the publishing agent: the organization is active and verified, the caller’s licence is valid where the market requires one, and ownership or an accepted, in-date mandate covers the property and intent. Every unmet condition is listed. Read at the instant asked. Phase 3’s publish gate adds its own.",
+        "operationId": "Eligibility_eligibility",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "intent",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You are not a member of that organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed identifiers or intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "May we publish this property for this intent now?",
+        "tags": [
+          "Mandates"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -4583,6 +5468,7 @@
               "MANDATE_REVOKED",
               "MANDATE_EXPIRED",
               "EXCLUSIVE_MANDATE_CONFLICT",
+              "MANDATE_STATE_INVALID",
               "LICENCE_INVALID",
               "VERIFICATION_REQUIRED",
               "VERIFICATION_CASE_OPEN",
@@ -6273,6 +7159,82 @@
           "pageInfo"
         ]
       },
+      "SetCommercialTermsRequestDto": {
+        "type": "object",
+        "properties": {
+          "commissionRateBasisPoints": {
+            "type": "number",
+            "example": 1000,
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Basis points: 1000 is 10%."
+          },
+          "payoutSchedule": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly"
+            ]
+          }
+        },
+        "required": [
+          "commissionRateBasisPoints",
+          "payoutSchedule"
+        ]
+      },
+      "CommercialTermsViewDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "commissionRateBasisPoints": {
+            "type": "number",
+            "example": 1000
+          },
+          "payoutSchedule": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "organizationId",
+          "version",
+          "commissionRateBasisPoints",
+          "payoutSchedule",
+          "effectiveFrom"
+        ]
+      },
+      "CommercialTermsPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommercialTermsViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
       "OpenVerificationCaseRequestDto": {
         "type": "object",
         "properties": {
@@ -6594,6 +7556,360 @@
         "required": [
           "url",
           "expiresAt"
+        ]
+      },
+      "MoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 250000,
+            "description": "Integer minor units."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "CommissionTermsDto": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "type": "string",
+            "enum": [
+              "percentage",
+              "fixed_amount"
+            ]
+          },
+          "rateBasisPoints": {
+            "type": "number",
+            "example": 250,
+            "description": "For percentage: 1 to 10000 basis points."
+          },
+          "amount": {
+            "description": "For fixed_amount.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "basis"
+        ]
+      },
+      "GrantMandateRequestDto": {
+        "type": "object",
+        "properties": {
+          "grantingOrganizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivingOrganizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "intents": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          "isExclusive": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2026-12-01T00:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2027-12-01T00:00:00.000Z"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/CommissionTermsDto"
+          }
+        },
+        "required": [
+          "grantingOrganizationId",
+          "receivingOrganizationId",
+          "propertyIds",
+          "intents",
+          "isExclusive",
+          "startsAt",
+          "endsAt",
+          "commission"
+        ]
+      },
+      "MandateVersionViewDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 1
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2026-12-01T00:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2027-12-01T00:00:00.000Z"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/CommissionTermsDto"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "example": "2026-12-01T09:41:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "version",
+          "startsAt",
+          "endsAt",
+          "commission",
+          "effectiveFrom",
+          "createdAt"
+        ]
+      },
+      "MandateViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grantingOrganizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivingOrganizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "intents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          "isExclusive": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "expired",
+              "revoked"
+            ]
+          },
+          "current": {
+            "description": "The terms in force now.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MandateVersionViewDto"
+              }
+            ]
+          },
+          "grantedAt": {
+            "type": "string",
+            "example": "2026-12-01T09:41:00.000Z"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "revocationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiredAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "grantingOrganizationId",
+          "receivingOrganizationId",
+          "propertyIds",
+          "intents",
+          "isExclusive",
+          "status",
+          "current",
+          "grantedAt",
+          "acceptedAt",
+          "revokedAt",
+          "revocationReason",
+          "expiredAt"
+        ]
+      },
+      "MandatePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MandateViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ReviseMandateRequestDto": {
+        "type": "object",
+        "properties": {
+          "endsAt": {
+            "type": "string",
+            "example": "2028-06-01T00:00:00.000Z"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/CommissionTermsDto"
+          }
+        }
+      },
+      "MandateVersionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MandateVersionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "RevokeMandateRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Sold privately.",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "AuthorityDto": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "type": "string",
+            "enum": [
+              "ownership",
+              "mandate"
+            ]
+          },
+          "mandateId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "basis",
+          "mandateId"
+        ]
+      },
+      "EligibilityViewDto": {
+        "type": "object",
+        "properties": {
+          "eligible": {
+            "type": "boolean"
+          },
+          "unmetConditions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "organization_active",
+                "organization_verified",
+                "licence_valid",
+                "authority_held"
+              ]
+            }
+          },
+          "authority": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorityDto"
+              }
+            ]
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "eligible",
+          "unmetConditions",
+          "authority",
+          "evaluatedAt"
         ]
       },
       "LivenessResponseDto": {

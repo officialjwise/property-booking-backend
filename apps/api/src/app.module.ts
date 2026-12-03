@@ -16,8 +16,10 @@ import { AuditModule } from './modules/audit/public';
 import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authorization/public';
 import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
+import { MandatesModule } from './modules/mandates/public';
 import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
+import { PropertiesModule } from './modules/properties/public';
 import { VerificationModule } from './modules/verification/public';
 
 /**
@@ -68,6 +70,8 @@ import { VerificationModule } from './modules/verification/public';
     IdentityModule,
     OrganizationsModule,
     VerificationModule,
+    PropertiesModule,
+    MandatesModule,
     HealthModule,
   ],
   providers: [

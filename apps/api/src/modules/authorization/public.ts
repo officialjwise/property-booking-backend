@@ -19,6 +19,7 @@ export {
   type AgentProfileResource,
   type InvitationResource,
   type ManagedAccountResource,
+  type MandateResource,
   type MembershipResource,
   type MfaFactorResource,
   type OrganizationResource,

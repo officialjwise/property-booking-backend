@@ -158,6 +158,31 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'verification_case.claim': { type: 'verification_case', organizationId: ORG_A },
     'verification_case.decide': { type: 'verification_case', organizationId: ORG_A },
     'verification_evidence.access': { type: 'verification_case', organizationId: ORG_A },
+    // Authority, in ORG_A; authority.policies.spec.ts covers them.
+    'mandate.grant': { type: 'organization', id: ORG_A },
+    'mandate.read': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.accept': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.revise': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'mandate.revoke': {
+      type: 'mandate',
+      grantingOrganizationId: ORG_A,
+      receivingOrganizationId: ORG_B,
+    },
+    'commercial_terms.read': { type: 'organization', id: ORG_A },
+    'commercial_terms.set': { type: 'organization', id: ORG_A },
+    'authority.read': { type: 'organization', id: ORG_A },
   };
   return resources[action];
 }

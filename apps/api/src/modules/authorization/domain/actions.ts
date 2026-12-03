@@ -52,6 +52,15 @@ export const Action = {
   VerificationCaseClaim: 'verification_case.claim',
   VerificationCaseDecide: 'verification_case.decide',
   VerificationEvidenceAccess: 'verification_evidence.access',
+
+  MandateGrant: 'mandate.grant',
+  MandateRead: 'mandate.read',
+  MandateAccept: 'mandate.accept',
+  MandateRevise: 'mandate.revise',
+  MandateRevoke: 'mandate.revoke',
+  CommercialTermsRead: 'commercial_terms.read',
+  CommercialTermsSet: 'commercial_terms.set',
+  AuthorityRead: 'authority.read',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

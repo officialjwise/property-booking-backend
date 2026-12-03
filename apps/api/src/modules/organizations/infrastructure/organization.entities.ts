@@ -4,6 +4,7 @@ import type {
   OrganizationStatus,
   OrganizationType,
   OwnerKind,
+  PayoutSchedule,
 } from '@officialjwise/property-booking-contracts';
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
@@ -220,6 +221,34 @@ export class OrganizationNoticeEntity {
   createdAt!: Date;
 }
 
+/** ORG-024 to ORG-027: an organization's terms with the platform, as immutable versions. */
+@Entity({ name: 'commercial_terms' })
+export class CommercialTermsEntity {
+  @PrimaryColumn({ type: 'uuid' })
+  id!: string;
+
+  @Column({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string;
+
+  @Column({ type: 'int' })
+  version!: number;
+
+  @Column({ name: 'commission_rate_basis_points', type: 'int' })
+  commissionRateBasisPoints!: number;
+
+  @Column({ name: 'payout_schedule', type: 'text' })
+  payoutSchedule!: PayoutSchedule;
+
+  @Column({ name: 'effective_from', type: 'timestamptz' })
+  effectiveFrom!: Date;
+
+  @Column({ name: 'set_by', type: 'uuid' })
+  setBy!: string;
+
+  @Column({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
 /** Registered with the data source by name, never by glob. */
 export const ORGANIZATIONS_ENTITIES = [
   OrganizationEntity,
@@ -229,4 +258,5 @@ export const ORGANIZATIONS_ENTITIES = [
   AgentProfileEntity,
   BranchEntity,
   OrganizationNoticeEntity,
+  CommercialTermsEntity,
 ] as const;
