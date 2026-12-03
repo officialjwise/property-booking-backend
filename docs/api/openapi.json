@@ -6715,6 +6715,614 @@
         ]
       }
     },
+    "/api/v1/properties/{propertyId}/images": {
+      "post": {
+        "description": "Multipart: `file` (a JPEG or PNG, checked by its content) and an optional `caption`. Location and device metadata are stripped and the file is malware-scanned before it is stored: an infected file is refused, and one no scanner could clear is kept `quarantined` and served to nobody. At most 50 live photos per gallery.",
+        "operationId": "PropertyImages_addToProperty",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property or unit, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a photo to a property's gallery",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Live photos of the property as a whole, newest first.",
+        "operationId": "PropertyImages_propertyGallery",
+        "parameters": [
+          {
+            "name": "propertyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyImagePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed id, cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A property's gallery",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/units/{unitId}/images": {
+      "post": {
+        "description": "Multipart: `file` (a JPEG or PNG, checked by its content) and an optional `caption`. Location and device metadata are stripped and the file is malware-scanned before it is stored: an infected file is refused, and one no scanner could clear is kept `quarantined` and served to nobody. At most 50 live photos per gallery.",
+        "operationId": "PropertyImages_addToUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such property or unit, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a photo to a unit's gallery",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "get": {
+        "description": "Live photos of the unit, newest first.",
+        "operationId": "PropertyImages_unitGallery",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyImagePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed id, cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A unit's gallery",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/property-images/{imageId}": {
+      "get": {
+        "operationId": "PropertyImages_one",
+        "parameters": [
+          {
+            "name": "imageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyImageViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such photo, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "imageId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A gallery photo",
+        "tags": [
+          "Properties"
+        ]
+      },
+      "delete": {
+        "description": "Its file is deleted; a listing that copied it keeps its own copy. Removing it again changes nothing.",
+        "operationId": "PropertyImages_remove",
+        "parameters": [
+          {
+            "name": "imageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such photo, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a gallery photo",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/property-images/{imageId}/content": {
+      "get": {
+        "description": "Only once approved. Members and support staff only.",
+        "operationId": "PropertyImages_content",
+        "parameters": [
+          {
+            "name": "imageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No approved photo, or not one you may see",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "imageId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The gallery photo itself",
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/mandates": {
       "post": {
         "description": "An administrator of the owning organization, over properties it owns. It confers no authority until the receiving organization accepts it. A live mandate overlapping an exclusive one for the same property and intent is refused with EXCLUSIVE_MANDATE_CONFLICT, naming each conflict.",
@@ -9189,6 +9797,103 @@
         ]
       }
     },
+    "/api/v1/listings/{listingId}/gallery-photos": {
+      "post": {
+        "description": "Administrators and agents. Copies an approved photo from the listing's own property gallery, or its unit's, into the listing as an approved photo; it was checked and scanned when it entered the gallery. The copy is independent: removing the gallery photo later leaves it. At most 50 media items per listing.",
+        "operationId": "Media_fromGallery",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddGalleryPhotoRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator or agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing, or it is not your organization’s\n\nNo approved photo by that id in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MEDIA_LIMIT_REACHED: the listing already holds 50 media items; or LISTING_STATE_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "propertyImageId is not a photo of this listing's property or unit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Use a photo from the property's gallery",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
     "/api/v1/media/{mediaId}": {
       "delete": {
         "description": "Kept as a record, never deleted. A published listing left with no approved media leaves publication.",
@@ -10415,6 +11120,7 @@
               "LISTING_NOT_PUBLISHED",
               "LISTING_STATE_INVALID",
               "MEDIA_REJECTED",
+              "MEDIA_LIMIT_REACHED",
               "UNIT_UNAVAILABLE",
               "CAPACITY_EXCEEDED",
               "RESTRICTION_VIOLATED",
@@ -13756,6 +14462,89 @@
           }
         }
       },
+      "PropertyImageViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "quarantined",
+              "removed"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "example": 182044
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "removedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Relative to /api/v1. Null unless approved."
+          }
+        },
+        "required": [
+          "id",
+          "propertyId",
+          "unitId",
+          "status",
+          "contentType",
+          "byteSize",
+          "caption",
+          "uploadedAt",
+          "removedAt",
+          "url"
+        ]
+      },
+      "PropertyImagePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PropertyImageViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
       "MoneyDto": {
         "type": "object",
         "properties": {
@@ -15442,6 +16231,24 @@
           "kind",
           "url",
           "rightsConfirmed"
+        ]
+      },
+      "AddGalleryPhotoRequestDto": {
+        "type": "object",
+        "properties": {
+          "propertyImageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An approved photo from the listing's own property or unit gallery."
+          },
+          "caption": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "propertyImageId"
         ]
       },
       "MediaPageDto": {

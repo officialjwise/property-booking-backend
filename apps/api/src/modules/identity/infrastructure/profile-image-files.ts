@@ -41,7 +41,7 @@ function rejected(rule: string): AppError {
 }
 
 /**
- * Profile photos and organization logos on disk, under
+ * Profile photos, organization logos and property gallery photos on disk, under
  * `<STORAGE_LOCAL_PATH>/private/profile-images`, or in process for the test
  * suites. Nothing here is served statically: files leave only through the
  * routes that decide who may see them.
@@ -81,9 +81,9 @@ export class ProfileImageFiles {
    * is refused; a file no scanner could clear is accepted as `quarantined`,
    * which is never served.
    */
-  async accept(file: Buffer): Promise<AcceptedImage> {
-    if (file.length > this.maxBytes) {
-      throw new AppError(ErrorCode.PAYLOAD_TOO_LARGE, `The image is over ${this.maxBytes} bytes.`);
+  async accept(file: Buffer, maxBytes: number = this.maxBytes): Promise<AcceptedImage> {
+    if (file.length > maxBytes) {
+      throw new AppError(ErrorCode.PAYLOAD_TOO_LARGE, `The image is over ${maxBytes} bytes.`);
     }
     const detected = detectEvidenceType(file);
     if (detected !== ImageContentType.Jpeg && detected !== ImageContentType.Png) {
@@ -113,7 +113,7 @@ export class ProfileImageFiles {
   }
 
   /** A fresh, unguessable key: an old file is never overwritten in place. */
-  newKey(prefix: 'user-photos' | 'org-logos', ownerId: string): string {
+  newKey(prefix: 'user-photos' | 'org-logos' | 'property-images', ownerId: string): string {
     return `${prefix}/${ownerId}/${randomUUID()}`;
   }
 

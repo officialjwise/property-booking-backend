@@ -8988,6 +8988,160 @@
           ]
         },
         {
+          "name": "Use a photo from the property's gallery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyImageId\": \"00000000-0000-4000-8000-000000000000\",\n  \"caption\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/listings/:listingId/gallery-photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "listings",
+                ":listingId",
+                "gallery-photos"
+              ],
+              "variable": [
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators and agents. Copies an approved photo from the listing's own property gallery, or its unit's, into the listing as an approved photo; it was checked and scanned when it entered the gallery. The copy is independent: removing the gallery photo later leaves it. At most 50 media items per listing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"kind\": \"image\",\n  \"status\": \"awaiting_upload\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 0,\n  \"caption\": \"\",\n  \"linkUrl\": \"\",\n  \"linkProvider\": \"\",\n  \"rejection\": \"corrupted\",\n  \"rightsConfirmedAt\": \"\",\n  \"createdAt\": \"\",\n  \"approvedAt\": \"\",\n  \"removedAt\": \"\",\n  \"variants\": [\n    \"display\"\n  ]\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN: a member, but not an administrator or agent",
+              "status": "FORBIDDEN: a member, but not an administrator or agent",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such listing, or it is not your organization’s\n\nNo approved photo by that id in this organization",
+              "status": "No such listing, or it is not your organization’s\n\nNo approved photo by that id in this organization",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 MEDIA_LIMIT_REACHED: the listing already holds 50 media items; or LISTING_STATE_INVALID",
+              "status": "MEDIA_LIMIT_REACHED: the listing already holds 50 media items; or LISTING_STATE_INVALID",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 propertyImageId is not a photo of this listing's property or unit",
+              "status": "propertyImageId is not a photo of this listing's property or unit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Remove a media item",
           "request": {
             "method": "DELETE",
@@ -13713,6 +13867,889 @@
               "name": "409 The unit belongs to a single dwelling",
               "status": "The unit belongs to a single dwelling",
               "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A property's gallery",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/properties/:propertyId/images?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "properties",
+                ":propertyId",
+                "images"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "propertyId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Live photos of the property as a whole, newest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"propertyId\": \"00000000-0000-4000-8000-000000000000\",\n      \"unitId\": \"00000000-0000-4000-8000-000000000000\",\n      \"status\": \"approved\",\n      \"contentType\": \"image/jpeg\",\n      \"byteSize\": 182044,\n      \"caption\": \"\",\n      \"uploadedAt\": \"\",\n      \"removedAt\": \"\",\n      \"url\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such property, or not one you may see",
+              "status": "No such property, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed id, cursor or limit",
+              "status": "A malformed id, cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a photo to a property's gallery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/properties/:propertyId/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "properties",
+                ":propertyId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "propertyId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Multipart: `file` (a JPEG or PNG, checked by its content) and an optional `caption`. Location and device metadata are stripped and the file is malware-scanned before it is stored: an infected file is refused, and one no scanner could clear is kept `quarantined` and served to nobody. At most 50 live photos per gallery.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"propertyId\": \"00000000-0000-4000-8000-000000000000\",\n  \"unitId\": \"00000000-0000-4000-8000-000000000000\",\n  \"status\": \"approved\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 182044,\n  \"caption\": \"\",\n  \"uploadedAt\": \"\",\n  \"removedAt\": \"\",\n  \"url\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who may not change it",
+              "status": "A member who may not change it",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such property or unit, or not one you belong to",
+              "status": "No such property or unit, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+              "status": "MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "413 PAYLOAD_TOO_LARGE: over the maximum",
+              "status": "PAYLOAD_TOO_LARGE: over the maximum",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "status": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A unit's gallery",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/units/:unitId/images?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "units",
+                ":unitId",
+                "images"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "unitId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Live photos of the unit, newest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"propertyId\": \"00000000-0000-4000-8000-000000000000\",\n      \"unitId\": \"00000000-0000-4000-8000-000000000000\",\n      \"status\": \"approved\",\n      \"contentType\": \"image/jpeg\",\n      \"byteSize\": 182044,\n      \"caption\": \"\",\n      \"uploadedAt\": \"\",\n      \"removedAt\": \"\",\n      \"url\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such unit, or not one you may see",
+              "status": "No such unit, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed id, cursor or limit",
+              "status": "A malformed id, cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a photo to a unit's gallery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/units/:unitId/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "units",
+                ":unitId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "unitId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Multipart: `file` (a JPEG or PNG, checked by its content) and an optional `caption`. Location and device metadata are stripped and the file is malware-scanned before it is stored: an infected file is refused, and one no scanner could clear is kept `quarantined` and served to nobody. At most 50 live photos per gallery.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"propertyId\": \"00000000-0000-4000-8000-000000000000\",\n  \"unitId\": \"00000000-0000-4000-8000-000000000000\",\n  \"status\": \"approved\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 182044,\n  \"caption\": \"\",\n  \"uploadedAt\": \"\",\n  \"removedAt\": \"\",\n  \"url\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who may not change it",
+              "status": "A member who may not change it",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such property or unit, or not one you belong to",
+              "status": "No such property or unit, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+              "status": "MEDIA_LIMIT_REACHED: the gallery already holds 50 photos; or CONFLICT: archived",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "413 PAYLOAD_TOO_LARGE: over the maximum",
+              "status": "PAYLOAD_TOO_LARGE: over the maximum",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "status": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A gallery photo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/property-images/:imageId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "property-images",
+                ":imageId"
+              ],
+              "variable": [
+                {
+                  "key": "imageId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Requires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"propertyId\": \"00000000-0000-4000-8000-000000000000\",\n  \"unitId\": \"00000000-0000-4000-8000-000000000000\",\n  \"status\": \"approved\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 182044,\n  \"caption\": \"\",\n  \"uploadedAt\": \"\",\n  \"removedAt\": \"\",\n  \"url\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such photo, or not one you may see",
+              "status": "No such photo, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 imageId is not a UUID",
+              "status": "imageId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove a gallery photo",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/property-images/:imageId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "property-images",
+                ":imageId"
+              ],
+              "variable": [
+                {
+                  "key": "imageId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Its file is deleted; a listing that copied it keeps its own copy. Removing it again changes nothing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who may not change it",
+              "status": "A member who may not change it",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such photo, or not one you belong to",
+              "status": "No such photo, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The gallery photo itself",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/property-images/:imageId/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "property-images",
+                ":imageId",
+                "content"
+              ],
+              "variable": [
+                {
+                  "key": "imageId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Only once approved. Members and support staff only.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
               "_postman_previewlanguage": "json",
               "header": [
                 {

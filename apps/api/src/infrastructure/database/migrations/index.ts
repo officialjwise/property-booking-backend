@@ -13,6 +13,7 @@ import { Media1796300000000 } from './1796300000000-Media';
 import { AddressPrivacy1796310000000 } from './1796310000000-AddressPrivacy';
 import { SearchIndex1796320000000 } from './1796320000000-SearchIndex';
 import { ProfileImages1796360000000 } from './1796360000000-ProfileImages';
+import { PropertyImages1796370000000 } from './1796370000000-PropertyImages';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -37,4 +38,5 @@ export const MIGRATIONS = [
   AddressPrivacy1796310000000,
   SearchIndex1796320000000,
   ProfileImages1796360000000,
+  PropertyImages1796370000000,
 ];

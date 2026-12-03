@@ -13,6 +13,7 @@ import {
   type MediaView,
   type RequestMediaUploadRequest,
   type Uuid,
+  type AddGalleryPhotoRequest,
 } from '@officialjwise/property-booking-contracts';
 import { Transform } from 'class-transformer';
 import {
@@ -20,6 +21,7 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsUUID,
   IsString,
   Length,
   Max,
@@ -162,4 +164,18 @@ export class MediaPageDto implements CursorPage<MediaView> {
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+export class AddGalleryPhotoRequestDto implements AddGalleryPhotoRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: "An approved photo from the listing's own property or unit gallery.",
+  })
+  @IsUUID()
+  propertyImageId!: Uuid;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 300 })
+  @IsOptional()
+  @IsTrimmedText(1, 300)
+  caption?: string | null;
 }

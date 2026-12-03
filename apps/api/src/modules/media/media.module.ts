@@ -4,10 +4,12 @@ import { AuthorizationModule } from '@/modules/authorization/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { ModerationModule } from '@/modules/moderation/public';
 import { OutboxModule } from '@/modules/outbox/public';
+import { PropertiesModule } from '@/modules/properties/public';
 import { MediaController } from './api/media.controller';
 import { MediaModerationBridge } from './application/media-moderation';
 import { MediaScanHandler } from './application/media-scan.handler';
 import {
+  AddGalleryPhotoUseCase,
   AddMediaLinkUseCase,
   ListListingMediaUseCase,
   ReceiveMediaUploadUseCase,
@@ -23,7 +25,14 @@ import { MEDIA_ADAPTERS } from './infrastructure/media-adapters';
  * served only as derived variants; links from allowlisted providers.
  */
 @Module({
-  imports: [AuditModule, AuthorizationModule, OutboxModule, ListingsModule, ModerationModule],
+  imports: [
+    AuditModule,
+    AuthorizationModule,
+    OutboxModule,
+    ListingsModule,
+    ModerationModule,
+    PropertiesModule,
+  ],
   controllers: [MediaController],
   providers: [
     ...MEDIA_ADAPTERS,
@@ -32,6 +41,7 @@ import { MEDIA_ADAPTERS } from './infrastructure/media-adapters';
     RequestMediaUploadUseCase,
     ReceiveMediaUploadUseCase,
     AddMediaLinkUseCase,
+    AddGalleryPhotoUseCase,
     ListListingMediaUseCase,
     RemoveMediaUseCase,
     ServeMediaVariantUseCase,

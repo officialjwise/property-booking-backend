@@ -181,6 +181,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       touch: { capacity: 2 },
     },
     {
+      table: 'property_images',
+      repository: PropertyTables.images,
+      ownersOf: byOrganization,
+      touch: { caption: 'Tampered' },
+    },
+    {
       table: 'listings',
       repository: ListingTables.listings,
       ownersOf: byOrganization,
@@ -403,6 +409,26 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           createdBy: (await administrator.subject()).userId,
           createdAt: harness.clock.now(),
           updatedAt: harness.clock.now(),
+        },
+      );
+      await PropertyTables.images.insert(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('event-reaction', [organizationId]),
+        {
+          id: crypto.randomUUID(),
+          organizationId,
+          propertyId,
+          unitId: null,
+          status: 'approved',
+          contentType: 'image/png',
+          byteSize: 10,
+          caption: 'Scoping fixture',
+          storageKey: `property-images/${propertyId}/fixture`,
+          uploadedBy: (await administrator.subject()).userId,
+          uploadedAt: harness.clock.now(),
+          scannedAt: harness.clock.now(),
+          removedAt: null,
+          removedBy: null,
         },
       );
       // A listing on it, with one row in each of its tables, inserted directly.

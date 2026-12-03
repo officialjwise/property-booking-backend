@@ -27,3 +27,4 @@ export * from './listings';
 export * from './media';
 export * from './search';
 export * from './profile-images';
+export * from './property-images';

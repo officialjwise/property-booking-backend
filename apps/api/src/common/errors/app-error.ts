@@ -72,6 +72,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   LISTING_NOT_PUBLISHED: 404,
   LISTING_STATE_INVALID: 409,
   MEDIA_REJECTED: 422,
+  MEDIA_LIMIT_REACHED: 409,
 
   /* rates and inventory */
   UNIT_UNAVAILABLE: 409,

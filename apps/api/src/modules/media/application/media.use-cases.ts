@@ -4,6 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   AuditAction,
   ErrorCode,
+  LISTING_MAX_MEDIA,
   ListingStatus,
   ListingWithdrawalCause,
   MediaKind,
@@ -33,9 +34,15 @@ import { ListingDirectory, ListingLifecycle } from '@/modules/listings/public';
 import { ModerationQueries } from '@/modules/moderation/public';
 import { scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import { OutboxService } from '@/modules/outbox/public';
+import { PropertyGallery } from '@/modules/properties/public';
 import { MalformedImageError, stripImageMetadata } from '@/modules/verification/public';
 import { detectImageType, linkProvider, newUploadToken, tokenDigest } from '../domain/media-rules';
-import { MEDIA_STORE, type MediaStore } from '../domain/ports';
+import {
+  MEDIA_STORE,
+  MEDIA_VARIANT_GENERATOR,
+  type MediaStore,
+  type VariantGenerator,
+} from '../domain/ports';
 import type { MediaItemEntity, MediaVariantEntity } from '../infrastructure/media.entities';
 import { MediaTables } from '../infrastructure/media-tables';
 
@@ -54,6 +61,37 @@ const SETTLED: readonly ListingStatus[] = [ListingStatus.Archived, ListingStatus
 export interface MediaRecord {
   readonly media: MediaItemEntity;
   readonly variants: readonly MediaVariantEntity[];
+}
+
+/**
+ * A listing holds at most 50 media items, not counting rejected or removed
+ * ones, nor an upload intent that expired unused. Checked under the listing's lock, which the database's own trigger
+ * also takes, so the answer cannot go stale before the insert.
+ */
+async function assertMediaRoom(
+  manager: EntityManager,
+  listingId: string,
+  organizationId: string,
+): Promise<void> {
+  const live = await MediaTables.items
+    .createQueryBuilder(
+      manager,
+      OrganizationScope.forSystem('event-reaction', [organizationId]),
+      'item',
+    )
+    .andWhere('item.listingId = :listingId', { listingId })
+    .andWhere('item.removedAt IS NULL')
+    .andWhere('item.status <> :rejected', { rejected: MediaStatus.Rejected })
+    .andWhere('NOT (item.status = :awaiting AND item.uploadExpiresAt < now())', {
+      awaiting: MediaStatus.AwaitingUpload,
+    })
+    .getCount();
+  if (live >= LISTING_MAX_MEDIA) {
+    throw new AppError(
+      ErrorCode.MEDIA_LIMIT_REACHED,
+      `A listing holds at most ${LISTING_MAX_MEDIA} media items. Remove one to add another.`,
+    );
+  }
 }
 
 async function approvedCount(manager: EntityManager, listingId: string, organizationId: string) {
@@ -97,6 +135,7 @@ export class RequestMediaUploadUseCase {
           'A settled listing takes no new media.',
         );
       }
+      await assertMediaRoom(manager, listing.id, listing.organizationId);
       if (request.rightsConfirmed !== true) {
         throw validationFailed([
           {
@@ -365,6 +404,7 @@ export class AddMediaLinkUseCase {
           'A settled listing takes no new media.',
         );
       }
+      await assertMediaRoom(manager, listing.id, listing.organizationId);
       if (request.rightsConfirmed !== true) {
         throw validationFailed([
           {
@@ -618,5 +658,146 @@ export class ServeMediaVariantUseCase {
       throw notFound('Media');
     }
     return { content, contentType: variant.contentType };
+  }
+}
+
+/**
+ * `POST /listings/{listingId}/gallery-photos`. Copies an approved photo from
+ * the listing's own property gallery, or its unit's, into the listing as an
+ * approved photo: it was checked, stripped and scanned when it entered the
+ * gallery. Only the listing's own organization's gallery: an agency lists
+ * with photos it uploads itself. The copy is independent of the gallery.
+ */
+@Injectable()
+export class AddGalleryPhotoUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(MEDIA_STORE) private readonly store: MediaStore,
+    @Inject(MEDIA_VARIANT_GENERATOR) private readonly generator: VariantGenerator,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly listings: ListingDirectory,
+    private readonly lifecycle: ListingLifecycle,
+    private readonly gallery: PropertyGallery,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    listingId: string,
+    request: { readonly propertyImageId: string; readonly caption?: string | null },
+  ): Promise<MediaRecord> {
+    const written: string[] = [];
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const listing = await this.listings.lockForSubject(manager, subject, listingId);
+        if (!listing) {
+          throw notFound('Listing');
+        }
+        const actor = await withCurrentMemberships(manager, subject);
+        this.authorization.ensure(actor, Action.MediaCreate, {
+          type: 'listing',
+          organizationId: listing.organizationId,
+        });
+        if (SETTLED.includes(listing.status)) {
+          throw new AppError(
+            ErrorCode.LISTING_STATE_INVALID,
+            'A settled listing takes no new media.',
+          );
+        }
+        await assertMediaRoom(manager, listing.id, listing.organizationId);
+        const photo = await this.gallery.approvedPhoto(manager, request.propertyImageId);
+        if (!photo || photo.organizationId !== listing.organizationId) {
+          throw notFound('Photo');
+        }
+        if (
+          photo.propertyId !== listing.propertyId ||
+          (photo.unitId !== null && photo.unitId !== listing.unitId)
+        ) {
+          throw validationFailed([
+            {
+              field: 'propertyImageId',
+              rule: 'not_of_this_listing',
+              message: "a photo from this listing's own property, or its unit",
+            },
+          ]);
+        }
+        const now = this.clock.now();
+        const scope = OrganizationScope.ofSubject(actor);
+        const before = await approvedCount(manager, listing.id, listing.organizationId);
+        const id = randomUUID();
+        const original = `${listing.organizationId}/${id}/original`;
+        await this.store.put(original, photo.content);
+        written.push(original);
+        const media = await MediaTables.items.insert(manager, scope, {
+          id,
+          organizationId: listing.organizationId,
+          listingId: listing.id,
+          kind: MediaKind.Image,
+          status: MediaStatus.Approved,
+          contentType: photo.contentType,
+          byteSize: photo.content.length,
+          storageKey: original,
+          linkUrl: null,
+          linkProvider: null,
+          caption: request.caption ?? null,
+          position: await MediaTables.items.count(manager, scope, { listingId: listing.id }),
+          rejectionReason: null,
+          uploadTokenDigest: null,
+          uploadExpiresAt: null,
+          rightsConfirmedBy: actor.userId,
+          rightsConfirmedAt: now,
+          createdBy: actor.userId,
+          createdAt: now,
+          updatedAt: now,
+          uploadedAt: now,
+          scannedAt: now,
+          approvedAt: now,
+          removedAt: null,
+          removedBy: null,
+          removalReason: null,
+        });
+        const variants: MediaVariantEntity[] = [];
+        for (const variant of await this.generator.variants(photo.content, photo.contentType)) {
+          const key = `${listing.organizationId}/${id}/variants/${variant.name}`;
+          await this.store.put(key, variant.content);
+          written.push(key);
+          variants.push(
+            await MediaTables.variants.insert(manager, scope, {
+              id: randomUUID(),
+              mediaId: id,
+              organizationId: listing.organizationId,
+              name: variant.name,
+              contentType: variant.contentType,
+              byteSize: variant.content.length,
+              storageKey: key,
+              createdAt: now,
+            }),
+          );
+        }
+        await this.lifecycle.mediaChanged(manager, listing.id, {
+          previous: { approvedMedia: before },
+          actorId: actor.userId,
+        });
+        await this.audit.record(
+          {
+            action: AuditAction.MediaAddedFromGallery,
+            actorType: 'user',
+            actorId: actor.userId,
+            organizationId: listing.organizationId,
+            targetType: 'media',
+            targetId: id,
+            metadata: { propertyImageId: photo.id },
+          },
+          manager,
+        );
+        return { media, variants };
+      });
+    } catch (error) {
+      for (const key of written) {
+        await this.store.remove(key);
+      }
+      throw error;
+    }
   }
 }
