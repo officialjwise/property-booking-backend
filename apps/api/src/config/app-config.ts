@@ -71,6 +71,10 @@ export interface AppConfig {
   readonly domain: {
     readonly holdTtlSeconds: number;
     readonly quoteTtlSeconds: number;
+    /** RATE-023: how many days ahead of today, on the property's clock, a stay may end. */
+    readonly bookingHorizonDays: number;
+    /** BOOK-014: the most active holds one guest may have at once. */
+    readonly holdLimitPerGuest: number;
     readonly trackingSessionMaxMinutes: number;
     readonly trackingRawRetentionHours: number;
     readonly defaultCurrency: string;
@@ -226,6 +230,8 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
     domain: {
       holdTtlSeconds: env.BOOKING_HOLD_TTL_SECONDS,
       quoteTtlSeconds: env.QUOTE_TTL_SECONDS,
+      bookingHorizonDays: env.BOOKING_HORIZON_DAYS,
+      holdLimitPerGuest: env.BOOKING_HOLD_LIMIT,
       trackingSessionMaxMinutes: env.TRACKING_SESSION_MAX_MINUTES,
       trackingRawRetentionHours: env.TRACKING_RAW_RETENTION_HOURS,
       defaultCurrency: env.DEFAULT_CURRENCY,

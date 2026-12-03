@@ -15055,6 +15055,2705 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/cancellation-policies": {
+      "post": {
+        "description": "By an organization administrator. Its words and refund tiers are version 1. A change is a new version, and every booking keeps the version it was sold under (BOOK-007, BOOK-008).",
+        "operationId": "Rates_createCancellationPolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCancellationPolicyRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a cancellation policy",
+        "tags": [
+          "Rates and availability"
+        ]
+      },
+      "get": {
+        "operationId": "Rates_listCancellationPolicies",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s cancellation policies, each at its latest version",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/cancellation-policies/{policyId}": {
+      "get": {
+        "operationId": "Rates_getCancellationPolicy",
+        "parameters": [
+          {
+            "name": "policyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such cancellation policy, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A cancellation policy at its latest version",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/cancellation-policies/{policyId}/versions": {
+      "post": {
+        "description": "Makes the next version. Rate plans quote it from now on; bookings already made keep theirs.",
+        "operationId": "Rates_addCancellationPolicyVersion",
+        "parameters": [
+          {
+            "name": "policyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCancellationPolicyVersionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such cancellation policy, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when another version was added at the same moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a cancellation policy",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/units/{unitId}/rate-plans": {
+      "post": {
+        "description": "By an organization administrator. Amounts are integer minor units. One active plan prices any night: a plan whose dates overlap another active plan is refused (RATE-002).",
+        "operationId": "Rates_createRatePlan",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRatePlanRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatePlanViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when another active plan prices some of those nights, or the unit is archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a rate plan for a unit",
+        "tags": [
+          "Rates and availability"
+        ]
+      },
+      "get": {
+        "operationId": "Rates_listRatePlans",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatePlanPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A unit’s rate plans, newest first",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/rate-plans/{ratePlanId}": {
+      "get": {
+        "operationId": "Rates_getRatePlan",
+        "parameters": [
+          {
+            "name": "ratePlanId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatePlanViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such rate plan, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A rate plan",
+        "tags": [
+          "Rates and availability"
+        ]
+      },
+      "patch": {
+        "description": "Against the version you read. The change is the next version; quotes, holds and bookings already made keep the prices they were given (RATE-007).",
+        "operationId": "Rates_updateRatePlan",
+        "parameters": [
+          {
+            "name": "ratePlanId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRatePlanRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatePlanViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such rate plan, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION; CONFLICT for a retired plan or one that would overlap another",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change or retire a rate plan",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/rate-plans/{ratePlanId}/nights/{date}": {
+      "get": {
+        "description": "How the plan resolves one local date: every override, whether it covered the night, which one won, and the precedence rule that decided (RATE-005, RATE-006).",
+        "operationId": "Rates_explainRatePlanNight",
+        "parameters": [
+          {
+            "name": "ratePlanId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightResolutionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such rate plan, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Why a night costs what it does",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/tax-rules": {
+      "post": {
+        "description": "By a platform administrator or finance operator. Applies to stays arriving in the property’s country from its start date, inclusive or added on top, itemised apart from host fees (RATE-011).",
+        "operationId": "Rates_createTaxRuleRoute",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaxRuleRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRuleViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a tax on stays",
+        "tags": [
+          "Rates and availability"
+        ]
+      },
+      "get": {
+        "operationId": "Rates_listTaxRulesRoute",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "countryCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "GH",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRulePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Taxes on stays, newest first",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/tax-rules/{taxRuleId}/retirements": {
+      "post": {
+        "description": "Gives the rule an end date, once. Prices already given keep it.",
+        "operationId": "Rates_retireTaxRuleRoute",
+        "parameters": [
+          {
+            "name": "taxRuleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireTaxRuleRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRuleViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such tax rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when it already ends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a tax",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/units/{unitId}/availability": {
+      "put": {
+        "description": "Every date from `from` up to `until`, all or none (RATE-019), with its restrictions. Opening brings each date’s capacity to the unit’s and never offers what is already allocated (RATE-017); closing sells nothing more and keeps what is booked.",
+        "operationId": "Rates_updateUnitAvailability",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAvailabilityRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitAvailabilityViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CAPACITY_EXCEEDED when a date has more allocated than the unit now holds\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; OUTSIDE_BOOKABLE_HORIZON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open or close a range of dates",
+        "tags": [
+          "Rates and availability"
+        ]
+      },
+      "get": {
+        "description": "Every date in the range, with what is left to sell. An unmaintained date is not offered.",
+        "operationId": "Rates_getUnitAvailability",
+        "parameters": [
+          {
+            "name": "unitId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-03-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": true,
+            "in": "query",
+            "description": "Exclusive. At most 366 days after from.",
+            "schema": {
+              "example": "2027-04-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitAvailabilityViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such unit, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A unit’s calendar",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/published-listings/{listingId}/availability": {
+      "get": {
+        "description": "Public. Available or not, never why: a host’s block and a sold night look the same (RATE-018). This is a guide; a hold is the only promise of a night (RATE-021).",
+        "operationId": "Rates_getPublicAvailability",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-03-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": true,
+            "in": "query",
+            "description": "Exclusive. At most 366 days after from.",
+            "schema": {
+              "example": "2027-04-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAvailabilityViewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such published short stay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Which nights of a published short stay can be had",
+        "tags": [
+          "Rates and availability"
+        ]
+      }
+    },
+    "/api/v1/stay-quotes": {
+      "post": {
+        "description": "The server’s price for the dates and guests, itemised, with the cancellation policy it would be sold under (BOOK-001 to BOOK-007). A quote holds no inventory and is not a booking: the dates may be gone by the time it is held.",
+        "operationId": "Bookings_createStayQuote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such published short stay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "UNIT_UNAVAILABLE; CAPACITY_EXCEEDED; NO_ACTIVE_RATE_PLAN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Price a stay",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/stay-quotes/{quoteId}": {
+      "get": {
+        "operationId": "Bookings_getStayQuote",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such quote, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One of your quotes",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/stay-holds": {
+      "post": {
+        "description": "Sets the nights aside until `expiresAt`, or refuses: the database decides, and two guests racing for the last night cannot both have it (INV-A1). A hold is not a booking (BOOK-016).",
+        "operationId": "Bookings_createStayHold",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHoldRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while payments are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such quote, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "UNIT_UNAVAILABLE when the nights are gone; CONFLICT when the quote was already held\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "QUOTE_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HOLD_LIMIT_REACHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hold a quote’s nights",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/stay-holds/{holdId}": {
+      "get": {
+        "operationId": "Bookings_getStayHold",
+        "parameters": [
+          {
+            "name": "holdId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such hold, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One of your holds, with the seconds it has left",
+        "tags": [
+          "Bookings"
+        ]
+      },
+      "delete": {
+        "description": "Its nights go back now. A hold a booking waits on is cancelled through the booking.",
+        "operationId": "Bookings_releaseStayHold",
+        "parameters": [
+          {
+            "name": "holdId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such hold, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when it has already ended; BOOKING_STATE_INVALID when a booking waits on it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let a hold go",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings": {
+      "post": {
+        "description": "A booking waiting for its payment, at the quote’s total, with the payment reference to complete it with. It is confirmed only when the provider’s verified payment arrives (BOOK-019, BOOK-020). An `acknowledgedTotal` that is not the server’s total is refused and logged (INV-B1).",
+        "operationId": "Bookings_createStayBooking",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while payments are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such hold, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICE_MISMATCH; CONFLICT when the hold already has a booking\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "HOLD_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Book a held stay",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}": {
+      "get": {
+        "operationId": "Bookings_getStayBooking",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A booking: its guest’s, its organizations’, or support’s to see",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/me/bookings": {
+      "get": {
+        "operationId": "Bookings_listMyBookings",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your bookings, newest first",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/bookings": {
+      "get": {
+        "operationId": "Bookings_listOrganizationBookings",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The stays an organization sold, newest first",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/events": {
+      "get": {
+        "operationId": "Bookings_listBookingEvents",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingEventPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every change to a booking, oldest first (BOOK-025)",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/receipt": {
+      "get": {
+        "description": "Rebuilt from the booking’s own snapshot and nothing else (RATE-033).",
+        "operationId": "Bookings_getBookingReceipt",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingReceiptViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A booking’s receipt",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/cancellation-terms": {
+      "get": {
+        "description": "Itemised, under the policy captured on the booking, with each tier’s last day on the property’s calendar (BOOK-035). A host or the platform cancelling refunds everything paid.",
+        "operationId": "Bookings_getCancellationTerms",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationTermsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What cancelling now would refund",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/cancellations": {
+      "post": {
+        "description": "The nights go back at once (BOOK-036). The guest is refunded under the captured policy; a host or the platform refunds in full. A payment still processing is never refunded on trust: it goes to reconciliation (BOOK-041). Returns the cancelled booking.",
+        "operationId": "Bookings_cancelBooking",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCancellationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOOKING_STATE_INVALID; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; CANCELLATION_NOT_PERMITTED once the stay has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a booking",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/amendments": {
+      "post": {
+        "description": "The new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6). Priced as a new stay under the captured cancellation policy. A cheaper stay refunds the difference under that policy; a dearer one is refused until the difference can be taken.",
+        "operationId": "Bookings_amendBooking",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAmendmentRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "UNIT_UNAVAILABLE; AMENDMENT_REQUIRES_PAYMENT; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a confirmed stay’s dates",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/stay-progress": {
+      "post": {
+        "description": "By the front desk of either organization, never before the arrival date on the property’s clock (BOOK-024, BOOK-027). Returns the booking.",
+        "operationId": "Bookings_recordStayProgress",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordStayProgressRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOOKING_STATE_INVALID; STALE_VERSION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record that the guest arrived, did not, or left",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/reconciliation-items": {
+      "get": {
+        "description": "A payment after its hold lapsed, an amount that was not the total, a cancellation while payment was uncertain (BOOK-013, BOOK-041, INV-B5). Newest first.",
+        "operationId": "Bookings_listReconciliationItems",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationItemPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Money and bookings that disagree, for finance",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/payment-webhooks/sandbox": {
+      "post": {
+        "description": "Signed in `X-Sandbox-Signature` with HMAC-SHA256 of the exact body. Applied once per event id, however often delivered. Only `payment.succeeded`, for a booking’s exact total while its hold holds, confirms it; money that cannot become a stay goes to reconciliation (INV-B5).",
+        "operationId": "Payments_receiveSandboxEvent",
+        "parameters": [
+          {
+            "name": "x-sandbox-signature",
+            "in": "header",
+            "description": "Hex HMAC-SHA256 of the body.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxPaymentEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentEventReceiptViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WEBHOOK_SIGNATURE_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while payments are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED when the signed body is not a payment event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The sandbox provider’s payment events",
+        "tags": [
+          "Payments (sandbox)"
+        ]
+      }
+    },
+    "/api/v1/sandbox-payments/{providerReference}/outcomes": {
+      "post": {
+        "description": "What the sandbox checkout page does when the guest pays: it signs an event and delivers it to the webhook above, which alone confirms. Sandbox only; there is no such route with a real provider.",
+        "operationId": "Payments_completeSandboxPayment",
+        "parameters": [
+          {
+            "name": "providerReference",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxPaymentOutcomeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentEventReceiptViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while payments are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sandbox payment, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Complete a sandbox payment",
+        "tags": [
+          "Payments (sandbox)"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -15336,6 +18035,7 @@
               "HOLD_LIMIT_REACHED",
               "BOOKING_STATE_INVALID",
               "CANCELLATION_NOT_PERMITTED",
+              "AMENDMENT_REQUIRES_PAYMENT",
               "PAYMENT_NOT_VERIFIED",
               "PAYMENT_INTENT_EXPIRED",
               "WEBHOOK_SIGNATURE_INVALID",
@@ -23031,6 +25731,1921 @@
         "required": [
           "outcome",
           "reason"
+        ]
+      },
+      "CancellationTierDto": {
+        "type": "object",
+        "properties": {
+          "daysBeforeArrival": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 730,
+            "example": 14
+          },
+          "refundPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 100
+          }
+        },
+        "required": [
+          "daysBeforeArrival",
+          "refundPercent"
+        ]
+      },
+      "CreateCancellationPolicyRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Flexible"
+          },
+          "text": {
+            "type": "string",
+            "description": "The words a guest reads, in full."
+          },
+          "tiers": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationTierDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "tiers"
+        ]
+      },
+      "CancellationTierViewDto": {
+        "type": "object",
+        "properties": {
+          "daysBeforeArrival": {
+            "type": "number"
+          },
+          "refundPercent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "daysBeforeArrival",
+          "refundPercent"
+        ]
+      },
+      "CancellationPolicyViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The policy: the same for every version."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationTierViewDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "version",
+          "name",
+          "text",
+          "tiers",
+          "createdAt"
+        ]
+      },
+      "CancellationPolicyPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationPolicyViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "CreateCancellationPolicyVersionRequestDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "tiers": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationTierDto"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "tiers"
+        ]
+      },
+      "RateOverrideDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "weekday",
+              "season"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "example": "2027-12-24",
+            "description": "First night covered."
+          },
+          "endsBefore": {
+            "type": "string",
+            "example": "2027-12-25",
+            "description": "The night after the last covered."
+          },
+          "weekdays": {
+            "nullable": true,
+            "description": "ISO weekdays, 1 Monday to 7 Sunday: weekday overrides only.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 60000,
+            "description": "The nightly amount, in minor units."
+          }
+        },
+        "required": [
+          "kind",
+          "startsOn",
+          "endsBefore",
+          "amountMinor"
+        ]
+      },
+      "RateChargeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "cleaning"
+          },
+          "label": {
+            "type": "string",
+            "example": "Cleaning"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "per_stay",
+              "per_night",
+              "per_guest_per_night",
+              "percentage_of_accommodation"
+            ]
+          },
+          "amountMinor": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minor units; null for a percentage."
+          },
+          "basisPoints": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hundredths of a percent, for percentage_of_accommodation only."
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "basis"
+        ]
+      },
+      "CreateRatePlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Standard"
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "baseAmountMinor": {
+            "type": "number",
+            "example": 45000,
+            "description": "Minor units, per night."
+          },
+          "occupancyBasis": {
+            "type": "string",
+            "enum": [
+              "per_unit",
+              "per_guest"
+            ]
+          },
+          "cancellationPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activeFrom": {
+            "type": "string",
+            "example": "2027-01-01"
+          },
+          "activeUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "Exclusive; null for no end."
+          },
+          "overrides": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateOverrideDto"
+            }
+          },
+          "charges": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateChargeDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "currency",
+          "baseAmountMinor",
+          "occupancyBasis",
+          "cancellationPolicyId",
+          "activeFrom",
+          "overrides",
+          "charges"
+        ]
+      },
+      "RateOverrideViewDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "weekday",
+              "season"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsBefore": {
+            "type": "string",
+            "format": "date"
+          },
+          "weekdays": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "amountMinor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "startsOn",
+          "endsBefore",
+          "weekdays",
+          "amountMinor"
+        ]
+      },
+      "RateChargeViewDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "per_stay",
+              "per_night",
+              "per_guest_per_night",
+              "percentage_of_accommodation"
+            ]
+          },
+          "amountMinor": {
+            "type": "number",
+            "nullable": true
+          },
+          "basisPoints": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "basis",
+          "amountMinor",
+          "basisPoints"
+        ]
+      },
+      "RatePlanViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "baseAmountMinor": {
+            "type": "number"
+          },
+          "occupancyBasis": {
+            "type": "string",
+            "enum": [
+              "per_unit",
+              "per_guest"
+            ]
+          },
+          "cancellationPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activeFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ]
+          },
+          "overrides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateOverrideViewDto"
+            }
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateChargeViewDto"
+            }
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "unitId",
+          "name",
+          "currency",
+          "baseAmountMinor",
+          "occupancyBasis",
+          "cancellationPolicyId",
+          "activeFrom",
+          "activeUntil",
+          "status",
+          "overrides",
+          "charges",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RatePlanPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatePlanViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UpdateRatePlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "description": "The version you read. Anything else is refused as stale."
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseAmountMinor": {
+            "type": "number"
+          },
+          "cancellationPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activeUntil": {
+            "type": "string",
+            "nullable": true
+          },
+          "overrides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateOverrideDto"
+            }
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateChargeDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "ConsideredOverrideDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "weekday",
+              "season"
+            ]
+          },
+          "covers": {
+            "type": "boolean"
+          },
+          "chosen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "index",
+          "kind",
+          "covers",
+          "chosen"
+        ]
+      },
+      "NightResolutionViewDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "ratePlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ratePlanVersion": {
+            "type": "number"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "base",
+              "date",
+              "weekday",
+              "season"
+            ]
+          },
+          "overrideIndex": {
+            "type": "number",
+            "nullable": true
+          },
+          "considered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsideredOverrideDto"
+            }
+          },
+          "precedence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "ratePlanId",
+          "ratePlanVersion",
+          "amount",
+          "source",
+          "overrideIndex",
+          "considered",
+          "precedence"
+        ]
+      },
+      "CreateTaxRuleRequestDto": {
+        "type": "object",
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "example": "GH",
+            "description": "ISO 3166-1 alpha-2: the property’s country."
+          },
+          "name": {
+            "type": "string",
+            "example": "Tourism levy"
+          },
+          "basisPoints": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Hundredths of a percent."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "inclusive",
+              "additive"
+            ]
+          },
+          "base": {
+            "type": "string",
+            "enum": [
+              "accommodation",
+              "accommodation_and_charges"
+            ]
+          },
+          "activeFrom": {
+            "type": "string",
+            "example": "2027-01-01",
+            "description": "The first arrival date it applies to."
+          },
+          "activeUntil": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "countryCode",
+          "name",
+          "basisPoints",
+          "mode",
+          "base",
+          "activeFrom"
+        ]
+      },
+      "TaxRuleViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basisPoints": {
+            "type": "number"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "inclusive",
+              "additive"
+            ]
+          },
+          "base": {
+            "type": "string",
+            "enum": [
+              "accommodation",
+              "accommodation_and_charges"
+            ]
+          },
+          "activeFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "countryCode",
+          "name",
+          "basisPoints",
+          "mode",
+          "base",
+          "activeFrom",
+          "activeUntil",
+          "createdAt"
+        ]
+      },
+      "TaxRulePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxRuleViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "RetireTaxRuleRequestDto": {
+        "type": "object",
+        "properties": {
+          "activeUntil": {
+            "type": "string",
+            "example": "2028-01-01",
+            "description": "The first arrival date it no longer applies to."
+          }
+        },
+        "required": [
+          "activeUntil"
+        ]
+      },
+      "UpdateAvailabilityRequestDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2027-03-01"
+          },
+          "until": {
+            "type": "string",
+            "example": "2027-04-01",
+            "description": "Exclusive."
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Open to sell, or closed: a block, which the public cannot tell from sold."
+          },
+          "minStay": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 365
+          },
+          "maxStay": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 365
+          },
+          "closedToArrival": {
+            "type": "boolean"
+          },
+          "closedToDeparture": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "open",
+          "closedToArrival",
+          "closedToDeparture"
+        ]
+      },
+      "AvailabilityDayViewDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "maintained": {
+            "type": "boolean",
+            "description": "False for a date never opened or closed: not offered."
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "available": {
+            "type": "number"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "minStay": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxStay": {
+            "type": "number",
+            "nullable": true
+          },
+          "closedToArrival": {
+            "type": "boolean"
+          },
+          "closedToDeparture": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "maintained",
+          "capacity",
+          "available",
+          "closed",
+          "minStay",
+          "maxStay",
+          "closedToArrival",
+          "closedToDeparture"
+        ]
+      },
+      "UnitAvailabilityViewDto": {
+        "type": "object",
+        "properties": {
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "horizonEnd": {
+            "type": "string",
+            "format": "date",
+            "description": "The last date anyone may stay."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityDayViewDto"
+            }
+          }
+        },
+        "required": [
+          "unitId",
+          "timeZone",
+          "horizonEnd",
+          "days"
+        ]
+      },
+      "PublicAvailabilityDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "available"
+        ]
+      },
+      "PublicAvailabilityViewDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAvailabilityDayDto"
+            }
+          }
+        },
+        "required": [
+          "listingId",
+          "timeZone",
+          "days"
+        ]
+      },
+      "CreateQuoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A published short-stay listing."
+          },
+          "arrival": {
+            "type": "string",
+            "example": "2027-03-12",
+            "description": "The first night, on the property’s calendar."
+          },
+          "departure": {
+            "type": "string",
+            "example": "2027-03-15",
+            "description": "The morning of leaving. At most 365 nights after arrival."
+          },
+          "guests": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 2
+          }
+        },
+        "required": [
+          "listingId",
+          "arrival",
+          "departure",
+          "guests"
+        ]
+      },
+      "StayNightDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "base",
+              "date",
+              "weekday",
+              "season"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "amount",
+          "source"
+        ]
+      },
+      "StayPriceLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accommodation",
+              "charge",
+              "tax"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        },
+        "required": [
+          "kind",
+          "code",
+          "label",
+          "amount"
+        ]
+      },
+      "RatePlanReferenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name"
+        ]
+      },
+      "StayPriceSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date"
+          },
+          "departure": {
+            "type": "string",
+            "format": "date"
+          },
+          "guests": {
+            "type": "number"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "nights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayNightDto"
+            }
+          },
+          "lines": {
+            "description": "Added together, these are the total.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayPriceLineDto"
+            }
+          },
+          "includedTaxes": {
+            "description": "Tax already inside a line: shown, never added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayPriceLineDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "ratePlan": {
+            "$ref": "#/components/schemas/RatePlanReferenceDto"
+          },
+          "cancellationPolicy": {
+            "$ref": "#/components/schemas/CancellationPolicyViewDto"
+          },
+          "rounding": {
+            "type": "string",
+            "description": "How amounts were rounded, in words."
+          }
+        },
+        "required": [
+          "currency",
+          "arrival",
+          "departure",
+          "guests",
+          "timeZone",
+          "nights",
+          "lines",
+          "includedTaxes",
+          "total",
+          "ratePlan",
+          "cancellationPolicy",
+          "rounding"
+        ]
+      },
+      "QuoteViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "price": {
+            "$ref": "#/components/schemas/StayPriceSnapshotDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After this it can be neither held nor booked."
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "price",
+          "createdAt",
+          "expiresAt"
+        ]
+      },
+      "CreateHoldRequestDto": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An unexpired quote of yours, not yet held."
+          }
+        },
+        "required": [
+          "quoteId"
+        ]
+      },
+      "HoldViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date"
+          },
+          "departure": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "converted",
+              "released",
+              "expired"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remainingSeconds": {
+            "type": "number",
+            "description": "Seconds left on the server’s clock; zero once lapsed."
+          }
+        },
+        "required": [
+          "id",
+          "quoteId",
+          "listingId",
+          "arrival",
+          "departure",
+          "status",
+          "expiresAt",
+          "remainingSeconds"
+        ]
+      },
+      "AcknowledgedTotalDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 135000,
+            "description": "Integer minor units."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "CreateBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "holdId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A live hold of yours."
+          },
+          "acknowledgedTotal": {
+            "description": "The total the guest was shown. Optional: the server’s total is the only one used. A different value is refused with PRICE_MISMATCH and logged.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcknowledgedTotalDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "holdId"
+        ]
+      },
+      "BookingPaymentViewDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "processing",
+              "paid",
+              "failed",
+              "not_taken"
+            ]
+          },
+          "amountDue": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "refunded": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "providerReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "amountDue",
+          "paid",
+          "refunded",
+          "providerReference",
+          "provider"
+        ]
+      },
+      "BookingCancellationViewDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "organization",
+              "platform",
+              "system",
+              "payment_provider"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "localDate": {
+            "type": "string",
+            "format": "date",
+            "description": "The date it was on the property’s clock."
+          },
+          "refund": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "reason",
+          "localDate",
+          "refund"
+        ]
+      },
+      "BookingViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "example": "7KQ4-M2XD"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed"
+            ]
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingTitle": {
+            "type": "string"
+          },
+          "guestUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date"
+          },
+          "departure": {
+            "type": "string",
+            "format": "date"
+          },
+          "guests": {
+            "type": "number"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "price": {
+            "$ref": "#/components/schemas/StayPriceSnapshotDto"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/BookingPaymentViewDto"
+          },
+          "cancellation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingCancellationViewDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "listingId",
+          "listingTitle",
+          "guestUserId",
+          "organizationId",
+          "arrival",
+          "departure",
+          "guests",
+          "timeZone",
+          "price",
+          "payment",
+          "cancellation",
+          "createdAt",
+          "confirmedAt",
+          "version"
+        ]
+      },
+      "BookingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "BookingEventViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "created",
+              "confirmed",
+              "amended",
+              "cancelled",
+              "stay_started",
+              "stay_completed",
+              "no_show"
+            ]
+          },
+          "fromStatus": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed"
+            ],
+            "nullable": true
+          },
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "organization",
+              "platform",
+              "system",
+              "payment_provider"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "type",
+          "fromStatus",
+          "toStatus",
+          "actor",
+          "reason",
+          "version",
+          "at"
+        ]
+      },
+      "BookingEventPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingEventViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ReceiptPolicyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "text"
+        ]
+      },
+      "BookingReceiptViewDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "listingTitle": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed"
+            ]
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date"
+          },
+          "departure": {
+            "type": "string",
+            "format": "date"
+          },
+          "guests": {
+            "type": "number"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          },
+          "nights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayNightDto"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayPriceLineDto"
+            }
+          },
+          "includedTaxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StayPriceLineDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "refunded": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "cancellationPolicy": {
+            "$ref": "#/components/schemas/ReceiptPolicyDto"
+          },
+          "rounding": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "listingTitle",
+          "status",
+          "arrival",
+          "departure",
+          "guests",
+          "timeZone",
+          "nights",
+          "lines",
+          "includedTaxes",
+          "total",
+          "paid",
+          "refunded",
+          "cancellationPolicy",
+          "rounding"
+        ]
+      },
+      "PolicyReferenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "text"
+        ]
+      },
+      "CancellationDeadlineDto": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/CancellationTierViewDto"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The last local date that still earns the tier."
+          }
+        },
+        "required": [
+          "tier",
+          "lastDay"
+        ]
+      },
+      "CancellationTermsViewDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyReferenceDto"
+          },
+          "localDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Today on the property’s clock."
+          },
+          "daysBeforeArrival": {
+            "type": "number"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "refundable": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "retained": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "appliedTier": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancellationTierViewDto"
+              }
+            ]
+          },
+          "deadlines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationDeadlineDto"
+            }
+          },
+          "override": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the policy does not decide."
+          }
+        },
+        "required": [
+          "bookingId",
+          "policy",
+          "localDate",
+          "daysBeforeArrival",
+          "paid",
+          "refundable",
+          "retained",
+          "appliedTier",
+          "deadlines",
+          "override"
+        ]
+      },
+      "CreateCancellationRequestDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The version you read: a stale one is refused."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Our plans changed."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ]
+      },
+      "CreateAmendmentRequestDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "arrival": {
+            "type": "string",
+            "example": "2027-03-13"
+          },
+          "departure": {
+            "type": "string",
+            "example": "2027-03-16"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "arrival",
+          "departure"
+        ]
+      },
+      "RecordStayProgressRequestDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_stay",
+              "completed",
+              "no_show"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "status"
+        ]
+      },
+      "ReconciliationItemViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "payment_after_hold_ended",
+              "restriction_failed_at_confirmation",
+              "amount_mismatch",
+              "payment_for_ended_booking",
+              "cancelled_with_uncertain_payment"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "bookingId",
+          "amount",
+          "note",
+          "createdAt"
+        ]
+      },
+      "ReconciliationItemPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationItemViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "SandboxPaymentEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sbx_evt_0001",
+            "description": "Unique per event: a repeat has no second effect."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "payment.processing",
+              "payment.succeeded",
+              "payment.failed"
+            ]
+          },
+          "providerReference": {
+            "type": "string",
+            "example": "sbx_5f2b9c1d7e3a4b6c8d0e1f2a"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "providerReference",
+          "amount",
+          "occurredAt"
+        ]
+      },
+      "PaymentEventReceiptViewDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "recorded",
+              "reconciliation",
+              "ignored"
+            ]
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "True when this delivery repeated one already received."
+          }
+        },
+        "required": [
+          "outcome",
+          "duplicate"
+        ]
+      },
+      "SandboxPaymentOutcomeRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "processing",
+              "succeeded",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "LivenessResponseDto": {

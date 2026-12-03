@@ -1,0 +1,9 @@
+/**
+ * The bookings module's public surface. A channel's booking enters
+ * inventory through `ChannelInventoryEntry`, the same allocation a direct
+ * hold takes (INV-A7); nothing else outside this module writes a booking.
+ */
+export { BookingsModule } from './bookings.module';
+export { ChannelInventoryEntry, type ChannelStay } from './application/channel-inventory';
+// Exported as values: the data source registry needs the constructors.
+export { BOOKINGS_ENTITIES } from './infrastructure/booking.entities';

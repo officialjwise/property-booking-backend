@@ -573,6 +573,13 @@ export const AuditAction = {
   TrackingSessionTerminated: 'tracking.session_terminated',
   TrackingSamplesPurged: 'tracking.samples_purged',
   BookingStateChanged: 'booking.state_changed',
+  CancellationPolicyVersionAdded: 'cancellation_policy.version_added',
+  RatePlanChanged: 'rate_plan.changed',
+  AvailabilityChanged: 'availability.changed',
+  TaxRuleChanged: 'tax_rule.changed',
+  /** BOOK-005, INV-B1: a client named a total the server did not compute. */
+  StayPriceRejected: 'stay.price_rejected',
+  ReconciliationRecorded: 'reconciliation.recorded',
   LedgerPosted: 'ledger.posted',
   PayoutApproved: 'payout.approved',
   LocationAccessed: 'location.accessed',

@@ -67,6 +67,10 @@ export function applyTestEnv(): void {
   process.env.MEDIA_MAX_BYTES = String(1024 * 1024);
   // Live tracking is exercised end to end in tests; production refuses it.
   process.env.FEATURE_LIVE_TRACKING = 'true';
+  // Short stays are paid through the deterministic sandbox in tests. No
+  // provider is reached; production refuses the sandbox with payments on.
+  process.env.FEATURE_PAYMENTS = 'true';
+  process.env.PAYMENT_PROVIDER = 'sandbox';
   // The placeholder acceptance wording the migration ships, whatever a
   // developer's .env names.
   process.env.OFFER_ACCEPTANCE_NOTICE_VERSION = 'placeholder-2026-12';

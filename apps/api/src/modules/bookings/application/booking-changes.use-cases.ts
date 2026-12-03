@@ -1,0 +1,505 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import {
+  AuditAction,
+  BookingActor,
+  BookingEventType,
+  BookingStatus,
+  ErrorCode,
+  HoldStatus,
+  OrganizationRole,
+  PaymentState,
+  ReconciliationReason,
+  RefundStatus,
+  StayProgress,
+  type CreateAmendmentRequest,
+  type CreateCancellationRequest,
+  type RecordStayProgressRequest,
+} from '@officialjwise/property-booking-contracts';
+import { DataSource, type EntityManager } from 'typeorm';
+import { CLOCK, type Clock } from '@/common/clock/clock';
+import { runSerializableWithRetry, runWithConflictRetry } from '@/common/database/transaction';
+import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
+import { AuditService } from '@/modules/audit/public';
+import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { withCurrentMemberships } from '@/modules/organizations/public';
+import {
+  StayCheck,
+  StayPricer,
+  StayUnits,
+  checkStayDates,
+  localDateAt,
+  refundOutcome,
+} from '@/modules/rates/public';
+import {
+  cancellationTerms,
+  type CancellationTerms,
+  type CancellingSide,
+} from '../domain/cancellation-terms';
+import {
+  RefundEntity,
+  StayHoldEntity,
+  type BookingEntity,
+} from '../infrastructure/booking.entities';
+import {
+  Allocations,
+  BookingTransitions,
+  HoldEndings,
+  Reconciliation,
+  bookingResource,
+} from './booking-support';
+import { withIntent, type BookingRecord } from './booking.use-cases';
+import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
+
+const CANCELLED_STATUS: Record<CancellingSide, BookingStatus> = {
+  guest: BookingStatus.CancelledByGuest,
+  organization: BookingStatus.CancelledByHost,
+  platform: BookingStatus.CancelledByPlatform,
+};
+
+const CANCELLING_ACTOR: Record<CancellingSide, BookingActor> = {
+  guest: BookingActor.Guest,
+  organization: BookingActor.Organization,
+  platform: BookingActor.Platform,
+};
+
+/** Whether the subject acts as the guest, for an organization, or for the platform. */
+function sideOf(subject: UserSubject, booking: BookingEntity): CancellingSide {
+  if (subject.userId === booking.guestUserId) {
+    return 'guest';
+  }
+  const front = [OrganizationRole.Administrator, OrganizationRole.Agent] as readonly string[];
+  const member = subject.memberships.some(
+    (membership) =>
+      (membership.organizationId === booking.organizationId ||
+        membership.organizationId === booking.hostOrganizationId) &&
+      front.includes(membership.role),
+  );
+  return member ? 'organization' : 'platform';
+}
+
+function termsFor(booking: BookingEntity, side: CancellingSide, at: Date): CancellationTerms {
+  return cancellationTerms({
+    side,
+    tiers: booking.priceSnapshot.cancellationPolicy.tiers,
+    arrival: booking.arrivalDate,
+    timeZone: booking.timeZone,
+    at,
+    paidMinor: Number(booking.paidMinor),
+    refundedMinor: Number(booking.refundedMinor),
+    paymentVerified: booking.paymentState === PaymentState.Paid,
+  });
+}
+
+function staleUnless(booking: BookingEntity, expectedVersion: number): void {
+  if (booking.version !== expectedVersion) {
+    throw new AppError(ErrorCode.STALE_VERSION, 'The booking has changed since you read it.');
+  }
+}
+
+async function lockedBooking(
+  manager: EntityManager,
+  transitions: BookingTransitions,
+  bookingId: string,
+): Promise<BookingEntity> {
+  const booking = await transitions.find(manager, bookingId, { lock: true });
+  if (!booking) {
+    throw notFound('Booking');
+  }
+  return booking;
+}
+
+async function initiateRefund(
+  manager: EntityManager,
+  booking: BookingEntity,
+  eventId: string,
+  amountMinor: number,
+  at: Date,
+): Promise<void> {
+  if (amountMinor <= 0) {
+    return;
+  }
+  // Initiated here; settled by the payments phase. One per cancellation or
+  // amendment, by unique constraint, however often a request is retried.
+  await manager.getRepository(RefundEntity).insert({
+    id: randomUUID(),
+    bookingId: booking.id,
+    bookingEventId: eventId,
+    amountMinor: String(amountMinor),
+    currency: booking.currency,
+    status: RefundStatus.Requested,
+    createdAt: at,
+  });
+}
+
+/**
+ * `GET /bookings/{bookingId}/cancellation-terms`: what cancelling now would
+ * refund, itemised, before anyone confirms (BOOK-035).
+ */
+@Injectable()
+export class GetCancellationTermsUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly authorization: AuthorizationService,
+    private readonly transitions: BookingTransitions,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    bookingId: string,
+  ): Promise<{ booking: BookingEntity; terms: CancellationTerms }> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.transitions.find(manager, bookingId);
+      if (!booking) {
+        throw notFound('Booking');
+      }
+      const actor = await withCurrentMemberships(manager, subject);
+      this.authorization.ensure(actor, Action.BookingCancel, bookingResource(booking));
+      return { booking, terms: termsFor(booking, sideOf(actor, booking), this.clock.now()) };
+    });
+  }
+}
+
+/**
+ * `POST /bookings/{bookingId}/cancellations`. The captured policy decides a
+ * guest's refund (BOOK-034); the nights go back at once, whatever becomes of
+ * the refund (BOOK-036); a payment still uncertain goes to reconciliation
+ * and is never refunded on trust (BOOK-041).
+ */
+@Injectable()
+export class CancelBookingUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly transitions: BookingTransitions,
+    private readonly allocations: Allocations,
+    private readonly holds: HoldEndings,
+    private readonly reconciliation: Reconciliation,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    bookingId: string,
+    input: CreateCancellationRequest,
+  ): Promise<BookingRecord> {
+    return runSerializableWithRetry(
+      this.dataSource,
+      async (manager) => {
+        const booking = await lockedBooking(manager, this.transitions, bookingId);
+        const actor = await withCurrentMemberships(manager, subject);
+        this.authorization.ensure(actor, Action.BookingCancel, bookingResource(booking));
+        staleUnless(booking, input.expectedVersion);
+        if (
+          booking.status !== BookingStatus.PendingPayment &&
+          booking.status !== BookingStatus.Confirmed
+        ) {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            `A booking that is ${booking.status} cannot be cancelled.`,
+          );
+        }
+        const now = this.clock.now();
+        const localDate = localDateAt(now, booking.timeZone);
+        const side = sideOf(actor, booking);
+        if (side === 'guest' && localDate >= booking.departureDate) {
+          throw new AppError(
+            ErrorCode.CANCELLATION_NOT_PERMITTED,
+            'The stay has ended: there is nothing left to cancel.',
+          );
+        }
+        const terms = termsFor(booking, side, now);
+        const uncertain = booking.paymentState === PaymentState.Processing;
+        const refund = terms.refundableMinor;
+        const eventId = randomUUID();
+        const cancelled = await this.transitions.apply(manager, booking, {
+          status: CANCELLED_STATUS[side],
+          fields: {
+            cancelledAt: now,
+            cancelledBy: CANCELLING_ACTOR[side],
+            cancelledByUserId: actor.userId,
+            cancellationReason: input.reason,
+            cancelledOn: localDate,
+            refundedMinor: String(Number(booking.refundedMinor) + refund),
+            paymentState:
+              booking.paymentState === PaymentState.AwaitingPayment ||
+              booking.paymentState === PaymentState.Failed
+                ? PaymentState.NotTaken
+                : booking.paymentState,
+          },
+          event: {
+            id: eventId,
+            type: BookingEventType.Cancelled,
+            actor: CANCELLING_ACTOR[side],
+            actorUserId: actor.userId,
+            reason: input.reason,
+            details: {
+              localDate,
+              refundableMinor: refund,
+              tier: terms.tier,
+              override: terms.override,
+            },
+          },
+          at: now,
+        });
+        // BOOK-036: the nights go back now, in this transaction.
+        await this.allocations.release(manager, { bookingId: booking.id }, now);
+        const hold = await manager
+          .getRepository(StayHoldEntity)
+          .findOneOrFail({ where: { id: booking.holdId } });
+        if (hold.status === HoldStatus.Active) {
+          await this.holds.end(manager, hold, HoldStatus.Released, now);
+        }
+        await initiateRefund(manager, booking, eventId, refund, now);
+        if (uncertain) {
+          await this.reconciliation.record(manager, {
+            reason: ReconciliationReason.CancelledWithUncertainPayment,
+            bookingId: booking.id,
+            holdId: booking.holdId,
+            note: 'Cancelled while the provider reported its payment as processing. Nothing was refunded.',
+            at: now,
+          });
+        }
+        await this.audit.record(
+          {
+            action: AuditAction.BookingStateChanged,
+            actorType: 'user',
+            actorId: actor.userId,
+            organizationId: booking.organizationId,
+            targetType: 'booking',
+            targetId: booking.id,
+            metadata: { from: booking.status, to: cancelled.status, refundableMinor: refund },
+          },
+          manager,
+        );
+        return withIntent(manager, cancelled);
+      },
+      STAY_RETRY_ATTEMPTS,
+    );
+  }
+}
+
+/**
+ * `POST /bookings/{bookingId}/amendments`: new dates for a confirmed stay
+ * (BOOK-030). The database takes the new nights before it gives back the
+ * old, and if any cannot be had nothing changes (INV-A6). The new dates are
+ * priced as a new stay; the captured cancellation policy stays the
+ * booking's. A stay that now costs more than was paid waits for the
+ * payments phase; one that costs less refunds the difference as the
+ * captured policy would refund those nights today.
+ */
+@Injectable()
+export class AmendBookingUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly transitions: BookingTransitions,
+    private readonly allocations: Allocations,
+    private readonly units: StayUnits,
+    private readonly check: StayCheck,
+    private readonly pricer: StayPricer,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    bookingId: string,
+    input: CreateAmendmentRequest,
+  ): Promise<BookingRecord> {
+    return runSerializableWithRetry(
+      this.dataSource,
+      async (manager) => {
+        const booking = await lockedBooking(manager, this.transitions, bookingId);
+        const actor = await withCurrentMemberships(manager, subject);
+        this.authorization.ensure(actor, Action.BookingAmend, bookingResource(booking));
+        staleUnless(booking, input.expectedVersion);
+        const now = this.clock.now();
+        // Once the arrival date has come at the property, the stay has begun
+        // or been missed: the front desk records which, and nobody moves it.
+        if (
+          booking.status !== BookingStatus.Confirmed ||
+          localDateAt(now, booking.timeZone) >= booking.arrivalDate
+        ) {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            'Only a confirmed stay that has not begun can have its dates changed.',
+          );
+        }
+        if (input.arrival === booking.arrivalDate && input.departure === booking.departureDate) {
+          throw validationFailed([
+            { field: 'departure', rule: 'changed', message: 'Those are the dates already booked.' },
+          ]);
+        }
+        const unit = this.units.sellable(await this.units.get(manager, booking.unitId));
+        checkStayDates(input, this.units.today(unit, now));
+        const stay = { arrival: input.arrival, departure: input.departure };
+        await this.check.ensure(manager, unit, stay, now, false);
+        const { snapshot } = await this.pricer.price(manager, unit, {
+          ...stay,
+          guests: booking.guests,
+        });
+        if (snapshot.currency !== booking.currency) {
+          throw new AppError(ErrorCode.CONFLICT, 'Those dates are priced in another currency.');
+        }
+        const paidNet = Number(booking.paidMinor) - Number(booking.refundedMinor);
+        const total = snapshot.total.amountMinor;
+        if (total > paidNet) {
+          throw new AppError(
+            ErrorCode.AMENDMENT_REQUIRES_PAYMENT,
+            'Those dates cost more than was paid. Taking the difference is not available yet.',
+          );
+        }
+        const refund =
+          total < paidNet
+            ? refundOutcome({
+                tiers: booking.priceSnapshot.cancellationPolicy.tiers,
+                arrival: booking.arrivalDate,
+                timeZone: booking.timeZone,
+                at: now,
+                paidMinor: paidNet - total,
+              }).refundableMinor
+            : 0;
+        // INV-A6: the allocation moves first. A refusal here leaves everything as it was.
+        await this.allocations.move(manager, booking.id, stay);
+        const eventId = randomUUID();
+        const amended = await this.transitions.apply(manager, booking, {
+          fields: {
+            arrivalDate: stay.arrival,
+            departureDate: stay.departure,
+            totalMinor: String(total),
+            priceSnapshot: {
+              ...snapshot,
+              cancellationPolicy: booking.priceSnapshot.cancellationPolicy,
+            },
+            refundedMinor: String(Number(booking.refundedMinor) + refund),
+          },
+          event: {
+            id: eventId,
+            type: BookingEventType.Amended,
+            actor: BookingActor.Guest,
+            actorUserId: actor.userId,
+            reason: 'The guest changed the dates.',
+            details: {
+              from: { arrival: booking.arrivalDate, departure: booking.departureDate },
+              to: stay,
+              previousTotalMinor: Number(booking.totalMinor),
+              totalMinor: total,
+              refundableMinor: refund,
+            },
+          },
+          at: now,
+        });
+        await initiateRefund(manager, booking, eventId, refund, now);
+        await this.audit.record(
+          {
+            action: AuditAction.BookingStateChanged,
+            actorType: 'user',
+            actorId: actor.userId,
+            organizationId: booking.organizationId,
+            targetType: 'booking',
+            targetId: booking.id,
+            metadata: { amended: true, refundableMinor: refund },
+          },
+          manager,
+        );
+        return withIntent(manager, amended);
+      },
+      STAY_RETRY_ATTEMPTS,
+    );
+  }
+}
+
+const PROGRESS: Record<
+  StayProgress,
+  { from: BookingStatus; to: BookingStatus; type: BookingEventType; needsArrival: boolean }
+> = {
+  [StayProgress.InStay]: {
+    from: BookingStatus.Confirmed,
+    to: BookingStatus.InStay,
+    type: BookingEventType.StayStarted,
+    needsArrival: true,
+  },
+  [StayProgress.NoShow]: {
+    from: BookingStatus.Confirmed,
+    to: BookingStatus.NoShow,
+    type: BookingEventType.NoShow,
+    needsArrival: true,
+  },
+  [StayProgress.Completed]: {
+    from: BookingStatus.InStay,
+    to: BookingStatus.Completed,
+    type: BookingEventType.StayCompleted,
+    needsArrival: true,
+  },
+};
+
+/**
+ * `POST /bookings/{bookingId}/stay-progress`: the front desk records the
+ * guest arriving, not arriving, or leaving (BOOK-024, BOOK-027). Never
+ * before the arrival date on the property's clock.
+ */
+@Injectable()
+export class RecordStayProgressUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly transitions: BookingTransitions,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    bookingId: string,
+    input: RecordStayProgressRequest,
+  ): Promise<BookingRecord> {
+    return runWithConflictRetry(this.dataSource, async (manager) => {
+      const booking = await lockedBooking(manager, this.transitions, bookingId);
+      const actor = await withCurrentMemberships(manager, subject);
+      this.authorization.ensure(actor, Action.BookingRecordStay, bookingResource(booking));
+      staleUnless(booking, input.expectedVersion);
+      const move = PROGRESS[input.status];
+      if (booking.status !== move.from) {
+        throw new AppError(
+          ErrorCode.BOOKING_STATE_INVALID,
+          `A booking that is ${booking.status} cannot become ${move.to}.`,
+        );
+      }
+      const now = this.clock.now();
+      if (move.needsArrival && localDateAt(now, booking.timeZone) < booking.arrivalDate) {
+        throw new AppError(
+          ErrorCode.BOOKING_STATE_INVALID,
+          'The stay has not begun: it is not yet the arrival date at the property.',
+        );
+      }
+      const next = await this.transitions.apply(manager, booking, {
+        status: move.to,
+        event: {
+          type: move.type,
+          // Only a front desk may record a stay, so it is always the organization.
+          actor: BookingActor.Organization,
+          actorUserId: actor.userId,
+          reason: `Recorded by the front desk: ${input.status}.`,
+        },
+        at: now,
+      });
+      await this.audit.record(
+        {
+          action: AuditAction.BookingStateChanged,
+          actorType: 'user',
+          actorId: actor.userId,
+          organizationId: booking.organizationId,
+          targetType: 'booking',
+          targetId: booking.id,
+          metadata: { from: booking.status, to: move.to },
+        },
+        manager,
+      );
+      return withIntent(manager, next);
+    });
+  }
+}

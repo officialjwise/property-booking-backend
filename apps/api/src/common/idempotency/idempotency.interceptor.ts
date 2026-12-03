@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   type CallHandler,
   type ExecutionContext,
   type NestInterceptor,
@@ -7,8 +8,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ErrorCode, Header } from '@officialjwise/property-booking-contracts';
 import type { Request, Response } from 'express';
-import { of, tap, throwError, type Observable } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { from, of, throwError, type Observable } from 'rxjs';
+import { catchError, concatMap } from 'rxjs/operators';
 import { getContext } from '../correlation/request-context';
 import { AppError } from '../errors/app-error';
 import { IDEMPOTENT_KEY } from './idempotent.decorator';
@@ -26,6 +27,8 @@ const KEY_PATTERN = /^[A-Za-z0-9_-]{8,255}$/;
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(IdempotencyInterceptor.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly idempotency: IdempotencyService,
@@ -71,15 +74,32 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     return next.handle().pipe(
-      tap((body: unknown) => {
-        void this.idempotency.complete(claim.recordId, response.statusCode, body);
-      }),
       catchError((error: unknown) => {
         // A failed attempt must not be replayed as a result. Free the key.
         void this.idempotency.release(claim.recordId);
         return throwError(() => error);
       }),
+      // After the handler's errors only: a result that could not be recorded
+      // never frees the key for the handler to run twice.
+      concatMap((body: unknown) => from(this.recorded(claim.recordId, response.statusCode, body))),
     );
+  }
+
+  /**
+   * Records the result before the response leaves, so a client that retries
+   * the moment it hears back is replayed, never told the first request is
+   * still in progress. If the record cannot be written the key stays claimed
+   * until it expires: a retry is refused as in progress, never run again.
+   */
+  private async recorded(recordId: string, status: number, body: unknown): Promise<unknown> {
+    try {
+      await this.idempotency.complete(recordId, status, body);
+    } catch {
+      this.logger.error(
+        'Could not record an idempotent result; its key stays claimed until it expires',
+      );
+    }
+    return body;
   }
 }
 

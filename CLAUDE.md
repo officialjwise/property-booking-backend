@@ -276,4 +276,23 @@ items are proven, on one node and on two. Evidence:
   - PROP-037's booking ground is phase 6;
   - DAT-002 still lacks purges for sign-in attempts and closure-notice addresses.
 
-Phase 6 is next: `docs/prompts/phase-06-rates-availability-booking.md`.
+**Phase 6 complete.** Rate plans, taxes, cancellation policies, the dated calendar,
+quotes, holds, bookings, sandbox payments, cancellation and amendment. All seven INV-A
+items are proven by concurrent transactions on PostgreSQL, and shown to fail with the
+database guards dropped. INV-B1 and INV-B5 are proven against the sandbox. LEAD-001 and
+PROP-037 are closed. Evidence: `docs/requirements/evidence/phase-06-rates-availability-booking.md`.
+
+- **The single-unit exclusion constraints carry `exclusive AND`**, set by trigger from
+  the unit's capacity, so a pool can take overlapping bookings. ADR-0002's decision is
+  unchanged; the evidence file records the predicate.
+- **`FEATURE_PAYMENTS` is on in development and tests, against the sandbox only.**
+  Production refuses the sandbox with payments on, and a placeholder webhook secret.
+- **Left open:**
+  - BOOK-031: an amendment to a dearer stay is refused until payments can collect the
+    difference (phase 7);
+  - BOOK-039 and BOOK-042 have reconstructed text that phase 7's prompt may contradict;
+    phase 7 settles them, and proves BOOK-019 and BOOK-041 again against a provider;
+  - SEA-005: search does not yet use the dated inventory or the server price;
+  - INV-D4 waits on partner feeds (phase 8).
+
+Phase 7 is next: `docs/prompts/phase-07-payments-and-ledger.md`.

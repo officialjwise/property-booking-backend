@@ -166,14 +166,35 @@ export class TenantScopedRepository<T extends ObjectLiteral> {
     scope: OrganizationScope,
     values: DeepPartial<T>,
   ): Promise<T> {
+    this.ensureOwnedInScope(scope, values);
+    const repository = manager.getRepository(this.target);
+    return repository.save(repository.create(values));
+  }
+
+  /**
+   * Creates several rows in one statement, each held to what `insert` holds
+   * one row to: it belongs to an organization inside the scope. All or none.
+   */
+  async insertMany(
+    manager: EntityManager,
+    scope: OrganizationScope,
+    rows: readonly QueryDeepPartialEntity<T>[],
+  ): Promise<void> {
+    for (const values of rows) {
+      this.ensureOwnedInScope(scope, values);
+    }
+    if (rows.length > 0) {
+      await manager.getRepository(this.target).insert([...rows]);
+    }
+  }
+
+  private ensureOwnedInScope(scope: OrganizationScope, values: object): void {
     const owners = this.organizationProperties
       .map((property) => (values as Record<string, unknown>)[property])
       .filter((value): value is string => typeof value === 'string');
     if (owners.length === 0 || !owners.some((organizationId) => scope.includes(organizationId))) {
       throw new Error('A row can only be created for an organization inside the scope');
     }
-    const repository = manager.getRepository(this.target);
-    return repository.save(repository.create(values));
   }
 
   /**

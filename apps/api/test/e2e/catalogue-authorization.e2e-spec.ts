@@ -55,6 +55,17 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     /^\/api\/v1\/property-images\//,
   ];
 
+  /**
+   * Routes under a phase 3 prefix that a later phase added, each proven by
+   * prefix in that phase's own cross-organization test.
+   */
+  const LATER_PHASES = [
+    // Phase 6: stays-authorization.e2e-spec.ts. The public calendar is open to
+    // anyone and is policed by the no-session sweep instead.
+    /^\/api\/v1\/units\/\{unitId\}\/(rate-plans|availability)\b/,
+    /^\/api\/v1\/published-listings\/\{listingId\}\/availability\b/,
+  ];
+
   type Case = (w: World, as: string) => Test;
 
   const http = () => harness.http();
@@ -457,7 +468,11 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     const document = buildOpenApiDocument(harness.app);
     const keys: string[] = [];
     for (const [path, item] of Object.entries(document.paths)) {
-      if (!path.includes('{') || !PHASE_3.some((prefix) => prefix.test(path))) {
+      if (
+        !path.includes('{') ||
+        !PHASE_3.some((prefix) => prefix.test(path)) ||
+        LATER_PHASES.some((later) => later.test(path))
+      ) {
         continue;
       }
       for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {

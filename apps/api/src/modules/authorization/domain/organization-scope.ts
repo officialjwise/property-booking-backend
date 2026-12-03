@@ -50,6 +50,13 @@ export type SystemTask =
    */
   | 'participant-access'
   /**
+   * Short stays: a unit's calendar, rates and policies read and consumed for
+   * a guest's quote, hold or booking, and a booking reached by its id before
+   * the policy decides on the parties it names. The organization comes from
+   * the unit or the booking row, never the request.
+   */
+  | 'stay-inventory'
+  /**
    * Live tracking deciding, at each read and each delivery, whether a
    * session may still be seen: across organizations, because a delivery's
    * recipient is a person, not a member (TRK-025).

@@ -37,6 +37,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   viewing: 'Viewing',
   tracking_session: 'Tracking session',
   platform_setting: 'Setting',
+  booking: 'Booking',
 };
 
 /**

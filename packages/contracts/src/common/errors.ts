@@ -113,6 +113,8 @@ export const ErrorCode = {
   HOLD_LIMIT_REACHED: 'HOLD_LIMIT_REACHED',
   BOOKING_STATE_INVALID: 'BOOKING_STATE_INVALID',
   CANCELLATION_NOT_PERMITTED: 'CANCELLATION_NOT_PERMITTED',
+  /** The new stay costs more than was paid; taking the difference arrives with payments. */
+  AMENDMENT_REQUIRES_PAYMENT: 'AMENDMENT_REQUIRES_PAYMENT',
 
   /* ------------------------------------------------------------- payment */
   PAYMENT_NOT_VERIFIED: 'PAYMENT_NOT_VERIFIED',
