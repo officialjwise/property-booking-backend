@@ -5,7 +5,7 @@ import {
   OrganizationStatus,
   type ListingIntent,
 } from '@officialjwise/property-booking-contracts';
-import type { EntityManager } from 'typeorm';
+import { In, type EntityManager } from 'typeorm';
 import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
 import { ModerationQueries } from '@/modules/moderation/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
@@ -83,5 +83,41 @@ export class ListingDirectory {
       return false;
     }
     return !(await this.moderation.isTakenDown(manager, ModeratedContentType.Listing, listing.id));
+  }
+
+  /**
+   * Which of `listingIds` anyone may see right now, by the same test as
+   * `isPublic`, in three queries however many are asked about: for a
+   * surface serving a page of listings from a copy that may trail by the
+   * outbox's delivery time (search, SEA-025).
+   */
+  async publicAmong(
+    manager: EntityManager,
+    listingIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (listingIds.length === 0) {
+      return new Set();
+    }
+    const published = await ListingTables.listings.find(
+      manager,
+      OrganizationScope.forSystem('catalogue-presentation'),
+      { where: { id: In([...listingIds]), status: ListingStatus.Published } },
+    );
+    const standing = new Map<string, boolean>();
+    for (const organizationId of new Set(published.map((listing) => listing.organizationId))) {
+      const found = await this.organizations.standingOf(manager, organizationId);
+      standing.set(organizationId, found?.status === OrganizationStatus.Active);
+    }
+    const takenDown = await this.moderation.takenDownAmong(
+      manager,
+      ModeratedContentType.Listing,
+      published.map((listing) => listing.id),
+    );
+    return new Set(
+      published
+        .filter((listing) => standing.get(listing.organizationId) === true)
+        .filter((listing) => !takenDown.has(listing.id))
+        .map((listing) => listing.id),
+    );
   }
 }

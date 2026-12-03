@@ -99,6 +99,9 @@ export const Action = {
   ListingReviewQueueRead: 'listing_review_queue.read',
   ListingReviewClaim: 'listing_review.claim',
   ListingReviewDecide: 'listing_review.decide',
+  SearchPromotionCreate: 'search_promotion.create',
+  SearchPromotionList: 'search_promotion.list',
+  SearchPromotionEnd: 'search_promotion.end',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

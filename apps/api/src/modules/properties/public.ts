@@ -10,6 +10,7 @@ export {
   type PropertyChangeHook,
   type PropertyPart,
   type UnitArchived,
+  type UnitUpdated,
   type UnitArchivedHook,
 } from './application/property-change-hooks';
 export { fromNumeric } from './domain/property-model';

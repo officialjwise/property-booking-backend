@@ -49,6 +49,7 @@ export function applyTestEnv(): void {
   // values and must not decide whether the suite passes.
   process.env.THROTTLE_LIMIT = '100000';
   process.env.AUTH_THROTTLE_LIMIT = '100000';
+  process.env.SEARCH_THROTTLE_LIMIT = '100000';
   // Every request in a suite comes from one loopback address, so the
   // per-address sign-in limits would trip on unrelated tests. The lockout
   // tests construct their own policies; per-identifier limits stay real.

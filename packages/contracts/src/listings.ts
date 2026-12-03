@@ -10,7 +10,7 @@ import type {
 import type { AddressDisplayPolicy as AddressDisplayPolicyValues } from './enums';
 import { AuthorityCondition } from './mandates';
 import type { PublicMediaItem } from './media';
-import type { Coordinates, FloorArea, StructuredAddress, UnitType } from './properties';
+import type { Coordinates, FloorArea, LandTenure, StructuredAddress, UnitType } from './properties';
 
 /**
  * Listings and the publish gate. PROP-010 to PROP-024.
@@ -299,6 +299,12 @@ export interface PublicUnit {
   readonly maxOccupancy: number | null;
 }
 
+/** What a land listing shows of the land: never its title reference (INV-D7). */
+export interface PublicLand {
+  readonly parcelSizeSqm: number | null;
+  readonly tenure: LandTenure | null;
+}
+
 /**
  * `GET /published-listings/{listingId}`. Public. Only while the listing is
  * published, its organization active, and nothing taken down; otherwise
@@ -314,6 +320,8 @@ export interface PublicListing {
   readonly price: ListingPrice;
   readonly propertyType: PropertyType | null;
   readonly unit: PublicUnit | null;
+  /** Land listings only; null otherwise. */
+  readonly land: PublicLand | null;
   readonly location: PublicLocation;
   readonly media: readonly PublicMediaItem[];
   readonly publishedAt: IsoDateTime;

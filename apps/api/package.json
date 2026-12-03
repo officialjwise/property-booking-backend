@@ -21,6 +21,7 @@
     "migration:revert": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/revert.ts",
     "db:fresh": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/fresh.ts",
     "seed": "ts-node -r tsconfig-paths/register src/infrastructure/database/seeds/run-seed.ts",
+    "seed:search-volume": "ts-node -r tsconfig-paths/register test/support/seed-search-volume.ts",
     "openapi:generate": "ts-node -r tsconfig-paths/register src/bootstrap/generate-openapi.ts"
   },
   "dependencies": {

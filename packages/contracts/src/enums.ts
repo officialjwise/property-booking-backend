@@ -545,6 +545,8 @@ export const AuditAction = {
   MediaRemoved: 'media.removed',
   ListingPublished: 'listing.published',
   ListingWithdrawn: 'listing.withdrawn',
+  SearchPromotionCreated: 'search_promotion.created',
+  SearchPromotionEnded: 'search_promotion.ended',
   BookingStateChanged: 'booking.state_changed',
   LedgerPosted: 'ledger.posted',
   PayoutApproved: 'payout.approved',

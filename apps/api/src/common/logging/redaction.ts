@@ -139,3 +139,45 @@ export const REDACTION_PATHS: readonly string[] = buildPaths();
 
 /** Exported for the test that proves the list covers every category. */
 export const SENSITIVE_KEY_LIST: readonly string[] = SENSITIVE_KEYS;
+
+/**
+ * Query parameters that locate someone or something: a search point, a map
+ * viewport. A precise coordinate is never logged (CLAUDE.md), and a viewport
+ * or a radius centre is often where the searcher is.
+ */
+const LOCATION_QUERY_KEYS = ['near', 'bbox', 'lat', 'lng', 'latitude', 'longitude', 'coordinates'];
+
+const REDACTED_QUERY_KEYS = new Set(
+  [...LOCATION_QUERY_KEYS, ...SENSITIVE_KEYS].map((key) => key.toLowerCase()),
+);
+
+/**
+ * The request URL as it may be logged: every location parameter and every
+ * sensitive one has its value replaced, the rest kept as sent. The request
+ * serializer logs this, never the raw URL. NFR-036.
+ */
+export function redactUrl(url: string): string {
+  const mark = url.indexOf('?');
+  if (mark === -1) {
+    return url;
+  }
+  const query = url
+    .slice(mark + 1)
+    .split('&')
+    .map((pair) => {
+      const equals = pair.indexOf('=');
+      const rawKey = equals === -1 ? pair : pair.slice(0, equals);
+      let key: string;
+      try {
+        key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
+      } catch {
+        // A key that does not decode is not one we recognise; keep nothing of its value.
+        return `${rawKey}=[REDACTED]`;
+      }
+      return REDACTED_QUERY_KEYS.has(key.toLowerCase()) && equals !== -1
+        ? `${rawKey}=[REDACTED]`
+        : pair;
+    })
+    .join('&');
+  return `${url.slice(0, mark)}?${query}`;
+}

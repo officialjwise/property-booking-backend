@@ -8837,6 +8837,840 @@
         ]
       }
     },
+    "/api/v1/published-listings": {
+      "get": {
+        "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.",
+        "operationId": "Search_list",
+        "parameters": [
+          {
+            "name": "intent",
+            "required": true,
+            "in": "query",
+            "description": "Required. One intent per result set: prices of different intents are never mixed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Free text over title, description, locality and type.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "ISO 3166-1 alpha-2.",
+            "schema": {
+              "example": "GH",
+              "type": "string"
+            }
+          },
+          {
+            "name": "administrativeArea",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "example": "Greater Accra",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locality",
+            "required": false,
+            "in": "query",
+            "description": "Matched fuzzily.",
+            "schema": {
+              "maxLength": 100,
+              "example": "Osu",
+              "type": "string"
+            }
+          },
+          {
+            "name": "propertyType",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated: residential_building, apartment_block, single_dwelling, land, retail, office, industrial, mixed_use.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "example": "single_dwelling,apartment_block"
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "description": "Integer minor units. Needs currency.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "description": "Integer minor units. Needs currency.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "description": "ISO 4217. Only prices in it are returned.",
+            "schema": {
+              "example": "GHS",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minBedrooms",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minBathrooms",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minFloorAreaSqm",
+            "required": false,
+            "in": "query",
+            "description": "Square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxFloorAreaSqm",
+            "required": false,
+            "in": "query",
+            "description": "Square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minParcelSqm",
+            "required": false,
+            "in": "query",
+            "description": "Land parcel, square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxParcelSqm",
+            "required": false,
+            "in": "query",
+            "description": "Land parcel, square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "tenure",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated: freehold, leasehold, customary, state.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "guests",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "arrival",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only, with departure. Validated; until dated inventory exists (phase 6) it does not yet filter by availability, and no stay total is resolved.",
+            "schema": {
+              "example": "2027-01-10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departure",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only, with arrival.",
+            "schema": {
+              "example": "2027-01-14",
+              "type": "string"
+            }
+          },
+          {
+            "name": "near",
+            "required": false,
+            "in": "query",
+            "description": "latitude,longitude. With radiusKm, a radius search; alone, distances are shown.",
+            "schema": {
+              "example": "5.6037,-0.1870",
+              "type": "string"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0.1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bbox",
+            "required": false,
+            "in": "query",
+            "description": "minLatitude,minLongitude,maxLatitude,maxLongitude.",
+            "schema": {
+              "example": "5.55,-0.25,5.65,-0.15",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "relevance",
+              "type": "string",
+              "enum": [
+                "relevance",
+                "newest",
+                "price_asc",
+                "price_desc",
+                "distance"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque: the previous page’s pageInfo.nextCursor, for the same query.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingSearchPageDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: an unknown, malformed or contradictory parameter, or a cursor from another query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many search requests from this address in the window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Search published listings",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/published-listing-clusters": {
+      "get": {
+        "description": "Public. The same filters as search, plus the viewport and zoom. Below zoom 15, or when a viewport holds too many to show singly, listings are counted in cells of a fixed global grid, each cluster placed at its cell’s centre and counting the whole cell. From zoom 15, a viewport with few enough listings shows each at its display precision. Nothing is located more finely than its address policy allows.",
+        "operationId": "Search_clusters",
+        "parameters": [
+          {
+            "name": "intent",
+            "required": true,
+            "in": "query",
+            "description": "Required. One intent per result set: prices of different intents are never mixed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Free text over title, description, locality and type.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "ISO 3166-1 alpha-2.",
+            "schema": {
+              "example": "GH",
+              "type": "string"
+            }
+          },
+          {
+            "name": "administrativeArea",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "example": "Greater Accra",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locality",
+            "required": false,
+            "in": "query",
+            "description": "Matched fuzzily.",
+            "schema": {
+              "maxLength": 100,
+              "example": "Osu",
+              "type": "string"
+            }
+          },
+          {
+            "name": "propertyType",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated: residential_building, apartment_block, single_dwelling, land, retail, office, industrial, mixed_use.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "example": "single_dwelling,apartment_block"
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "description": "Integer minor units. Needs currency.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "description": "Integer minor units. Needs currency.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "description": "ISO 4217. Only prices in it are returned.",
+            "schema": {
+              "example": "GHS",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minBedrooms",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minBathrooms",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minFloorAreaSqm",
+            "required": false,
+            "in": "query",
+            "description": "Square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxFloorAreaSqm",
+            "required": false,
+            "in": "query",
+            "description": "Square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minParcelSqm",
+            "required": false,
+            "in": "query",
+            "description": "Land parcel, square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxParcelSqm",
+            "required": false,
+            "in": "query",
+            "description": "Land parcel, square metres.",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "tenure",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated: freehold, leasehold, customary, state.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "guests",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "arrival",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only, with departure. Validated; until dated inventory exists (phase 6) it does not yet filter by availability, and no stay total is resolved.",
+            "schema": {
+              "example": "2027-01-10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departure",
+            "required": false,
+            "in": "query",
+            "description": "Short stay only, with arrival.",
+            "schema": {
+              "example": "2027-01-14",
+              "type": "string"
+            }
+          },
+          {
+            "name": "near",
+            "required": false,
+            "in": "query",
+            "description": "latitude,longitude. With radiusKm, a radius search; alone, distances are shown.",
+            "schema": {
+              "example": "5.6037,-0.1870",
+              "type": "string"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0.1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bbox",
+            "required": true,
+            "in": "query",
+            "description": "Required. The viewport.",
+            "schema": {
+              "example": "5.55,-0.25,5.65,-0.15",
+              "type": "string"
+            }
+          },
+          {
+            "name": "zoom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingMapDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: an unknown or malformed parameter, or a viewport wider than the cap at that zoom",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many search requests from this address in the window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The map: published listings in a viewport, clustered",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/admin/search-promotions": {
+      "post": {
+        "description": "While it lasts and the listing stays public, the listing may take a slot at the top of the first page of any search it matches, labelled placement=promoted. Its organic position does not change.",
+        "operationId": "SearchPromotions_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSearchPromotionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPromotionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such listing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_STATE_INVALID: the listing is not public now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed body, or a period that is not in the future or runs past 90 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Promote a published listing for a period",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "get": {
+        "operationId": "SearchPromotions_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPromotionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every promotion, newest first",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/search-promotions/{promotionId}": {
+      "delete": {
+        "description": "The promotion is kept, with who ended it and when. Ending one already ended changes nothing.",
+        "operationId": "SearchPromotions_end",
+        "parameters": [
+          {
+            "name": "promotionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such promotion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "promotionId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a promotion now",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -13659,6 +14493,30 @@
           "maxOccupancy"
         ]
       },
+      "PublicLandDto": {
+        "type": "object",
+        "properties": {
+          "parcelSizeSqm": {
+            "type": "number",
+            "nullable": true,
+            "example": 650.5
+          },
+          "tenure": {
+            "type": "string",
+            "enum": [
+              "freehold",
+              "leasehold",
+              "customary",
+              "state"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "parcelSizeSqm",
+          "tenure"
+        ]
+      },
       "PublicMediaItemDto": {
         "type": "object",
         "properties": {
@@ -13748,6 +14606,16 @@
               }
             ]
           },
+          "land": {
+            "nullable": true,
+            "description": "Land listings only.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicLandDto"
+              }
+            ]
+          },
           "location": {
             "oneOf": [
               {
@@ -13787,6 +14655,7 @@
           "price",
           "propertyType",
           "unit",
+          "land",
           "location",
           "media",
           "publishedAt",
@@ -14068,6 +14937,388 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MediaViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "FullAddressResultLocationDto": {
+        "type": "object",
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "full_address"
+            ]
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/PublicCoordinatesDto"
+          }
+        },
+        "required": [
+          "precision",
+          "locality",
+          "administrativeArea",
+          "country",
+          "coordinates"
+        ]
+      },
+      "AreaResultLocationDto": {
+        "type": "object",
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "street_only",
+              "approximate_area"
+            ]
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "area": {
+            "description": "An area, never the listing’s own point.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApproximateAreaDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "precision",
+          "locality",
+          "administrativeArea",
+          "country",
+          "area"
+        ]
+      },
+      "ListingSearchResultDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "promoted",
+              "organic"
+            ],
+            "description": "promoted for paid placement. Always present: never shown by styling alone."
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/ListingPriceViewDto"
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "bedrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "bathrooms": {
+            "type": "number",
+            "nullable": true
+          },
+          "floorArea": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicFloorAreaDto"
+              }
+            ]
+          },
+          "maxOccupancy": {
+            "type": "number",
+            "nullable": true
+          },
+          "land": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicLandDto"
+              }
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FullAddressResultLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/AreaResultLocationDto"
+              }
+            ],
+            "description": "Only full_address carries coordinates; the others have no field for one."
+          },
+          "distanceKm": {
+            "type": "number",
+            "nullable": true,
+            "description": "From near to the display point, km."
+          },
+          "stayTotal": {
+            "nullable": true,
+            "description": "The resolved total for the requested stay. Always null until dated inventory exists (phase 6): a short-stay result shows its nightly price and no total.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingMoneyViewDto"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listingId",
+          "placement",
+          "intent",
+          "title",
+          "price",
+          "propertyType",
+          "bedrooms",
+          "bathrooms",
+          "floorArea",
+          "maxOccupancy",
+          "land",
+          "location",
+          "distanceKm",
+          "stayTotal",
+          "publishedAt"
+        ]
+      },
+      "ListingSearchPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingSearchResultDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "MapClusterDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "The grid cell’s centre, not its members’."
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "cellDegrees": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "cellDegrees",
+          "count"
+        ]
+      },
+      "MapPointDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FullAddressResultLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/AreaResultLocationDto"
+              }
+            ],
+            "description": "Only full_address carries coordinates; the others have no field for one."
+          }
+        },
+        "required": [
+          "listingId",
+          "location"
+        ]
+      },
+      "ListingMapDto": {
+        "type": "object",
+        "properties": {
+          "zoom": {
+            "type": "number"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "clusters",
+              "points"
+            ]
+          },
+          "clusters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapClusterDto"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPointDto"
+            }
+          }
+        },
+        "required": [
+          "zoom",
+          "mode",
+          "clusters",
+          "points"
+        ]
+      },
+      "CreateSearchPromotionRequestDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2027-01-01T00:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2027-01-31T00:00:00.000Z",
+            "description": "At most 90 days after startsAt."
+          },
+          "reason": {
+            "type": "string",
+            "example": "Order 2027-0142, January featured slot.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "listingId",
+          "startsAt",
+          "endsAt",
+          "reason"
+        ]
+      },
+      "SearchPromotionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "organizationId",
+          "startsAt",
+          "endsAt",
+          "reason",
+          "createdBy",
+          "createdAt",
+          "endedAt"
+        ]
+      },
+      "SearchPromotionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchPromotionViewDto"
             }
           },
           "pageInfo": {

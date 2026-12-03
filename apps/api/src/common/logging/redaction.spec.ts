@@ -1,4 +1,4 @@
-import { REDACTION_PATHS, SENSITIVE_KEY_LIST } from './redaction';
+import { REDACTION_PATHS, SENSITIVE_KEY_LIST, redactUrl } from './redaction';
 
 describe('log redaction', () => {
   it('covers every category the specification classifies as sensitive', () => {
@@ -63,5 +63,19 @@ describe('log redaction', () => {
 
   it('produces a non-trivial list', () => {
     expect(REDACTION_PATHS.length).toBeGreaterThan(100);
+  });
+
+  it('logs a search URL without its coordinates or viewport (SEA-028, NFR-036)', () => {
+    expect(
+      redactUrl(
+        '/api/v1/published-listings?intent=sale&near=5.603717,-0.186964&radiusKm=2&bbox=5.5,-0.3,5.7,-0.1',
+      ),
+    ).toBe('/api/v1/published-listings?intent=sale&near=[REDACTED]&radiusKm=2&bbox=[REDACTED]');
+    expect(redactUrl('/x?Latitude=5.6&LNG=-0.18&q=Osu')).toBe(
+      '/x?Latitude=[REDACTED]&LNG=[REDACTED]&q=Osu',
+    );
+    expect(redactUrl('/x?n%65ar=5.6,-0.1')).toBe('/x?n%65ar=[REDACTED]');
+    expect(redactUrl('/x?token=abc&page=2')).toBe('/x?token=[REDACTED]&page=2');
+    expect(redactUrl('/api/v1/health')).toBe('/api/v1/health');
   });
 });

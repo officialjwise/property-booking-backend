@@ -225,6 +225,9 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'listing_review_queue.read': { type: 'work_queue', queue: 'listing_review' },
     'listing_review.claim': { type: 'listing_review', organizationId: ORG_A },
     'listing_review.decide': { type: 'listing_review', organizationId: ORG_A },
+    'search_promotion.create': { type: 'search_promotion', organizationId: null },
+    'search_promotion.list': { type: 'search_promotion', organizationId: null },
+    'search_promotion.end': { type: 'search_promotion', organizationId: ORG_A },
   };
   return resources[action];
 }

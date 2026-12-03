@@ -157,6 +157,17 @@ export const envSchema = z
           .filter((host) => host.length > 0),
       ),
 
+    /* -------------------------------------------------------------- search */
+    /* The most results one query can page through, organic. SEA-019, SEA-029. */
+    SEARCH_MAX_RESULTS: positiveInt.max(10_000).default(1000),
+    /* The largest share of a results page that paid placement may take. SEA-022. */
+    SEARCH_PROMOTED_MAX_PERCENT: z.coerce.number().int().min(0).max(50).default(20),
+    /* Requests per window, per address, to search and to the map each. SEA-029. */
+    SEARCH_THROTTLE_LIMIT: positiveInt.default(60),
+    /* The most cells a map viewport may span, and points it may return. SEA-014, SEA-016. */
+    SEARCH_MAP_MAX_CELLS: positiveInt.max(10_000).default(1024),
+    SEARCH_MAP_MAX_POINTS: positiveInt.max(2000).default(300),
+
     /* ------------------------------------------------------ notifications */
     /* `memory` holds messages in process for the test suites to read. */
     MAIL_DRIVER: z.enum(['log', 'memory', 'smtp', 'provider']).default('log'),

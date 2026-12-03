@@ -4,7 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AppConfigModule } from '@/config/config.module';
 import { getCorrelationId } from '../correlation/request-context';
-import { REDACTION_PATHS } from './redaction';
+import { REDACTION_PATHS, redactUrl } from './redaction';
 
 /**
  * Structured logging with redaction applied at the transport, not at the call
@@ -34,7 +34,8 @@ import { REDACTION_PATHS } from './redaction';
           serializers: {
             req: (request: { method: string; url: string; headers: Record<string, unknown> }) => ({
               method: request.method,
-              url: request.url,
+              // Never the raw URL: a search's coordinates ride in its query string.
+              url: redactUrl(request.url),
               correlationId: request.headers[Header.CorrelationId],
             }),
             res: (response: { statusCode: number }) => ({ statusCode: response.statusCode }),

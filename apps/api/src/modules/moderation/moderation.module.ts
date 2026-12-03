@@ -17,6 +17,7 @@ import {
   ModerationAppealQueueUseCase,
 } from './application/appeal.use-cases';
 import { ModeratedContentRegistry } from './application/moderation-support';
+import { TakedownHooks } from './application/takedown-hooks';
 import { ModerationQueries } from './application/moderation-queries';
 import {
   ClaimModerationFlagUseCase,
@@ -46,6 +47,7 @@ import { ReportContentUseCase } from './application/report.use-case';
   ],
   providers: [
     ModeratedContentRegistry,
+    TakedownHooks,
     ModerationQueries,
     ReportContentUseCase,
     ModerationQueueUseCase,
@@ -58,6 +60,6 @@ import { ReportContentUseCase } from './application/report.use-case';
     ModerationAppealQueueUseCase,
     DecideModerationAppealUseCase,
   ],
-  exports: [ModeratedContentRegistry, ModerationQueries],
+  exports: [ModeratedContentRegistry, ModerationQueries, TakedownHooks],
 })
 export class ModerationModule {}

@@ -394,6 +394,10 @@ export class UpdateListingUseCase {
           actorId: actor.userId,
         });
       }
+      if (published && changed.length === 0 && policyChanged) {
+        // Not a revision of the content, but it changes what the public sees.
+        await this.lifecycle.announceRevised(manager, updated, ['addressDisplayPolicy']);
+      }
       if (needsReview && reviewed) {
         await this.lifecycle.requestReview(manager, updated, actor.userId);
       }

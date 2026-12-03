@@ -25,6 +25,7 @@ import {
   type OrganizationStatusChangedPayload,
 } from '../organization-events';
 import { ORGANIZATION_ENFORCER_ROLES, lockOrganization } from '../shared/organization-access';
+import { OrganizationStatusHooks } from './organization-status-hooks';
 
 export interface OrganizationStatusChange {
   readonly organizationId: string;
@@ -63,6 +64,7 @@ export class OrganizationStatusChanger {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly hooks: OrganizationStatusHooks,
   ) {}
 
   /** Platform staff suspending, reinstating or closing an organization. */
@@ -144,6 +146,11 @@ export class OrganizationStatusChanger {
         ...(to === OrganizationStatus.Closed ? { closedAt: now } : {}),
       },
     );
+    await this.hooks.changed(manager, {
+      organizationId: organization.id,
+      from: organization.status,
+      to,
+    });
     await this.audit.record(
       {
         action: AuditAction.OrganizationStatusChanged,

@@ -42,7 +42,21 @@ export const ListingEvent = {
   Published: 'listing.published',
   /** `ListingPublicationPayload`: paused, withdrawn, expired, completed or under review. */
   Unpublished: 'listing.unpublished',
+  /**
+   * `ListingRevisedPayload`: a published listing's content changed and it
+   * stayed published, or its property's address moved under it. What holds
+   * a copy of the listing reads it again.
+   */
+  Revised: 'listing.revised',
 } as const;
+
+export interface ListingRevisedPayload {
+  readonly listingId: string;
+  readonly organizationId: string;
+  readonly contentVersion: number;
+  readonly changed: readonly string[];
+  readonly at: string;
+}
 
 export interface ListingPublicationPayload {
   readonly listingId: string;
@@ -329,6 +343,35 @@ export class ListingLifecycle {
         previous: revision.previous,
         contentVersion: listing.contentVersion,
       },
+    );
+    await this.announceRevised(manager, listing, revision.changed);
+  }
+
+  /**
+   * Tells whatever holds a copy of a published listing to read it again:
+   * after a revision, and after a change that is not a revision but alters
+   * what the public sees, such as its address display policy.
+   */
+  async announceRevised(
+    manager: EntityManager,
+    listing: Pick<ListingEntity, 'id' | 'organizationId' | 'contentVersion'>,
+    changed: readonly string[],
+  ): Promise<void> {
+    const payload: ListingRevisedPayload = {
+      listingId: listing.id,
+      organizationId: listing.organizationId,
+      contentVersion: listing.contentVersion,
+      changed: [...changed],
+      at: this.clock.now().toISOString(),
+    };
+    await this.outbox.publish(
+      {
+        aggregateType: LISTING_AGGREGATE,
+        aggregateId: listing.id,
+        eventType: ListingEvent.Revised,
+        payload: { ...payload },
+      },
+      manager,
     );
   }
 }

@@ -40,6 +40,7 @@ import { PropertyEntity } from '../../src/modules/properties/infrastructure/prop
 import { PropertyTables } from '../../src/modules/properties/infrastructure/property-tables';
 import { ListingTables } from '../../src/modules/listings/infrastructure/listing-tables';
 import { MediaTables } from '../../src/modules/media/infrastructure/media-tables';
+import { SearchTables } from '../../src/modules/search/infrastructure/search-tables';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -84,6 +85,8 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     readonly touch: Record<string, unknown>;
     /** Set when the row's key is its organization column itself. */
     readonly keyIsOrganization?: string;
+    /** The row's key, when it is not `id`. */
+    readonly key?: string;
   }> = [
     {
       table: 'organizations',
@@ -266,6 +269,19 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: ModerationTables.appeals,
       ownersOf: byOrganization,
       touch: { statement: 'Tampered' },
+    },
+    {
+      table: 'search_documents',
+      repository: SearchTables.documents,
+      ownersOf: byOrganization,
+      touch: { title: 'Tampered' },
+      key: 'listingId',
+    },
+    {
+      table: 'search_promotions',
+      repository: SearchTables.promotions,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
     },
   ];
 
@@ -470,6 +486,50 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       );
       // Active, so its profile is published: reported, taken down and appealed.
       await verifyOrganization(harness, administrator, officer, organizationId);
+      // Its listing's search document and a promotion, as the indexer and
+      // an administrator would write them once the organization is active:
+      // an organization leaving active takes its documents with it.
+      const searchScope = OrganizationScope.forSystem('search-index', [organizationId]);
+      await SearchTables.documents.insert(harness.dataSource.manager, searchScope, {
+        listingId,
+        organizationId,
+        intent: ListingIntent.Sale,
+        title: 'Scoping fixture',
+        description: null,
+        priceAmountMinor: '100',
+        priceCurrency: 'GHS',
+        priceBasis: 'total_sale_price',
+        propertyType: null,
+        bedrooms: null,
+        bathrooms: null,
+        floorAreaValue: null,
+        floorAreaUnit: null,
+        floorAreaSqm: null,
+        maxOccupancy: null,
+        landParcelSqm: null,
+        landTenure: null,
+        locality: 'Osu',
+        administrativeArea: 'Greater Accra',
+        country: 'GH',
+        displayPrecision: AddressDisplayPolicy.ApproximateArea,
+        displayLatitude: '5.555000',
+        displayLongitude: '-0.175000',
+        rankScore: 100,
+        publishedAt: harness.clock.now(),
+        indexedAt: harness.clock.now(),
+      });
+      await SearchTables.promotions.insert(harness.dataSource.manager, searchScope, {
+        id: crypto.randomUUID(),
+        listingId,
+        organizationId,
+        startsAt: harness.clock.now(),
+        endsAt: new Date(harness.clock.nowMs() + 86_400_000),
+        reason: 'Scoping fixture',
+        createdBy: actorId,
+        createdAt: harness.clock.now(),
+        endedAt: null,
+        endedBy: null,
+      });
       const { decisionId } = await takenDownProfile(harness, reporter, moderator, organizationId);
       await harness.moduleRef
         .get(AppealModerationDecisionUseCase)
@@ -522,65 +582,90 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     expect(TABLES.map((entry) => entry.table).sort()).toEqual([...listed].sort());
   });
 
-  describe.each(TABLES)('$table', ({ repository, ownersOf, touch, keyIsOrganization }) => {
-    it('returns only the caller’s organization’s rows to a query with no filter of its own', async () => {
-      const rows = await repository.find(manager(), OrganizationScope.ofSubject(member));
+  describe.each(TABLES)(
+    '$table',
+    ({ repository, ownersOf, touch, keyIsOrganization, key = 'id' }) => {
+      it('returns only the caller’s organization’s rows to a query with no filter of its own', async () => {
+        const rows = await repository.find(manager(), OrganizationScope.ofSubject(member));
 
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows.every((row) => ownersOf(row).includes(owner))).toBe(true);
-    });
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.every((row) => ownersOf(row).includes(owner))).toBe(true);
+      });
 
-    it('keeps the scope through counting and the query builder, and refuses where() and orWhere()', async () => {
-      const scope = OrganizationScope.ofSubject(member);
-      const all = await repository.find(manager(), OrganizationScope.forSystem('scheduled-sweep'));
-      const mine = all.filter((row) => ownersOf(row).includes(owner));
-
-      expect(await repository.count(manager(), scope)).toBe(mine.length);
-      const built = await repository.createQueryBuilder(manager(), scope, 'row').getMany();
-      expect(built.every((row) => ownersOf(row).includes(owner))).toBe(true);
-      expect(built).toHaveLength(mine.length);
-      const builder = repository.createQueryBuilder(manager(), scope, 'row');
-      expect(() => builder.where('1 = 1')).toThrow(/organization scope/);
-      expect(() => builder.orWhere('1 = 1')).toThrow(/organization scope/);
-    });
-
-    it('cannot change another organization’s row, and cannot create one there', async () => {
-      const theirs = (
-        await repository.find(manager(), OrganizationScope.forSystem('scheduled-sweep'))
-      ).find((row) => ownersOf(row).includes(other) && !ownersOf(row).includes(owner))!;
-      const scope = OrganizationScope.ofSubject(member);
-
-      if (keyIsOrganization) {
-        // The row's key is its organization: filtering on it is refused, so
-        // the only way to it is a scope that contains it.
-        await expect(
-          repository.update(manager(), scope, { [keyIsOrganization]: ownersOf(theirs)[0] }, touch),
-        ).rejects.toThrow(/narrowTo/);
-      } else {
-        expect(await repository.update(manager(), scope, { id: theirs.id as string }, touch)).toBe(
-          0,
+      it('keeps the scope through counting and the query builder, and refuses where() and orWhere()', async () => {
+        const scope = OrganizationScope.ofSubject(member);
+        const all = await repository.find(
+          manager(),
+          OrganizationScope.forSystem('scheduled-sweep'),
         );
-      }
-      await expect(
-        repository.insert(manager(), OrganizationScope.ofSubject(member), {
-          ...theirs,
-          id: crypto.randomUUID(),
-        }),
-      ).rejects.toThrow(/inside the scope/);
-    });
+        const mine = all.filter((row) => ownersOf(row).includes(owner));
 
-    it('matches nothing for an empty scope, and everything only for an explicit wide one', async () => {
-      expect(await repository.find(manager(), OrganizationScope.none())).toEqual([]);
-      const wide = await repository.find(
-        manager(),
-        OrganizationScope.platformWide(staff, [PlatformRole.VerificationOfficer]),
-      );
-      // Across tenants: the caller's organization and at least one other.
-      expect(wide.some((row) => ownersOf(row).includes(owner))).toBe(true);
-      expect(wide.some((row) => ownersOf(row).includes(other))).toBe(true);
-      expect(new Set(wide.flatMap(ownersOf)).has(agency) || ownersOf === byOrganization).toBe(true);
-    });
-  });
+        expect(await repository.count(manager(), scope)).toBe(mine.length);
+        const built = await repository.createQueryBuilder(manager(), scope, 'row').getMany();
+        expect(built.every((row) => ownersOf(row).includes(owner))).toBe(true);
+        expect(built).toHaveLength(mine.length);
+        const builder = repository.createQueryBuilder(manager(), scope, 'row');
+        expect(() => builder.where('1 = 1')).toThrow(/organization scope/);
+        expect(() => builder.orWhere('1 = 1')).toThrow(/organization scope/);
+      });
+
+      it('cannot change another organization’s row, and cannot create one there', async () => {
+        const theirs = (
+          await repository.find(manager(), OrganizationScope.forSystem('scheduled-sweep'))
+        ).find((row) => ownersOf(row).includes(other) && !ownersOf(row).includes(owner))!;
+        const scope = OrganizationScope.ofSubject(member);
+
+        if (keyIsOrganization) {
+          // The row's key is its organization: filtering on it is refused, so
+          // the only way to it is a scope that contains it.
+          await expect(
+            repository.update(
+              manager(),
+              scope,
+              { [keyIsOrganization]: ownersOf(theirs)[0] },
+              touch,
+            ),
+          ).rejects.toThrow(/narrowTo/);
+          await expect(
+            repository.delete(manager(), scope, { [keyIsOrganization]: ownersOf(theirs)[0] }),
+          ).rejects.toThrow(/narrowTo/);
+        } else {
+          expect(
+            await repository.update(manager(), scope, { [key]: theirs[key] as string }, touch),
+          ).toBe(0);
+          expect(await repository.delete(manager(), scope, { [key]: theirs[key] as string })).toBe(
+            0,
+          );
+          // Still there.
+          expect(
+            await repository.count(manager(), OrganizationScope.forSystem('scheduled-sweep'), {
+              [key]: theirs[key] as string,
+            }),
+          ).toBe(1);
+        }
+        await expect(
+          repository.insert(manager(), OrganizationScope.ofSubject(member), {
+            ...theirs,
+            id: crypto.randomUUID(),
+          }),
+        ).rejects.toThrow(/inside the scope/);
+      });
+
+      it('matches nothing for an empty scope, and everything only for an explicit wide one', async () => {
+        expect(await repository.find(manager(), OrganizationScope.none())).toEqual([]);
+        const wide = await repository.find(
+          manager(),
+          OrganizationScope.platformWide(staff, [PlatformRole.VerificationOfficer]),
+        );
+        // Across tenants: the caller's organization and at least one other.
+        expect(wide.some((row) => ownersOf(row).includes(owner))).toBe(true);
+        expect(wide.some((row) => ownersOf(row).includes(other))).toBe(true);
+        expect(new Set(wide.flatMap(ownersOf)).has(agency) || ownersOf === byOrganization).toBe(
+          true,
+        );
+      });
+    },
+  );
 
   it('owner profiles exist only for owners, and an owner sees only its own', async () => {
     const mine = await OrganizationTables.ownerProfiles.find(

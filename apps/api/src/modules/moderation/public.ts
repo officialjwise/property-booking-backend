@@ -9,6 +9,8 @@
  */
 export { ModerationModule } from './moderation.module';
 export { ModerationQueries } from './application/moderation-queries';
+export { TakedownHooks, type TakedownHook, type TakenDown } from './application/takedown-hooks';
+export { lockContent } from './application/moderation-support';
 export {
   MODERATION_AGGREGATE,
   ModerationEvent,

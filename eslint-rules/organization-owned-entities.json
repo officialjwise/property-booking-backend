@@ -150,6 +150,16 @@
       "entity": "ModerationAppealEntity",
       "table": "moderation_appeals",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "SearchDocumentEntity",
+      "table": "search_documents",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "SearchPromotionEntity",
+      "table": "search_promotions",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

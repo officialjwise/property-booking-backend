@@ -33,6 +33,7 @@
     "db:revert": "pnpm --filter @pmtp/api migration:revert",
     "db:fresh": "pnpm --filter @pmtp/api db:fresh",
     "db:seed": "pnpm --filter @pmtp/api seed",
+    "db:seed:search-volume": "pnpm --filter @pmtp/api seed:search-volume",
     "openapi:generate": "pnpm --filter @pmtp/api openapi:generate",
     "postman:generate": "node scripts/generate-postman.mjs",
     "docs:api": "pnpm openapi:generate && pnpm postman:generate",

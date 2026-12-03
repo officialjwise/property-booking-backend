@@ -24,6 +24,7 @@ import type {
   ModerationDecisionEntity,
 } from '../infrastructure/moderation.entities';
 import { ModerationTables } from '../infrastructure/moderation-tables';
+import { TakedownHooks } from './takedown-hooks';
 import {
   MODERATION_AGGREGATE,
   ModerationEvent,
@@ -247,6 +248,7 @@ export class DecideModerationFlagUseCase {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly takedownHooks: TakedownHooks,
   ) {}
 
   async execute(
@@ -312,6 +314,11 @@ export class DecideModerationFlagUseCase {
           takenDownAt: now,
           restoredAt: null,
           restoredBy: null,
+        });
+        await this.takedownHooks.takenDown(manager, {
+          contentType: found.contentType,
+          contentId: found.contentId,
+          organizationId: found.organizationId,
         });
         const payload: ContentTakenDownPayload = {
           decisionId: decision.id,

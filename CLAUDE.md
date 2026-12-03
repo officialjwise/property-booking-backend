@@ -246,5 +246,17 @@ rotated.
 Traceability rows marked † reconstruct their requirement text, because `SRS-PMTP-001` is
 not in this repository. Those rows trace to nothing checkable until it is.
 
-Start at `docs/prompts/phase-02-organizations-and-trust.md`, whose definition of done
-carries three additions beyond the usual list. Read them before building.
+**Phase 2 complete.** Organizations, memberships, mandates, verification and evidence,
+licensing, moderation. The tenant-scoping lint rule and the scoping proof over real
+organization-owned tables are in place.
+
+**Phase 3 complete.** Properties, units, listings, the publish gate, media and address
+privacy. Evidence: `docs/requirements/evidence/phase-03-catalogue.md`.
+
+**Phase 4 complete.** Public search, the map, ranking, paid placement and the search
+index, on PostgreSQL full text and PostGIS with a checked fallback. Evidence, including the
+measured latency at 250,000 listings: `docs/requirements/evidence/phase-04-search.md`.
+SEA-005 waits on phase 6's dated inventory; SEA-011 and SEA-030 to SEA-034 (P1) are not
+built. INV-D4 stays `in-progress` until partner feeds and bookings exist.
+
+Start at `docs/prompts/phase-05-leads-viewings-tracking.md`.

@@ -27,6 +27,7 @@ import {
 import {
   GetPublishedListingUseCase,
   ListingModerationBridge,
+  PublishedListingReader,
   ReleasePreciseAddressUseCase,
 } from './application/public-listings';
 import { ListingPropertyReactions } from './application/listing-property-reactions';
@@ -65,6 +66,7 @@ import {
     ListingDirectory,
     ListingConditionProviders,
     AddressReleaseGrounds,
+    PublishedListingReader,
     GetPublishedListingUseCase,
     ReleasePreciseAddressUseCase,
     ListingModerationBridge,
@@ -89,6 +91,12 @@ import {
     ListListingsUseCase,
     ListListingRevisionsUseCase,
   ],
-  exports: [ListingLifecycle, ListingDirectory, ListingConditionProviders, AddressReleaseGrounds],
+  exports: [
+    ListingLifecycle,
+    ListingDirectory,
+    ListingConditionProviders,
+    AddressReleaseGrounds,
+    PublishedListingReader,
+  ],
 })
 export class ListingsModule {}
