@@ -369,6 +369,13 @@ untracked files. It ran format, lint, typecheck, build and the four suites:
 The same run before the rebase, without #20 and #21, also exited `0` with 1424, 636, 223
 and 6 tests.
 
+CI's first run on the pull request passed all 656 integration tests and still failed,
+correctly, on one unhandled rejection. The INV-C4 test asked three routes for the
+reassigned session at once and awaited them in turn. On CI's timing the stream route
+refused while the first was still being awaited, so its refusal sat unobserved. The test
+now asks each route only after the last has answered. It makes the same three assertions,
+and `tracking.spec.ts` passes 20 of 20 locally with the change.
+
 That run used its own test database, `TEST_DATABASE_URL` pointing at
 `pmtp_phase5_test`. Another session on the same machine was running its own suites at the
 same time, and an earlier run had shared `pmtp_test` with it. Every suite rebuilds its

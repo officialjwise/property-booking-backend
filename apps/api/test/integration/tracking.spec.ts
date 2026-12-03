@@ -620,12 +620,14 @@ describe('live tracking (TRK-016 to TRK-042, INV-C1 to INV-C10)', () => {
           .available,
       ).toBe(true);
       const previous = viewing.agent;
+      // One at a time: each is asked only once the last has answered, so no
+      // refusal is left waiting unobserved while another is awaited.
       for (const attempt of [
-        use(GetTrackingSessionUseCase).execute(previous, nextId),
-        use(TrackingStreams).open(previous, nextId),
-        use(ListViewingTrackingSessionsUseCase).execute(previous, viewing.viewingId, {}),
+        () => use(GetTrackingSessionUseCase).execute(previous, nextId),
+        () => use(TrackingStreams).open(previous, nextId),
+        () => use(ListViewingTrackingSessionsUseCase).execute(previous, viewing.viewingId, {}),
       ]) {
-        expect((await failure(attempt)).code).toBe(ErrorCode.NOT_FOUND);
+        expect((await failure(attempt())).code).toBe(ErrorCode.NOT_FOUND);
       }
     });
 
