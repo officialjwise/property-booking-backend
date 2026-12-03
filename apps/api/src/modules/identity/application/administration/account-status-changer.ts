@@ -15,6 +15,7 @@ import { lockAccountForChange } from '../shared/account-locks';
 import { OneTimeTokenService } from '../shared/one-time-token.service';
 import type { RequestOrigin } from '../shared/request-origin';
 import { platformRolesOf } from '../shared/current-standing';
+import { AccountStatusHooks } from './account-status-hooks';
 import { StaffActions } from './staff-actions';
 
 export type AccountStatusTransition = 'suspend' | 'reinstate';
@@ -68,6 +69,7 @@ export class AccountStatusChanger {
     private readonly authorization: AuthorizationService,
     private readonly revoker: SessionRevoker,
     private readonly tokens: OneTimeTokenService,
+    private readonly hooks: AccountStatusHooks,
   ) {}
 
   apply(
@@ -103,6 +105,7 @@ export class AccountStatusChanger {
           updatedAt: now,
         },
       );
+      await this.hooks.changed(manager, { userId, from: rule.from, to: rule.to });
       const sessionsEnded = rule.endsAccess ? await this.endAccess(manager, userId) : 0;
       await this.staff.record(manager, {
         actor,

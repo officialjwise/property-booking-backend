@@ -14,13 +14,24 @@ import { APP_CONFIG, type AppConfig } from '@/config/app-config';
  * app differently from production is testing a different application.
  */
 export async function createApp(): Promise<{ app: NestExpressApplication; config: AppConfig }> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bufferLogs: true,
-    // The filter turns everything into the typed envelope; Nest's own
-    // formatter never sees a request.
-    abortOnError: false,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, APP_OPTIONS);
+  return { app, config: configureApp(app) };
+}
 
+export const APP_OPTIONS = {
+  bufferLogs: true,
+  // The filter turns everything into the typed envelope; Nest's own
+  // formatter never sees a request.
+  abortOnError: false,
+} as const;
+
+/**
+ * Everything around the module graph: logging, correlation, headers, the
+ * prefix, validation, CORS, body limits. Separate only so a test that must
+ * hold the clock still can build its module graph with the clock replaced
+ * and then assemble the application through this same function.
+ */
+export function configureApp(app: NestExpressApplication): AppConfig {
   app.useLogger(app.get(PinoLogger));
 
   const config = app.get<AppConfig>(APP_CONFIG);
@@ -70,5 +81,5 @@ export async function createApp(): Promise<{ app: NestExpressApplication; config
 
   app.enableShutdownHooks();
 
-  return { app, config };
+  return config;
 }

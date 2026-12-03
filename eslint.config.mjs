@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/*.js',
       'docs/**',
       'postman/**',
+      // Local runtime output, never committed: ignored by git and prettier too.
+      '**/.local/**',
       '**/vitest.*.mts',
       'postman/**',
     ],

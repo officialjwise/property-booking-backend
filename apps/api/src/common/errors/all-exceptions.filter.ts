@@ -91,7 +91,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         typeof driverError === 'object' && driverError !== null && 'code' in driverError
           ? String(driverError.code)
           : undefined;
-      return this.fromDatabaseError(driverCode);
+      const constraint =
+        typeof driverError === 'object' && driverError !== null && 'constraint' in driverError
+          ? String(driverError.constraint)
+          : undefined;
+      return this.fromDatabaseError(driverCode, constraint);
     }
 
     if (exception instanceof HttpException) {
@@ -112,7 +116,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
    * legitimate request and treat the rest as internal, because a leaked
    * constraint name tells an attacker about the schema.
    */
-  private fromDatabaseError(driverCode: string | undefined): NormalisedError {
+  private fromDatabaseError(
+    driverCode: string | undefined,
+    constraint: string | undefined,
+  ): NormalisedError {
+    // A person's calendar, not inventory: the use-case maps it, and this is
+    // the backstop should one ever reach here unmapped (TRK-008).
+    if (driverCode === '23P01' && constraint === 'viewing_assignments_no_overlap') {
+      return {
+        code: ErrorCode.ATTENDEE_UNAVAILABLE,
+        httpStatus: HttpStatus.CONFLICT,
+        message: 'That person is already attending a viewing at that time.',
+        isClientFault: true,
+      };
+    }
+    // INV-C: the database refuses a position for a session that is not live.
+    if (driverCode === '23514' && constraint === 'tracking_samples_session_live') {
+      return {
+        code: ErrorCode.TRACKING_SESSION_TERMINATED,
+        httpStatus: HttpStatus.GONE,
+        message: 'This session is not sharing a location.',
+        isClientFault: true,
+      };
+    }
     switch (driverCode) {
       case '23505': // unique_violation
         return {

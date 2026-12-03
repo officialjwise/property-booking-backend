@@ -17,6 +17,7 @@ import { AuditModule } from './modules/audit/public';
 import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authorization/public';
 import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
+import { LeadsModule } from './modules/leads/public';
 import { ListingsModule } from './modules/listings/public';
 import { MandatesModule } from './modules/mandates/public';
 import { MediaModule } from './modules/media/public';
@@ -26,6 +27,8 @@ import { OutboxModule } from './modules/outbox/public';
 import { PropertiesModule } from './modules/properties/public';
 import { VerificationModule } from './modules/verification/public';
 import { SearchModule } from './modules/search/public';
+import { TrackingModule } from './modules/tracking/public';
+import { ViewingsModule } from './modules/viewings/public';
 
 /**
  * The composition root.
@@ -88,6 +91,9 @@ import { SearchModule } from './modules/search/public';
     ListingsModule,
     MediaModule,
     SearchModule,
+    LeadsModule,
+    ViewingsModule,
+    TrackingModule,
     HealthModule,
   ],
   providers: [

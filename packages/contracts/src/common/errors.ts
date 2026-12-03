@@ -123,6 +123,30 @@ export const ErrorCode = {
   PAYOUT_WITHHELD: 'PAYOUT_WITHHELD',
   LEDGER_IMBALANCE: 'LEDGER_IMBALANCE',
 
+  /* ---------------------------------------------- enquiries, leads, offers */
+  /**
+   * A viewing or an offer is arranged inside the conversation an enquiry
+   * opens: send an enquiry about the listing first.
+   */
+  ENQUIRY_REQUIRED: 'ENQUIRY_REQUIRED',
+  /** LEAD-007: the lead's status does not allow this move, or the lead is closed. */
+  LEAD_STATE_INVALID: 'LEAD_STATE_INVALID',
+  /** LEAD-016, LEAD-017: the offer is no longer open, or it is not this side's to answer. */
+  OFFER_STATE_INVALID: 'OFFER_STATE_INVALID',
+  /** LEAD-023: this market does not disclose a listing's contact details, or not yet. */
+  CONTACT_DISCLOSURE_NOT_PERMITTED: 'CONTACT_DISCLOSURE_NOT_PERMITTED',
+  /**
+   * LEAD-010, LEAD-011, TRK-010: the person cannot be given this lead or
+   * viewing. `unmetConditions` lists every reason.
+   */
+  ASSIGNEE_NOT_ELIGIBLE: 'ASSIGNEE_NOT_ELIGIBLE',
+
+  /* ------------------------------------------------------------- viewing */
+  /** TRK-002: the viewing's status does not allow this. */
+  VIEWING_STATE_INVALID: 'VIEWING_STATE_INVALID',
+  /** TRK-008: an attendee is already at another viewing for part of that time. */
+  ATTENDEE_UNAVAILABLE: 'ATTENDEE_UNAVAILABLE',
+
   /* ------------------------------------------------------------ tracking */
   TRACKING_CONSENT_REQUIRED: 'TRACKING_CONSENT_REQUIRED',
   TRACKING_SESSION_TERMINATED: 'TRACKING_SESSION_TERMINATED',
@@ -155,8 +179,8 @@ export interface ApiErrorBody {
     readonly correlationId: string;
     readonly timestamp: IsoDateTime;
     /**
-     * Present on `PUBLISH_GATE_FAILED` and `ACCOUNT_CLOSURE_BLOCKED`: every
-     * unmet condition, not just the first.
+     * Present on `PUBLISH_GATE_FAILED`, `ACCOUNT_CLOSURE_BLOCKED` and
+     * `ASSIGNEE_NOT_ELIGIBLE`: every unmet condition, not just the first.
      */
     readonly unmetConditions?: readonly string[];
     /** Present on `RATE_LIMITED`: seconds until the next attempt is allowed. */

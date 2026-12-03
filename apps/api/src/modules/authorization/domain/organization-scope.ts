@@ -42,7 +42,19 @@ export type SystemTask =
    * The public search index: kept in step with publication by events, and
    * read by anyone. Its rows hold only what a public read may show.
    */
-  | 'search-index';
+  | 'search-index'
+  /**
+   * A party who is not a member reaching an organization's row as that
+   * party: the person who enquired, made an offer or is to view. The row is
+   * found by its id, and the policy decides on the party it names.
+   */
+  | 'participant-access'
+  /**
+   * Live tracking deciding, at each read and each delivery, whether a
+   * session may still be seen: across organizations, because a delivery's
+   * recipient is a person, not a member (TRK-025).
+   */
+  | 'live-tracking';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

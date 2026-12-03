@@ -261,7 +261,19 @@ measured latency at 250,000 listings: `docs/requirements/evidence/phase-04-searc
 SEA-005 waits on phase 6's dated inventory; SEA-011 and SEA-030 to SEA-034 (P1) are not
 built. INV-D4 stays `in-progress` until partner feeds and bookings exist.
 
-Phase 5 is not started. Read `docs/requirements/evidence/phase-05-leads-viewings-tracking.md`
-first: it lists what needs a human (legal wording for LEAD-018, the impact assessment
-before `FEATURE_LIVE_TRACKING`, a second node in CI). Then start at
-`docs/prompts/phase-05-leads-viewings-tracking.md`.
+**Phase 5 complete.** Enquiries, leads, conversations, offers, contact disclosure,
+viewings, and consented live tracking over server-sent events (ADR-0009). All ten INV-C
+items are proven, on one node and on two. Evidence:
+`docs/requirements/evidence/phase-05-leads-viewings-tracking.md`.
+
+- **The offer-acceptance wording is a marked placeholder.** It must not reach a real
+  user unreviewed, and production refuses it at boot. Counsel's wording goes in as a new
+  notice version, with no code change.
+- **`FEATURE_LIVE_TRACKING` is on in development and tests only.** Production refuses
+  it until the impact assessment is signed off.
+- **Left open:**
+  - LEAD-001's short-stay refusal waits on phase 6;
+  - PROP-037's booking ground is phase 6;
+  - DAT-002 still lacks purges for sign-in attempts and closure-notice addresses.
+
+Phase 6 is next: `docs/prompts/phase-06-rates-availability-booking.md`.

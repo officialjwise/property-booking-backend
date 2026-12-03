@@ -21,6 +21,21 @@ export class AccountDirectory {
     return user?.emailVerifiedAt ? user.emailNormalized : null;
   }
 
+  /** Which of `userIds` are active accounts now: not suspended, closed or unverified. */
+  async activeAmong(
+    manager: EntityManager,
+    userIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (userIds.length === 0) {
+      return new Set();
+    }
+    const users = await manager.getRepository(UserEntity).find({
+      where: { id: In([...new Set(userIds)]), status: UserStatus.Active },
+      select: { id: true },
+    });
+    return new Set(users.map((user) => user.id));
+  }
+
   /** Display names by account id. A closed account has none, and is absent. */
   async displayNamesOf(
     manager: EntityManager,

@@ -20,6 +20,11 @@ export interface ListingFacts {
   readonly unitId: string | null;
   readonly intent: ListingIntent;
   readonly status: ListingStatus;
+  readonly title: string;
+  /** The revision in force: what an enquiry was about (LEAD-003). */
+  readonly contentVersion: number;
+  /** The member whose licence the current publication relies on. */
+  readonly agentUserId: string | null;
 }
 
 function factsOf(listing: ListingEntity): ListingFacts {
@@ -30,6 +35,9 @@ function factsOf(listing: ListingEntity): ListingFacts {
     unitId: listing.unitId,
     intent: listing.intent,
     status: listing.status,
+    title: listing.title,
+    contentVersion: listing.contentVersion,
+    agentUserId: listing.agentUserId,
   };
 }
 
@@ -67,6 +75,22 @@ export class ListingDirectory {
       { id: listingId },
     );
     return listing ? factsOf(listing) : null;
+  }
+
+  /** Titles by listing id, for naming a listing in a conversation or a lead. */
+  async titlesOf(
+    manager: EntityManager,
+    listingIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (listingIds.length === 0) {
+      return new Map();
+    }
+    const listings = await ListingTables.listings.find(
+      manager,
+      OrganizationScope.forSystem('catalogue-presentation'),
+      { where: { id: In([...new Set(listingIds)]) } },
+    );
+    return new Map(listings.map((listing) => [listing.id, listing.title]));
   }
 
   /**

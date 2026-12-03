@@ -1,5 +1,5 @@
 import { PlatformRole } from '@officialjwise/property-booking-contracts';
-import type { EntityManager } from 'typeorm';
+import { In, type EntityManager } from 'typeorm';
 import {
   OrganizationScope,
   holdsEffectiveRole,
@@ -49,6 +49,39 @@ export async function activeMembershipsOf(
     { where: { userId, status: 'active' }, order: { joinedAt: 'ASC', id: 'ASC' } },
   );
   return rows.map((row) => ({ organizationId: row.organizationId, role: row.role }));
+}
+
+/** An organization's active members and their roles, in the order they joined. */
+export async function activeMembersOf(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<Array<{ readonly userId: string; readonly role: OrganizationMembership['role'] }>> {
+  const rows = await OrganizationTables.memberships.find(
+    manager,
+    OrganizationScope.forSystem('eligibility-evaluation', [organizationId]),
+    { where: { status: 'active' }, order: { joinedAt: 'ASC', id: 'ASC' } },
+  );
+  return rows.map((row) => ({ userId: row.userId, role: row.role }));
+}
+
+/**
+ * Which of `userIds` are active members of the organization in this
+ * transaction. A member removed a moment ago is already absent (ORG-012).
+ */
+export async function activeMembersAmong(
+  manager: EntityManager,
+  organizationId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (userIds.length === 0) {
+    return new Set();
+  }
+  const rows = await OrganizationTables.memberships.find(
+    manager,
+    OrganizationScope.forSystem('eligibility-evaluation', [organizationId]),
+    { where: { userId: In([...new Set(userIds)]), status: 'active' } },
+  );
+  return new Set(rows.map((row) => row.userId));
 }
 
 /**

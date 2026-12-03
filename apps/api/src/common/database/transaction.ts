@@ -30,11 +30,31 @@ export async function runSerializableWithRetry<T>(
   work: (manager: EntityManager) => Promise<T>,
   maxAttempts = 3,
 ): Promise<T> {
+  return runWithConflictRetry(dataSource, work, { isolation: 'SERIALIZABLE', maxAttempts });
+}
+
+/**
+ * The same retry at any isolation. Under `READ COMMITTED` the engine still
+ * aborts one of two transactions that wait on each other, which happens when
+ * both insert clashing rows into an exclusion constraint at the same instant:
+ * each finds the other's uncommitted row and waits for it. The one aborted
+ * runs again and meets the winner's row, committed or gone.
+ *
+ * The whole transaction runs again, so its effects must all live inside it:
+ * rows, audit entries, outbox events and `pg_notify`, never a call out.
+ */
+export async function runWithConflictRetry<T>(
+  dataSource: DataSource,
+  work: (manager: EntityManager) => Promise<T>,
+  options: { readonly isolation?: IsolationLevel; readonly maxAttempts?: number } = {},
+): Promise<T> {
+  const isolation = options.isolation ?? 'READ COMMITTED';
+  const maxAttempts = options.maxAttempts ?? 3;
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      return await dataSource.transaction('SERIALIZABLE', work);
+      return await dataSource.transaction(isolation, work);
     } catch (error) {
       lastError = error;
       if (!isRetryableConflict(error) || attempt === maxAttempts) {

@@ -211,6 +211,8 @@ export const OrganizationNoticeKind = {
   ListingExpired: 'listing_expired',
   /** A moderator decided a listing's review, with the reason on a rejection. */
   ListingReviewDecided: 'listing_review_decided',
+  /** LEAD-012: a lead passed its first-response target unanswered, for the administrators. */
+  LeadFirstResponseOverdue: 'lead_first_response_overdue',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -554,6 +556,22 @@ export const AuditAction = {
   MediaAddedFromGallery: 'media.added_from_gallery',
   SearchPromotionCreated: 'search_promotion.created',
   SearchPromotionEnded: 'search_promotion.ended',
+  LeadAssigned: 'lead.assigned',
+  LeadStatusChanged: 'lead.status_changed',
+  LeadSettingsChanged: 'lead.settings_changed',
+  OfferAccepted: 'offer.accepted',
+  OfferDeclined: 'offer.declined',
+  OfferWithdrawn: 'offer.withdrawn',
+  OfferAcceptanceNoticeAdded: 'offer.acceptance_notice_added',
+  ContactDisclosed: 'contact.disclosed',
+  ViewingAssigned: 'viewing.assigned',
+  ViewingCancelled: 'viewing.cancelled',
+  ViewingCompleted: 'viewing.completed',
+  ViewingSettingsChanged: 'viewing.settings_changed',
+  TrackingConsentGranted: 'tracking.consent_granted',
+  TrackingConsentDeclined: 'tracking.consent_declined',
+  TrackingSessionTerminated: 'tracking.session_terminated',
+  TrackingSamplesPurged: 'tracking.samples_purged',
   BookingStateChanged: 'booking.state_changed',
   LedgerPosted: 'ledger.posted',
   PayoutApproved: 'payout.approved',

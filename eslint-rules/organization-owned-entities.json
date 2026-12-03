@@ -170,6 +170,81 @@
       "entity": "SearchPromotionEntity",
       "table": "search_promotions",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "LeadSettingsEntity",
+      "table": "lead_settings",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "LeadEntity",
+      "table": "leads",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "EnquiryEntity",
+      "table": "enquiries",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "LeadEventEntity",
+      "table": "lead_events",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ConversationEntity",
+      "table": "conversations",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ConversationMessageEntity",
+      "table": "conversation_messages",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ConversationReadMarkerEntity",
+      "table": "conversation_read_markers",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "OfferEntity",
+      "table": "offers",
+      "scopedBy": ["organization_id", "owner_organization_id"]
+    },
+    {
+      "entity": "ContactDisclosureEntity",
+      "table": "contact_disclosures",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ViewingSettingsEntity",
+      "table": "viewing_settings",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ViewingEntity",
+      "table": "viewings",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ViewingAssignmentEntity",
+      "table": "viewing_assignments",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ViewingTravelEventEntity",
+      "table": "viewing_travel_events",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "TrackingSessionEntity",
+      "table": "tracking_sessions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "TrackingConsentEntity",
+      "table": "tracking_consents",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

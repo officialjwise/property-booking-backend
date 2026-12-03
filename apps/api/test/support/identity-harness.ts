@@ -1,7 +1,11 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
+import supertest from 'supertest';
+import type TestAgent from 'supertest/lib/agent';
 import { AppModule } from '../../src/app.module';
+import { APP_OPTIONS, configureApp } from '../../src/bootstrap/create-app';
 import { CLOCK, FixedClock } from '../../src/common/clock/clock';
 import { APP_CONFIG, type AppConfig } from '../../src/config/app-config';
 import { OutboxRelayService } from '../../src/modules/outbox/application/outbox-relay.service';
@@ -63,4 +67,39 @@ export function latestLinkToken(
     throw new Error(`No ${template} link was sent to ${address}`);
   }
   return token;
+}
+
+/**
+ * The application with its clock held still, served over HTTP and assembled
+ * exactly as production assembles it. For end-to-end tests that must move
+ * time: a viewing that has started, a session that has expired.
+ */
+export interface HttpApplicationHarness extends ApplicationHarness {
+  readonly app: NestExpressApplication;
+  readonly http: () => TestAgent;
+}
+
+export async function bootHttpApplication(
+  start = '2026-06-01T09:00:00.000Z',
+): Promise<HttpApplicationHarness> {
+  const clock = new FixedClock(start);
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(CLOCK)
+    .useValue(clock)
+    .compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);
+  configureApp(app);
+  await app.init();
+  const relay = app.get(OutboxRelayService);
+  return {
+    moduleRef,
+    app,
+    clock,
+    dataSource: app.get<DataSource>(getDataSourceToken()),
+    config: app.get<AppConfig>(APP_CONFIG),
+    mail: app.get<MemoryEmailSender>(EMAIL_SENDER),
+    http: () => supertest(app.getHttpServer()),
+    deliverOutbox: () => drainOutbox(relay),
+    close: () => app.close(),
+  };
 }

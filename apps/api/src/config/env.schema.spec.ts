@@ -69,6 +69,8 @@ describe('environment schema', () => {
       DATABASE_SSL: 'true',
       LOG_PRETTY: 'false',
       SWAGGER_ENABLED: 'false',
+      // Wording counsel has reviewed, published as its own notice version.
+      OFFER_ACCEPTANCE_NOTICE_VERSION: 'counsel-2027-01',
     } satisfies NodeJS.ProcessEnv;
 
     it('accepts a correctly configured production environment', () => {
@@ -113,9 +115,37 @@ describe('environment schema', () => {
       ).toThrow(/sandbox payment adapter/);
     });
 
+    it('refuses live tracking in production until its impact assessment is signed off (TRK-042)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_LIVE_TRACKING: 'true' })).toThrow(
+        /FEATURE_LIVE_TRACKING must never be enabled in production/,
+      );
+    });
+
+    it('refuses placeholder offer wording in production (LEAD-018)', () => {
+      expect(() =>
+        parseEnv({ ...production, OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12' }),
+      ).toThrow(/placeholder wording/);
+      // Left unset, production falls back to the placeholder, and is refused.
+      const { OFFER_ACCEPTANCE_NOTICE_VERSION: _reviewed, ...unset } = production;
+      expect(() => parseEnv(unset)).toThrow(/OFFER_ACCEPTANCE_NOTICE_VERSION/);
+    });
+
+    it('refuses the signature-only malware scanner in production', () => {
+      expect(() => parseEnv({ ...production, MALWARE_SCANNER: 'signature_fake' })).toThrow(
+        /signature_fake/,
+      );
+    });
+
     it('allows those same settings outside production', () => {
       expect(() =>
-        parseEnv({ ...MINIMUM, LOG_PRETTY: 'true', SWAGGER_ENABLED: 'true' }),
+        parseEnv({
+          ...MINIMUM,
+          LOG_PRETTY: 'true',
+          SWAGGER_ENABLED: 'true',
+          FEATURE_LIVE_TRACKING: 'true',
+          MALWARE_SCANNER: 'signature_fake',
+          OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
+        }),
       ).not.toThrow();
     });
   });

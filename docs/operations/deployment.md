@@ -52,6 +52,14 @@ It also means Swagger is served at `/docs`, which is useful for the frontend.
 are written down in `local-development.md`, Swagger is open, and the fake scanner
 approves anything matching a test signature. Put nothing real on this server.
 
+Two more things are allowed here that production refuses:
+
+- Offers show the **placeholder** acceptance wording (`placeholder-2026-12`). It
+  is marked as a placeholder in its own text and was never reviewed by counsel.
+- Live tracking may be switched on with `FEATURE_LIVE_TRACKING=true`, so the
+  frontend can build the viewing journey against it. Positions sent to this
+  server are whatever a tester sends. Never share a real person's location with it.
+
 ## Application settings in Coolify
 
 - **Build pack:** Dockerfile
@@ -92,6 +100,7 @@ MFA_ENCRYPTION_KEY=
 WEB_APP_URL=             # where the frontend runs, used in emailed links
 MAIL_DRIVER=memory
 MALWARE_SCANNER=signature_fake
+FEATURE_LIVE_TRACKING=true   # synthetic data only; production refuses it
 LOG_LEVEL=info
 LOG_PRETTY=false
 ```
@@ -129,6 +138,15 @@ be run against a future production server by accident.
 - `NODE_ENV=production`, which the schema then holds to a stricter standard:
   TLS on the database, no pretty logging, no Swagger, distinct secrets, and no
   sandbox payment provider with payments enabled.
+- Counsel's offer-acceptance wording (LEAD-018). Add it as a new version through
+  `POST /api/v1/admin/offer-acceptance-notices`, then name that version in
+  `OFFER_ACCEPTANCE_NOTICE_VERSION`. In production the schema refuses any version
+  whose name begins `placeholder`. That includes the default, which applies when
+  the variable is unset.
+- `FEATURE_LIVE_TRACKING` stays off until the data protection impact assessment is
+  signed off. The schema refuses it in production. Lifting that refusal is a
+  deliberate code change to `apps/api/src/config/env.schema.ts`, made once the
+  assessment exists, not a setting.
 - A restore tested from an actual backup.
 
 ---

@@ -1,5 +1,6 @@
 import type { Provider } from '@nestjs/common';
 import { AccountStatusChanger } from './account-status-changer';
+import { AccountStatusHooks } from './account-status-hooks';
 import { GrantPlatformRoleUseCase } from './grant-platform-role.use-case';
 import { ReinstateAccountUseCase } from './reinstate-account.use-case';
 import { RevokePlatformRoleUseCase } from './revoke-platform-role.use-case';
@@ -10,6 +11,7 @@ import { SuspendAccountUseCase } from './suspend-account.use-case';
 export const ADMINISTRATION_PROVIDERS: Provider[] = [
   StaffActions,
   AccountStatusChanger,
+  AccountStatusHooks,
   SuspendAccountUseCase,
   ReinstateAccountUseCase,
   GrantPlatformRoleUseCase,
