@@ -7,7 +7,10 @@ import type {
   PriceBasis,
   PropertyType,
 } from './enums';
+import type { AddressDisplayPolicy as AddressDisplayPolicyValues } from './enums';
 import { AuthorityCondition } from './mandates';
+import type { PublicMediaItem } from './media';
+import type { Coordinates, FloorArea, StructuredAddress, UnitType } from './properties';
 
 /**
  * Listings and the publish gate. PROP-010 to PROP-024.
@@ -203,4 +206,136 @@ export interface ListingRevisionView {
   readonly material: boolean;
   /** The previous values of what changed. */
   readonly previous: Readonly<Record<string, unknown>>;
+}
+
+/** A moderator's decision on a listing's review. */
+export const ListingReviewOutcome = {
+  Approved: 'approved',
+  Rejected: 'rejected',
+} as const;
+export type ListingReviewOutcome = (typeof ListingReviewOutcome)[keyof typeof ListingReviewOutcome];
+
+/**
+ * `POST /listing-reviews/{reviewId}/decisions`. By the moderator holding its
+ * claim. A rejection needs a reason, which the organization is shown.
+ */
+export interface DecideListingReviewRequest {
+  readonly outcome: ListingReviewOutcome;
+  readonly reason?: string;
+}
+
+/**
+ * A review waiting in the moderators' queue, with what is to be reviewed.
+ * The listing's content and the area it is in; never its street, its
+ * coordinates or a title reference (SRS 3.1: moderators do not read location).
+ */
+export interface ListingReviewQueueItem {
+  readonly reviewId: Uuid;
+  readonly listingId: Uuid;
+  readonly organizationId: Uuid;
+  readonly contentVersion: number;
+  readonly status: ListingReviewStatus;
+  readonly requestedAt: IsoDateTime;
+  readonly claimedBy: Uuid | null;
+  readonly claimedUntil: IsoDateTime | null;
+  readonly listing: {
+    readonly intent: ListingIntent;
+    readonly title: string;
+    readonly description: string | null;
+    readonly price: ListingPrice | null;
+    readonly propertyType: PropertyType | null;
+    readonly locality: string | null;
+    readonly administrativeArea: string | null;
+    readonly country: string | null;
+  };
+}
+
+/* ---------------------------------------------------------- public listings */
+
+/**
+ * The centre of the grid cell a property lies in, and how far the cell
+ * reaches from it. The same for every listing at that address and every
+ * request: there is nothing to average (PROP-036).
+ */
+export interface ApproximateArea {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly radiusMetres: number;
+}
+
+/**
+ * Where a published listing is, at the precision its display policy allows
+ * (PROP-034, PROP-035). Only `full_address` has coordinates: the other two
+ * have no field a precise coordinate could be put in.
+ */
+export type PublicLocation =
+  | {
+      readonly precision: typeof AddressDisplayPolicyValues.FullAddress;
+      readonly address: StructuredAddress;
+      readonly coordinates: Coordinates;
+    }
+  | {
+      readonly precision: typeof AddressDisplayPolicyValues.StreetOnly;
+      /** The street's name; never the house or plot number. */
+      readonly streetLine: string | null;
+      readonly locality: string;
+      readonly administrativeArea: string;
+      readonly country: string;
+      readonly area: ApproximateArea;
+    }
+  | {
+      readonly precision: typeof AddressDisplayPolicyValues.ApproximateArea;
+      readonly locality: string;
+      readonly administrativeArea: string;
+      readonly country: string;
+      readonly area: ApproximateArea;
+    };
+
+export interface PublicUnit {
+  readonly type: UnitType;
+  readonly bedrooms: number | null;
+  readonly bathrooms: number | null;
+  readonly floorArea: FloorArea | null;
+  readonly maxOccupancy: number | null;
+}
+
+/**
+ * `GET /published-listings/{listingId}`. Public. Only while the listing is
+ * published, its organization active, and nothing taken down; otherwise
+ * `404`. Never a title reference, never evidence, never a precise
+ * coordinate unless the policy is `full_address`.
+ */
+export interface PublicListing {
+  readonly id: Uuid;
+  readonly organizationId: Uuid;
+  readonly intent: ListingIntent;
+  readonly title: string;
+  readonly description: string | null;
+  readonly price: ListingPrice;
+  readonly propertyType: PropertyType | null;
+  readonly unit: PublicUnit | null;
+  readonly location: PublicLocation;
+  readonly media: readonly PublicMediaItem[];
+  readonly publishedAt: IsoDateTime;
+  readonly expiresAt: IsoDateTime;
+}
+
+/** On what grounds a person may have a listing's precise address. PROP-037. */
+export const AddressReleaseGround = {
+  AcceptedViewing: 'accepted_viewing',
+  ConfirmedBooking: 'confirmed_booking',
+} as const;
+export type AddressReleaseGround = (typeof AddressReleaseGround)[keyof typeof AddressReleaseGround];
+
+/**
+ * `POST /published-listings/{listingId}/address-releases`. The precise
+ * address, released to the signed-in person only on an accepted viewing or a
+ * confirmed booking, and logged (PROP-037). Refused with `403` otherwise.
+ */
+export interface PreciseAddressRelease {
+  readonly listingId: Uuid;
+  readonly address: StructuredAddress;
+  readonly coordinates: Coordinates;
+  readonly ground: { readonly type: AddressReleaseGround; readonly id: Uuid };
+  readonly releasedAt: IsoDateTime;
 }

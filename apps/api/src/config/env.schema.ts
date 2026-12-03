@@ -139,6 +139,24 @@ export const envSchema = z
        event, such as a licence passing its expiry date, stays public. PROP-022. */
     LISTING_ELIGIBILITY_SWEEP_MINUTES: positiveInt.max(1440).default(15),
 
+    /* --------------------------------------------------------------- media */
+    /* The largest photo accepted, in bytes. PROP-026. */
+    MEDIA_MAX_BYTES: positiveInt.max(100 * 1024 * 1024).default(15 * 1024 * 1024),
+    /* How long an upload intent stays open for its file. PROP-025. */
+    MEDIA_UPLOAD_INTENT_MINUTES: positiveInt.max(1440).default(15),
+    /* The hosts a video or tour link may point at, over HTTPS. PROP-032. */
+    MEDIA_LINK_PROVIDERS: z
+      .string()
+      .default(
+        'www.youtube.com,youtube.com,youtu.be,vimeo.com,player.vimeo.com,my.matterport.com,kuula.co',
+      )
+      .transform((value) =>
+        value
+          .split(',')
+          .map((host) => host.trim().toLowerCase())
+          .filter((host) => host.length > 0),
+      ),
+
     /* ------------------------------------------------------ notifications */
     /* `memory` holds messages in process for the test suites to read. */
     MAIL_DRIVER: z.enum(['log', 'memory', 'smtp', 'provider']).default('log'),

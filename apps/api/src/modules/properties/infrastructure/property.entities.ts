@@ -35,6 +35,10 @@ export class PropertyEntity {
   @Column({ type: 'text', nullable: true })
   type!: PropertyType | null;
 
+  /** The house or plot number, apart from the street. PROP-034. */
+  @Column({ name: 'house_number', type: 'text', nullable: true })
+  houseNumber!: string | null;
+
   @Column({ name: 'street_line', type: 'text', nullable: true })
   streetLine!: string | null;
 

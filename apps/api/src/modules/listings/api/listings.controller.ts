@@ -38,6 +38,7 @@ import {
   UpdateListingUseCase,
   WithdrawListingUseCase,
 } from '../application/listing.use-cases';
+import { PublishListingUseCase } from '../application/publish-gate';
 import {
   CompleteListingRequestDto,
   CreateListingRequestDto,
@@ -74,7 +75,39 @@ export class ListingsController {
     private readonly getListing: GetListingUseCase,
     private readonly listListings: ListListingsUseCase,
     private readonly listRevisions: ListListingRevisionsUseCase,
+    private readonly publishListing: PublishListingUseCase,
   ) {}
+
+  /** The listing as `GET /listings/{listingId}` shows it, after a change. */
+  private async view(subject: UserSubject, listingId: string): Promise<ListingView> {
+    return presentListing(await this.getListing.execute(subject, listingId));
+  }
+
+  @Post('listings/:listingId/publications')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Publish a listing: the publish gate',
+    description:
+      'The only way to published. One evaluation of every condition, in one transaction: the ' +
+      'organization active and verified, a valid licence where the market requires one, ' +
+      'ownership or an in-date mandate for the property and intent, a complete listing, an ' +
+      'approved photo or link, a moderator’s approval of this version where the intent is ' +
+      'reviewed, no takedown, and for a short stay a rate plan and availability (not yet ' +
+      'available, so a short stay is refused). Restores a withdrawn, paused or expired listing ' +
+      'without re-entering it. Starts a publication that expires unless renewed.',
+  })
+  @ApiCreatedResponse({ type: ListingViewDto })
+  @ApiErrors(NO_LISTING, NOT_EDITOR, STATE, [
+    422,
+    'PUBLISH_GATE_FAILED: every unmet condition in unmetConditions, and what the listing lacks in details',
+  ])
+  async publish(
+    @CurrentUser() subject: UserSubject,
+    @Param('listingId', uuidParam('listingId')) listingId: string,
+  ): Promise<ListingView> {
+    await this.publishListing.execute(subject, listingId);
+    return this.view(subject, listingId);
+  }
 
   @Post('organizations/:organizationId/listings')
   @HttpCode(HttpStatus.CREATED)
@@ -145,7 +178,8 @@ export class ListingsController {
     @Param('listingId', uuidParam('listingId')) listingId: string,
     @Body() body: UpdateListingRequestDto,
   ): Promise<ListingView> {
-    return presentListing(await this.updateListing.execute(subject, listingId, body));
+    await this.updateListing.execute(subject, listingId, body);
+    return this.view(subject, listingId);
   }
 
   @Delete('listings/:listingId')
@@ -176,7 +210,8 @@ export class ListingsController {
     @CurrentUser() subject: UserSubject,
     @Param('listingId', uuidParam('listingId')) listingId: string,
   ): Promise<ListingView> {
-    return presentListing(await this.submitListing.execute(subject, listingId));
+    await this.submitListing.execute(subject, listingId);
+    return this.view(subject, listingId);
   }
 
   @Post('listings/:listingId/pauses')
@@ -191,7 +226,8 @@ export class ListingsController {
     @CurrentUser() subject: UserSubject,
     @Param('listingId', uuidParam('listingId')) listingId: string,
   ): Promise<ListingView> {
-    return presentListing(await this.pauseListing.execute(subject, listingId));
+    await this.pauseListing.execute(subject, listingId);
+    return this.view(subject, listingId);
   }
 
   @Post('listings/:listingId/withdrawals')
@@ -209,7 +245,8 @@ export class ListingsController {
     @Param('listingId', uuidParam('listingId')) listingId: string,
     @Body() body: WithdrawListingRequestDto,
   ): Promise<ListingView> {
-    return presentListing(await this.withdrawListing.execute(subject, listingId, body));
+    await this.withdrawListing.execute(subject, listingId, body);
+    return this.view(subject, listingId);
   }
 
   @Post('listings/:listingId/completions')
@@ -222,7 +259,8 @@ export class ListingsController {
     @Param('listingId', uuidParam('listingId')) listingId: string,
     @Body() body: CompleteListingRequestDto,
   ): Promise<ListingView> {
-    return presentListing(await this.completeListing.execute(subject, listingId, body));
+    await this.completeListing.execute(subject, listingId, body);
+    return this.view(subject, listingId);
   }
 
   @Get('listings/:listingId/revisions')

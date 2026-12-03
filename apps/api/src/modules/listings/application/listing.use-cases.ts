@@ -37,6 +37,7 @@ import { PropertyDirectory } from '@/modules/properties/public';
 import {
   EDITABLE,
   INTENTS_BY_PROPERTY_TYPE,
+  completenessGaps,
   defaultDisplayPolicy,
   isMaterialPriceChange,
   priceFits,
@@ -323,6 +324,32 @@ export class UpdateListingUseCase {
         }
         patch.unitId = request.unitId;
         unitChanged = true;
+      }
+      if (published && changed.length > 0) {
+        // A published listing stays complete: a change that would leave it
+        // short of the gate's condition 5 is refused, not published.
+        const property = await this.properties.describe(manager, listing.propertyId);
+        const unit = listing.unitId
+          ? await this.properties.unitFacts(manager, listing.unitId)
+          : null;
+        const gaps = completenessGaps({
+          intent: listing.intent,
+          title: request.title ?? listing.title,
+          description:
+            request.description !== undefined ? request.description : listing.description,
+          price: after,
+          property: { type: property?.type ?? null, archived: property?.archived ?? true },
+          unit: unit ? { archived: unit.archived, maxOccupancy: unit.maxOccupancy } : null,
+        });
+        if (gaps.length > 0) {
+          throw validationFailed(
+            gaps.map((gap) => ({
+              field: 'listing',
+              rule: gap,
+              message: `a published listing stays complete: ${gap.replace(/_/g, ' ')}`,
+            })),
+          );
+        }
       }
       if (changed.length === 0 && !policyChanged && !unitChanged) {
         return { listing, propertyType: null, review: await latestReview(manager, listing) };

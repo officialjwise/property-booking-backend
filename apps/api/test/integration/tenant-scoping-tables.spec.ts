@@ -39,6 +39,7 @@ import { SetCommercialTermsUseCase } from '../../src/modules/organizations/appli
 import { PropertyEntity } from '../../src/modules/properties/infrastructure/property.entities';
 import { PropertyTables } from '../../src/modules/properties/infrastructure/property-tables';
 import { ListingTables } from '../../src/modules/listings/infrastructure/listing-tables';
+import { MediaTables } from '../../src/modules/media/infrastructure/media-tables';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -199,6 +200,24 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: ListingTables.reviews,
       ownersOf: byOrganization,
       touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'listing_address_releases',
+      repository: ListingTables.releases,
+      ownersOf: byOrganization,
+      touch: { groundType: 'confirmed_booking' },
+    },
+    {
+      table: 'media_items',
+      repository: MediaTables.items,
+      ownersOf: byOrganization,
+      touch: { caption: 'Tampered' },
+    },
+    {
+      table: 'media_variants',
+      repository: MediaTables.variants,
+      ownersOf: byOrganization,
+      touch: { byteSize: 9 },
     },
     {
       table: 'mandates',
@@ -397,6 +416,42 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         status: ListingReviewStatus.Pending,
         requestedBy: actorId,
         requestedAt: harness.clock.now(),
+      });
+      await ListingTables.releases.insert(harness.dataSource.manager, listingScope, {
+        id: crypto.randomUUID(),
+        listingId,
+        organizationId,
+        releasedTo: actorId,
+        groundType: 'accepted_viewing',
+        groundId: crypto.randomUUID(),
+        releasedAt: harness.clock.now(),
+      });
+      const mediaId = crypto.randomUUID();
+      await MediaTables.items.insert(harness.dataSource.manager, listingScope, {
+        id: mediaId,
+        organizationId,
+        listingId,
+        kind: 'video_link',
+        status: 'approved',
+        linkUrl: 'https://vimeo.com/1',
+        linkProvider: 'vimeo.com',
+        position: 0,
+        rightsConfirmedBy: actorId,
+        rightsConfirmedAt: harness.clock.now(),
+        createdBy: actorId,
+        createdAt: harness.clock.now(),
+        updatedAt: harness.clock.now(),
+        approvedAt: harness.clock.now(),
+      });
+      await MediaTables.variants.insert(harness.dataSource.manager, listingScope, {
+        id: crypto.randomUUID(),
+        mediaId,
+        organizationId,
+        name: 'display',
+        contentType: 'image/jpeg',
+        byteSize: 1,
+        storageKey: `${organizationId}/${mediaId}/variants/display`,
+        createdAt: harness.clock.now(),
       });
       await harness.moduleRef
         .get(SetCommercialTermsUseCase)

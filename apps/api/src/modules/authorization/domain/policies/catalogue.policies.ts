@@ -2,7 +2,7 @@ import { OrganizationRole, PlatformRole } from '@officialjwise/property-booking-
 import { firstDenial, type Decision } from '../decision';
 import type { AreaPolicies } from '../policy';
 import type { UserSubject } from '../subject';
-import { holdsOrganizationRole, isMemberOf, isNotImpersonated, staffOr } from './rules';
+import { holdsOrganizationRole, holdsRole, isMemberOf, isNotImpersonated, staffOr } from './rules';
 
 type CatalogueAction =
   | 'property.create'
@@ -25,7 +25,17 @@ type CatalogueAction =
   | 'listing.withdraw'
   | 'listing.complete'
   | 'listing.archive'
-  | 'listing_revision.list';
+  | 'listing_revision.list'
+  | 'media.create'
+  | 'media.upload'
+  | 'media.list'
+  | 'media.remove'
+  | 'listing_review_queue.read'
+  | 'listing_review.claim'
+  | 'listing_review.decide';
+
+/** Who reviews a listing before it is public. */
+const MODERATORS = [PlatformRole.Moderator];
 
 /** Members who describe the organization's stock. */
 const EDITORS = [OrganizationRole.Administrator, OrganizationRole.Agent];
@@ -83,4 +93,24 @@ export const CATALOGUE_POLICIES: AreaPolicies<CatalogueAction> = {
   'listing.complete': (subject, listing) => edit(subject, listing.organizationId),
   'listing.archive': (subject, listing) => edit(subject, listing.organizationId),
   'listing_revision.list': (subject, listing) => read(subject, listing.organizationId),
+  // Media (PROP-025 to PROP-033): the listing organization's administrators
+  // and agents add, upload and remove it; its members and support see it.
+  'media.create': (subject, listing) => edit(subject, listing.organizationId),
+  'media.upload': (subject, media) => edit(subject, media.organizationId),
+  'media.list': (subject, listing) => read(subject, listing.organizationId),
+  'media.remove': (subject, media) => edit(subject, media.organizationId),
+  // Listing reviews (PROP-015, gate condition 7): moderators, and nobody
+  // while impersonating. Holding the review's claim is checked by the
+  // use-case, which answers QUEUE_ITEM_CLAIMED rather than a bare 403.
+  'listing_review_queue.read': (subject) => holdsRole(subject, MODERATORS),
+  'listing_review.claim': (subject) =>
+    firstDenial(
+      () => holdsRole(subject, MODERATORS),
+      () => isNotImpersonated(subject),
+    ),
+  'listing_review.decide': (subject) =>
+    firstDenial(
+      () => holdsRole(subject, MODERATORS),
+      () => isNotImpersonated(subject),
+    ),
 };

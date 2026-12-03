@@ -51,6 +51,7 @@ type CatalogueAction = keyof typeof CATALOGUE_POLICIES;
 const PROPERTY = { type: 'property', organizationId: OWNER } as const;
 const UNIT = { type: 'unit', organizationId: OWNER } as const;
 const LISTING = { type: 'listing', organizationId: OWNER } as const;
+const MEDIA = { type: 'media', organizationId: OWNER } as const;
 
 const RESOURCES: { [A in CatalogueAction]: ResourceFor<A> } = {
   'property.create': { type: 'organization', id: OWNER },
@@ -74,6 +75,13 @@ const RESOURCES: { [A in CatalogueAction]: ResourceFor<A> } = {
   'listing.complete': LISTING,
   'listing.archive': LISTING,
   'listing_revision.list': LISTING,
+  'media.create': LISTING,
+  'media.upload': MEDIA,
+  'media.list': LISTING,
+  'media.remove': MEDIA,
+  'listing_review_queue.read': { type: 'work_queue', queue: 'listing_review' },
+  'listing_review.claim': { type: 'listing_review', organizationId: OWNER },
+  'listing_review.decide': { type: 'listing_review', organizationId: OWNER },
 };
 
 const CALLERS = {
@@ -119,6 +127,13 @@ const MATRIX: { [K in CatalogueAction]: readonly Outcome[] } = {
   'listing.complete': [A, A, R, R, C, C, C, R],
   'listing.archive': [A, A, R, R, C, C, C, R],
   'listing_revision.list': [A, A, A, A, C, A, C, A],
+  'media.create': [A, A, R, R, C, C, C, R],
+  'media.upload': [A, A, R, R, C, C, C, R],
+  'media.list': [A, A, A, A, C, A, C, A],
+  'media.remove': [A, A, R, R, C, C, C, R],
+  'listing_review_queue.read': [R, R, R, R, R, R, A, R],
+  'listing_review.claim': [R, R, R, R, R, R, A, R],
+  'listing_review.decide': [R, R, R, R, R, R, A, R],
 };
 
 describe('catalogue policies: properties and units (PROP-001 to PROP-009, NFR-026)', () => {

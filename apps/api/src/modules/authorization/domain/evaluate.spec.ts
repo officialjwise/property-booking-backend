@@ -218,6 +218,13 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'listing.complete': { type: 'listing', organizationId: ORG_A },
     'listing.archive': { type: 'listing', organizationId: ORG_A },
     'listing_revision.list': { type: 'listing', organizationId: ORG_A },
+    'media.create': { type: 'listing', organizationId: ORG_A },
+    'media.upload': { type: 'media', organizationId: ORG_A },
+    'media.list': { type: 'listing', organizationId: ORG_A },
+    'media.remove': { type: 'media', organizationId: ORG_A },
+    'listing_review_queue.read': { type: 'work_queue', queue: 'listing_review' },
+    'listing_review.claim': { type: 'listing_review', organizationId: ORG_A },
+    'listing_review.decide': { type: 'listing_review', organizationId: ORG_A },
   };
   return resources[action];
 }

@@ -97,6 +97,21 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "ListingAddressReleaseEntity",
+      "table": "listing_address_releases",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "MediaItemEntity",
+      "table": "media_items",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "MediaVariantEntity",
+      "table": "media_variants",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "MandateEntity",
       "table": "mandates",
       "scopedBy": ["granting_organization_id", "receiving_organization_id"]

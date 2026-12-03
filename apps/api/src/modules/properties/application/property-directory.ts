@@ -1,5 +1,10 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { PropertyType, VerificationSubjectType } from '@officialjwise/property-booking-contracts';
+import {
+  PropertyType,
+  VerificationSubjectType,
+  type FloorArea,
+  type UnitType,
+} from '@officialjwise/property-booking-contracts';
 import { In, IsNull, type EntityManager } from 'typeorm';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { VerificationSubjectRegistry } from '@/modules/verification/public';
@@ -117,6 +122,10 @@ export class PropertyDirectory implements OnModuleInit {
           type: unit.type,
           bedrooms: unit.bedrooms,
           bathrooms: unit.bathrooms,
+          floorArea:
+            unit.floorArea !== null && unit.floorAreaUnit !== null
+              ? { value: Number(unit.floorArea), unit: unit.floorAreaUnit }
+              : null,
           maxOccupancy: unit.maxOccupancy,
           capacity: unit.capacity,
           archived: unit.archivedAt !== null,
@@ -145,6 +154,7 @@ export interface PropertyFacts {
   readonly organizationId: string;
   readonly type: PropertyType | null;
   readonly archived: boolean;
+  readonly houseNumber: string | null;
   readonly streetLine: string | null;
   readonly streetLine2: string | null;
   readonly locality: string | null;
@@ -162,9 +172,10 @@ export interface UnitFacts {
   readonly id: string;
   readonly propertyId: string;
   readonly organizationId: string;
-  readonly type: string;
+  readonly type: UnitType;
   readonly bedrooms: number | null;
   readonly bathrooms: number | null;
+  readonly floorArea: FloorArea | null;
   readonly maxOccupancy: number | null;
   readonly capacity: number;
   readonly archived: boolean;
@@ -176,6 +187,7 @@ function factsOf(property: PropertyEntity): PropertyFacts {
     organizationId: property.organizationId,
     type: property.type,
     archived: property.archivedAt !== null,
+    houseNumber: property.houseNumber,
     streetLine: property.streetLine,
     streetLine2: property.streetLine2,
     locality: property.locality,

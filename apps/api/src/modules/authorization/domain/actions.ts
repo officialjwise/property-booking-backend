@@ -92,6 +92,13 @@ export const Action = {
   ListingComplete: 'listing.complete',
   ListingArchive: 'listing.archive',
   ListingRevisionList: 'listing_revision.list',
+  MediaCreate: 'media.create',
+  MediaUpload: 'media.upload',
+  MediaList: 'media.list',
+  MediaRemove: 'media.remove',
+  ListingReviewQueueRead: 'listing_review_queue.read',
+  ListingReviewClaim: 'listing_review.claim',
+  ListingReviewDecide: 'listing_review.decide',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

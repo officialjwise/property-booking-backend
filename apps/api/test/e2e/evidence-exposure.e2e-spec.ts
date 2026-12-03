@@ -357,14 +357,24 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
     // reach evidence is a reviewed change to this test.
     const surface = await import('../../src/modules/verification/public');
 
+    // Phase 3 added five, reviewed: media reuses the module's file handling.
+    // Each works only on bytes handed to it and none can open the evidence
+    // store: `detectEvidenceType` and `stripImageMetadata` are pure functions
+    // of a buffer, `MalformedImageError` is an error class, and the two
+    // scanners scan the buffer they are given.
     expect(Object.keys(surface).sort()).toEqual([
       'ApprovalEnder',
+      'FailClosedMalwareScanner',
+      'MalformedImageError',
+      'SignatureMalwareScanner',
       'VERIFICATION_AGGREGATE',
       'VERIFICATION_ENTITIES',
       'VerificationEvent',
       'VerificationModule',
       'VerificationQueries',
       'VerificationSubjectRegistry',
+      'detectEvidenceType',
+      'stripImageMetadata',
       'summarise',
     ]);
   });

@@ -112,6 +112,13 @@ export interface AppConfig {
     readonly eligibilitySweepMinutes: number;
   };
 
+  /** A listing's media. PROP-025 to PROP-033. */
+  readonly media: {
+    readonly maxBytes: number;
+    readonly uploadIntentMinutes: number;
+    readonly linkProviders: readonly string[];
+  };
+
   readonly notifications: {
     readonly mailDriver: Env['MAIL_DRIVER'];
     readonly smsDriver: Env['SMS_DRIVER'];
@@ -216,6 +223,11 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       materialPriceChangePercent: env.LISTING_MATERIAL_PRICE_CHANGE_PERCENT,
       reviewRequiredIntents: env.LISTING_REVIEW_REQUIRED_INTENTS,
       eligibilitySweepMinutes: env.LISTING_ELIGIBILITY_SWEEP_MINUTES,
+    },
+    media: {
+      maxBytes: env.MEDIA_MAX_BYTES,
+      uploadIntentMinutes: env.MEDIA_UPLOAD_INTENT_MINUTES,
+      linkProviders: env.MEDIA_LINK_PROVIDERS,
     },
     notifications: {
       mailDriver: env.MAIL_DRIVER,

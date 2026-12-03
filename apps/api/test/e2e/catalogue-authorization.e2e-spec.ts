@@ -12,6 +12,8 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { Test } from 'supertest';
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
+import { getTestDataSource } from '../database-harness';
+import { jpegWithLocation } from '../support/evidence-files';
 import { api, bootHttp, type HttpHarness } from '../support/http-harness';
 import { signedUpOverHttp } from '../support/http-trust-flows';
 
@@ -34,6 +36,9 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     readonly property: PropertyView;
     readonly unit: UnitView;
     readonly listing: ListingView;
+    readonly linkId: string;
+    readonly uploadToken: string;
+    readonly reviewId: string;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -42,6 +47,10 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     /^\/api\/v1\/properties\//,
     /^\/api\/v1\/units\//,
     /^\/api\/v1\/listings\//,
+    /^\/api\/v1\/media\//,
+    /^\/api\/v1\/media-uploads\//,
+    /^\/api\/v1\/listing-reviews\//,
+    /^\/api\/v1\/published-listings\//,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -249,6 +258,121 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    'POST /api/v1/listings/{listingId}/publications': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/publications`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/media': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/media`))
+            .send({ contentType: 'image/jpeg', byteSize: 100, rightsConfirmed: true })
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/listings/{listingId}/media': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/listings/${w.listing.id}/media`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listings/{listingId}/media-links': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listings/${w.listing.id}/media-links`))
+            .send({ kind: 'video_link', url: 'https://vimeo.com/1', rightsConfirmed: true })
+            .set('Authorization', as),
+      ],
+    },
+    'DELETE /api/v1/media/{mediaId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .delete(api(`/media/${w.linkId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/media/{mediaId}/variants/{name}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/media/${w.linkId}/variants/display`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/media-uploads/{token}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/media-uploads/${w.uploadToken}`))
+            .attach('file', jpegWithLocation(), {
+              filename: 'photo.jpg',
+              contentType: 'image/jpeg',
+            })
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/published-listings/{listingId}': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          http()
+            .get(api(`/published-listings/${w.listing.id}`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/published-listings/{listingId}/address-releases': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/published-listings/${w.listing.id}/address-releases`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listing-reviews/{reviewId}/claims': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listing-reviews/${w.reviewId}/claims`))
+            .set('Authorization', as),
+      ],
+    },
+    'DELETE /api/v1/listing-reviews/{reviewId}/claims/current': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          http()
+            .delete(api(`/listing-reviews/${w.reviewId}/claims/current`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/listing-reviews/{reviewId}/decisions': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          http()
+            .post(api(`/listing-reviews/${w.reviewId}/decisions`))
+            .send({ outcome: 'approved' })
+            .set('Authorization', as),
+      ],
+    },
   };
 
   function identifierRoutes(): string[] {
@@ -330,7 +454,48 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
         .expect(201)
     ).body as ListingView;
 
-    world = { victim, victimAdmin, rivalAdmin, property, unit, listing };
+    const link = (
+      await http()
+        .post(api(`/listings/${listing.id}/media-links`))
+        .set('Authorization', victimAgent)
+        .send({ kind: 'video_link', url: 'https://vimeo.com/123', rightsConfirmed: true })
+        .expect(201)
+    ).body as { id: string };
+    const intent = (
+      await http()
+        .post(api(`/listings/${listing.id}/media`))
+        .set('Authorization', victimAgent)
+        .send({ contentType: 'image/jpeg', byteSize: 4096, rightsConfirmed: true })
+        .expect(201)
+    ).body as { upload: { url: string } };
+    await http()
+      .post(api(`/listings/${listing.id}/submissions`))
+      .set('Authorization', victimAgent)
+      .expect(201);
+    const [review] = await (
+      await getTestDataSource()
+    ).query<Array<{ id: string }>>(
+      `SELECT id FROM listing_reviews WHERE listing_id = $1 AND status = 'pending'`,
+      [listing.id],
+    );
+    const submitted = (
+      await http()
+        .get(api(`/listings/${listing.id}`))
+        .set('Authorization', victimAdmin)
+        .expect(200)
+    ).body as ListingView;
+
+    world = {
+      victim,
+      victimAdmin,
+      rivalAdmin,
+      property,
+      unit,
+      listing: submitted,
+      linkId: link.id,
+      uploadToken: intent.upload.url.split('/').pop()!,
+      reviewId: review!.id,
+    };
   });
 
   afterAll(async () => {

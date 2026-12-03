@@ -18,6 +18,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
 import { ListingsModule } from './modules/listings/public';
 import { MandatesModule } from './modules/mandates/public';
+import { MediaModule } from './modules/media/public';
 import { ModerationModule } from './modules/moderation/public';
 import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
@@ -76,6 +77,7 @@ import { VerificationModule } from './modules/verification/public';
     MandatesModule,
     ModerationModule,
     ListingsModule,
+    MediaModule,
     HealthModule,
   ],
   providers: [

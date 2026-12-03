@@ -1,5 +1,6 @@
 import { TenantScopedRepository } from '@/modules/authorization/public';
 import {
+  ListingAddressReleaseEntity,
   ListingEntity,
   ListingPublicationEntity,
   ListingReviewEntity,
@@ -15,4 +16,5 @@ export const ListingTables = {
   publications: new TenantScopedRepository(ListingPublicationEntity),
   revisions: new TenantScopedRepository(ListingRevisionEntity),
   reviews: new TenantScopedRepository(ListingReviewEntity),
+  releases: new TenantScopedRepository(ListingAddressReleaseEntity),
 } as const;

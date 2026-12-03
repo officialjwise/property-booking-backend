@@ -1,11 +1,13 @@
 import {
   asIsoDateTime,
   type IsoDateTime,
+  type ListingReviewQueueItem,
   type ListingRevisionView,
   type ListingView,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import type { ListingRecord } from '../application/listing.use-cases';
+import type { ReviewRecord } from '../application/review.use-cases';
 import { priceOf } from '../application/listing-support';
 import type { ListingRevisionEntity } from '../infrastructure/listing.entities';
 
@@ -65,5 +67,34 @@ export function presentRevision(revision: ListingRevisionEntity): ListingRevisio
     changed: revision.changed,
     material: revision.material,
     previous: revision.previous,
+  };
+}
+
+/**
+ * What a moderator sees of a listing under review: its content, and the area
+ * it is in. Never its street, its coordinates or a title reference, whatever
+ * its display policy (SRS 3.1, INV-D7).
+ */
+export function presentReviewItem(record: ReviewRecord): ListingReviewQueueItem {
+  const { review, listing, property } = record;
+  return {
+    reviewId: uuid(review.id),
+    listingId: uuid(listing.id),
+    organizationId: uuid(listing.organizationId),
+    contentVersion: review.contentVersion,
+    status: review.status,
+    requestedAt: asIsoDateTime(review.requestedAt),
+    claimedBy: review.claimedBy ? uuid(review.claimedBy) : null,
+    claimedUntil: instant(review.claimedUntil),
+    listing: {
+      intent: listing.intent,
+      title: listing.title,
+      description: listing.description,
+      price: priceOf(listing),
+      propertyType: property?.type ?? null,
+      locality: property?.locality ?? null,
+      administrativeArea: property?.administrativeArea ?? null,
+      country: property?.country ?? null,
+    },
   };
 }

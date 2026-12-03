@@ -55,7 +55,22 @@ const IsFiniteNumber = () => IsNumber({ allowNaN: false, allowInfinity: false })
 /* ------------------------------------------------------------------ inputs */
 
 export class StructuredAddressInputDto implements StructuredAddressInput {
-  @ApiPropertyOptional({ example: '14 Liberation Road', nullable: true, maxLength: 200 })
+  @ApiPropertyOptional({
+    example: '14',
+    nullable: true,
+    maxLength: 20,
+    description: 'The house or plot number. Needs a street.',
+  })
+  @IsOptional()
+  @IsTrimmedText(1, 20)
+  houseNumber?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Liberation Road',
+    nullable: true,
+    maxLength: 200,
+    description: 'The street name, without the number.',
+  })
   @IsOptional()
   @IsTrimmedText(1, 200)
   streetLine?: string | null;
@@ -327,6 +342,9 @@ export class UpdateUnitRequestDto implements UpdateUnitRequest {
 /* ------------------------------------------------------------------- views */
 
 export class StructuredAddressDto implements StructuredAddress {
+  @ApiProperty({ type: String, nullable: true })
+  houseNumber!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   streetLine!: string | null;
 

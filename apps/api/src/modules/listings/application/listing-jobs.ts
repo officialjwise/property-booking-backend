@@ -1,0 +1,204 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { InjectDataSource } from '@nestjs/typeorm';
+import {
+  AuditAction,
+  ListingStatus,
+  ListingWithdrawalCause,
+  OrganizationNoticeKind,
+} from '@officialjwise/property-booking-contracts';
+import { DataSource } from 'typeorm';
+import { CLOCK, type Clock } from '@/common/clock/clock';
+import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { AuditService } from '@/modules/audit/public';
+import { OrganizationScope } from '@/modules/authorization/public';
+import { OrganizationNoticeWriter } from '@/modules/organizations/public';
+import { ListingTables } from '../infrastructure/listing-tables';
+import { derivedId } from './derived-id';
+import { ListingLifecycle } from './listing-support';
+import { PublishGate } from './publish-gate';
+
+/** How often the jobs look; each decides for itself whether it is due. */
+export const LISTING_JOB_TICK_MS = 60_000;
+const BATCH = 200;
+const DAY_MS = 86_400_000;
+
+/**
+ * PROP-016: a published listing expires at the end of its publication unless
+ * renewed through the gate, and its organization is warned beforehand. Every
+ * run is recorded.
+ */
+@Injectable()
+export class ListingExpiryJob {
+  private running = false;
+
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly runs: JobRuns,
+    private readonly notices: OrganizationNoticeWriter,
+    private readonly lifecycle: ListingLifecycle,
+    private readonly audit: AuditService,
+  ) {}
+
+  @Interval('listing-expiry', LISTING_JOB_TICK_MS)
+  async tick(): Promise<void> {
+    if (this.config.role === 'api' || this.running) {
+      return;
+    }
+    this.running = true;
+    try {
+      await this.run();
+    } finally {
+      this.running = false;
+    }
+  }
+
+  run(): Promise<JobRunRecord> {
+    return this.runs.record('listing-expiry', () =>
+      this.dataSource.transaction(async (manager) => {
+        const scope = OrganizationScope.forSystem('scheduled-sweep');
+        const now = this.clock.now();
+        const warnBy = new Date(now.getTime() + this.config.catalogue.expiryWarningDays * DAY_MS);
+        const due = await ListingTables.listings
+          .createQueryBuilder(manager, scope, 'listing')
+          .andWhere('listing.status = :published', { published: ListingStatus.Published })
+          .andWhere('listing.expiresAt <= :warnBy', { warnBy })
+          .orderBy('listing.expiresAt', 'ASC')
+          .limit(BATCH)
+          .setLock('pessimistic_write')
+          .setOnLocked('skip_locked')
+          .getMany();
+        let affected = 0;
+        for (const listing of due) {
+          const own = OrganizationScope.forSystem('scheduled-sweep', [listing.organizationId]);
+          if (listing.expiresAt!.getTime() <= now.getTime()) {
+            await ListingTables.listings.update(
+              manager,
+              own,
+              { id: listing.id, status: ListingStatus.Published },
+              { status: ListingStatus.Expired, expiredAt: now, updatedAt: now },
+            );
+            await this.notices.record(manager, {
+              organizationId: listing.organizationId,
+              kind: OrganizationNoticeKind.ListingExpired,
+              reason:
+                'The listing reached the end of its publication. Renew it through the publish gate.',
+              reference: { type: 'listing', id: listing.id },
+              details: { status: ListingStatus.Expired },
+              sourceEventId: derivedId('listing-expired', listing.publicationId ?? listing.id),
+            });
+            await this.lifecycle.unpublished(manager, listing, ListingStatus.Expired, now);
+            await this.audit.record(
+              {
+                action: AuditAction.ListingExpired,
+                actorType: 'system',
+                organizationId: listing.organizationId,
+                targetType: 'listing',
+                targetId: listing.id,
+              },
+              manager,
+            );
+            affected += 1;
+          } else if (listing.expiryWarnedAt === null) {
+            await ListingTables.listings.update(
+              manager,
+              own,
+              { id: listing.id },
+              { expiryWarnedAt: now },
+            );
+            await this.notices.record(manager, {
+              organizationId: listing.organizationId,
+              kind: OrganizationNoticeKind.ListingExpiring,
+              reason: `The listing expires at ${listing.expiresAt!.toISOString()} unless renewed.`,
+              reference: { type: 'listing', id: listing.id },
+              details: { expiresAt: listing.expiresAt!.toISOString() },
+              sourceEventId: derivedId('listing-expiring', listing.publicationId ?? listing.id),
+            });
+            affected += 1;
+          }
+        }
+        return { examined: due.length, affected };
+      }),
+    );
+  }
+}
+
+/**
+ * PROP-022, INV-D3: every published listing is re-checked against the whole
+ * publish gate on a schedule, and withdrawn if it no longer passes. Events
+ * cover what is announced; this covers what lapses silently, such as a
+ * licence passing its expiry date, and so it is what bounds the period a
+ * lapsed listing can stay public. Every run is recorded.
+ */
+@Injectable()
+export class ListingEligibilitySweep {
+  private running = false;
+  private lastStartedAt = 0;
+
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly runs: JobRuns,
+    private readonly gate: PublishGate,
+    private readonly lifecycle: ListingLifecycle,
+  ) {}
+
+  @Interval('listing-eligibility', LISTING_JOB_TICK_MS)
+  async tick(): Promise<void> {
+    const every = this.config.catalogue.eligibilitySweepMinutes * 60_000;
+    if (
+      this.config.role === 'api' ||
+      this.running ||
+      this.clock.nowMs() - this.lastStartedAt < every
+    ) {
+      return;
+    }
+    this.running = true;
+    this.lastStartedAt = this.clock.nowMs();
+    try {
+      await this.run();
+    } finally {
+      this.running = false;
+    }
+  }
+
+  run(): Promise<JobRunRecord> {
+    return this.runs.record('listing-eligibility', (runId) =>
+      this.dataSource.transaction(async (manager) => {
+        const now = this.clock.now();
+        const published = await ListingTables.listings
+          .createQueryBuilder(manager, OrganizationScope.forSystem('scheduled-sweep'), 'listing')
+          .andWhere('listing.status = :published', { published: ListingStatus.Published })
+          .orderBy('listing.publishedAt', 'ASC')
+          .limit(BATCH)
+          .setLock('pessimistic_write')
+          .setOnLocked('skip_locked')
+          .getMany();
+        let affected = 0;
+        for (const listing of published) {
+          const evaluation = await this.gate.evaluate(
+            manager,
+            listing,
+            listing.agentUserId ?? listing.createdBy,
+            now,
+          );
+          if (evaluation.eligible) {
+            continue;
+          }
+          const withdrawn = await this.lifecycle.withdraw(manager, listing, {
+            cause: ListingWithdrawalCause.GateFailure,
+            reason: `A condition of publication no longer holds. Unmet: ${evaluation.unmet.join(', ')}.`,
+            actorId: null,
+            sourceEventId: derivedId('listing-eligibility', runId, listing.id),
+          });
+          affected += withdrawn ? 1 : 0;
+        }
+        return { examined: published.length, affected };
+      }),
+    );
+  }
+}

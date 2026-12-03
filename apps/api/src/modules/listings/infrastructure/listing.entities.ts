@@ -1,5 +1,6 @@
 import type {
   AddressDisplayPolicy,
+  AddressReleaseGround,
   ListingIntent,
   ListingOutcome,
   ListingReviewStatus,
@@ -225,10 +226,36 @@ export class ListingReviewEntity {
   decidedAt!: Date | null;
 }
 
+/** Each release of a listing's precise address to one person. Append-only. PROP-037. */
+@Entity({ name: 'listing_address_releases' })
+export class ListingAddressReleaseEntity {
+  @PrimaryColumn({ type: 'uuid' })
+  id!: string;
+
+  @Column({ name: 'listing_id', type: 'uuid' })
+  listingId!: string;
+
+  @Column({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string;
+
+  @Column({ name: 'released_to', type: 'uuid' })
+  releasedTo!: string;
+
+  @Column({ name: 'ground_type', type: 'text' })
+  groundType!: AddressReleaseGround;
+
+  @Column({ name: 'ground_id', type: 'uuid' })
+  groundId!: string;
+
+  @Column({ name: 'released_at', type: 'timestamptz' })
+  releasedAt!: Date;
+}
+
 /** Registered with the data source by name, never by glob. */
 export const LISTINGS_ENTITIES = [
   ListingEntity,
   ListingPublicationEntity,
   ListingRevisionEntity,
   ListingReviewEntity,
+  ListingAddressReleaseEntity,
 ] as const;

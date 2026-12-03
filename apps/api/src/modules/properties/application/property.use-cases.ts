@@ -48,6 +48,7 @@ export const CATALOGUE_STAFF_READERS = [
 
 function addressColumns(address: StructuredAddressInput): QueryDeepPartialEntity<PropertyEntity> {
   return {
+    houseNumber: address.houseNumber ?? null,
     streetLine: address.streetLine ?? null,
     streetLine2: address.streetLine2 ?? null,
     locality: address.locality,

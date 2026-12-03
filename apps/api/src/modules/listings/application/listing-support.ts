@@ -248,6 +248,62 @@ export class ListingLifecycle {
     });
   }
 
+  /**
+   * A listing's media set changed: a photo approved or removed, a link
+   * added. It is content like any other (PROP-014): the version rises, a
+   * published listing gets a revision and stays public, and a reviewed
+   * intent waiting to be published needs its new version reviewed.
+   */
+  async mediaChanged(
+    manager: EntityManager,
+    listingId: string,
+    change: { readonly previous: Record<string, unknown>; readonly actorId: string | null },
+  ): Promise<ListingEntity | null> {
+    const scope = OrganizationScope.forSystem('event-reaction');
+    const listing = await ListingTables.listings.findOne(
+      manager,
+      scope,
+      { id: listingId },
+      { lock: 'pessimistic_write' },
+    );
+    if (
+      !listing ||
+      listing.status === ListingStatus.Archived ||
+      listing.status === ListingStatus.LetOrSold
+    ) {
+      return listing;
+    }
+    const version = listing.contentVersion + 1;
+    const reviewed = this.reviewRequired(listing.intent);
+    const published = listing.status === ListingStatus.Published;
+    const toReview = !published && reviewed && listing.status === ListingStatus.Submitted;
+    await ListingTables.listings.update(
+      manager,
+      OrganizationScope.forSystem('event-reaction', [listing.organizationId]),
+      { id: listing.id },
+      {
+        contentVersion: version,
+        updatedAt: this.clock.now(),
+        ...(published && listing.approvedVersion === listing.contentVersion
+          ? { approvedVersion: version }
+          : {}),
+        ...(toReview ? { status: ListingStatus.InReview } : {}),
+      },
+    );
+    const next = { ...listing, contentVersion: version };
+    if (published) {
+      await this.revise(manager, next, {
+        changed: ['media'],
+        material: false,
+        previous: change.previous,
+        actorId: change.actorId,
+      });
+    } else if (toReview || (reviewed && listing.status === ListingStatus.InReview)) {
+      await this.requestReview(manager, next, change.actorId);
+    }
+    return next;
+  }
+
   /** Writes a revision of a published listing: what changed, and what was there before. PROP-014. */
   async revise(
     manager: EntityManager,

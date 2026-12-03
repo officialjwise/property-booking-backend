@@ -26,6 +26,7 @@ export function presentProperty(property: PropertyEntity): PropertyView {
     type: property.type,
     address: described
       ? {
+          houseNumber: property.houseNumber,
           streetLine: property.streetLine,
           streetLine2: property.streetLine2,
           locality: property.locality!,

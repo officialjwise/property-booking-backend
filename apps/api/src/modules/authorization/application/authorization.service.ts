@@ -28,6 +28,8 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   property: 'Property',
   unit: 'Unit',
   listing: 'Listing',
+  media: 'Media',
+  listing_review: 'Review',
 };
 
 /**

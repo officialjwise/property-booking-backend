@@ -30,3 +30,13 @@ export {
 // constructors to build TypeORM's metadata. Every one is organization-owned
 // or platform-owned and reachable only as the lint rule allows.
 export { VERIFICATION_ENTITIES } from './infrastructure/verification.entities';
+// File handling any module receiving uploads reuses: content detected by its
+// bytes, image metadata stripped in process, and the malware scanner port with
+// its adapters. Stateless; media (PROP-026, PROP-027) shares them.
+export {
+  detectEvidenceType,
+  stripImageMetadata,
+  MalformedImageError,
+} from './domain/evidence-content';
+export type { MalwareScanner, ScanVerdict } from './domain/ports';
+export { FailClosedMalwareScanner, SignatureMalwareScanner } from './infrastructure/adapters';

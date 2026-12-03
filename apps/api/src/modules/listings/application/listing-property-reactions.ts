@@ -19,6 +19,7 @@ const LIVE: readonly ListingStatus[] = [ListingStatus.Published, ListingStatus.P
 /** The address a revision records as having been there before. Precise: revisions are never public. */
 function addressOf(property: Readonly<PropertyEntity>): Record<string, unknown> {
   return {
+    houseNumber: property.houseNumber,
     streetLine: property.streetLine,
     streetLine2: property.streetLine2,
     locality: property.locality,

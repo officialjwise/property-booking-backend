@@ -88,7 +88,7 @@ export interface VerificationCaseResource {
 /** A staff work queue as a whole: verification cases, moderation flags. */
 export interface WorkQueueResource {
   readonly type: 'work_queue';
-  readonly queue: 'verification' | 'moderation';
+  readonly queue: 'verification' | 'moderation' | 'listing_review';
 }
 
 /** A mandate: both parties may see it; the owner that granted it governs it. */
@@ -141,9 +141,23 @@ export interface ListingResource {
   readonly organizationId: string;
 }
 
+/** A listing's media item, by the listing's organization. PROP-025 to PROP-033. */
+export interface MediaResource {
+  readonly type: 'media';
+  readonly organizationId: string;
+}
+
+/** A moderator's review of one version of a listing. PROP-015, gate condition 7. */
+export interface ListingReviewResource {
+  readonly type: 'listing_review';
+  readonly organizationId: string;
+}
+
 export type Resource =
+  | ListingReviewResource
   | PropertyResource
   | ListingResource
+  | MediaResource
   | UnitResource
   | ModeratedContentResource
   | ModerationFlagResource
@@ -249,6 +263,13 @@ export const ACTION_RESOURCE_TYPES = {
   'listing.complete': 'listing',
   'listing.archive': 'listing',
   'listing_revision.list': 'listing',
+  'media.create': 'listing',
+  'media.upload': 'media',
+  'media.list': 'listing',
+  'media.remove': 'media',
+  'listing_review_queue.read': 'work_queue',
+  'listing_review.claim': 'listing_review',
+  'listing_review.decide': 'listing_review',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

@@ -48,7 +48,12 @@ export type LandTenure = (typeof LandTenure)[keyof typeof LandTenure];
 
 /** A structured address. PROP-001, PROP-003. */
 export interface StructuredAddress {
-  /** Street and number, where the place has one. */
+  /**
+   * The house or plot number, held apart from the street so a listing shown
+   * "street only" leaves it out (PROP-034).
+   */
+  readonly houseNumber: string | null;
+  /** The street's name, without the number. */
   readonly streetLine: string | null;
   readonly streetLine2: string | null;
   /** Town, city or district. */
@@ -97,6 +102,9 @@ export interface FloorArea {
 
 /** The address as a request gives it. */
 export interface StructuredAddressInput {
+  /** The house or plot number; needs a street. */
+  readonly houseNumber?: string | null;
+  /** The street's name, without the number. */
   readonly streetLine?: string | null;
   readonly streetLine2?: string | null;
   readonly locality: string;
