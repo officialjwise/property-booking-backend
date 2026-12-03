@@ -200,6 +200,10 @@ export const OrganizationNoticeKind = {
   MandateRevoked: 'mandate_revoked',
   MandateExpired: 'mandate_expired',
   VerificationExpired: 'verification_expired',
+  /** Content of the organization's was taken down, with the moderator's reason (TRU-029). */
+  ContentTakenDown: 'content_taken_down',
+  /** Its appeal was decided: upheld, so the content stays down, or overturned and restored (TRU-031). */
+  ModerationAppealDecided: 'moderation_appeal_decided',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -503,6 +507,12 @@ export const AuditAction = {
   /** A short-lived link to an evidence file was issued to an officer (TRU-010). */
   EvidenceAccessGranted: 'verification.evidence_access_granted',
   EvidenceDeleted: 'verification.evidence_deleted',
+  ContentReported: 'moderation.content_reported',
+  ModerationFlagClaimed: 'moderation.flag_claimed',
+  ModerationFlagReleased: 'moderation.flag_released',
+  ModerationDecided: 'moderation.decided',
+  ModerationAppealed: 'moderation.appealed',
+  ModerationAppealDecided: 'moderation.appeal_decided',
   ListingPublished: 'listing.published',
   ListingWithdrawn: 'listing.withdrawn',
   BookingStateChanged: 'booking.state_changed',

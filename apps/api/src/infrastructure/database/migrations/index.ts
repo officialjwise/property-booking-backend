@@ -6,6 +6,7 @@ import { OutboxEraseOnDelivery1796230000000 } from './1796230000000-OutboxEraseO
 import { OrganizationsAndMemberships1796240000000 } from './1796240000000-OrganizationsAndMemberships';
 import { VerificationAndEvidence1796250000000 } from './1796250000000-VerificationAndEvidence';
 import { PropertiesMandatesAndTerms1796260000000 } from './1796260000000-PropertiesMandatesAndTerms';
+import { Moderation1796270000000 } from './1796270000000-Moderation';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -23,4 +24,5 @@ export const MIGRATIONS = [
   OrganizationsAndMemberships1796240000000,
   VerificationAndEvidence1796250000000,
   PropertiesMandatesAndTerms1796260000000,
+  Moderation1796270000000,
 ];

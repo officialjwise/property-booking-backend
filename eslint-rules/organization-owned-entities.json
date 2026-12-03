@@ -85,6 +85,31 @@
       "entity": "MandateCoverageEntity",
       "table": "mandate_coverages",
       "scopedBy": ["granting_organization_id", "receiving_organization_id"]
+    },
+    {
+      "entity": "ContentFlagEntity",
+      "table": "content_flags",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ContentReportEntity",
+      "table": "content_reports",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ModerationDecisionEntity",
+      "table": "moderation_decisions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ContentTakedownEntity",
+      "table": "content_takedowns",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ModerationAppealEntity",
+      "table": "moderation_appeals",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

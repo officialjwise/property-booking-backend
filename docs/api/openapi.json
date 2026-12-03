@@ -2077,6 +2077,58 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/public-profile": {
+      "get": {
+        "description": "Public. Only an active organization has one, and not while it is taken down: anything else is 404. Its trust signals are the verifications in force when asked, so one that lapses or ends is gone at once; each is a kind, a level and an end of validity, and nothing about the evidence behind it.",
+        "operationId": "PublicOrganizationProfiles_read",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicOrganizationProfileDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, not active, or taken down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "An organization’s public profile",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
     "/api/v1/admin/organizations/{organizationId}/suspensions": {
       "post": {
         "description": "It can no longer act: nothing new is published or paid out, and from phase 3 its listings leave public view. What it already owes and is owed stays intact and visible to both parties. Its members are told, with the reason.",
@@ -3439,6 +3491,867 @@
         "summary": "An organization’s commercial terms",
         "tags": [
           "Organizations"
+        ]
+      }
+    },
+    "/api/v1/content-reports": {
+      "post": {
+        "description": "Anyone signed in. Reports of one item collect on one flag in the moderators’ queue, ranked by the most severe reason. The reporter learns only that it was received, and the content’s organization never learns who reported it. Repeating a report of an item still waiting changes nothing.",
+        "operationId": "ContentReports_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentReportRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentReportReceiptDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such published content, or already taken down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report published content",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-queue": {
+      "get": {
+        "description": "Most severe first, then oldest first, without those another moderator holds. Cursor paginated.",
+        "operationId": "ModerationQueue_waiting",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationFlagPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Flags waiting for a moderator",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-flags/{flagId}": {
+      "get": {
+        "description": "Moderators. The latest fifty reports: reason, details and time, never who.",
+        "operationId": "ModerationFlags_read",
+        "parameters": [
+          {
+            "name": "flagId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationFlagDetailViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "flagId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A flag and what was reported",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-flags/{flagId}/claims": {
+      "post": {
+        "description": "Moderators. Exclusive for thirty minutes or until decided or released; of two moderators claiming at once, one gets it.",
+        "operationId": "ModerationFlags_claim",
+        "parameters": [
+          {
+            "name": "flagId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationFlagViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED; CONFLICT when it is no longer open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "flagId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim a flag to work it",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-flags/{flagId}/claims/current": {
+      "delete": {
+        "description": "The flag returns to the queue.",
+        "operationId": "ModerationFlags_release",
+        "parameters": [
+          {
+            "name": "flagId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED: you do not hold it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "flagId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Release your claim",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-flags/{flagId}/decisions": {
+      "post": {
+        "description": "The moderator holding it only: dismiss it, or take the content down, with a reason. A take-down is unavailable to every public surface the moment it is made, and the organization is told why; its administrators may appeal once.",
+        "operationId": "ModerationFlags_decide",
+        "parameters": [
+          {
+            "name": "flagId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationDecisionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "QUEUE_ITEM_CLAIMED; CONFLICT when you do not hold the open flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decide a flag",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-decisions/{decisionId}/appeals": {
+      "post": {
+        "description": "Administrators of the organization whose content was taken down. Once per decision; a moderator other than the one who made it decides.",
+        "operationId": "ModerationDecisions_appeal",
+        "parameters": [
+          {
+            "name": "decisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppealRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member, but not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such decision, or not about your organization’s content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPEAL_NOT_PERMITTED: already appealed, or not a take-down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appeal a take-down",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-appeals": {
+      "get": {
+        "description": "Oldest first, each with the decision appealed, without those you decided: you may not decide them.",
+        "operationId": "ModerationAppeals_waiting",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationDecisionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appeals waiting for a moderator",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-appeals/{appealId}/decisions": {
+      "post": {
+        "description": "A moderator other than the one who made the decision: uphold it, and the content stays down, or overturn it, and the content is restored at once. The organization is told either way, with the reason.",
+        "operationId": "ModerationAppeals_decide",
+        "parameters": [
+          {
+            "name": "appealId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppealDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationDecisionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator who did not make the decision; MFA_ENROLMENT_REQUIRED in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such appeal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPEAL_NOT_PERMITTED: already decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decide an appeal",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/moderation-decisions": {
+      "get": {
+        "description": "Its members, and moderators. What was taken down or restored and why, with any appeal; never who reported it. Newest first, cursor paginated.",
+        "operationId": "OrganizationModerationDecisions_list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationDecisionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Moderation decisions about the organization’s content",
+        "tags": [
+          "Moderation"
         ]
       }
     },
@@ -5475,6 +6388,7 @@
               "VERIFICATION_STATE_INVALID",
               "EVIDENCE_REJECTED",
               "QUEUE_ITEM_CLAIMED",
+              "APPEAL_NOT_PERMITTED",
               "PUBLISH_GATE_FAILED",
               "LISTING_NOT_PUBLISHED",
               "LISTING_STATE_INVALID",
@@ -6712,7 +7626,9 @@
               "organization_status_changed",
               "mandate_revoked",
               "mandate_expired",
-              "verification_expired"
+              "verification_expired",
+              "content_taken_down",
+              "moderation_appeal_decided"
             ]
           },
           "reason": {
@@ -6758,6 +7674,80 @@
         "required": [
           "items",
           "pageInfo"
+        ]
+      },
+      "TrustSignalDto": {
+        "type": "object",
+        "properties": {
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "individual_identity",
+              "organization_legal",
+              "agency_licence",
+              "property_authority",
+              "payout_beneficiary"
+            ],
+            "example": "organization_legal"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "documents_examined",
+              "confirmed_with_issuer"
+            ]
+          },
+          "validUntil": {
+            "type": "string",
+            "example": "2027-12-02T00:00:00.000Z",
+            "description": "The verification lapses at this instant, and the signal with it."
+          }
+        },
+        "required": [
+          "subjectType",
+          "level",
+          "validUntil"
+        ]
+      },
+      "PublicOrganizationProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Accra Homes"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agency",
+              "owner",
+              "developer",
+              "host_operator",
+              "property_manager"
+            ]
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "GH"
+          },
+          "trustSignals": {
+            "description": "Verifications in force now: kind, level and end of validity, nothing else.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrustSignalDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "type",
+          "countryCode",
+          "trustSignals"
         ]
       },
       "OrganizationStatusChangeRequestDto": {
@@ -7235,6 +8225,507 @@
           "pageInfo"
         ]
       },
+      "ContentReportRequestDto": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "media",
+              "review",
+              "profile"
+            ],
+            "description": "Only `profile` can be reported until listings, media and reviews exist."
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "For a profile, the organization’s id."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "fraud",
+              "illegal_content",
+              "personal_data",
+              "misleading",
+              "offensive",
+              "spam",
+              "other"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "contentType",
+          "contentId",
+          "reason"
+        ]
+      },
+      "ContentReportReceiptDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "received"
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "status",
+          "receivedAt"
+        ]
+      },
+      "QueueClaimViewDto": {
+        "type": "object",
+        "properties": {
+          "claimedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claimedUntil": {
+            "type": "string",
+            "example": "2026-12-02T10:11:00.000Z"
+          }
+        },
+        "required": [
+          "claimedBy",
+          "claimedUntil"
+        ]
+      },
+      "ModerationFlagViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "media",
+              "review",
+              "profile"
+            ]
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose content it is."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "description": "The most severe of its reports’ reasons."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fraud",
+                "illegal_content",
+                "personal_data",
+                "misleading",
+                "offensive",
+                "spam",
+                "other"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "actioned",
+              "dismissed"
+            ]
+          },
+          "reportCount": {
+            "type": "number",
+            "example": 3
+          },
+          "firstReportedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "lastReportedAt": {
+            "type": "string",
+            "example": "2026-12-02T10:02:00.000Z"
+          },
+          "claim": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueueClaimViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "contentId",
+          "organizationId",
+          "severity",
+          "reasons",
+          "status",
+          "reportCount",
+          "firstReportedAt",
+          "lastReportedAt",
+          "claim"
+        ]
+      },
+      "ModerationFlagPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationFlagViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ModerationReportViewDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "fraud",
+              "illegal_content",
+              "personal_data",
+              "misleading",
+              "offensive",
+              "spam",
+              "other"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "reportedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "reason",
+          "details",
+          "reportedAt"
+        ]
+      },
+      "ModerationFlagDetailViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "media",
+              "review",
+              "profile"
+            ]
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose content it is."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "description": "The most severe of its reports’ reasons."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fraud",
+                "illegal_content",
+                "personal_data",
+                "misleading",
+                "offensive",
+                "spam",
+                "other"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "actioned",
+              "dismissed"
+            ]
+          },
+          "reportCount": {
+            "type": "number",
+            "example": 3
+          },
+          "firstReportedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "lastReportedAt": {
+            "type": "string",
+            "example": "2026-12-02T10:02:00.000Z"
+          },
+          "claim": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueueClaimViewDto"
+              }
+            ]
+          },
+          "reports": {
+            "description": "The latest fifty, newest first. Never who made them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationReportViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "contentId",
+          "organizationId",
+          "severity",
+          "reasons",
+          "status",
+          "reportCount",
+          "firstReportedAt",
+          "lastReportedAt",
+          "claim",
+          "reports"
+        ]
+      },
+      "ModerationDecisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "dismiss",
+              "take_down"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Shown to the content’s organization when the content is taken down."
+          }
+        },
+        "required": [
+          "action",
+          "reason"
+        ]
+      },
+      "AppealViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "upheld",
+              "overturned"
+            ]
+          },
+          "statement": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "decisionId",
+          "status",
+          "statement",
+          "createdAt",
+          "decidedAt",
+          "decisionReason"
+        ]
+      },
+      "ModerationDecisionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "media",
+              "review",
+              "profile"
+            ]
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "dismiss",
+              "take_down",
+              "restore"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "appeal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AppealViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "contentType",
+          "contentId",
+          "action",
+          "reason",
+          "decidedAt",
+          "appeal"
+        ]
+      },
+      "AppealRequestDto": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "statement"
+        ]
+      },
+      "ModerationDecisionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationDecisionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "AppealDecisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "upheld",
+              "overturned"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Shown to the organization."
+          }
+        },
+        "required": [
+          "outcome",
+          "reason"
+        ]
+      },
       "OpenVerificationCaseRequestDto": {
         "type": "object",
         "properties": {
@@ -7262,23 +8753,6 @@
           "organizationId",
           "subjectType",
           "subjectId"
-        ]
-      },
-      "QueueClaimViewDto": {
-        "type": "object",
-        "properties": {
-          "claimedBy": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "claimedUntil": {
-            "type": "string",
-            "example": "2026-12-02T10:11:00.000Z"
-          }
-        },
-        "required": [
-          "claimedBy",
-          "claimedUntil"
         ]
       },
       "PrecheckViewDto": {

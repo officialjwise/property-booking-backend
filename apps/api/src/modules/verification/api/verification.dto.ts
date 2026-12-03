@@ -13,7 +13,6 @@ import {
   type IsoDateTime,
   type OpenVerificationCaseRequest,
   type PrecheckView,
-  type QueueClaimView,
   type Uuid,
   type VerificationCaseView,
   type VerificationDecisionRequest,
@@ -31,6 +30,7 @@ import {
   Min,
 } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { QueueClaimViewDto } from '@/common/queues/queue-claim.dto';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -57,14 +57,6 @@ export class ListVerificationCasesQueryDto extends CursorPageQueryDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID('all', { message: 'organizationId must be a UUID' })
   organizationId!: string;
-}
-
-export class QueueClaimViewDto implements QueueClaimView {
-  @ApiProperty({ format: 'uuid' })
-  claimedBy!: Uuid;
-
-  @ApiProperty({ example: '2026-12-02T10:11:00.000Z' })
-  claimedUntil!: IsoDateTime;
 }
 
 export class PrecheckViewDto implements PrecheckView {

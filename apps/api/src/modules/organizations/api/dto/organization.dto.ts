@@ -9,6 +9,8 @@ import {
   OrganizationStatus,
   OrganizationType,
   OwnerKind,
+  VerificationLevel,
+  VerificationSubjectType,
   isIsoDate,
   type AgentProfileRequest,
   type AgentProfileView,
@@ -27,6 +29,8 @@ import {
   type OrganizationStatusChangeRequest,
   type OrganizationStatusChangeResponse,
   type OrganizationView,
+  type PublicOrganizationProfile,
+  type TrustSignal,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import { Transform } from 'class-transformer';
@@ -390,4 +394,40 @@ export class BranchPageDto implements CursorPage<BranchView> {
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+/* ----------------------------------------------------------- public profile */
+
+export class TrustSignalDto implements TrustSignal {
+  @ApiProperty({ enum: Object.values(VerificationSubjectType), example: 'organization_legal' })
+  subjectType!: VerificationSubjectType;
+
+  @ApiProperty({ enum: Object.values(VerificationLevel) })
+  level!: VerificationLevel;
+
+  @ApiProperty({
+    example: '2027-12-02T00:00:00.000Z',
+    description: 'The verification lapses at this instant, and the signal with it.',
+  })
+  validUntil!: IsoDateTime;
+}
+
+export class PublicOrganizationProfileDto implements PublicOrganizationProfile {
+  @ApiProperty({ format: 'uuid' })
+  id!: Uuid;
+
+  @ApiProperty({ example: 'Accra Homes' })
+  displayName!: string;
+
+  @ApiProperty({ enum: Object.values(OrganizationType) })
+  type!: OrganizationType;
+
+  @ApiProperty({ example: 'GH' })
+  countryCode!: string;
+
+  @ApiProperty({
+    type: [TrustSignalDto],
+    description: 'Verifications in force now: kind, level and end of validity, nothing else.',
+  })
+  trustSignals!: TrustSignalDto[];
 }

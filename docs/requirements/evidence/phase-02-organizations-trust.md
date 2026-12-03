@@ -174,3 +174,88 @@ further clause in `invariants.md`, is phase 3's consumer of `verification.approv
 | Commercial terms as versions, in force by instant                | `mandates.spec.ts` (commercial terms)                                                                                                         |
 | Scoping on the new tables, including two-party rows              | `tenant-scoping-tables.spec.ts`: `properties`, `commercial_terms`, `mandates`, `mandate_versions`, `mandate_coverages`                        |
 | Cross-organization denial on the new routes                      | `organization-authorization.e2e-spec.ts`: every mandate route, eligibility, commercial terms, the mandate list and granting in another's name |
+
+## Slice 4: moderation, trust signals, and INV-D7
+
+**Command:** `pnpm verify`. **Where:** as slice 1, on `471c40e` (slice 3 and the secret-scan
+allowlist) plus this slice. **Result:** exit 0.
+
+| Suite       | Files | Tests | Duration |
+| ----------- | ----- | ----- | -------- |
+| unit        | 30    | 912   | 1.43s    |
+| integration | 20    | 380   | 107.10s  |
+| end-to-end  | 14    | 127   | 41.58s   |
+
+New or grown in this slice:
+
+```
+unit         src/modules/moderation/domain/moderation.spec.ts                          4
+unit         src/modules/authorization/domain/policies/moderation.policies.spec.ts    67
+integration  test/integration/moderation.spec.ts                                      22
+integration  test/integration/tenant-scoping-tables.spec.ts                    70 -> 90
+integration  test/integration/verification.spec.ts            18 (one test extended)
+e2e          test/e2e/moderation.e2e-spec.ts                                           1
+e2e          test/e2e/evidence-exposure.e2e-spec.ts                                    5
+e2e          test/e2e/organization-authorization.e2e-spec.ts                   35 -> 43
+```
+
+The migration `1796270000000-Moderation` was applied to a fresh database, then to the
+development database populated with an active organization and a notice of every kind that
+existed before it; reverted with a notice of a new kind present (the narrower check is put
+back `NOT VALID`, since notices are append-only); and applied again, its check validating
+every row. The seed ran cleanly after it.
+
+Two defects found in this slice:
+
+- **A leak, found by the INV-D7 sweep while it was being written.** The
+  `verification.evidence_received` event carried the evidence id onto the event bus, which
+  search, partner feeds and analytics will read. It now names the case, and the scan handler
+  scans what the case holds in quarantine; one file the scanner cannot take no longer holds
+  up the others. `verification.spec.ts` now asserts both.
+- **A flaky test, found by the first `pnpm verify` of this slice.** A take-down and its
+  restoration decided at the same fixed-clock instant were ordered by their random ids. The
+  test now decides the appeal a minute later, as it would happen; the suite then passed three
+  runs in a row and the run above is the second full `pnpm verify`.
+
+### INV-D7: identity evidence and title documents never reach a public, partner, index or moderator surface
+
+**Green.** The world holds all three kinds of evidence phase 2 stores (a registration
+certificate behind an approved organization, a member's identity document carrying location
+and opened by an officer through a logged link, a title deed behind an approved property
+authority) and a moderation history about the same organization. Nothing that would show
+evidence had leaked may appear anywhere: the files' content, ids, storage keys, digests,
+grant ids, link signatures, or the field names and kinds only an evidence record carries.
+
+| Evidence                                                              | Test                                                                                                                                                                                             |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Every public read, with every identifier filled in from the world     | `evidence-exposure.e2e-spec.ts`: reaches no public read                                                                                                                                          |
+| Every moderator read; every verification route refuses a moderator    | `evidence-exposure.e2e-spec.ts`: reaches no moderator read, and every verification route refuses a moderator; `verification.e2e-spec.ts`: refuses a moderator every way to verification evidence |
+| The event bus that search, partner feeds and analytics will be fed    | `evidence-exposure.e2e-spec.ts`: reaches no event a search index, partner feed or analytics consumer would be fed; `verification.spec.ts`: the events name the case, never a file                |
+| No operation but the applicant's and officer's own describes evidence | `evidence-exposure.e2e-spec.ts`: is described by no schema except the applicant's and officer's own routes                                                                                       |
+| What other modules can import from verification, pinned               | `evidence-exposure.e2e-spec.ts`: offers other modules nothing that reads evidence                                                                                                                |
+| Every verification and moderation action against every caller         | `verification.policies.spec.ts`, `moderation.policies.spec.ts` (a moderator, and a partner, refused everything on verification)                                                                  |
+
+Partner feeds (phase 8), the search index and analytics do not exist yet. Each can only be
+fed from the outbox and from other modules' public surfaces, both held by the sweep above;
+each must repeat the sweep against its own surface when it is built.
+
+| Other evidence                                                              | Test                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reports collect on one flag, one per person, even at once (TRU-026)         | `moderation.spec.ts`: collects reports of one item on one flag, at its worst reason, one per person; makes one flag of two first reports at once                                             |
+| Only what is published can be reported                                      | `moderation.spec.ts`: refuses a report of what is not published: a draft, an unknown kind, or what is down                                                                                   |
+| Severity orders the queue (TRU-027, ADM-006)                                | `mod/domain/moderation.spec.ts`; `moderation.spec.ts`: offers the most severe first, then the oldest, without what another moderator holds; pages the queue in order                         |
+| Claims on the moderation queue (ADM-007 to ADM-011)                         | `moderation.spec.ts`: exactly one of two moderators claiming at once; a lapsed or released claim returns; only the claimant decides; all audited                                             |
+| Taken down at once, event in the same transaction, owner told why (TRU-029) | `moderation.spec.ts`: takes content down at once, writes its event in the same transaction, and tells the organization why; `moderation.e2e-spec.ts`                                         |
+| The owner sees take-downs and reasons, never the reporter                   | `moderation.spec.ts`: shows the organization its take-downs and why, never who reported, and not its dismissals                                                                              |
+| One appeal, decided by someone else (TRU-030)                               | `moderation.spec.ts`: one appeal per take-down; even when two appeal at once; never decided by the moderator who made the decision, by the use-case or by the database; decided once at once |
+| Overturned restores at once, upheld stays down, owner told (TRU-031)        | `moderation.spec.ts`: restores the content at once when the appeal is overturned; leaves it down when upheld                                                                                 |
+| Append-only record (TRU-032)                                                | `moderation.spec.ts`: keeps reports and decisions append-only, and nothing deleted                                                                                                           |
+| Trust signals, computed when asked (TRU-022 to TRU-025)                     | `moderation.spec.ts`: shows a current verification as a trust signal and nothing else; drops it the moment it lapses, before any sweep; no public profile unless active                      |
+| The public profile is the one new public route                              | `identity-authorization.e2e-spec.ts`: opens exactly the allowlisted operations to a caller with no session                                                                                   |
+| Scoping on the five new tables (ORG-006)                                    | `tenant-scoping-tables.spec.ts`: `content_flags`, `content_reports`, `moderation_decisions`, `content_takedowns`, `moderation_appeals`                                                       |
+| Cross-organization denial on the new routes                                 | `organization-authorization.e2e-spec.ts`: every moderation route, the decisions list and the public profile                                                                                  |
+
+Not closed here: TRU-029's public search and partner feeds, which do not exist (they must
+filter by `ModerationQueries.takenDownAmong` and react to `moderation.content_taken_down` and
+`moderation.appeal_decided`); TRU-033's listings, media and reviews, which arrive in later
+phases.

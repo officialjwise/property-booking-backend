@@ -53,6 +53,21 @@ export class VerificationQueries {
     return (await this.currentApproval(manager, subjectType, subjectId, at)) !== null;
   }
 
+  /**
+   * TRU-015's summary of the approval in force for the subject at `at`, or
+   * null: what a trust signal is made from (TRU-022 to TRU-024), so a lapsed
+   * approval is gone from it at once.
+   */
+  async currentApprovalOf(
+    manager: EntityManager,
+    subjectType: VerificationSubjectType,
+    subjectId: string,
+    at: Date,
+  ): Promise<VerificationSummary | null> {
+    const approval = await this.currentApproval(manager, subjectType, subjectId, at);
+    return approval ? summarise(approval) : null;
+  }
+
   /** TRU-015's summary of the subject's latest decided case, or null when none was decided. */
   async summaryOf(
     manager: EntityManager,

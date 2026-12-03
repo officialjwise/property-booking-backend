@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { IdentityModule } from '@/modules/identity/public';
+import { ModerationModule } from '@/modules/moderation/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { VerificationModule } from '@/modules/verification/public';
 import {
@@ -11,6 +12,7 @@ import {
 import {
   AdminOrganizationsController,
   OrganizationsController,
+  PublicOrganizationProfilesController,
 } from './api/organizations.controller';
 import { CreateBranchUseCase, ListBranchesUseCase } from './application/branches/branch.use-cases';
 import {
@@ -32,6 +34,7 @@ import {
   OrganizationNoticeWriter,
   OrganizationStatusNoticeHandler,
 } from './application/notices/organization-notices';
+import { ModerationBridge } from './application/moderation-bridge';
 import { CreateOrganizationUseCase } from './application/organizations/create-organization.use-case';
 import {
   CloseOrganizationUseCase,
@@ -39,6 +42,7 @@ import {
   ReinstateOrganizationUseCase,
   SuspendOrganizationUseCase,
 } from './application/organizations/organization-status-changer';
+import { GetPublicOrganizationProfileUseCase } from './application/organizations/public-profile.use-case';
 import {
   GetOrganizationUseCase,
   ListMyOrganizationsUseCase,
@@ -60,9 +64,17 @@ import {
  * `TenantScopedRepository` (ADR-0008).
  */
 @Module({
-  imports: [AuditModule, AuthorizationModule, IdentityModule, OutboxModule, VerificationModule],
+  imports: [
+    AuditModule,
+    AuthorizationModule,
+    IdentityModule,
+    ModerationModule,
+    OutboxModule,
+    VerificationModule,
+  ],
   controllers: [
     OrganizationsController,
+    PublicOrganizationProfilesController,
     AdminOrganizationsController,
     OrganizationMembersController,
     InvitationResponsesController,
@@ -94,6 +106,8 @@ import {
     CreateBranchUseCase,
     ListBranchesUseCase,
     VerificationBridge,
+    ModerationBridge,
+    GetPublicOrganizationProfileUseCase,
     SetCommercialTermsUseCase,
     ListCommercialTermsUseCase,
     OrganizationQueries,

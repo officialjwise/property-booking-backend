@@ -173,12 +173,15 @@ export class UploadEvidenceUseCase {
           },
           manager,
         );
+        // The case, not the file: no evidence identifier ever travels on
+        // the event bus, which search, partner feeds and analytics will
+        // read (TRU-014, INV-D7). The handler scans what the case holds.
         await this.outbox.publish(
           {
             aggregateType: VERIFICATION_AGGREGATE,
             aggregateId: caseId,
             eventType: VerificationEvent.EvidenceReceived,
-            payload: { evidenceId: id, caseId, organizationId: verificationCase.organizationId },
+            payload: { caseId, organizationId: verificationCase.organizationId },
           },
           manager,
         );
@@ -227,16 +230,41 @@ export class EvidenceScanHandler implements OnModuleInit {
   }
 
   async handle(event: OutboxEventEntity): Promise<void> {
-    const { evidenceId, organizationId } = event.payload as {
-      evidenceId: string;
+    const { caseId, organizationId } = event.payload as {
+      caseId: string;
       organizationId: string;
     };
     const scope = OrganizationScope.forSystem('event-reaction', [organizationId]);
-    const evidence = await VerificationTables.evidence.findOne(this.dataSource.manager, scope, {
-      id: evidenceId,
+    // Everything on the case still waiting: what is scanned already is not
+    // quarantined, so a redelivery, or the event of a later file, changes
+    // nothing for it.
+    const waiting = await VerificationTables.evidence.find(this.dataSource.manager, scope, {
+      where: { caseId, status: 'quarantined' },
+      order: { uploadedAt: 'ASC', id: 'ASC' },
     });
-    if (!evidence || evidence.status !== 'quarantined' || evidence.storageKey === null) {
-      return; // scanned already, or gone: a redelivery changes nothing
+    // One file the scanner cannot take does not hold up the others; the
+    // event is retried, then dead-lettered, for what is left quarantined.
+    const incomplete: string[] = [];
+    for (const evidence of waiting) {
+      const unfinished = await this.scan(evidence, scope, organizationId);
+      if (unfinished !== null) {
+        incomplete.push(unfinished);
+      }
+    }
+    if (incomplete.length > 0) {
+      throw new Error(`Scan could not complete: ${incomplete.join('; ')}`);
+    }
+  }
+
+  /** Returns why the scan could not complete, or null when it did. */
+  private async scan(
+    evidence: VerificationEvidenceEntity,
+    scope: OrganizationScope,
+    organizationId: string,
+  ): Promise<string | null> {
+    const evidenceId = evidence.id;
+    if (evidence.storageKey === null) {
+      return null;
     }
     const content = await this.store.get(evidence.storageKey);
     const verdict = content
@@ -244,7 +272,7 @@ export class EvidenceScanHandler implements OnModuleInit {
       : { verdict: 'infected' as const, signature: 'content missing from storage' };
     if (verdict.verdict === 'unavailable') {
       this.logger.warn(`Evidence ${evidenceId} stays quarantined: ${verdict.detail}`);
-      throw new Error(`Scan could not complete: ${verdict.detail}`);
+      return verdict.detail;
     }
     const now = this.clock.now();
     await this.dataSource.transaction(async (manager) => {
@@ -275,9 +303,10 @@ export class EvidenceScanHandler implements OnModuleInit {
         );
       }
     });
-    if (verdict.verdict === 'infected' && evidence.storageKey !== null) {
+    if (verdict.verdict === 'infected') {
       await this.store.remove(evidence.storageKey);
     }
+    return null;
   }
 }
 

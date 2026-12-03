@@ -61,6 +61,15 @@ export const Action = {
   CommercialTermsRead: 'commercial_terms.read',
   CommercialTermsSet: 'commercial_terms.set',
   AuthorityRead: 'authority.read',
+
+  ContentReport: 'content.report',
+  ModerationQueueRead: 'moderation_queue.read',
+  ModerationFlagRead: 'moderation_flag.read',
+  ModerationFlagClaim: 'moderation_flag.claim',
+  ModerationFlagDecide: 'moderation_flag.decide',
+  ModerationDecisionList: 'moderation_decision.list',
+  ModerationAppealCreate: 'moderation_appeal.create',
+  ModerationAppealDecide: 'moderation_appeal.decide',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

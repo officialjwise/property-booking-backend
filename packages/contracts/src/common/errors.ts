@@ -88,6 +88,8 @@ export const ErrorCode = {
   EVIDENCE_REJECTED: 'EVIDENCE_REJECTED',
   /** ADM-007: another member of staff holds this queue item. */
   QUEUE_ITEM_CLAIMED: 'QUEUE_ITEM_CLAIMED',
+  /** TRU-030: a decision already appealed, or one that cannot be appealed. */
+  APPEAL_NOT_PERMITTED: 'APPEAL_NOT_PERMITTED',
 
   /* ------------------------------------------------------------- listing */
   PUBLISH_GATE_FAILED: 'PUBLISH_GATE_FAILED',

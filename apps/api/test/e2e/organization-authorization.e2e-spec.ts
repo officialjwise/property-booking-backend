@@ -44,6 +44,9 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     readonly victimEvidenceId: string;
     readonly victimMandateId: string;
     readonly victimPropertyId: string;
+    readonly victimFlagId: string;
+    readonly victimDecisionId: string;
+    readonly victimAppealId: string;
   }
 
   /** Path prefixes of the routes this phase adds. */
@@ -53,6 +56,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/organization-invitations/,
     /^\/api\/v1\/verification-/,
     /^\/api\/v1\/mandates/,
+    /^\/api\/v1\/content-reports/,
+    /^\/api\/v1\/moderation-/,
   ];
 
   type Case = (w: World, as: string) => Test;
@@ -392,6 +397,93 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .send({ commissionRateBasisPoints: 0, payoutSchedule: 'weekly' }),
       ],
     },
+    // Moderation: the queue and its decisions are moderators' alone; what was
+    // decided about an organization's content is that organization's.
+    'GET /api/v1/organizations/{organizationId}/moderation-decisions': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/moderation-decisions`))
+            .set('Authorization', as),
+      ],
+    },
+    // Public by design, and only for an active organization that is not taken
+    // down: the victim is a draft, so there is nothing to see.
+    'GET /api/v1/organizations/{organizationId}/public-profile': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/public-profile`))
+            .set('Authorization', as),
+      ],
+    },
+    'GET /api/v1/moderation-flags/{flagId}': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/moderation-flags/${w.victimFlagId}`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/moderation-flags/{flagId}/claims': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/moderation-flags/${w.victimFlagId}/claims`))
+            .set('Authorization', as),
+      ],
+    },
+    'DELETE /api/v1/moderation-flags/{flagId}/claims/current': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .delete(api(`/moderation-flags/${w.victimFlagId}/claims/current`))
+            .set('Authorization', as),
+      ],
+    },
+    'POST /api/v1/moderation-flags/{flagId}/decisions': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/moderation-flags/${w.victimFlagId}/decisions`))
+            .set('Authorization', as)
+            .send({ action: 'take_down', reason: 'Hostile take-down' }),
+      ],
+    },
+    'POST /api/v1/moderation-decisions/{decisionId}/appeals': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/moderation-decisions/${w.victimDecisionId}/appeals`))
+            .set('Authorization', as)
+            .send({ statement: 'Hostile appeal' }),
+      ],
+    },
+    'POST /api/v1/moderation-appeals/{appealId}/decisions': {
+      status: 403,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .post(api(`/moderation-appeals/${w.victimAppealId}/decisions`))
+            .set('Authorization', as)
+            .send({ outcome: 'overturned', reason: 'Hostile restoration' }),
+      ],
+    },
     // Staff routes: refused outright to anyone without the staff role.
     'POST /api/v1/admin/organizations/{organizationId}/suspensions': {
       status: 403,
@@ -543,6 +635,30 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
         .expect(201)
     ).body as { id: string };
 
+    // A moderation history about the victim's profile: a flag, a take-down
+    // and its pending appeal, recorded directly so the victim stays a draft.
+    const victimFlagId = randomUUID();
+    const victimDecisionId = randomUUID();
+    const victimAppealId = randomUUID();
+    await database.query(
+      `INSERT INTO content_flags (id, organization_id, content_type, content_id, severity, reasons,
+         status, report_count, first_reported_at, last_reported_at, queue_key, decided_at)
+       VALUES ($1, $2, 'profile', $2, 'low', ARRAY['spam'], 'actioned', 1, now(), now(), now(), now())`,
+      [victimFlagId, victim.id],
+    );
+    await database.query(
+      `INSERT INTO moderation_decisions (id, flag_id, organization_id, content_type, content_id,
+         action, reason, decided_by, decided_at)
+       VALUES ($1, $2, $3, 'profile', $3, 'take_down', 'Fixture take-down', $4, now())`,
+      [victimDecisionId, victimFlagId, victim.id, victimAdminRow!.id],
+    );
+    await database.query(
+      `INSERT INTO moderation_appeals (id, decision_id, organization_id, appellant_id, statement,
+         original_decider_id, status, created_at)
+       VALUES ($1, $2, $3, $4, 'Fixture appeal', $4, 'pending', now())`,
+      [victimAppealId, victimDecisionId, victim.id, victimAdminRow!.id],
+    );
+
     world = {
       victim,
       rivalOrganization,
@@ -555,6 +671,9 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       victimEvidenceId: victimEvidence.id,
       victimMandateId: victimMandate.id,
       victimPropertyId,
+      victimFlagId,
+      victimDecisionId,
+      victimAppealId,
     };
   });
 

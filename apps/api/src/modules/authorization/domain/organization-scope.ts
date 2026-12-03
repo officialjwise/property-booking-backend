@@ -25,6 +25,11 @@ export type SystemTask =
   | 'scheduled-sweep'
   /** Resolving the owner of something verified, reported or moderated. */
   | 'subject-resolution'
+  /**
+   * Recording a report about an organization's published content, made by
+   * someone outside it. The organization comes from the content, never the request.
+   */
+  | 'content-report'
   /** What anyone may see of an organization: its public profile. */
   | 'public-read';
 

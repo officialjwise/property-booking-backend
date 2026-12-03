@@ -21,6 +21,10 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   verification_case: 'Verification case',
   work_queue: 'Queue',
   mandate: 'Mandate',
+  moderated_content: 'Content',
+  moderation_flag: 'Flag',
+  moderation_decision: 'Decision',
+  moderation_appeal: 'Appeal',
 };
 
 /**

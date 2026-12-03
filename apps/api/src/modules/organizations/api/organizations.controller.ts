@@ -6,11 +6,12 @@ import {
   type OrganizationNoticeView,
   type OrganizationStatusChangeResponse,
   type OrganizationView,
+  type PublicOrganizationProfile,
 } from '@officialjwise/property-booking-contracts';
 import { ApiErrors, ApiSession } from '@/common/http/openapi';
 import { CursorPageQueryDto } from '@/common/pagination/cursor';
 import { uuidParam } from '@/common/validation/uuid.pipe';
-import { CurrentUser, Roles, type UserSubject } from '@/modules/authorization/public';
+import { CurrentUser, Public, Roles, type UserSubject } from '@/modules/authorization/public';
 import { ListOrganizationNoticesUseCase } from '../application/notices/organization-notices';
 import { CreateOrganizationUseCase } from '../application/organizations/create-organization.use-case';
 import {
@@ -18,6 +19,7 @@ import {
   ReinstateOrganizationUseCase,
   SuspendOrganizationUseCase,
 } from '../application/organizations/organization-status-changer';
+import { GetPublicOrganizationProfileUseCase } from '../application/organizations/public-profile.use-case';
 import {
   GetOrganizationUseCase,
   ListMyOrganizationsUseCase,
@@ -29,8 +31,14 @@ import {
   OrganizationStatusChangeRequestDto,
   OrganizationStatusChangeResponseDto,
   OrganizationViewDto,
+  PublicOrganizationProfileDto,
 } from './dto/organization.dto';
-import { presentNotice, presentOrganization, presentStatusChange } from './presenters';
+import {
+  presentNotice,
+  presentOrganization,
+  presentPublicProfile,
+  presentStatusChange,
+} from './presenters';
 
 const CONCEALED = [404, 'No such organization, or you are not a member of it'] as const;
 
@@ -208,5 +216,32 @@ export class AdminOrganizationsController {
     return presentStatusChange(
       await this.closeOrganization.execute(subject, organizationId, body.reason),
     );
+  }
+}
+
+/** What anyone may see of an organization. TRU-022 to TRU-025. */
+@ApiTags('Organizations')
+@Controller('organizations')
+export class PublicOrganizationProfilesController {
+  constructor(private readonly getProfile: GetPublicOrganizationProfileUseCase) {}
+
+  @Get(':organizationId/public-profile')
+  @Public()
+  @ApiOperation({
+    summary: 'An organization’s public profile',
+    description:
+      'Public. Only an active organization has one, and not while it is taken down: anything else is 404. ' +
+      'Its trust signals are the verifications in force when asked, so one that lapses or ends is gone at ' +
+      'once; each is a kind, a level and an end of validity, and nothing about the evidence behind it.',
+  })
+  @ApiOkResponse({ type: PublicOrganizationProfileDto })
+  @ApiErrors(
+    [404, 'No such organization, not active, or taken down'],
+    [422, 'organizationId is not a UUID'],
+  )
+  async read(
+    @Param('organizationId', uuidParam('organizationId')) organizationId: string,
+  ): Promise<PublicOrganizationProfile> {
+    return presentPublicProfile(await this.getProfile.execute(organizationId));
   }
 }

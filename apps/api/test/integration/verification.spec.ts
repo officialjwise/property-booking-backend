@@ -428,8 +428,10 @@ describe('verification and evidence (TRU-001 to TRU-021, ADM-006 to ADM-011)', (
     it('destroys infected content, and keeps unscannable content quarantined however often it is retried', async () => {
       const { administrator, organizationId } = await agency();
       const caseId = await draftCase(administrator, organizationId);
-      const infected = await upload(administrator, caseId, infectedPdf());
+      // The unscannable file first: it must not hold up those after it.
       const unscannable = await upload(administrator, caseId, unscannablePdf());
+      const infected = await upload(administrator, caseId, infectedPdf());
+      const clean = await upload(administrator, caseId, pdf());
 
       await harness.deliverOutbox();
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -449,6 +451,18 @@ describe('verification and evidence (TRU-001 to TRU-021, ADM-006 to ADM-011)', (
       expect(byId.get(infected.id)?.rejectionReason).toMatch(/virus scan/);
       expect(store().has(infected.storageKey!)).toBe(false);
       expect(byId.get(unscannable.id)).toMatchObject({ status: 'quarantined' });
+      expect(byId.get(clean.id)).toMatchObject({ status: 'clean' });
+      // The events that set the scans going name the case, never a file (INV-D7).
+      const announced = await harness.dataSource.query<Array<{ payload: string }>>(
+        `SELECT payload::text AS payload FROM outbox_events
+          WHERE event_type = 'verification.evidence_received'`,
+      );
+      expect(announced).toHaveLength(3);
+      for (const { payload } of announced) {
+        for (const evidence of [unscannable, infected, clean]) {
+          expect(payload).not.toContain(evidence.id);
+        }
+      }
     });
 
     it('writes an access log row for every link issued, to the officer holding the case only (TRU-010)', async () => {

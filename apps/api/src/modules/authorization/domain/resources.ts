@@ -98,7 +98,36 @@ export interface MandateResource {
   readonly receivingOrganizationId: string;
 }
 
+/** Published content anyone signed in may report: whose it is. */
+export interface ModeratedContentResource {
+  readonly type: 'moderated_content';
+  readonly organizationId: string;
+}
+
+/** A flag in the moderation queue, about an organization's content. */
+export interface ModerationFlagResource {
+  readonly type: 'moderation_flag';
+  readonly organizationId: string;
+}
+
+/** A moderator's decision about an organization's content. */
+export interface ModerationDecisionResource {
+  readonly type: 'moderation_decision';
+  readonly organizationId: string;
+}
+
+/** An appeal against a decision. Whoever made the decision may not decide it (TRU-030). */
+export interface ModerationAppealResource {
+  readonly type: 'moderation_appeal';
+  readonly organizationId: string;
+  readonly originalDeciderId: string;
+}
+
 export type Resource =
+  | ModeratedContentResource
+  | ModerationFlagResource
+  | ModerationDecisionResource
+  | ModerationAppealResource
   | MandateResource
   | VerificationCaseResource
   | WorkQueueResource
@@ -170,6 +199,14 @@ export const ACTION_RESOURCE_TYPES = {
   'commercial_terms.read': 'organization',
   'commercial_terms.set': 'organization',
   'authority.read': 'organization',
+  'content.report': 'moderated_content',
+  'moderation_queue.read': 'work_queue',
+  'moderation_flag.read': 'moderation_flag',
+  'moderation_flag.claim': 'moderation_flag',
+  'moderation_flag.decide': 'moderation_flag',
+  'moderation_decision.list': 'organization',
+  'moderation_appeal.create': 'moderation_decision',
+  'moderation_appeal.decide': 'moderation_appeal',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

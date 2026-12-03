@@ -183,6 +183,19 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'commercial_terms.read': { type: 'organization', id: ORG_A },
     'commercial_terms.set': { type: 'organization', id: ORG_A },
     'authority.read': { type: 'organization', id: ORG_A },
+    // Moderation, in ORG_A; moderation.policies.spec.ts covers them.
+    'content.report': { type: 'moderated_content', organizationId: ORG_A },
+    'moderation_queue.read': { type: 'work_queue', queue: 'moderation' },
+    'moderation_flag.read': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_flag.claim': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_flag.decide': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation_decision.list': { type: 'organization', id: ORG_A },
+    'moderation_appeal.create': { type: 'moderation_decision', organizationId: ORG_A },
+    'moderation_appeal.decide': {
+      type: 'moderation_appeal',
+      organizationId: ORG_A,
+      originalDeciderId: COLLEAGUE,
+    },
   };
   return resources[action];
 }

@@ -21,3 +21,4 @@ export * from './identity';
 export * from './organizations';
 export * from './verification';
 export * from './mandates';
+export * from './moderation';

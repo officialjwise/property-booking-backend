@@ -29,11 +29,14 @@ import {
 import { VerificationTables } from '../../src/modules/verification/infrastructure/verification-tables';
 import { GrantMandateUseCase } from '../../src/modules/mandates/application/mandate.use-cases';
 import { MandateTables } from '../../src/modules/mandates/infrastructure/mandate-tables';
+import { AppealModerationDecisionUseCase } from '../../src/modules/moderation/application/appeal.use-cases';
+import { ModerationTables } from '../../src/modules/moderation/infrastructure/moderation-tables';
 import { SetCommercialTermsUseCase } from '../../src/modules/organizations/application/commercial-terms/commercial-terms.use-cases';
 import { PropertyEntity } from '../../src/modules/properties/infrastructure/property.entities';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
-import { submittedCase } from '../support/verification-flows';
+import { takenDownProfile } from '../support/moderation-flows';
+import { submittedCase, verifyOrganization } from '../support/verification-flows';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
 import { addMember, createOrganization, person, staffPerson } from '../support/organization-flows';
 
@@ -179,6 +182,36 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       ownersOf: byParties,
       touch: { isLive: false },
     },
+    {
+      table: 'content_flags',
+      repository: ModerationTables.flags,
+      ownersOf: byOrganization,
+      touch: { reportCount: 99 },
+    },
+    {
+      table: 'content_reports',
+      repository: ModerationTables.reports,
+      ownersOf: byOrganization,
+      touch: { details: 'Tampered' },
+    },
+    {
+      table: 'moderation_decisions',
+      repository: ModerationTables.decisions,
+      ownersOf: byOrganization,
+      touch: { reason: 'Tampered' },
+    },
+    {
+      table: 'content_takedowns',
+      repository: ModerationTables.takedowns,
+      ownersOf: byOrganization,
+      touch: { takenDownAt: new Date(0) },
+    },
+    {
+      table: 'moderation_appeals',
+      repository: ModerationTables.appeals,
+      ownersOf: byOrganization,
+      touch: { statement: 'Tampered' },
+    },
   ];
 
   function byOrganization(row: ObjectLiteral): string[] {
@@ -223,6 +256,10 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
     const finance = await staffPerson(harness, 'finance@example.test', [
       PlatformRole.FinanceOperator,
     ]);
+    const moderator = await staffPerson(harness, 'moderator@example.test', [
+      PlatformRole.Moderator,
+    ]);
+    const reporter = await person(harness, 'reporter@example.test');
     const propertyOf = new Map<string, string>();
     for (const [administrator, organizationId] of [
       [agencyFounder, agency],
@@ -276,6 +313,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           sourceEventId: crypto.randomUUID(),
         }),
       );
+      // Active, so its profile is published: reported, taken down and appealed.
+      await verifyOrganization(harness, administrator, officer, organizationId);
+      const { decisionId } = await takenDownProfile(harness, reporter, moderator, organizationId);
+      await harness.moduleRef
+        .get(AppealModerationDecisionUseCase)
+        .execute(await administrator.subject(), decisionId, 'Scoping fixture appeal.');
     }
     // Mandates to the agency: one the caller's organization granted, one it is no party to.
     for (const [grantor, organizationId] of [

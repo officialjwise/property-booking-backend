@@ -17,6 +17,7 @@ import { AuthorizationModule, RolesGuard, StepUpGuard } from './modules/authoriz
 import { HealthModule } from './modules/health/health.module';
 import { AccessTokenGuard, IdentityModule } from './modules/identity/public';
 import { MandatesModule } from './modules/mandates/public';
+import { ModerationModule } from './modules/moderation/public';
 import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
 import { PropertiesModule } from './modules/properties/public';
@@ -72,6 +73,7 @@ import { VerificationModule } from './modules/verification/public';
     VerificationModule,
     PropertiesModule,
     MandatesModule,
+    ModerationModule,
     HealthModule,
   ],
   providers: [

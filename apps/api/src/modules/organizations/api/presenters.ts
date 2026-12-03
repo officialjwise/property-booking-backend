@@ -9,6 +9,8 @@ import {
   type OrganizationNoticeView,
   type OrganizationStatusChangeResponse,
   type OrganizationView,
+  type PublicOrganizationProfile,
+  type TrustSignal,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import type { Clock } from '@/common/clock/clock';
@@ -17,6 +19,7 @@ import type { InvitationRecord } from '../application/invitations/invitation.use
 import type { MembershipRecord } from '../application/memberships/membership-describer';
 import type { OrganizationRecord } from '../application/organizations/organization-record';
 import type { OrganizationStatusChange } from '../application/organizations/organization-status-changer';
+import type { PublicProfileRecord } from '../application/organizations/public-profile.use-case';
 import type { AgentProfileRecord } from '../application/profiles/agent-licences';
 import type {
   BranchEntity,
@@ -124,5 +127,31 @@ export function presentBranch(branch: BranchEntity): BranchView {
     organizationId: uuid(branch.organizationId),
     name: branch.name,
     createdAt: asIsoDateTime(branch.createdAt),
+  };
+}
+
+/**
+ * What anyone may see of an organization (TRU-022 to TRU-025). Never its
+ * legal name, members, status history or anything about its verifications
+ * beyond kind, level and the end of validity.
+ */
+export function presentPublicProfile(record: PublicProfileRecord): PublicOrganizationProfile {
+  const { organization, verifications } = record;
+  return {
+    id: uuid(organization.id),
+    displayName: organization.displayName,
+    type: organization.type,
+    countryCode: organization.countryCode,
+    trustSignals: verifications.flatMap((summary): TrustSignal[] =>
+      summary.level !== null && summary.validUntil !== null
+        ? [
+            {
+              subjectType: summary.subjectType,
+              level: summary.level,
+              validUntil: summary.validUntil,
+            },
+          ]
+        : [],
+    ),
   };
 }

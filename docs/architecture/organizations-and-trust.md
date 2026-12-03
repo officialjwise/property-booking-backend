@@ -111,9 +111,10 @@ the same transaction.
 ## Notices (ORG-019)
 
 `organization_notices` is what an organization has been told: a suspension, a revoked or
-expired mandate, an expired verification, each with its reason. Notices are written by
-outbox handlers and are idempotent per source event, so at-least-once delivery never means a
-notice twice. `GET /organizations/{id}/notices` lists them, members only.
+expired mandate, an expired verification, a take-down of its content and the outcome of its
+appeal, each with its reason. Notices are written by outbox handlers and are idempotent per
+source event, so at-least-once delivery never means a notice twice.
+`GET /organizations/{id}/notices` lists them, members only.
 
 ## Authorization
 
@@ -222,7 +223,24 @@ The most sensitive data the platform holds before payments exist.
   names the run that deleted it.
 - **Never reachable from elsewhere.** The verification module's `public.ts` exports no
   evidence type, store or link: what other modules see is the summary of TRU-015, level,
-  status, validity and a reference. Outbox payloads and audit metadata carry identifiers only.
+  status, validity and a reference. The event bus never carries an evidence identifier:
+  `verification.evidence_received` names the case, and the scan handler scans whatever the
+  case holds in quarantine. Audit metadata carries identifiers only.
+
+INV-D7 is proven by sweeping, not by listing: `evidence-exposure.e2e-spec.ts` builds a world
+holding a registration certificate, an identity document carrying location (opened by an
+officer) and a title deed, plus a moderation history, then makes every read in the OpenAPI
+document as an anonymous caller and as a moderator with every identifier filled in, and
+holds every answer, and every outbox payload, to containing nothing that would show evidence
+had leaked: the files' content, ids, storage keys, digests, grant ids, link signatures, or the
+field names and kinds only evidence carries. It also proves no operation except the
+applicant's and officer's own describes evidence in its schema, and pins the verification
+module's public surface. The sweep found one leak while being written: the scan event carried
+the evidence id. It now names the case.
+
+Partner feeds, the search index and analytics do not exist yet. Each can only be fed from the
+outbox and from other modules' public surfaces, both held by the sweep; each must repeat the
+sweep against its own surface when it is built.
 
 ## Providers: which adapters are real
 
@@ -239,10 +257,70 @@ evidence uploads stay quarantined until a scanner is contracted: verification fa
 
 ## Queues and claims (ADM-006 to ADM-011)
 
-Verification cases, and from slice 4 moderation flags, wait in staff queues, oldest first,
-without what another member of staff holds. A claim is one conditional update, so of two
-staff claiming at once exactly one succeeds; it lasts thirty minutes, ends on release or
-decision, and only its holder decides. Claims, releases and decisions are audited.
+Verification cases and moderation flags wait in staff queues, without what another member of
+staff holds: verification oldest first, moderation most severe first and oldest first within
+a severity. A claim is one conditional update, so of two staff claiming at once exactly one
+succeeds; it lasts thirty minutes, ends on release or decision, and only its holder decides.
+Claims, releases and decisions are audited. The semantics live once, in
+`src/common/queues/work-claims.ts`, and both queues use them.
+
+Moderation appeals are a second look rather than a work queue: they are not claimed. Each is
+decided by one conditional update, so of two moderators deciding at once one does and the
+other is told it has been decided (`APPEAL_NOT_PERMITTED`).
+
+## Trust signals and the public profile (TRU-022 to TRU-025)
+
+`GET /organizations/{id}/public-profile` is public. Only an active organization has one, and
+not while it is taken down: anything else is `404`, the same answer as for an id that does not
+exist. It carries the display name, type, country and trust signals, never the legal name,
+members or status history.
+
+A trust signal is a verification in force when asked: its kind, level and end of validity,
+taken from the summary of TRU-015 and nothing else. It is computed at the instant of the
+request from the approval's validity, so a lapsed or ended approval is gone from the profile
+at once, before any sweep. Only the organization's legal verification shows publicly: who
+its people are and how it is paid are not the public's.
+
+## Moderation (TRU-026 to TRU-033)
+
+`src/modules/moderation`. It imports none of the modules whose content it moderates: each
+registers a resolver in `ModeratedContentRegistry` saying whether an item is published and
+whose it is, reads `ModerationQueries` before it serves, and reacts to its events. In phase 2
+only profiles exist, registered by `organizations`; listings and media arrive in phase 3,
+reviews later, and until a kind is registered it cannot be reported.
+
+- **Reports.** Anyone signed in reports what is published (`POST /content-reports`); anything
+  else, including what is already taken down, is `404`. Reports of one item collect on its
+  one open flag, one per person, so nobody raises a flag's count or severity by repeating
+  themselves. Two first reports at once make one flag: everything that changes whether one
+  item is up takes a transaction-scoped advisory lock on that item first. The reporter learns
+  only that the report was received; the organization never learns who reported it.
+- **Severity.** Each reason carries a severity, and a flag is as severe as its worst report.
+  The queue orders by `queue_key`, the first report's time pushed back a century per step of
+  severity, so one indexed column gives most severe first, then oldest.
+- **Decisions.** The moderator holding a flag dismisses it or takes the content down, always
+  with a reason. A take-down is a row in `content_takedowns`, written in the deciding
+  transaction with its `moderation.content_taken_down` event; every public surface reads that
+  table as it serves, so the content is unavailable from the moment of commit, with nothing
+  to expire or invalidate. The organization is told why, and sees its take-downs and
+  restorations with their reasons in `GET /organizations/{id}/moderation-decisions`. A
+  dismissal changed nothing of theirs and is not shown to them.
+- **Appeals.** The organization's administrators appeal a take-down once
+  (`moderation_appeals_one_per_decision`). A moderator other than the one who decided
+  decides it: the policy refuses the original moderator, their appeal queue omits it, and the
+  database refuses it too (`moderation_appeals_another_decides`). Overturning records a
+  `restore` decision and ends the take-down in the same transaction; upholding leaves it down.
+  The organization is told either way, with the reason.
+- **The record.** Reports and decisions are append-only; flags, take-downs and appeals are
+  never deleted. Claims, releases, decisions, appeals and their outcomes are audited.
+- **What moderators cannot reach.** Moderators act on published content only. Nothing in the
+  moderation policies grants them anything on verification, evidence, payments or location,
+  and the verification policies refuse them every action (SRS 3.1, INV-D7).
+
+Where TRU-029 is not yet closed: public search and partner feeds do not exist. They must
+filter by `ModerationQueries.takenDownAmong` as they serve and react to
+`moderation.content_taken_down` and `moderation.appeal_decided`; the direct link, the one
+public surface phase 2 has, is proven.
 
 ## Trade-offs, stated
 
