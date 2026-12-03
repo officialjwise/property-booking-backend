@@ -127,7 +127,9 @@ notice, are written to `apps/api/.local/mail/`.
 pnpm test:unit          # ~1s, no services needed
 pnpm test:integration   # needs Postgres and Redis
 pnpm test:e2e           # needs Postgres and Redis
+pnpm test:realtime      # needs Postgres, Redis and a build: starts dist/main.js twice
 pnpm test:smoke         # needs SMOKE_BASE_URL, otherwise skips
+pnpm test:performance   # 250,000 listings, minutes; not in verify, CI runs it
 
 pnpm verify             # everything. The gate before any commit
 ```

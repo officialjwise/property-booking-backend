@@ -45,7 +45,9 @@ pnpm verify         # format, lint, typecheck, build, all tests. Run before ever
 pnpm test:unit         # fast, no I/O
 pnpm test:integration  # real Postgres, real Redis
 pnpm test:e2e          # full HTTP through a booted app
+pnpm test:realtime     # two processes of the built app sharing Postgres and Redis
 pnpm test:smoke        # shallow checks against a running deployment
+pnpm test:performance  # latency at 250,000 listings; CI's own job, not in verify
 
 pnpm docs:api       # regenerate OpenAPI and the Postman collection
 ```
