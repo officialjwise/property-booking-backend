@@ -1,0 +1,18 @@
+# Keep the build context small and keep local state out of the image.
+node_modules
+**/node_modules
+**/dist
+**/.turbo
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+postman
+*.log
+*.tgz
+**/*.tsbuildinfo
+**/test-results
+coverage
+.DS_Store

@@ -1,0 +1,232 @@
+# Deployment
+
+Coolify on a Hostinger VPS. This document covers the **development server** only.
+Staging and production come later and will not run with the fakes this one uses.
+
+## What the server runs
+
+| Resource   | How                                                |
+| ---------- | -------------------------------------------------- |
+| PostgreSQL | A Coolify-managed database, so it gets backups     |
+| Redis      | A Coolify-managed database                         |
+| The API    | A Coolify application built from this `Dockerfile` |
+
+Redis is **not** a cache for query results. It carries sign-in throttling,
+per-route rate limits and the health check only. Search latency comes from
+indexes, not from caching, which is why the 177 ms figure in
+`evidence/phase-04-search.md` holds on a cold instance. `CLAUDE.md` forbids Redis
+as a source of truth for money or inventory, and nothing here breaks that.
+
+## Use a PostGIS image for Postgres
+
+Coolify's default PostgreSQL image has no PostGIS. The application probes for it
+and falls back to the canonical `numeric` latitude and longitude path, per
+ADR-0005, so it runs either way. But CI runs PostGIS, and a dev server that
+silently takes the other branch is a dev server that does not reproduce CI.
+
+When creating the database in Coolify, set the image to `postgis/postgis:16-3.4`.
+
+Then create the extensions once, from Coolify's terminal on the database:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS postgis;
+```
+
+The first migration creates the first three itself and attempts PostGIS inside an
+exception block, so this is belt and braces rather than strictly required.
+
+## NODE_ENV is `development` on this server, deliberately
+
+Not an oversight. The environment schema refuses `MAIL_DRIVER=memory` and
+`MALWARE_SCANNER=signature_fake` when `NODE_ENV=production`, and this server
+needs both: no mail provider and no malware scanner are contracted. Setting
+`NODE_ENV=production` here would stop the container booting, with a clear error
+naming the variable.
+
+It also means Swagger is served at `/docs`, which is useful for the frontend.
+
+**So treat the URL as semi-public.** The seed creates accounts whose credentials
+are written down in `local-development.md`, Swagger is open, and the fake scanner
+approves anything matching a test signature. Put nothing real on this server.
+
+## Application settings in Coolify
+
+- **Build pack:** Dockerfile
+- **Dockerfile location:** `/Dockerfile`
+- **Port:** `3000`
+- **Health check path:** `/api/v1/health/ready`
+
+`/health/ready` reports the database and Redis individually and answers `503` when
+either is unreachable, so Coolify will not route to a container that cannot serve.
+`/health/live` answers without touching them, for liveness.
+
+### Pre-deployment command
+
+```
+node dist/infrastructure/database/scripts/migrate.js
+```
+
+Migrations run from compiled JavaScript, not `ts-node`, because `ts-node` is a
+development dependency and is not in the image. That is what `migration:run:prod`
+is for; the pre-deployment command runs the same file directly.
+
+Migrations are forward-only. Coolify will roll a container back; it will not roll a
+migration back, so a bad migration is corrected by writing another.
+
+### Environment variables
+
+Generate each secret with `openssl rand -hex 32`. The two JWT secrets must differ;
+the schema refuses them equal.
+
+```
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=            # from the Coolify Postgres resource, internal hostname
+REDIS_URL=               # from the Coolify Redis resource, internal hostname
+JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET=      # must differ from the access secret
+MFA_ENCRYPTION_KEY=
+WEB_APP_URL=             # where the frontend runs, used in emailed links
+MAIL_DRIVER=memory
+MALWARE_SCANNER=signature_fake
+LOG_LEVEL=info
+LOG_PRETTY=false
+```
+
+Use Coolify's internal hostnames for the database and Redis, not the public IP, so
+neither is exposed beyond the Docker network.
+
+`.env.example` is the full list. Anything omitted takes its schema default, and
+anything required and missing stops the boot with a message naming it rather than
+failing later in a confusing way.
+
+## Seeding the dev server
+
+```
+node dist/infrastructure/database/seeds/run-seed.js
+```
+
+The seed refuses to run unless `NODE_ENV` is `development` or `test`, so it cannot
+be run against a future production server by accident.
+
+## What is not set up
+
+- No staging or production environment.
+- No CI deployment. Coolify deploys on push if you connect the repository, or on
+  demand. Nothing in this repository triggers a deploy.
+- No TLS configuration here: Coolify's proxy issues the certificate.
+- No log shipping, metrics or alerting.
+- No automated database backup verification. Coolify takes backups; nobody has
+  restored one, so that is untested.
+
+## Before this shape goes to production
+
+- A real mail provider, and `MAIL_DRIVER` off `memory`.
+- A contracted malware scanner, and `MALWARE_SCANNER` off `signature_fake`.
+- `NODE_ENV=production`, which the schema then holds to a stricter standard:
+  TLS on the database, no pretty logging, no Swagger, distinct secrets, and no
+  sandbox payment provider with payments enabled.
+- A restore tested from an actual backup.
+
+---
+
+## Runbook: doing the deployment from a local machine
+
+This section is written to be executed by a Claude Code session running **on the
+machine that holds the VPS SSH key and can reach Coolify**. Nothing in this
+repository can reach the server, and no session should pretend otherwise.
+
+### Secrets
+
+The Coolify API token and the server's SSH key belong to the machine, not to this
+repository.
+
+- Read the token from an environment variable the operator sets in the shell for
+  that session. Never write it into a file here, never pass it on a command line
+  that lands in shell history, never echo it, and never put it in a commit, a
+  pull request or a log.
+- If a token is needed and absent, stop and ask for it. Do not invent one and do
+  not proceed without it.
+- The same applies to the generated application secrets. Generate them, paste them
+  into Coolify, and leave no copy in the working tree. `.env` is gitignored but
+  this repository has a secret scan for a reason.
+
+### Create the resources by hand the first time
+
+Use the Coolify interface, with the settings listed earlier in this document. Do
+not drive the first setup through the API.
+
+The reason is not caution about the API; it is that this is a one-time action with
+about a dozen settings, several of which are selections rather than values. The
+interface shows what it has understood. A script that creates a project, two
+databases and an application is worth writing when it will run more than once,
+and this will not.
+
+**Before calling any Coolify API endpoint, read Coolify's own API documentation
+for the version running on the server.** Do not write endpoint paths from memory.
+The instance publishes its own reference, and the routes have changed between
+releases.
+
+Once the application exists, the only call worth automating is the deploy
+trigger, which Coolify also exposes as a webhook.
+
+### Verify the deployment, do not trust the green tick
+
+Coolify reporting a successful deploy means the container started. It does not
+mean the application works. Four phases of this project passed CI while
+`node dist/main.js` could not run at all, so check the thing itself:
+
+```bash
+BASE=https://<the application's URL>
+
+curl -fsS "$BASE/api/v1/health/live"
+curl -fsS "$BASE/api/v1/health/ready" | jq
+curl -fsS "$BASE/api/v1/health/info" | jq
+```
+
+`/health/ready` must report `"status":"ok"` with both `postgres` and `redis` `ok`.
+If either is unreachable it answers `503`, which means the environment variables
+point somewhere wrong, usually the public host instead of Coolify's internal one.
+
+`/health/info` reports the version. It will say `0.1.0` until the deploy is built
+from a tagged commit, because the version is read from the stamped
+`package.json`. That is expected on a dev server built from `main`.
+
+Then run the smoke suite against it, which exists for exactly this:
+
+```bash
+SMOKE_BASE_URL="$BASE" pnpm test:smoke
+```
+
+It skips itself when `SMOKE_BASE_URL` is unset, so an absent variable looks like
+a pass. Confirm it actually ran tests rather than reporting nothing.
+
+### If the build fails
+
+The likely causes, in order:
+
+1. **`pnpm install --frozen-lockfile` fails.** The lockfile and a manifest
+   disagree. Run `pnpm install` locally, commit the lockfile, push.
+2. **`argon2` compiles from source and runs out of time or memory.** It should
+   use the prebuilt `linux-x64-glibc` binding. If the base image was changed to
+   Alpine it will compile instead, which is why the Dockerfile uses Debian.
+3. **The build fails on unresolved `@/` requires.** That guard is deliberate.
+   `tsc-alias` did not run, so check the `build` script in
+   `apps/api/package.json`.
+4. **The container starts and exits.** Read the logs: the environment schema
+   names the variable it is unhappy about. `NODE_ENV=production` with
+   `MAIL_DRIVER=memory` or `MALWARE_SCANNER=signature_fake` is the common one on
+   a dev server.
+
+### What not to do
+
+- Do not run migrations by hand over SSH when the pre-deployment command exists.
+- Do not edit a shipped migration to fix a bad one. Write another.
+- Do not set `NODE_ENV=production` on this server to make it feel more real. The
+  schema will refuse to boot, correctly.
+- Do not seed or import anything containing real personal data. Swagger is open
+  on this server and the seeded credentials are published in
+  `local-development.md`.

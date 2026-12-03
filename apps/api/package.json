@@ -5,7 +5,7 @@
   "description": "Property booking backend API (modular monolith)",
   "main": "dist/main.js",
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "build": "rimraf dist && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",
@@ -22,7 +22,8 @@
     "db:fresh": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/fresh.ts",
     "seed": "ts-node -r tsconfig-paths/register src/infrastructure/database/seeds/run-seed.ts",
     "seed:search-volume": "ts-node -r tsconfig-paths/register test/support/seed-search-volume.ts",
-    "openapi:generate": "ts-node -r tsconfig-paths/register src/bootstrap/generate-openapi.ts"
+    "openapi:generate": "ts-node -r tsconfig-paths/register src/bootstrap/generate-openapi.ts",
+    "migration:run:prod": "node dist/infrastructure/database/scripts/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -57,6 +58,7 @@
     "@types/luxon": "^3.7.6",
     "@types/supertest": "^7.2.1",
     "pino-pretty": "^13.2.0",
-    "supertest": "^7.3.2"
+    "supertest": "^7.3.2",
+    "tsc-alias": "^1.9.12"
   }
 }
