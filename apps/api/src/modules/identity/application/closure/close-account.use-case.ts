@@ -17,6 +17,8 @@ import { OutboxService } from '@/modules/outbox/public';
 import { isAccountConsentPurpose, isWithdrawable } from '../../domain/account';
 import { UserCredentialEntity } from '../../infrastructure/entities/user-credential.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
+import { UserPhotoEntity } from '../../infrastructure/entities/user-photo.entity';
+import { ProfileImageFiles } from '../../infrastructure/profile-image-files';
 import { ConsentLedger } from '../consent/consent-ledger';
 import { latestDecisions } from '../consent/consent-state';
 import { retireFactors } from '../mfa/factors';
@@ -59,12 +61,13 @@ export class CloseAccountUseCase {
     private readonly revoker: SessionRevoker,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly photos: ProfileImageFiles,
   ) {}
 
   async execute(subject: UserSubject, origin: RequestOrigin): Promise<void> {
     this.authorization.ensure(subject, Action.AccountClose, { type: 'user', id: subject.userId });
 
-    await this.dataSource.transaction(async (manager) => {
+    const photoKey = await this.dataSource.transaction(async (manager) => {
       const account = await lockOwnActiveAccount(manager, subject.userId);
       const blockers = await this.blockers.blockersFor(manager, subject.userId);
       if (blockers.length > 0) {
@@ -76,6 +79,7 @@ export class CloseAccountUseCase {
       const withdrawn = await this.withdrawConsent(manager, subject.userId);
       const sessionsEnded = await this.endAccess(manager, subject.userId);
       await this.queueNotice(manager, account);
+      const photo = await this.erasePhoto(manager, subject.userId);
       await this.anonymise(manager, subject.userId);
       await this.audit.record(
         {
@@ -89,7 +93,23 @@ export class CloseAccountUseCase {
         },
         manager,
       );
+      return photo;
     });
+    // The row went with the closure; the file follows once it has committed.
+    if (photoKey) {
+      await this.photos.remove(photoKey);
+    }
+  }
+
+  /** The profile photo is personal data: it goes with the account. */
+  private async erasePhoto(manager: EntityManager, userId: string): Promise<string | null> {
+    const photos = manager.getRepository(UserPhotoEntity);
+    const photo = await photos.findOne({ where: { userId } });
+    if (!photo) {
+      return null;
+    }
+    await photos.delete({ userId });
+    return photo.storageKey;
   }
 
   /** Whatever rests on consent and is still granted ends, as a new record (ACC-034). */

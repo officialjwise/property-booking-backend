@@ -119,6 +119,11 @@ export interface AppConfig {
     readonly linkProviders: readonly string[];
   };
 
+  /** Profile photos and organization logos. */
+  readonly profileImages: {
+    readonly maxBytes: number;
+  };
+
   /** Public search and the map. SEA-001 to SEA-029. */
   readonly search: {
     readonly maxResults: number;
@@ -237,6 +242,9 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       maxBytes: env.MEDIA_MAX_BYTES,
       uploadIntentMinutes: env.MEDIA_UPLOAD_INTENT_MINUTES,
       linkProviders: env.MEDIA_LINK_PROVIDERS,
+    },
+    profileImages: {
+      maxBytes: env.PROFILE_IMAGE_MAX_BYTES,
     },
     search: {
       maxResults: env.SEARCH_MAX_RESULTS,

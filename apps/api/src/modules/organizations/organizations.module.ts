@@ -64,6 +64,13 @@ import {
  * ORG-001 to ORG-015. Its tables are reached only through
  * `TenantScopedRepository` (ADR-0008).
  */
+import { OrganizationLogoController } from './api/organization-logo.controller';
+import {
+  PutOrganizationLogoUseCase,
+  RemoveOrganizationLogoUseCase,
+  ServeOrganizationLogoUseCase,
+} from './application/logos/organization-logo.use-cases';
+
 @Module({
   imports: [
     AuditModule,
@@ -74,6 +81,7 @@ import {
     VerificationModule,
   ],
   controllers: [
+    OrganizationLogoController,
     OrganizationsController,
     PublicOrganizationProfilesController,
     AdminOrganizationsController,
@@ -82,6 +90,9 @@ import {
     CommercialTermsController,
   ],
   providers: [
+    PutOrganizationLogoUseCase,
+    RemoveOrganizationLogoUseCase,
+    ServeOrganizationLogoUseCase,
     OrganizationStatusHooks,
     OrganizationMembershipResolver,
     CreateOrganizationUseCase,

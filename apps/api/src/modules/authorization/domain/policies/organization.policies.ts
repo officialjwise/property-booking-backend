@@ -27,7 +27,9 @@ type OrganizationAction =
   | 'invitation.accept'
   | 'agent_profile.write'
   | 'branch.create'
-  | 'branch.list';
+  | 'branch.list'
+  | 'organization_logo.update'
+  | 'organization_logo.remove';
 
 const ADMINISTRATOR = [OrganizationRole.Administrator];
 /** Staff who may look at any organization: to support it, verify it or police it. */
@@ -131,4 +133,15 @@ export const ORGANIZATION_POLICIES: AreaPolicies<OrganizationAction> = {
     ),
   'branch.list': (subject, organization) =>
     staffOr(subject, ORGANIZATION_READERS, () => isMemberOf(subject, organization.id)),
+  // The organization's own face to the public: its administrators set it.
+  'organization_logo.update': (subject, organization) =>
+    firstDenial(
+      () => isNotImpersonated(subject),
+      () => holdsOrganizationRole(subject, organization.id, ADMINISTRATOR),
+    ),
+  'organization_logo.remove': (subject, organization) =>
+    firstDenial(
+      () => isNotImpersonated(subject),
+      () => holdsOrganizationRole(subject, organization.id, ADMINISTRATOR),
+    ),
 };

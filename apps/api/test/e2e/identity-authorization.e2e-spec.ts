@@ -71,6 +71,10 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // search.e2e-spec.ts.
     'GET /api/v1/published-listings',
     'GET /api/v1/published-listing-clusters',
+    // A photo or logo: public only for agents and active organizations,
+    // otherwise 404; a token, when sent, is checked. profile-images.e2e-spec.ts.
+    'GET /api/v1/users/{userId}/photo',
+    'GET /api/v1/organizations/{organizationId}/logo',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

@@ -1,10 +1,12 @@
 import type {
+  ImageContentType,
   OrganizationNoticeKind,
   OrganizationRole,
   OrganizationStatus,
   OrganizationType,
   OwnerKind,
   PayoutSchedule,
+  ProfileImageStatus,
 } from '@officialjwise/property-booking-contracts';
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
@@ -249,6 +251,34 @@ export class CommercialTermsEntity {
   createdAt!: Date;
 }
 
+/** An organization's one logo. Public while the organization is active. */
+@Entity({ name: 'organization_logos' })
+export class OrganizationLogoEntity {
+  @PrimaryColumn({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string;
+
+  @Column({ type: 'text' })
+  status!: ProfileImageStatus;
+
+  @Column({ name: 'content_type', type: 'text' })
+  contentType!: ImageContentType;
+
+  @Column({ name: 'byte_size', type: 'integer' })
+  byteSize!: number;
+
+  @Column({ name: 'storage_key', type: 'text' })
+  storageKey!: string;
+
+  @Column({ name: 'uploaded_by', type: 'uuid' })
+  uploadedBy!: string;
+
+  @Column({ name: 'uploaded_at', type: 'timestamptz' })
+  uploadedAt!: Date;
+
+  @Column({ name: 'scanned_at', type: 'timestamptz', nullable: true })
+  scannedAt!: Date | null;
+}
+
 /** Registered with the data source by name, never by glob. */
 export const ORGANIZATIONS_ENTITIES = [
   OrganizationEntity,
@@ -259,4 +289,5 @@ export const ORGANIZATIONS_ENTITIES = [
   BranchEntity,
   OrganizationNoticeEntity,
   CommercialTermsEntity,
+  OrganizationLogoEntity,
 ] as const;

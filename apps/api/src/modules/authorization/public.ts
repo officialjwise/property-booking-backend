@@ -60,6 +60,8 @@ export {
   CurrentSubject,
   CurrentUser,
   IS_PUBLIC_KEY,
+  OPTIONAL_SESSION_KEY,
+  OptionalSession,
   Public,
   RequireStepUp,
   Roles,

@@ -157,6 +157,10 @@ export const envSchema = z
           .filter((host) => host.length > 0),
       ),
 
+    /* ------------------------------------------- profile photos and logos */
+    /* The largest profile photo or organization logo accepted, in bytes. */
+    PROFILE_IMAGE_MAX_BYTES: positiveInt.max(15 * 1024 * 1024).default(5 * 1024 * 1024),
+
     /* -------------------------------------------------------------- search */
     /* The most results one query can page through, organic. SEA-019, SEA-029. */
     SEARCH_MAX_RESULTS: positiveInt.max(10_000).default(1000),

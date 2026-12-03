@@ -148,6 +148,8 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'agent_profile.write': { type: 'agent_profile', organizationId: ORG_A, userId: OWNER },
     'branch.create': { type: 'organization', id: ORG_A },
     'branch.list': { type: 'organization', id: ORG_A },
+    'organization_logo.update': { type: 'organization', id: ORG_A },
+    'organization_logo.remove': { type: 'organization', id: ORG_A },
     // Verification, in ORG_A; verification.policies.spec.ts covers them.
     'verification_case.open': { type: 'verification_case', organizationId: ORG_A },
     'verification_case.read': { type: 'verification_case', organizationId: ORG_A },

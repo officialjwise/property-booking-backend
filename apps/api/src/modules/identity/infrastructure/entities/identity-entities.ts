@@ -6,6 +6,7 @@ import { SessionEntity } from './session.entity';
 import { UserCredentialEntity } from './user-credential.entity';
 import { UserPlatformRoleEntity } from './user-platform-role.entity';
 import { UserEntity } from './user.entity';
+import { UserPhotoEntity } from './user-photo.entity';
 import { VerificationTokenEntity } from './verification-token.entity';
 
 /** Registered with the data source by name, never by glob. */
@@ -19,4 +20,5 @@ export const IDENTITY_ENTITIES = [
   ConsentRecordEntity,
   MfaFactorEntity,
   MfaRecoveryCodeEntity,
+  UserPhotoEntity,
 ] as const;
