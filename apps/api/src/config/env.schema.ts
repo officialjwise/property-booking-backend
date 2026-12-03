@@ -17,6 +17,34 @@ const booleanish = z
 const port = z.coerce.number().int().min(1).max(65_535);
 const positiveInt = z.coerce.number().int().positive();
 
+/**
+ * A per-market setting: `GH:after_enquiry,NG:on_request`. A market is an
+ * ISO 3166-1 alpha-2 country code; a market not named takes the default.
+ */
+function marketMap<T extends string>(values: readonly [T, ...T[]]) {
+  return z
+    .string()
+    .default('')
+    .transform((value, ctx) => {
+      const map: Record<string, T> = {};
+      for (const entry of value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0)) {
+        const [market, setting] = entry.split(':').map((part) => part.trim());
+        if (!market || !/^[A-Z]{2}$/.test(market) || !values.includes(setting as T)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `"${entry}" must be MARKET:setting, MARKET a country code and setting one of ${values.join(', ')}`,
+          });
+          return z.NEVER;
+        }
+        map[market] = setting as T;
+      }
+      return map;
+    });
+}
+
 const csv = z
   .string()
   .transform((value) =>
@@ -86,8 +114,10 @@ export const envSchema = z
     /* ----------------------------------------------------- domain settings */
     BOOKING_HOLD_TTL_SECONDS: positiveInt.default(900),
     QUOTE_TTL_SECONDS: positiveInt.default(1_800),
-    TRACKING_SESSION_MAX_MINUTES: positiveInt.default(180),
-    TRACKING_RAW_RETENTION_HOURS: positiveInt.default(24),
+    /* The longest a tracking consent may last, whatever is asked for (TRK-020). */
+    TRACKING_SESSION_MAX_MINUTES: positiveInt.max(480).default(180),
+    /* Raw samples are deleted this long after their session ends: 24 at most (TRK-037). */
+    TRACKING_RAW_RETENTION_HOURS: positiveInt.max(24).default(24),
     DEFAULT_CURRENCY: z.string().length(3).default('GHS'),
     DEFAULT_TIMEZONE: z.string().default('Africa/Accra'),
 
@@ -160,6 +190,44 @@ export const envSchema = z
     /* ------------------------------------------- profile photos and logos */
     /* The largest profile photo or organization logo accepted, in bytes. */
     PROFILE_IMAGE_MAX_BYTES: positiveInt.max(15 * 1024 * 1024).default(5 * 1024 * 1024),
+
+    /* --------------------------------------------- enquiries and leads */
+    /* A repeat enquiry within this many days of the person's last one on a
+       listing joins that lead, even a closed one, instead of opening another
+       (LEAD-004). */
+    LEAD_REPEAT_WINDOW_DAYS: positiveInt.max(365).default(30),
+    /* The first-response target for an organization that has not set its own (LEAD-012). */
+    LEAD_FIRST_RESPONSE_MINUTES: positiveInt.min(5).max(10_080).default(240),
+    /* How often leads past their target are escalated, and offers past their expiry lapsed. */
+    LEAD_SWEEP_SECONDS: positiveInt.max(3600).default(60),
+    /* The acceptance notice shown and recorded on every accepted offer
+       (LEAD-018). A placeholder until counsel's wording is added as a new
+       version; production refuses a placeholder. */
+    OFFER_ACCEPTANCE_NOTICE_VERSION: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$/)
+      .default('placeholder-2026-12'),
+    /* When a listing's contact details may be disclosed (LEAD-023), and what
+       is done with contact details written into an enquiry or a message
+       (LEAD-025), by default and per market. */
+    CONTACT_DISCLOSURE_DEFAULT: z
+      .enum(['never', 'after_enquiry', 'on_request'])
+      .default('after_enquiry'),
+    CONTACT_DISCLOSURE_POINTS: marketMap(['never', 'after_enquiry', 'on_request']),
+    CONTACT_TEXT_POLICY_DEFAULT: z.enum(['mask', 'warn', 'allow']).default('mask'),
+    CONTACT_TEXT_POLICIES: marketMap(['mask', 'warn', 'allow']),
+
+    /* ------------------------------------------------------ live tracking */
+    /* How long before a viewing starts a session may be opened (TRK-016). */
+    TRACKING_LEAD_MINUTES: positiveInt.max(720).default(120),
+    /* How long after a viewing's end a consent may still run (TRK-020). */
+    TRACKING_GRACE_MINUTES: positiveInt.max(120).default(15),
+    /* A reading less accurate than this is refused (TRK-032). */
+    TRACKING_MIN_ACCURACY_METRES: positiveInt.max(5000).default(150),
+    /* A position older than this is marked stale (TRK-031). */
+    TRACKING_STALE_SECONDS: positiveInt.max(3600).default(120),
+    /* How often open sessions and streams are re-checked with no event to prompt it (TRK-020, TRK-025). */
+    TRACKING_SWEEP_SECONDS: positiveInt.max(300).default(15),
 
     /* -------------------------------------------------------------- search */
     /* The most results one query can page through, organic. SEA-019, SEA-029. */
@@ -275,6 +343,27 @@ export const envSchema = z
         code: 'custom',
         path: ['MFA_ENCRYPTION_KEY'],
         message: 'MFA_ENCRYPTION_KEY must differ from both JWT secrets',
+      });
+    }
+    // Live tracking holds the most sensitive data in the product. It stays
+    // off wherever real people's data is, until the data protection impact
+    // assessment is signed off (TRK-042, ADR-0003).
+    if (env.FEATURE_LIVE_TRACKING) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_LIVE_TRACKING'],
+        message:
+          'FEATURE_LIVE_TRACKING must never be enabled in production before the data protection impact assessment is signed off',
+      });
+    }
+    // The placeholder acceptance wording was never reviewed by counsel and
+    // must not reach a real person (LEAD-018).
+    if (env.OFFER_ACCEPTANCE_NOTICE_VERSION.startsWith('placeholder')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OFFER_ACCEPTANCE_NOTICE_VERSION'],
+        message:
+          'OFFER_ACCEPTANCE_NOTICE_VERSION names placeholder wording, which must never be shown in production',
       });
     }
     if (env.PAYMENT_PROVIDER === 'sandbox' && env.FEATURE_PAYMENTS) {

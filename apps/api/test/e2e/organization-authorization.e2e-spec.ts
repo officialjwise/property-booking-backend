@@ -84,7 +84,11 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
    * that phase's own cross-organization test, which covers it by prefix:
    * phase 3's catalogue routes in catalogue-authorization.e2e-spec.ts.
    */
-  const LATER_PHASES = [/^\/api\/v1\/organizations\/\{organizationId\}\/(properties|listings)\b/];
+  const LATER_PHASES = [
+    /^\/api\/v1\/organizations\/\{organizationId\}\/(properties|listings)\b/,
+    // Phase 5: engagement-authorization.e2e-spec.ts.
+    /^\/api\/v1\/organizations\/\{organizationId\}\/(leads|lead-settings|lead-statistics|offers|viewings|viewing-settings)\b/,
+  ];
 
   type Case = (w: World, as: string) => Test;
 

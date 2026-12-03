@@ -124,6 +124,27 @@ export interface AppConfig {
     readonly maxBytes: number;
   };
 
+  /** Enquiries, leads, offers and contact details. LEAD-001 to LEAD-026. */
+  readonly leads: {
+    readonly repeatWindowDays: number;
+    readonly firstResponseMinutes: number;
+    readonly sweepSeconds: number;
+    readonly acceptanceNoticeVersion: string;
+    readonly contactDisclosureDefault: Env['CONTACT_DISCLOSURE_DEFAULT'];
+    readonly contactDisclosurePoints: Readonly<Record<string, Env['CONTACT_DISCLOSURE_DEFAULT']>>;
+    readonly contactTextDefault: Env['CONTACT_TEXT_POLICY_DEFAULT'];
+    readonly contactTextPolicies: Readonly<Record<string, Env['CONTACT_TEXT_POLICY_DEFAULT']>>;
+  };
+
+  /** Consented live tracking. TRK-016 to TRK-042, ADR-0003. */
+  readonly tracking: {
+    readonly leadMinutes: number;
+    readonly graceMinutes: number;
+    readonly minimumAccuracyMetres: number;
+    readonly staleAfterSeconds: number;
+    readonly sweepSeconds: number;
+  };
+
   /** Public search and the map. SEA-001 to SEA-029. */
   readonly search: {
     readonly maxResults: number;
@@ -245,6 +266,23 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
     },
     profileImages: {
       maxBytes: env.PROFILE_IMAGE_MAX_BYTES,
+    },
+    leads: {
+      repeatWindowDays: env.LEAD_REPEAT_WINDOW_DAYS,
+      firstResponseMinutes: env.LEAD_FIRST_RESPONSE_MINUTES,
+      sweepSeconds: env.LEAD_SWEEP_SECONDS,
+      acceptanceNoticeVersion: env.OFFER_ACCEPTANCE_NOTICE_VERSION,
+      contactDisclosureDefault: env.CONTACT_DISCLOSURE_DEFAULT,
+      contactDisclosurePoints: env.CONTACT_DISCLOSURE_POINTS,
+      contactTextDefault: env.CONTACT_TEXT_POLICY_DEFAULT,
+      contactTextPolicies: env.CONTACT_TEXT_POLICIES,
+    },
+    tracking: {
+      leadMinutes: env.TRACKING_LEAD_MINUTES,
+      graceMinutes: env.TRACKING_GRACE_MINUTES,
+      minimumAccuracyMetres: env.TRACKING_MIN_ACCURACY_METRES,
+      staleAfterSeconds: env.TRACKING_STALE_SECONDS,
+      sweepSeconds: env.TRACKING_SWEEP_SECONDS,
     },
     search: {
       maxResults: env.SEARCH_MAX_RESULTS,

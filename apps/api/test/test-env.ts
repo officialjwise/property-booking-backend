@@ -65,4 +65,9 @@ export function applyTestEnv(): void {
   process.env.LICENCE_REGISTRY = 'deterministic_fake';
   // A small photo limit, so an oversized upload is cheap to send.
   process.env.MEDIA_MAX_BYTES = String(1024 * 1024);
+  // Live tracking is exercised end to end in tests; production refuses it.
+  process.env.FEATURE_LIVE_TRACKING = 'true';
+  // The placeholder acceptance wording the migration ships, whatever a
+  // developer's .env names.
+  process.env.OFFER_ACCEPTANCE_NOTICE_VERSION = 'placeholder-2026-12';
 }

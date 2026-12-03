@@ -13,6 +13,7 @@ import { MeMfaController } from './api/me-mfa.controller';
 import { MeSessionsController } from './api/me-sessions.controller';
 import { MeController } from './api/me.controller';
 import { AccountDirectory } from './application/account/account-directory';
+import { AccountStatusHooks } from './application/administration/account-status-hooks';
 import { ACCOUNT_PROVIDERS } from './application/account/account.providers';
 import { AccountClosureBlockerRegistry } from './application/closure/closure-blockers';
 import { ADMINISTRATION_PROVIDERS } from './application/administration/administration.providers';
@@ -79,6 +80,12 @@ import { ProfileImageFiles } from './infrastructure/profile-image-files';
     ...CLOSURE_PROVIDERS,
     AccessTokenGuard,
   ],
-  exports: [AccessTokenGuard, AccountClosureBlockerRegistry, AccountDirectory, ProfileImageFiles],
+  exports: [
+    AccessTokenGuard,
+    AccountClosureBlockerRegistry,
+    AccountDirectory,
+    AccountStatusHooks,
+    ProfileImageFiles,
+  ],
 })
 export class IdentityModule {}

@@ -45,6 +45,32 @@ export async function truncateAll(dataSource: DataSource): Promise<void> {
   if (rows.length === 0) {
     return;
   }
+  const reference = await migrationSeededNotices(dataSource, rows);
   const tables = rows.map((row) => `"${row.tablename}"`).join(', ');
   await dataSource.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+  for (const notice of reference) {
+    await dataSource.query(
+      `INSERT INTO offer_acceptance_notices (version, text, is_placeholder, created_at)
+       VALUES ($1, $2, $3, $4)`,
+      [notice.version, notice.text, notice.is_placeholder, notice.created_at],
+    );
+  }
+}
+
+/**
+ * The offer-acceptance wording the migrations ship (LEAD-018) is reference
+ * data, not a test's fixture: kept across a truncation, as a deployment keeps
+ * it. Rows a person added carry `created_by` and go with everything else.
+ */
+async function migrationSeededNotices(
+  dataSource: DataSource,
+  tables: ReadonlyArray<{ tablename: string }>,
+): Promise<Array<{ version: string; text: string; is_placeholder: boolean; created_at: Date }>> {
+  if (!tables.some((table) => table.tablename === 'offer_acceptance_notices')) {
+    return [];
+  }
+  return dataSource.query(
+    `SELECT version, text, is_placeholder, created_at FROM offer_acceptance_notices
+      WHERE created_by IS NULL ORDER BY created_at, version`,
+  );
 }

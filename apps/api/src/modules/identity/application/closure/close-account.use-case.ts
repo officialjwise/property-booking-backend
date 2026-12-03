@@ -28,6 +28,7 @@ import { SessionRevoker } from '../sessions/session-revoker';
 import { lockOwnActiveAccount } from '../shared/account-locks';
 import { OneTimeTokenService } from '../shared/one-time-token.service';
 import type { RequestOrigin } from '../shared/request-origin';
+import { AccountStatusHooks } from '../administration/account-status-hooks';
 import { AccountClosureBlockerRegistry, describeBlockers } from './closure-blockers';
 
 /**
@@ -62,6 +63,7 @@ export class CloseAccountUseCase {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly photos: ProfileImageFiles,
+    private readonly statusHooks: AccountStatusHooks,
   ) {}
 
   async execute(subject: UserSubject, origin: RequestOrigin): Promise<void> {
@@ -81,6 +83,12 @@ export class CloseAccountUseCase {
       await this.queueNotice(manager, account);
       const photo = await this.erasePhoto(manager, subject.userId);
       await this.anonymise(manager, subject.userId);
+      // What must stop with the account stops in this commit: live tracking.
+      await this.statusHooks.changed(manager, {
+        userId: subject.userId,
+        from: account.status,
+        to: UserStatus.Closed,
+      });
       await this.audit.record(
         {
           action: AuditAction.UserClosed,

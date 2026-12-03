@@ -31,6 +31,12 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   media: 'Media',
   listing_review: 'Review',
   search_promotion: 'Promotion',
+  lead: 'Lead',
+  conversation: 'Conversation',
+  offer: 'Offer',
+  viewing: 'Viewing',
+  tracking_session: 'Tracking session',
+  platform_setting: 'Setting',
 };
 
 /**

@@ -162,7 +162,61 @@ export interface SearchPromotionResource {
   readonly organizationId: string | null;
 }
 
+/** A lead: the organization working it, and the person who enquired. LEAD-001 to LEAD-014. */
+export interface LeadResource {
+  readonly type: 'lead';
+  readonly organizationId: string;
+  readonly seekerUserId: string;
+}
+
+/** A lead's conversation, between its two sides. MSG-001 to MSG-011. */
+export interface ConversationResource {
+  readonly type: 'conversation';
+  readonly organizationId: string;
+  readonly seekerUserId: string;
+}
+
+/**
+ * An offer, visible to the person who made it, the organization handling
+ * the listing and the property's owner, and to no other buyer (LEAD-022).
+ */
+export interface OfferResource {
+  readonly type: 'offer';
+  readonly organizationId: string;
+  readonly ownerOrganizationId: string;
+  readonly offerorUserId: string;
+}
+
+/** A viewing: the organization, the person viewing, and who attends. TRK-001 to TRK-015. */
+export interface ViewingResource {
+  readonly type: 'viewing';
+  readonly organizationId: string;
+  readonly seekerUserId: string;
+  readonly attendeeUserIds: readonly string[];
+}
+
+/**
+ * A live tracking session: the viewing's participants, and among them the
+ * person whose position it would share. TRK-016 to TRK-042, ADR-0003.
+ */
+export interface TrackingSessionResource {
+  readonly type: 'tracking_session';
+  readonly organizationId: string;
+  readonly participantUserIds: readonly string[];
+}
+
+/** Wording and settings platform administrators keep for the whole platform. */
+export interface PlatformSettingResource {
+  readonly type: 'platform_setting';
+}
+
 export type Resource =
+  | LeadResource
+  | ConversationResource
+  | OfferResource
+  | ViewingResource
+  | TrackingSessionResource
+  | PlatformSettingResource
   | SearchPromotionResource
   | ListingReviewResource
   | PropertyResource
@@ -285,6 +339,49 @@ export const ACTION_RESOURCE_TYPES = {
   'search_promotion.create': 'search_promotion',
   'search_promotion.list': 'search_promotion',
   'search_promotion.end': 'search_promotion',
+  'enquiry.create': 'listing',
+  'enquiry.list_own': 'user',
+  'lead.list': 'organization',
+  'lead.read': 'lead',
+  'lead.update': 'lead',
+  'lead.assign': 'lead',
+  'lead_settings.read': 'organization',
+  'lead_settings.update': 'organization',
+  'lead_statistics.read': 'organization',
+  'conversation.list_own': 'user',
+  'conversation.read': 'conversation',
+  'conversation.message': 'conversation',
+  'offer.create': 'listing',
+  'offer.read': 'offer',
+  'offer.list': 'organization',
+  'offer.list_own': 'user',
+  'offer.respond': 'offer',
+  'offer.withdraw': 'offer',
+  'offer_acceptance_notice.create': 'platform_setting',
+  'contact_disclosure.create': 'listing',
+  'viewing.request': 'listing',
+  'viewing.create': 'lead',
+  'viewing.list': 'organization',
+  'viewing.list_own': 'user',
+  'viewing.read': 'viewing',
+  'viewing.update': 'viewing',
+  'viewing.propose': 'viewing',
+  'viewing.confirm': 'viewing',
+  'viewing.cancel': 'viewing',
+  'viewing.complete': 'viewing',
+  'viewing.assign': 'viewing',
+  'viewing_assignment.list': 'viewing',
+  'viewing_travel.record': 'viewing',
+  'viewing_travel.list': 'viewing',
+  'viewing_settings.read': 'organization',
+  'viewing_settings.update': 'organization',
+  'tracking_session.create': 'viewing',
+  'tracking_session.read': 'tracking_session',
+  'tracking_consent.grant': 'tracking_session',
+  'tracking_consent.decline': 'tracking_session',
+  'tracking_consent.revoke': 'tracking_session',
+  'tracking_sample.submit': 'tracking_session',
+  'tracking_stream.open': 'tracking_session',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

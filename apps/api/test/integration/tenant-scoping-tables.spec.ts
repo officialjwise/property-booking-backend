@@ -41,6 +41,9 @@ import { PropertyTables } from '../../src/modules/properties/infrastructure/prop
 import { ListingTables } from '../../src/modules/listings/infrastructure/listing-tables';
 import { MediaTables } from '../../src/modules/media/infrastructure/media-tables';
 import { SearchTables } from '../../src/modules/search/infrastructure/search-tables';
+import { LeadTables } from '../../src/modules/leads/infrastructure/lead-tables';
+import { ViewingTables } from '../../src/modules/viewings/infrastructure/viewing-tables';
+import { TrackingTables } from '../../src/modules/tracking/infrastructure/tracking-tables';
 import { truncateAll } from '../database-harness';
 import { registerProperty } from '../support/authority-flows';
 import { takenDownProfile } from '../support/moderation-flows';
@@ -296,6 +299,99 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       ownersOf: byOrganization,
       touch: { reason: 'Tampered' },
     },
+    {
+      table: 'lead_settings',
+      repository: LeadTables.settings,
+      ownersOf: byOrganization,
+      touch: { firstResponseMinutes: 1 },
+      keyIsOrganization: 'organizationId',
+    },
+    {
+      table: 'leads',
+      repository: LeadTables.leads,
+      ownersOf: byOrganization,
+      touch: { status: 'archived' },
+    },
+    {
+      table: 'enquiries',
+      repository: LeadTables.enquiries,
+      ownersOf: byOrganization,
+      touch: { message: 'Tampered' },
+    },
+    {
+      table: 'lead_events',
+      repository: LeadTables.events,
+      ownersOf: byOrganization,
+      touch: { actorUserId: null },
+    },
+    {
+      table: 'conversations',
+      repository: LeadTables.conversations,
+      ownersOf: byOrganization,
+      touch: { messageCount: 99 },
+    },
+    {
+      table: 'conversation_messages',
+      repository: LeadTables.messages,
+      ownersOf: byOrganization,
+      touch: { body: 'Tampered' },
+    },
+    {
+      table: 'conversation_read_markers',
+      repository: LeadTables.readMarkers,
+      ownersOf: byOrganization,
+      touch: { lastReadSentAt: new Date(0) },
+      key: 'conversationId',
+    },
+    {
+      table: 'offers',
+      repository: LeadTables.offers,
+      ownersOf: (row) => [row.organizationId as string, row.ownerOrganizationId as string],
+      touch: { status: 'withdrawn' },
+    },
+    {
+      table: 'contact_disclosures',
+      repository: LeadTables.disclosures,
+      ownersOf: byOrganization,
+      touch: { disclosurePoint: 'on_request' },
+    },
+    {
+      table: 'viewing_settings',
+      repository: ViewingTables.settings,
+      ownersOf: byOrganization,
+      touch: { requireTwoPersonAttendance: true },
+      keyIsOrganization: 'organizationId',
+    },
+    {
+      table: 'viewings',
+      repository: ViewingTables.viewings,
+      ownersOf: byOrganization,
+      touch: { safetyNote: 'Tampered' },
+    },
+    {
+      table: 'viewing_assignments',
+      repository: ViewingTables.assignments,
+      ownersOf: byOrganization,
+      touch: { endedAt: new Date(0) },
+    },
+    {
+      table: 'viewing_travel_events',
+      repository: ViewingTables.travel,
+      ownersOf: byOrganization,
+      touch: { note: 'Tampered' },
+    },
+    {
+      table: 'tracking_sessions',
+      repository: TrackingTables.sessions,
+      ownersOf: byOrganization,
+      touch: { lastSequence: 99 },
+    },
+    {
+      table: 'tracking_consents',
+      repository: TrackingTables.consents,
+      ownersOf: byOrganization,
+      touch: { revokedAt: new Date(0) },
+    },
   ];
 
   function byOrganization(row: ObjectLiteral): string[] {
@@ -304,6 +400,232 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
 
   function byParties(row: ObjectLiteral): string[] {
     return [row.grantingOrganizationId as string, row.receivingOrganizationId as string];
+  }
+
+  /**
+   * Phase 5's rows for one organization, inserted directly: a lead with its
+   * enquiry, history and conversation, an offer and a disclosure, a viewing
+   * with its attendee and travel, and a tracking session under consent.
+   */
+  async function engagementFixture(
+    organizationId: string,
+    listingId: string,
+    propertyId: string,
+    memberId: string,
+    seekerId: string,
+  ): Promise<void> {
+    const m = harness.dataSource.manager;
+    const scope = OrganizationScope.forSystem('event-reaction', [organizationId]);
+    const now = harness.clock.now();
+    const later = new Date(harness.clock.nowMs() + 2 * 86_400_000);
+    const leadId = crypto.randomUUID();
+    const conversationId = crypto.randomUUID();
+    const messageId = crypto.randomUUID();
+    const viewingId = crypto.randomUUID();
+    const sessionId = crypto.randomUUID();
+    await LeadTables.settings.insert(m, scope, {
+      organizationId,
+      routingMode: 'manual',
+      firstResponseMinutes: 240,
+      roundRobinLastUserId: null,
+      updatedAt: now,
+      updatedBy: memberId,
+    });
+    await LeadTables.leads.insert(m, scope, {
+      id: leadId,
+      organizationId,
+      listingId,
+      seekerUserId: seekerId,
+      intent: ListingIntent.Sale,
+      status: 'new',
+      lostReason: null,
+      assigneeUserId: null,
+      channel: 'web',
+      referralCode: null,
+      enquiryCount: 1,
+      firstEnquiredAt: now,
+      lastEnquiredAt: now,
+      firstResponseDueAt: later,
+      firstRespondedAt: null,
+      escalatedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    });
+    await LeadTables.enquiries.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      leadId,
+      listingId,
+      listingVersion: 1,
+      seekerUserId: seekerId,
+      channel: 'web',
+      referralCode: null,
+      message: 'Scoping fixture',
+      contactDetected: false,
+      createdAt: now,
+    });
+    await LeadTables.events.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      leadId,
+      type: 'created',
+      fromStatus: null,
+      toStatus: 'new',
+      lostReason: null,
+      assigneeUserId: null,
+      actorUserId: seekerId,
+      occurredAt: now,
+    });
+    await LeadTables.conversations.insert(m, scope, {
+      id: conversationId,
+      organizationId,
+      leadId,
+      listingId,
+      seekerUserId: seekerId,
+      messageCount: 1,
+      lastMessageAt: now,
+      createdAt: now,
+    });
+    await LeadTables.messages.insert(m, scope, {
+      id: messageId,
+      organizationId,
+      conversationId,
+      authorUserId: seekerId,
+      side: 'seeker',
+      body: 'Scoping fixture',
+      contactDetected: false,
+      sentAt: now,
+    });
+    await LeadTables.readMarkers.insert(m, scope, {
+      conversationId,
+      userId: seekerId,
+      organizationId,
+      lastReadMessageId: messageId,
+      lastReadSentAt: now,
+      updatedAt: now,
+    });
+    await LeadTables.offers.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      ownerOrganizationId: organizationId,
+      listingId,
+      leadId,
+      offerorUserId: seekerId,
+      madeBy: 'offeror',
+      madeByUserId: seekerId,
+      amountMinor: '100',
+      currency: 'GHS',
+      conditions: null,
+      expiresAt: later,
+      status: 'submitted',
+      previousOfferId: null,
+      respondedAt: null,
+      respondedBy: null,
+      acceptanceNoticeVersion: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await LeadTables.disclosures.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      listingId,
+      recipientUserId: seekerId,
+      disclosedUserId: memberId,
+      disclosurePoint: 'after_enquiry',
+      disclosedAt: now,
+    });
+    await ViewingTables.settings.insert(m, scope, {
+      organizationId,
+      requireTwoPersonAttendance: false,
+      updatedAt: now,
+      updatedBy: memberId,
+    });
+    // A day ahead on Accra's clock, which is UTC all year.
+    await ViewingTables.viewings.insert(m, scope, {
+      id: viewingId,
+      organizationId,
+      listingId,
+      propertyId,
+      leadId,
+      conversationId,
+      seekerUserId: seekerId,
+      status: 'confirmed',
+      timeZone: 'Africa/Accra',
+      localStart: '2026-06-02T10:00',
+      durationMinutes: 60,
+      startsAt: new Date('2026-06-02T10:00:00.000Z'),
+      endsAt: new Date('2026-06-02T11:00:00.000Z'),
+      accompanied: true,
+      safetyNote: null,
+      assigneeUserId: memberId,
+      secondAttendeeUserId: null,
+      cancellationReason: null,
+      cancellationNote: null,
+      cancelledSide: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      outcome: null,
+      completedAt: null,
+      createdBy: memberId,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    });
+    await ViewingTables.assignments.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      viewingId,
+      userId: memberId,
+      role: 'assignee',
+      period: '[2026-06-02T10:00:00.000Z,2026-06-02T11:00:00.000Z)',
+      assignedAt: now,
+      assignedBy: memberId,
+      endedAt: null,
+    });
+    await ViewingTables.travel.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      viewingId,
+      status: 'on_the_way',
+      minutesLate: null,
+      note: null,
+      geofenceConfirmed: null,
+      recordedBy: memberId,
+      recordedAt: now,
+    });
+    await TrackingTables.sessions.insert(m, scope, {
+      id: sessionId,
+      organizationId,
+      viewingId,
+      sharerUserId: memberId,
+      requestedBy: seekerId,
+      status: 'consented',
+      expiresAt: later,
+      lastSequence: 0,
+      lastRecordedAt: null,
+      declinedAt: null,
+      terminatedAt: null,
+      terminationCause: null,
+      samplesPurgedAt: null,
+      samplesPurgedCount: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await TrackingTables.consents.insert(m, scope, {
+      id: crypto.randomUUID(),
+      organizationId,
+      sessionId,
+      grantedBy: memberId,
+      purpose: 'viewing_journey',
+      recipients: [seekerId],
+      captureMechanism: 'in_app_affirmation',
+      affirmed: true,
+      grantedAt: now,
+      expiresAt: later,
+      revokedAt: null,
+      revokedBy: null,
+    });
   }
 
   beforeAll(async () => {
@@ -577,6 +899,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         endedAt: null,
         endedBy: null,
       });
+      await engagementFixture(organizationId, listingId, propertyId, actorId, reporter.userId);
       const { decisionId } = await takenDownProfile(harness, reporter, moderator, organizationId);
       await harness.moduleRef
         .get(AppealModerationDecisionUseCase)

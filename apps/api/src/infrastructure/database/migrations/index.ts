@@ -12,6 +12,9 @@ import { Listings1796290000000 } from './1796290000000-Listings';
 import { Media1796300000000 } from './1796300000000-Media';
 import { AddressPrivacy1796310000000 } from './1796310000000-AddressPrivacy';
 import { SearchIndex1796320000000 } from './1796320000000-SearchIndex';
+import { LeadsAndConversations1796330000000 } from './1796330000000-LeadsAndConversations';
+import { Viewings1796340000000 } from './1796340000000-Viewings';
+import { LiveTracking1796350000000 } from './1796350000000-LiveTracking';
 import { ProfileImages1796360000000 } from './1796360000000-ProfileImages';
 import { PropertyImages1796370000000 } from './1796370000000-PropertyImages';
 
@@ -37,6 +40,9 @@ export const MIGRATIONS = [
   Media1796300000000,
   AddressPrivacy1796310000000,
   SearchIndex1796320000000,
+  LeadsAndConversations1796330000000,
+  Viewings1796340000000,
+  LiveTracking1796350000000,
   ProfileImages1796360000000,
   PropertyImages1796370000000,
 ];

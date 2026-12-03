@@ -1,6 +1,7 @@
 import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
 import { AuditEventEntity } from '@/modules/audit/public';
 import { IDENTITY_ENTITIES } from '@/modules/identity/public';
+import { LEADS_ENTITIES } from '@/modules/leads/public';
 import { LISTINGS_ENTITIES } from '@/modules/listings/public';
 import { MANDATES_ENTITIES } from '@/modules/mandates/public';
 import { MEDIA_ENTITIES } from '@/modules/media/public';
@@ -10,6 +11,8 @@ import { OutboxEventEntity } from '@/modules/outbox/public';
 import { PROPERTIES_ENTITIES } from '@/modules/properties/public';
 import { SEARCH_ENTITIES } from '@/modules/search/public';
 import { VERIFICATION_ENTITIES } from '@/modules/verification/public';
+import { TRACKING_ENTITIES } from '@/modules/tracking/public';
+import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
 
 /**
  * Explicit entity registration.
@@ -32,4 +35,7 @@ export const ENTITIES = [
   ...LISTINGS_ENTITIES,
   ...MEDIA_ENTITIES,
   ...SEARCH_ENTITIES,
+  ...LEADS_ENTITIES,
+  ...VIEWINGS_ENTITIES,
+  ...TRACKING_ENTITIES,
 ];

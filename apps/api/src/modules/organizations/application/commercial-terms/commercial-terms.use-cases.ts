@@ -134,6 +134,8 @@ export interface OrganizationStanding {
   readonly status: OrganizationStatus;
   readonly type: OrganizationType;
   readonly countryCode: string;
+  /** The name it trades under, as shown to the public. */
+  readonly displayName: string;
 }
 
 /**
@@ -157,6 +159,7 @@ export class OrganizationQueries {
           status: organization.status,
           type: organization.type,
           countryCode: organization.countryCode,
+          displayName: organization.displayName,
         }
       : null;
   }

@@ -18,6 +18,14 @@ export const OrganizationEvent = {
 } as const;
 export type OrganizationEvent = (typeof OrganizationEvent)[keyof typeof OrganizationEvent];
 
+/** `organization.member_removed`: identifiers only (ORG-012). */
+export interface MemberRemovedPayload {
+  readonly organizationId: string;
+  readonly membershipId: string;
+  readonly userId: string;
+  readonly removedAt: string;
+}
+
 export interface OrganizationStatusChangedPayload {
   readonly organizationId: string;
   readonly from: OrganizationStatus;

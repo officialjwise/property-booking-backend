@@ -49,6 +49,9 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'GET /api/v1/health/ready',
     'GET /api/v1/health/info',
     'GET /api/v1/legal-notices',
+    // The wording an offer is accepted under is read before anyone signs in,
+    // like the other legal notices (LEAD-018). It names no one.
+    'GET /api/v1/offer-acceptance-notice',
     'POST /api/v1/auth/registrations',
     'POST /api/v1/auth/email-verifications',
     'POST /api/v1/auth/sessions',
