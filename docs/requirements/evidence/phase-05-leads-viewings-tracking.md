@@ -32,14 +32,22 @@ more than a clean start.
 2. **`FEATURE_LIVE_TRACKING` stays off until the data protection impact assessment is
    signed off.** The flag exists (`env.schema.ts`, default `false`). Phase 5 builds tracking
    behind it and must not enable it anywhere that holds real personal data.
-3. **Two-node realtime tests need a second application instance in CI.** Redis is already
-   in CI and can be the broker. The CI workflow will need a job, or a test harness, that
-   boots two Nest applications against the same Redis and Postgres. Changing CI is
-   reversible, but someone should expect the run time to grow.
+3. ~~**Two-node realtime tests need a second application instance in CI.**~~ Done after
+   this was written. `test/realtime/two-nodes.ts` starts the built `dist/main.js` twice,
+   as separate processes sharing the test database and Redis; `pnpm test:realtime` runs
+   the suite, `pnpm verify` includes it, and CI runs it in the Tests job straight after
+   the step that boots the artifact. A smoke test proves both nodes report healthy and
+   that a sign-out on one is refused on the other at once. It added about twenty seconds.
 
-## Also needs a human: the latency check is sensitive to the machine it runs on
+## Resolved: the latency check is sensitive to the machine it runs on
 
-`test/integration/search-performance.spec.ts` (NFR-001, NFR-002) runs inside `pnpm verify`.
+Decided after this was written: the check now runs only where the hardware is controlled.
+It moved to `test/performance/search-performance.spec.ts`, out of the integration glob and
+out of `pnpm verify`, into its own CI job, **Search latency at catalogue scale**. The
+budgets are unchanged at 400 and 600 ms and a miss fails the pull request.
+`pnpm test:performance` still runs it locally, to measure. The original account follows.
+
+`test/integration/search-performance.spec.ts` (NFR-001, NFR-002) ran inside `pnpm verify`.
 On CI it measures search p95 at 177 ms and the map at 70 ms, against budgets of 400 and
 600 ms. On the development laptop, where Docker's VM has 1.9 GiB of memory and other
 applications share the CPU, the same code has measured from 234 ms to over 1 s.

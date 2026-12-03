@@ -47,6 +47,8 @@ for running Postgres and Redis directly.
 | `pnpm test:unit`        | Pure logic, no I/O, about a second                                |
 | `pnpm test:integration` | Real Postgres and Redis. Constraints, transactions, concurrency   |
 | `pnpm test:e2e`         | The whole app over HTTP                                           |
+| `pnpm test:realtime`    | Two processes of the built app sharing Postgres and Redis         |
+| `pnpm test:performance` | Latency at 250,000 listings. CI's own job, not part of `verify`   |
 | `pnpm test:smoke`       | Shallow checks against a deployed environment                     |
 | `pnpm db:fresh`         | Drop and rebuild the schema from migrations                       |
 | `pnpm db:revert`        | Roll the last migration back                                      |

@@ -1,14 +1,19 @@
 # Testing strategy
 
-Four suites, four jobs. The question for any new test is not "what level is this" but
-"where could this actually fail, and can the suite see that failure?"
+Six suites. The question for any new test is not "what level is this" but "where could
+this actually fail, and can the suite see that failure?"
 
-| Suite       | Runs against              | Speed | Command                 |
-| ----------- | ------------------------- | ----- | ----------------------- |
-| unit        | Nothing. Pure logic       | ~1s   | `pnpm test:unit`        |
-| integration | Real Postgres, real Redis | ~3s   | `pnpm test:integration` |
-| e2e         | The booted app over HTTP  | ~2s   | `pnpm test:e2e`         |
-| smoke       | A deployed environment    | ~1s   | `pnpm test:smoke`       |
+| Suite       | Runs against                                  | Speed | Command                 |
+| ----------- | --------------------------------------------- | ----- | ----------------------- |
+| unit        | Nothing. Pure logic                           | ~1s   | `pnpm test:unit`        |
+| integration | Real Postgres, real Redis                     | ~3s   | `pnpm test:integration` |
+| e2e         | The booted app over HTTP                      | ~2s   | `pnpm test:e2e`         |
+| realtime    | Two processes of the built app, one DB, Redis | ~20s  | `pnpm test:realtime`    |
+| performance | 250,000 listings in the real index            | mins  | `pnpm test:performance` |
+| smoke       | A deployed environment                        | ~1s   | `pnpm test:smoke`       |
+
+`pnpm verify` runs unit, integration, e2e and realtime. Performance runs in CI as its own
+job and not in `verify`; see below.
 
 Runner: Vitest. The NestJS 12 packages ship as ESM only, and Jest cannot require ESM on
 Node 22. SWC provides the decorator metadata that NestJS and TypeORM need. See ADR-0007.
@@ -68,6 +73,40 @@ and the happy path of each workflow.
 
 Every identifier-bearing endpoint gets a negative authorization test here: a caller from
 another organization, another partner and no session at all.
+
+## Realtime
+
+Two instances of the built application, `dist/main.js` started twice as separate
+processes by `test/realtime/two-nodes.ts`, sharing the test database and Redis the way two
+containers behind a load balancer share them. Anything one node learns from the other
+went through Postgres or Redis, because they share nothing else. Two Nest applications in
+one test process would share a heap, and a test could pass there that production fails.
+
+Belongs here: anything whose correctness depends on which node a client is connected to.
+A live stream authorized on one node while the revocation happens on the other, a
+subscriber that must stop receiving when a session it does not hold is terminated, a
+reconnect landing on a different node (ADR-0003).
+
+The suite needs `dist`, so it runs after `pnpm build`; `pnpm verify` builds first. In CI
+it runs in the Tests job right after the step that boots the artifact.
+
+The nodes run on the system clock, so fixtures made for them through the in-process
+harness start its fixed clock at the real time: `bootApplication(new Date().toISOString())`.
+
+## Performance
+
+The latency budgets measured at catalogue scale: search p95 within 400 ms and a map
+viewport within 600 ms over 250,000 listings (NFR-001, NFR-002). The test fails when a
+budget is missed.
+
+It runs in CI as its own job, **Search latency at catalogue scale**, and not in `pnpm
+verify`. On CI's runner it measures search near 177 ms; on a laptop with Docker's VM at
+1.9 GiB and other applications sharing the CPU the same code measured from 234 ms to over
+a second, so a local failure described the machine rather than the code. A check that is
+often red for no reason teaches everyone to ignore red. Moving it did not loosen it: the
+budgets are the same, and a miss fails the pull request.
+
+Run it locally with `pnpm test:performance` to measure, ideally with the machine quiet.
 
 ## Smoke
 

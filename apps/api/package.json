@@ -16,6 +16,8 @@
     "test:integration": "vitest run -c vitest.integration.config.mts",
     "test:e2e": "vitest run -c vitest.e2e.config.mts",
     "test:smoke": "vitest run -c vitest.smoke.config.mts",
+    "test:realtime": "vitest run -c vitest.realtime.config.mts",
+    "test:performance": "vitest run -c vitest.performance.config.mts",
     "test:cov": "vitest run -c vitest.config.mts --coverage",
     "migration:run": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/migrate.ts",
     "migration:revert": "ts-node -r tsconfig-paths/register src/infrastructure/database/scripts/revert.ts",

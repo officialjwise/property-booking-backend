@@ -164,6 +164,12 @@ jobs:
           curl -fsS "http://127.0.0.1:3100/api/v1/health/info"
           kill "$pid"
 
+      # Two processes of the dist built above, sharing this job's Postgres and
+      # Redis as two containers would. Realtime authorization is only proven
+      # when the event and the subscriber are on different nodes (ADR-0003).
+      - name: Realtime tests on two application nodes
+        run: pnpm test:realtime
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -172,6 +178,71 @@ jobs:
           path: apps/api/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  performance:
+    # Latency budgets at catalogue scale (NFR-001, NFR-002). Here rather than
+    # in `pnpm verify`, because the runner is the same class of machine on
+    # every run and a laptop is not: locally the same code measured from 234 ms
+    # to over a second. The budgets are the same 400 and 600 ms, and a miss
+    # fails the pull request.
+    name: Search latency at catalogue scale
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: pmtp
+          POSTGRES_PASSWORD: pmtp
+          POSTGRES_DB: pmtp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pmtp -d pmtp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://pmtp:pmtp@localhost:5432/pmtp_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-diff
+      MFA_ENCRYPTION_KEY: ci-mfa-encryption-key-at-least-32-characters
+      LOG_LEVEL: error
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+
+      - name: Database extensions
+        run: |
+          PGPASSWORD=pmtp psql -h localhost -U pmtp -d pmtp_test \
+            -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;" \
+            -c "CREATE EXTENSION IF NOT EXISTS btree_gist;" \
+            -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+
+      - name: Search p95 within 400 ms and the map within 600 ms, at 250,000 listings
+        run: pnpm test:performance
 
   contract:
     name: API contract is current

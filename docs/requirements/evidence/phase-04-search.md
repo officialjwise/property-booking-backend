@@ -213,7 +213,8 @@ delivered.
 
 ## Performance (NFR-001, NFR-002)
 
-`test/integration/search-performance.spec.ts` seeds 250,000 synthetic documents with
+`test/performance/search-performance.spec.ts` (in `test/integration/` when this was
+written; moved after phase 4 to its own CI job, budgets unchanged) seeds 250,000 synthetic documents with
 `test/support/search-volume.ts`, runs `ANALYZE`, then measures through the use-cases. That
 is everything a request does except the HTTP framing. The test fails the suite if a budget
 is exceeded. The same volume can be put in the development database with `pnpm
@@ -316,7 +317,7 @@ Its title-reference assertions are unchanged.
 - `pnpm verify`, 2026-12-03, exit code 0: unit 41 files and 1,364 tests; integration 28
   files and 522 tests; e2e 18 files and 178 tests. The latency figures above are from this
   run, inside the full suite.
-- `test/integration/search-performance.spec.ts`: the table above. On CI (pull request
+- `test/performance/search-performance.spec.ts` (then in `test/integration/`): the table above. On CI (pull request
   #16, GitHub's `ubuntu-latest`, PostGIS 16-3.4 service) the same test measured search p95
   176.9 ms and map p95 70.4 ms.
 - `test/integration/search-geo-parity.spec.ts`: 7 of 7 passed, against PostGIS 3.4 and the
