@@ -36,3 +36,12 @@ test-results/
 # a contract change then shows up in the pull request diff, where a reviewer
 # can see it, and the frontend engineer can read the contract straight from
 # the repository. CI regenerates both and fails if they drift.
+
+# Postman environments and test-user fixtures that carry real local credentials:
+# seeded account passwords and authenticator secrets. The generated environments
+# under postman/environments/ are committed and hold empty secret values; these
+# filled-in ones must not be. Added after a session left a filled-in environment
+# sitting untracked in the working tree, where any `git add -A` would have
+# staged it.
+docs/testing/postman/**/*environment*.json
+**/test-users.json
