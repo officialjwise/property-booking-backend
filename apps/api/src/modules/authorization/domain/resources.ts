@@ -417,6 +417,10 @@ export const ACTION_RESOURCE_TYPES = {
   'booking.amend': 'booking',
   'booking.record_stay': 'booking',
   'reconciliation.read': 'platform_setting',
+  'ledger.read': 'platform_setting',
+  'ledger.adjust': 'platform_setting',
+  'finance_alert.read': 'platform_setting',
+  'finance_alert.acknowledge': 'platform_setting',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

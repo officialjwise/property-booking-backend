@@ -15,8 +15,9 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * beneficiary and approving a disbursement; OWASP ASVS 3.3.4 adds ending one
  * of your other sessions, so that a stolen session cannot sign its owner out
  * everywhere else; granting or revoking a staff role is a privilege change of
- * the same weight; closing the account is the most final change of all. The
- * payout and disbursement actions join this set when phase 7 creates them.
+ * the same weight; closing the account is the most final change of all.
+ * Phase 7 adds a person's own entry in the ledger, a reversal or a
+ * conversion (PAY-026, PAY-029); the payout actions join with payouts.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -29,6 +30,7 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'platform_role.grant',
   'platform_role.revoke',
   'account.close',
+  'ledger.adjust',
 ]);
 
 function lastProofMs(subject: UserSubject): number {

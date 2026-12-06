@@ -443,8 +443,51 @@ export const LedgerAccountType = {
   RefundsPayable: 'refunds_payable',
   Chargebacks: 'chargebacks',
   WriteOffs: 'write_offs',
+  /** Sent to a supplier's beneficiary, not yet confirmed settled by the provider. */
+  PayoutsInTransit: 'payouts_in_transit',
+  /** The other side of a conversion: one posting in each currency passes through it (PAY-029). */
+  CurrencyConversion: 'currency_conversion',
 } as const;
 export type LedgerAccountType = (typeof LedgerAccountType)[keyof typeof LedgerAccountType];
+
+/**
+ * What a ledger posting records (ADR-0004). Each has a fixed shape of debits
+ * and credits, documented where it is posted; `reversal` compensates any of
+ * them, by reference (PAY-026).
+ */
+export const LedgerPostingKind = {
+  /** The provider captured a guest's payment: clearing up, owed to the guest until earned. */
+  PaymentCaptured: 'payment_captured',
+  /** A confirmed stay's money divided: tax, the platform's commission, what each supplier is owed. */
+  CommissionAccrued: 'commission_accrued',
+  /** A refund decided: what it gives back comes out of where the payment went. */
+  RefundOwed: 'refund_owed',
+  /** The provider confirmed a refund settled. */
+  RefundSettled: 'refund_settled',
+  PayoutInitiated: 'payout_initiated',
+  PayoutSettled: 'payout_settled',
+  /** A payout the beneficiary's bank sent back: owed to the supplier again. */
+  PayoutReturned: 'payout_returned',
+  ChargebackOpened: 'chargeback_opened',
+  /** The dispute was won: the provider returned the money. */
+  ChargebackReversed: 'chargeback_reversed',
+  /** The dispute was lost and the platform bears it. */
+  ChargebackWrittenOff: 'chargeback_written_off',
+  /** The dispute was lost and the supplier bears it, from what it is owed. */
+  ChargebackRecovered: 'chargeback_recovered',
+  /** One half of a conversion between currencies (PAY-029). */
+  CurrencyConversion: 'currency_conversion',
+  /** Compensates an earlier posting exactly, naming it, with a reason (PAY-026). */
+  Reversal: 'reversal',
+} as const;
+export type LedgerPostingKind = (typeof LedgerPostingKind)[keyof typeof LedgerPostingKind];
+
+/** Something finance must look at (PAY-031, PAY-035, PAY-052). */
+export const FinanceAlertKind = {
+  /** The trial balance job found a posting, or a currency, whose debits and credits differ. */
+  LedgerImbalance: 'ledger_imbalance',
+} as const;
+export type FinanceAlertKind = (typeof FinanceAlertKind)[keyof typeof FinanceAlertKind];
 
 /* ------------------------------------------------------------------ partner */
 
@@ -581,6 +624,11 @@ export const AuditAction = {
   StayPriceRejected: 'stay.price_rejected',
   ReconciliationRecorded: 'reconciliation.recorded',
   LedgerPosted: 'ledger.posted',
+  /** PAY-026: a person reversed a posting, with a reason. */
+  LedgerReversed: 'ledger.reversed',
+  /** PAY-029: a person converted an amount between currencies, at a stated rate. */
+  LedgerConverted: 'ledger.converted',
+  FinanceAlertAcknowledged: 'finance_alert.acknowledged',
   PayoutApproved: 'payout.approved',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',

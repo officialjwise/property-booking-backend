@@ -57,6 +57,13 @@ describe('environment schema', () => {
     expect(env.CORS_ORIGINS).toEqual(['https://a.test', 'https://b.test']);
   });
 
+  it('names no payment provider but the sandbox until [GATE-PSP] closes (PAY-003, PAY-010)', () => {
+    expect(parseEnv({ ...MINIMUM }).PAYMENT_PROVIDER).toBe('sandbox');
+    expect(() => parseEnv({ ...MINIMUM, PAYMENT_PROVIDER: 'acme-payments' })).toThrow(
+      /PAYMENT_PROVIDER/,
+    );
+  });
+
   it('rejects a port outside the valid range', () => {
     expect(() => parseEnv({ ...MINIMUM, PORT: '70000' })).toThrow(/PORT/);
     expect(() => parseEnv({ ...MINIMUM, PORT: '0' })).toThrow(/PORT/);
@@ -113,6 +120,29 @@ describe('environment schema', () => {
       expect(() =>
         parseEnv({ ...production, PAYMENT_PROVIDER: 'sandbox', FEATURE_PAYMENTS: 'true' }),
       ).toThrow(/sandbox payment adapter/);
+    });
+
+    it('refuses taking payments in production before [GATE-PSP] closes (PAY-003)', () => {
+      expect(() =>
+        parseEnv({
+          ...production,
+          FEATURE_PAYMENTS: 'true',
+          PAYMENT_WEBHOOK_SECRET: 'w'.repeat(40),
+        }),
+      ).toThrow(/FEATURE_PAYMENTS must never be enabled in production before \[GATE-PSP\]/);
+    });
+
+    it('refuses a placeholder webhook secret with payments on, and says so alongside (PAY-014)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_PAYMENTS: 'true' })).toThrow(
+        /PAYMENT_WEBHOOK_SECRET is a placeholder/,
+      );
+      expect(() =>
+        parseEnv({
+          ...production,
+          FEATURE_PAYMENTS: 'true',
+          PAYMENT_WEBHOOK_SECRET: 'replace-me-1234567',
+        }),
+      ).toThrow(/PAYMENT_WEBHOOK_SECRET is a placeholder/);
     });
 
     it('refuses live tracking in production until its impact assessment is signed off (TRK-042)', () => {

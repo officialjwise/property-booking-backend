@@ -28,9 +28,10 @@ export async function closeTestDataSource(): Promise<void> {
 }
 
 /**
- * Empties every table except the migration ledger and PostGIS's
- * `spatial_ref_sys`, the extension's reference data: emptied, every
- * spherical distance fails for want of SRID 4326.
+ * Empties every table except the migration ledger and two tables of
+ * reference data the migrations ship: PostGIS's `spatial_ref_sys`, without
+ * which every spherical distance fails for want of SRID 4326, and the
+ * ledger's `currencies` (PAY-030), without which nothing can be posted.
  *
  * `audit_events` is append-only and refuses DELETE, so it is emptied with
  * TRUNCATE, which the trigger does not see. That is intentional: the guard
@@ -40,7 +41,8 @@ export async function closeTestDataSource(): Promise<void> {
 export async function truncateAll(dataSource: DataSource): Promise<void> {
   const rows = await dataSource.query<Array<{ tablename: string }>>(
     `SELECT tablename FROM pg_tables
-      WHERE schemaname = 'public' AND tablename NOT IN ('schema_migrations', 'spatial_ref_sys')`,
+      WHERE schemaname = 'public'
+        AND tablename NOT IN ('schema_migrations', 'spatial_ref_sys', 'currencies')`,
   );
   if (rows.length === 0) {
     return;

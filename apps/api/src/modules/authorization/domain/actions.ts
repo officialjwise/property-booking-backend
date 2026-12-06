@@ -173,6 +173,11 @@ export const Action = {
   BookingAmend: 'booking.amend',
   BookingRecordStay: 'booking.record_stay',
   ReconciliationRead: 'reconciliation.read',
+
+  LedgerRead: 'ledger.read',
+  LedgerAdjust: 'ledger.adjust',
+  FinanceAlertRead: 'finance_alert.read',
+  FinanceAlertAcknowledge: 'finance_alert.acknowledge',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

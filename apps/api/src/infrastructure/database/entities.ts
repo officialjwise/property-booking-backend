@@ -14,6 +14,7 @@ import { VERIFICATION_ENTITIES } from '@/modules/verification/public';
 import { TRACKING_ENTITIES } from '@/modules/tracking/public';
 import { RATES_ENTITIES } from '@/modules/rates/public';
 import { BOOKINGS_ENTITIES } from '@/modules/bookings/public';
+import { LEDGER_ENTITIES } from '@/modules/ledger/public';
 import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
 
 /**
@@ -42,4 +43,5 @@ export const ENTITIES = [
   ...TRACKING_ENTITIES,
   ...RATES_ENTITIES,
   ...BOOKINGS_ENTITIES,
+  ...LEDGER_ENTITIES,
 ];

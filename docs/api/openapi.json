@@ -17754,6 +17754,643 @@
         ]
       }
     },
+    "/api/v1/admin/trial-balance": {
+      "get": {
+        "description": "Every posting effective at or before `asOf`, summed by currency and account type. Debits equal credits in every currency, or the trial balance job has already raised an alert (PAY-031).",
+        "operationId": "Finance_getTrialBalance",
+        "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Every posting effective at or before this instant. Now when absent.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalanceViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The trial balance for any instant",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings": {
+      "get": {
+        "description": "Filter by booking, kind or the provider’s reference.",
+        "operationId": "Finance_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bookingId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "payment_captured",
+                "commission_accrued",
+                "refund_owed",
+                "refund_settled",
+                "payout_initiated",
+                "payout_settled",
+                "payout_returned",
+                "chargeback_opened",
+                "chargeback_reversed",
+                "chargeback_written_off",
+                "chargeback_recovered",
+                "currency_conversion",
+                "reversal"
+              ]
+            }
+          },
+          {
+            "name": "externalReference",
+            "required": false,
+            "in": "query",
+            "description": "The provider’s reference, as reconciliation matches it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ledger postings, newest recorded first",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings/{postingId}": {
+      "get": {
+        "operationId": "Finance_get",
+        "parameters": [
+          {
+            "name": "postingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One posting, with its lines and what reversed it",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings/{postingId}/reversals": {
+      "post": {
+        "description": "PAY-026: a new posting moving every amount of the original back, effective now, naming it and saying why. The original is never changed. A posting is reversed once; to undo a reversal, reverse the reversal. Audited.",
+        "operationId": "Finance_reverse",
+        "parameters": [
+          {
+            "name": "postingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerReversalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "POSTING_ALREADY_REVERSED\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse a posting",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/currency-conversions": {
+      "post": {
+        "description": "PAY-029: two postings, one in each currency, through the conversion account, and the rate exactly as stated with when and where it was quoted. Moves no more than the account holds. Audited.",
+        "operationId": "Finance_convert",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrencyConversionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencyConversionViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a conversion between currencies",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance-alerts": {
+      "get": {
+        "description": "Open alerts only, unless `includeAcknowledged` is true.",
+        "operationId": "Finance_alerts",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeAcknowledged",
+            "required": false,
+            "in": "query",
+            "description": "Include alerts already acknowledged. Open ones only by default.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceAlertPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What finance must look at, newest first",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance-alerts/{alertId}/acknowledgements": {
+      "post": {
+        "description": "Once, by the person who will act on it. The alert stays; it is never deleted.",
+        "operationId": "Finance_acknowledge",
+        "parameters": [
+          {
+            "name": "alertId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceAlertViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when already acknowledged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Acknowledge an alert",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -18043,6 +18680,7 @@
               "PAYOUT_SELF_APPROVAL",
               "PAYOUT_WITHHELD",
               "LEDGER_IMBALANCE",
+              "POSTING_ALREADY_REVERSED",
               "ENQUIRY_REQUIRED",
               "LEAD_STATE_INVALID",
               "OFFER_STATE_INVALID",
@@ -27646,6 +28284,557 @@
         },
         "required": [
           "outcome"
+        ]
+      },
+      "LedgerMoneyViewDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 100000,
+            "description": "Integer minor units. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "TrialBalanceLineViewDto": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion"
+            ]
+          },
+          "debits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "balance": {
+            "description": "Debits less credits: negative for a credit balance.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerMoneyViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountType",
+          "debits",
+          "credits",
+          "balance"
+        ]
+      },
+      "TrialBalanceCurrencyViewDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "totalDebits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "totalCredits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceLineViewDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "totalDebits",
+          "totalCredits",
+          "balanced",
+          "lines"
+        ]
+      },
+      "TrialBalanceViewDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "postingCount": {
+            "type": "number"
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceCurrencyViewDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "postingCount",
+          "balanced",
+          "currencies"
+        ]
+      },
+      "LedgerPostingSourceViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "payment_event"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "LedgerAccountViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "currency",
+          "organizationId"
+        ]
+      },
+      "LedgerLineViewDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/LedgerAccountViewDto"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "debit",
+              "credit"
+            ]
+          },
+          "amount": {
+            "description": "Never negative.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerMoneyViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "side",
+          "amount"
+        ]
+      },
+      "LedgerPostingViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "payment_captured",
+              "commission_accrued",
+              "refund_owed",
+              "refund_settled",
+              "payout_initiated",
+              "payout_settled",
+              "payout_returned",
+              "chargeback_opened",
+              "chargeback_reversed",
+              "chargeback_written_off",
+              "chargeback_recovered",
+              "currency_conversion",
+              "reversal"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "source": {
+            "$ref": "#/components/schemas/LedgerPostingSourceViewDto"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "externalReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversesPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reversedByPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "nullable": true
+            },
+            "description": "Flat: each value a string, a number, a boolean or null."
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerLineViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "currency",
+          "source",
+          "bookingId",
+          "externalReference",
+          "reversesPostingId",
+          "reversedByPostingId",
+          "reason",
+          "details",
+          "effectiveAt",
+          "recordedAt",
+          "recordedBy",
+          "lines"
+        ]
+      },
+      "LedgerPostingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerPostingViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "LedgerReversalRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Posted against the wrong booking"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ConversionMoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 100000,
+            "description": "Integer minor units. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "CurrencyConversionRequestDto": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion"
+            ]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only, and always, for supplier_liability."
+          },
+          "from": {
+            "$ref": "#/components/schemas/ConversionMoneyDto"
+          },
+          "toCurrency": {
+            "type": "string",
+            "example": "USD",
+            "description": "ISO 4217."
+          },
+          "rate": {
+            "type": "string",
+            "example": "0.083512",
+            "description": "Units of toCurrency per unit of from.currency, as a decimal string, never a float."
+          },
+          "rateQuotedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rateSource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Provider settlement report 2027-03-02"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "accountType",
+          "from",
+          "toCurrency",
+          "rate",
+          "rateQuotedAt",
+          "rateSource",
+          "reason"
+        ]
+      },
+      "CurrencyConversionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "to": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "rate": {
+            "type": "string",
+            "example": "0.083512"
+          },
+          "rateQuotedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rateSource": {
+            "type": "string"
+          },
+          "fromPostingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toPostingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "rate",
+          "rateQuotedAt",
+          "rateSource",
+          "fromPostingId",
+          "toPostingId",
+          "recordedAt"
+        ]
+      },
+      "FinanceAlertViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ledger_imbalance"
+            ]
+          },
+          "subjectType": {
+            "type": "string",
+            "example": "ledger_posting"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "nullable": true
+            },
+            "description": "Flat: each value a string, a number, a boolean or null."
+          },
+          "raisedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledgedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subjectType",
+          "subjectId",
+          "summary",
+          "details",
+          "raisedAt",
+          "acknowledgedAt",
+          "acknowledgedBy"
+        ]
+      },
+      "FinanceAlertPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceAlertViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "LivenessResponseDto": {
