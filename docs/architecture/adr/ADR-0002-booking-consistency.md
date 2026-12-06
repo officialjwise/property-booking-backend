@@ -47,11 +47,25 @@ ALTER TABLE bookings ADD CONSTRAINT bookings_no_overlap_excl
   EXCLUDE USING gist (
     unit_id WITH =,
     daterange(arrival_date, departure_date, '[)') WITH &&
-  ) WHERE (status IN ('confirmed', 'in_stay'));
+  ) WHERE (exclusive AND status IN ('confirmed', 'in_stay'));
 ```
 
 The half-open range is deliberate: a departure on the 10th does not collide with an
 arrival on the 10th. The partial `WHERE` means a cancelled booking stops blocking dates.
+
+**The `exclusive` predicate is load-bearing and was added when phase 6 implemented
+this.** Without it the constraint applies to every unit, including a pooled one, and
+forbids exactly the overlapping stays a ten-room unit exists to sell. A pooled unit is
+bounded by the night counts below instead, which is a database constraint too, so INV-A
+holds by a different mechanism rather than a weaker one.
+
+`exclusive` is set by a trigger from the unit's capacity, never by the caller, and a
+second trigger refuses any later change to it. So it cannot drift from the capacity it
+describes, which is what would otherwise turn this predicate into a way to opt out of
+the constraint.
+
+Do not remove the predicate to make the constraint match an earlier draft of this ADR.
+The draft was wrong.
 
 **Pooled units** use an atomic conditional decrement against a check constraint:
 
