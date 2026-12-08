@@ -82,7 +82,7 @@ export interface AppConfig {
   };
 
   readonly payments: {
-    readonly provider: string;
+    readonly provider: 'sandbox';
     readonly webhookSecret: string;
   };
 

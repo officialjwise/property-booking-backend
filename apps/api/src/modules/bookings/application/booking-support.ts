@@ -7,10 +7,11 @@ import {
   BookingStatus,
   ErrorCode,
   HoldStatus,
+  PaymentIntentStatus,
   PaymentState,
   ReconciliationReason,
 } from '@officialjwise/property-booking-contracts';
-import { Not, type EntityManager } from 'typeorm';
+import { In, Not, type EntityManager } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { AppError } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
@@ -21,6 +22,7 @@ import {
   BookingEventEntity,
   InventoryAllocationEntity,
   ReconciliationItemEntity,
+  PaymentIntentEntity,
   StayHoldEntity,
   type BookingEntity,
 } from '../infrastructure/booking.entities';
@@ -398,6 +400,17 @@ export class HoldEndings {
     booking: BookingEntity,
     now: Date,
   ): Promise<void> {
+    await manager.getRepository(PaymentIntentEntity).update(
+      {
+        bookingId: booking.id,
+        status: In([
+          PaymentIntentStatus.Created,
+          PaymentIntentStatus.Processing,
+          PaymentIntentStatus.RequiresAction,
+        ]),
+      },
+      { status: PaymentIntentStatus.Expired, updatedAt: now },
+    );
     const uncertain = booking.paymentState === PaymentState.Processing;
     await this.transitions.apply(manager, booking, {
       status: BookingStatus.CancelledByPlatform,

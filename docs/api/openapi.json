@@ -17565,79 +17565,6 @@
         ]
       }
     },
-    "/api/v1/payment-webhooks/sandbox": {
-      "post": {
-        "description": "Signed in `X-Sandbox-Signature` with HMAC-SHA256 of the exact body. Applied once per event id, however often delivered. Only `payment.succeeded`, for a booking’s exact total while its hold holds, confirms it; money that cannot become a stay goes to reconciliation (INV-B5).",
-        "operationId": "Payments_receiveSandboxEvent",
-        "parameters": [
-          {
-            "name": "x-sandbox-signature",
-            "in": "header",
-            "description": "Hex HMAC-SHA256 of the body.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SandboxPaymentEventDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentEventReceiptViewDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "WEBHOOK_SIGNATURE_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FEATURE_DISABLED while payments are switched off",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED when the signed body is not a payment event",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The sandbox provider’s payment events",
-        "tags": [
-          "Payments (sandbox)"
-        ]
-      }
-    },
     "/api/v1/sandbox-payments/{providerReference}/outcomes": {
       "post": {
         "description": "What the sandbox checkout page does when the guest pays: it signs an event and delivers it to the webhook above, which alone confirms. Sandbox only; there is no such route with a real provider.",
@@ -17749,6 +17676,127 @@
           }
         ],
         "summary": "Complete a sandbox payment",
+        "tags": [
+          "Payments (sandbox)"
+        ]
+      }
+    },
+    "/api/v1/admin/payment-provider": {
+      "get": {
+        "description": "Sandbox simulation. No real money is collected.",
+        "operationId": "PaymentProviderMode_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProviderModeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Payment provider and operating mode",
+        "tags": [
+          "Payments (sandbox)"
+        ]
+      }
+    },
+    "/api/v1/payment-webhooks/sandbox": {
+      "post": {
+        "description": "Durably queued before acknowledgement. Signed over the timestamp, a period and the raw body. Applied once per event id, however often delivered. Only `payment.succeeded`, for a booking’s exact total while its hold holds, confirms it; money that cannot become a stay goes to reconciliation (INV-B5).",
+        "operationId": "PaymentWebhook_receiveSandboxEvent",
+        "parameters": [
+          {
+            "name": "x-sandbox-signature",
+            "in": "header",
+            "description": "t=<Unix seconds>,v1=<hex HMAC-SHA256>. Five-minute delivery window.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxPaymentEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentWebhookAcknowledgementDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WEBHOOK_SIGNATURE_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while payments are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED when the signed body is not a payment event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The sandbox provider’s payment events",
         "tags": [
           "Payments (sandbox)"
         ]
@@ -28156,6 +28204,8 @@
           "reason": {
             "type": "string",
             "enum": [
+              "unmatched_payment",
+              "older_capture",
               "payment_after_hold_ended",
               "restriction_failed_at_confirmation",
               "amount_mismatch",
@@ -28212,6 +28262,71 @@
           "pageInfo"
         ]
       },
+      "SandboxPaymentOutcomeRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "processing",
+              "succeeded",
+              "failed",
+              "timeout"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "PaymentEventReceiptViewDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "recorded",
+              "reconciliation",
+              "ignored",
+              "pending"
+            ]
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "True when this delivery repeated one already received."
+          }
+        },
+        "required": [
+          "outcome",
+          "duplicate"
+        ]
+      },
+      "PaymentProviderModeDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "sandbox"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sandbox"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "mode",
+          "enabled"
+        ]
+      },
       "SandboxPaymentEventDto": {
         "type": "object",
         "properties": {
@@ -28248,42 +28363,22 @@
           "occurredAt"
         ]
       },
-      "PaymentEventReceiptViewDto": {
+      "PaymentWebhookAcknowledgementDto": {
         "type": "object",
         "properties": {
           "outcome": {
             "type": "string",
             "enum": [
-              "confirmed",
-              "recorded",
-              "reconciliation",
-              "ignored"
+              "accepted"
             ]
           },
           "duplicate": {
-            "type": "boolean",
-            "description": "True when this delivery repeated one already received."
+            "type": "boolean"
           }
         },
         "required": [
           "outcome",
           "duplicate"
-        ]
-      },
-      "SandboxPaymentOutcomeRequestDto": {
-        "type": "object",
-        "properties": {
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "processing",
-              "succeeded",
-              "failed"
-            ]
-          }
-        },
-        "required": [
-          "outcome"
         ]
       },
       "LedgerMoneyViewDto": {

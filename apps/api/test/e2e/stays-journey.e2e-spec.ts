@@ -16,12 +16,13 @@ import {
   type Money,
   type QuoteView,
 } from '@officialjwise/property-booking-contracts';
-import { SandboxPaymentGateway } from '../../src/modules/bookings/infrastructure/sandbox-payment-gateway';
+import { SandboxPaymentGateway } from '../../src/modules/payments/public';
 import { truncateAll } from '../database-harness';
 import { api } from '../support/http-harness';
 import { bootHttpApplication, type HttpApplicationHarness } from '../support/identity-harness';
 import {
   CLEANING,
+  financeOf,
   NIGHTLY,
   STAY_START,
   localDay,
@@ -304,6 +305,32 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
     expect(booked.payment.amountDue).toEqual(priced.price.total);
   });
 
+  it('shows finance the sandbox mode and refuses an ordinary guest (PAY-011)', async () => {
+    await http().get(api('/admin/payment-provider')).expect(401);
+    await http().get(api('/admin/payment-provider')).set('Authorization', guest).expect(403);
+    const finance = await financeOf(harness);
+    expect(
+      (
+        await http()
+          .get(api('/admin/payment-provider'))
+          .set('Authorization', `Bearer ${finance.accessToken}`)
+          .expect(200)
+      ).body,
+    ).toEqual({ provider: 'sandbox', mode: 'sandbox', enabled: true });
+  });
+
+  it('authenticates even a malformed JSON body before parsing it (INV-B2)', async () => {
+    const request = () => http().post(api('/payment-webhooks/sandbox')).type('json');
+    const raw = '{bad syntax';
+    expect((await request().send(raw).expect(401)).body.error.code).toBe(
+      ErrorCode.WEBHOOK_SIGNATURE_INVALID,
+    );
+    const signature = harness.moduleRef.get(SandboxPaymentGateway).sign(Buffer.from(raw));
+    expect(
+      (await request().set('X-Sandbox-Signature', signature).send(raw).expect(422)).body.error.code,
+    ).toBe(ErrorCode.VALIDATION_FAILED);
+  });
+
   it('accepts a payment event only signed over its exact bytes, and confirms nothing on any other', async () => {
     const held = await hold((await quote(50, 53)).id);
     const booked = (
@@ -330,7 +357,7 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
     for (const signature of [
       undefined,
       'f'.repeat(64),
-      signed.replace(/^./, (c) => (c === '0' ? '1' : '0')),
+      signed.replace(/[a-f0-9]$/, (c) => (c === '0' ? '1' : '0')),
     ]) {
       const refused = await deliver(signature).expect(401);
       expect(refused.body.error.code).toBe(ErrorCode.WEBHOOK_SIGNATURE_INVALID);
@@ -344,14 +371,23 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
       ).body.status,
     ).toBe(BookingStatus.PendingPayment);
 
-    expect((await deliver(signed).expect(200)).body).toEqual({
-      outcome: 'confirmed',
+    expect((await deliver(signed).expect(202)).body).toEqual({
+      outcome: 'accepted',
       duplicate: false,
     });
-    expect((await deliver(signed).expect(200)).body).toEqual({
-      outcome: 'confirmed',
+    expect((await deliver(signed).expect(202)).body).toEqual({
+      outcome: 'accepted',
       duplicate: true,
     });
+    expect(
+      (
+        await http()
+          .get(api(`/bookings/${booked.id}`))
+          .set('Authorization', guest)
+          .expect(200)
+      ).body.status,
+    ).toBe(BookingStatus.PendingPayment);
+    await harness.deliverOutbox();
     expect(
       (
         await http()

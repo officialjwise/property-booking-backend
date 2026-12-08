@@ -23,9 +23,7 @@ export const APP_OPTIONS = {
   // The filter turns everything into the typed envelope; Nest's own
   // formatter never sees a request.
   abortOnError: false,
-  // The bytes each JSON body arrived as, kept beside the parsed body: a
-  // payment webhook's signature is over those bytes, not over a re-encoding.
-  rawBody: true,
+  bodyParser: false,
 } as const;
 
 /**
@@ -68,6 +66,15 @@ export function configureApp(app: NestExpressApplication): AppConfig {
   app.disable('x-powered-by');
 
   // Shrinks the blast radius of an oversized or malformed body.
+  const webhook =
+    `/${config.http.globalPrefix}/${API_VERSION}/payment-webhooks/sandbox`.toLowerCase();
+  app.useBodyParser('raw', {
+    limit: '16kb',
+    inflate: false,
+    type: (request) =>
+      request.method === 'POST' &&
+      request.url?.split('?')[0]?.replace(/\/$/, '').toLowerCase() === webhook,
+  });
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
 

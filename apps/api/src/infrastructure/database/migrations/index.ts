@@ -21,6 +21,8 @@ import { RatesAndAvailability1796380000000 } from './1796380000000-RatesAndAvail
 import { StayBookings1796390000000 } from './1796390000000-StayBookings';
 import { Ledger1796400000000 } from './1796400000000-Ledger';
 
+import { PaymentInbox1796410000000 } from './1796410000000-PaymentInbox';
+
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
  * timestamp so the order is also obvious on disk.
@@ -51,4 +53,5 @@ export const MIGRATIONS = [
   RatesAndAvailability1796380000000,
   StayBookings1796390000000,
   Ledger1796400000000,
+  PaymentInbox1796410000000,
 ];

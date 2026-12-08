@@ -45,8 +45,8 @@ import {
   ReleaseHoldUseCase,
 } from '../../src/modules/bookings/application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from '../../src/modules/bookings/application/reconciliation.use-cases';
-import type { VerifiedPaymentEvent } from '../../src/modules/bookings/domain/payment-gateway';
-import { SandboxPaymentGateway } from '../../src/modules/bookings/infrastructure/sandbox-payment-gateway';
+import type { VerifiedPaymentEvent } from '../../src/modules/payments/public';
+import { PaymentInbox, SandboxPaymentGateway } from '../../src/modules/payments/public';
 import { ListingDirectory } from '../../src/modules/listings/application/listing-directory';
 import { ReleasePreciseAddressUseCase } from '../../src/modules/listings/application/public-listings';
 import { RevokeMandateUseCase } from '../../src/modules/mandates/application/mandate.use-cases';
@@ -470,27 +470,28 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
           occurredAt: harness.clock.now().toISOString(),
         }),
       );
-      const receive = use(ReceivePaymentEventUseCase);
+      const receive = use(PaymentInbox);
       for (const signature of [undefined, 'not-a-signature', 'a'.repeat(64)]) {
-        await expect(receive.receive(body, signature)).rejects.toMatchObject({
+        await expect(receive.accept(body, signature)).rejects.toMatchObject({
           code: ErrorCode.WEBHOOK_SIGNATURE_INVALID,
         });
       }
       // Signed over other bytes: still refused.
       const gateway = use(SandboxPaymentGateway);
       await expect(
-        receive.receive(body, gateway.sign(Buffer.from(`${body.toString()} `))),
+        receive.accept(body, gateway.sign(Buffer.from(`${body.toString()} `))),
       ).rejects.toMatchObject({ code: ErrorCode.WEBHOOK_SIGNATURE_INVALID });
       // Signed, but not an event.
       const junk = Buffer.from('{"hello":"world"}');
-      await expect(receive.receive(junk, gateway.sign(junk))).rejects.toMatchObject({
+      await expect(receive.accept(junk, gateway.sign(junk))).rejects.toMatchObject({
         code: ErrorCode.VALIDATION_FAILED,
       });
       expect(await query(`SELECT 1 FROM payment_events`)).toEqual([]);
       expect((await bookingRow(record.booking.id)).status).toBe(BookingStatus.PendingPayment);
 
       // Signed over exactly these bytes, it is applied.
-      expect(await receive.receive(body, gateway.sign(body))).toMatchObject({
+      const accepted = await receive.accept(body, gateway.sign(body));
+      expect(await use(ReceivePaymentEventUseCase).processInbox(accepted.inboxId)).toMatchObject({
         outcome: 'confirmed',
       });
     });

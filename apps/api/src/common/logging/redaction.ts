@@ -62,6 +62,8 @@ const SENSITIVE_KEYS = [
   'bankAccount',
   'payoutAccount',
   'paymentPayload',
+  'rawBody',
+  'raw_body',
 
   // identity and verification
   'idNumber',
@@ -130,6 +132,7 @@ function buildPaths(): string[] {
     'x-api-key',
     'idempotency-key',
     'x-webhook-signature',
+    'x-sandbox-signature',
   ]) {
     paths.add(`req.headers.${header}`);
     paths.add(`res.headers.${header}`);

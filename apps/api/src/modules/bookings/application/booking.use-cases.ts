@@ -31,7 +31,7 @@ import {
 import { ListingDirectory } from '@/modules/listings/public';
 import { scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import { StayUnits, bookingReference } from '@/modules/rates/public';
-import { PAYMENT_GATEWAY, type PaymentGateway } from '../domain/payment-gateway';
+import { PAYMENT_GATEWAY, type PaymentGateway } from '@/modules/payments/public';
 import { BookingTables } from '../infrastructure/booking-tables';
 import {
   BookingEventEntity,

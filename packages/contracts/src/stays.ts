@@ -97,6 +97,8 @@ export const PaymentState = {
 export type PaymentState = (typeof PaymentState)[keyof typeof PaymentState];
 
 export const ReconciliationReason = {
+  UnmatchedPayment: 'unmatched_payment',
+  OlderCapture: 'older_capture',
   /** INV-B5, BOOK-013: money arrived for a hold that had already ended. */
   PaymentAfterHoldEnded: 'payment_after_hold_ended',
   /** RATE-030: the stay broke a restriction by the time the payment arrived. */
@@ -505,7 +507,7 @@ export interface BookingReceiptView {
 /**
  * The sandbox provider's event, as it posts it to
  * `POST /payment-webhooks/sandbox`, signed in `X-Sandbox-Signature` with
- * HMAC-SHA256 of the raw body. A deterministic fake: no money moves.
+ * a timestamp and HMAC-SHA256 over the timestamp, a period and the raw bytes. A deterministic fake: no money moves.
  */
 export interface SandboxPaymentEvent {
   readonly id: string;
@@ -516,11 +518,10 @@ export interface SandboxPaymentEvent {
 }
 
 /**
- * What a payment event did: the webhook's answer, and the sandbox outcome
- * route's. A delivery repeated has no second effect and says so.
+ * The result of the interactive sandbox checkout. A delivery repeated has no second effect and says so.
  */
 export interface PaymentEventReceiptView {
-  readonly outcome: 'confirmed' | 'recorded' | 'reconciliation' | 'ignored';
+  readonly outcome: 'confirmed' | 'recorded' | 'reconciliation' | 'ignored' | 'pending';
   readonly duplicate: boolean;
 }
 
@@ -540,5 +541,17 @@ export interface ReconciliationItemView {
  * There is no such route with a real provider.
  */
 export interface SandboxPaymentOutcomeRequest {
-  readonly outcome: 'processing' | 'succeeded' | 'failed';
+  readonly outcome: 'processing' | 'succeeded' | 'failed' | 'timeout';
+}
+
+/** Durable acceptance of a signed provider event. Booking state is available on the booking. */
+export interface PaymentWebhookAcknowledgement {
+  readonly outcome: 'accepted';
+  readonly duplicate: boolean;
+}
+
+export interface PaymentProviderModeView {
+  readonly provider: 'sandbox';
+  readonly mode: 'sandbox';
+  readonly enabled: boolean;
 }
