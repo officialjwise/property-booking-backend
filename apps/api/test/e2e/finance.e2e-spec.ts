@@ -1,4 +1,5 @@
 import {
+  AuditAction,
   ErrorCode,
   LedgerAccountType,
   LedgerPostingKind,
@@ -221,5 +222,24 @@ describe('finance back office (PAY-024 to PAY-031, e2e)', () => {
       to: { amountMinor: 112_74, currency: 'USD' },
       rate: '0.083512',
     });
+    // Model expiry of the HTTP response cache. The accounting effect outlives it.
+    const clearResponse = () =>
+      harness.dataSource.query('DELETE FROM idempotency_records WHERE idempotency_key = $1', [
+        'convert-e2e-0001',
+      ]);
+    await clearResponse();
+    const replay = await convert({}, 'convert-e2e-0001').expect(201);
+    expect(replay.body).toEqual(made.body);
+    await clearResponse();
+    const conflict = await convert({ reason: 'Another conversion' }, 'convert-e2e-0001').expect(
+      409,
+    );
+    expect(conflict.body.error.code).toBe(ErrorCode.IDEMPOTENCY_KEY_CONFLICT);
+    const [counts] = await harness.dataSource.query<Array<{ conversions: number; audits: number }>>(
+      `SELECT (SELECT count(*)::int FROM ledger_conversions) AS conversions,
+              (SELECT count(*)::int FROM audit_events WHERE action = $1) AS audits`,
+      [AuditAction.LedgerConverted],
+    );
+    expect(counts).toEqual({ conversions: 1, audits: 1 });
   });
 });

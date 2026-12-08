@@ -38,6 +38,7 @@ export interface ConversionDraft {
   readonly recordedBy: string | null;
   /** Unique per conversion: the conversion's own id, or the event that caused it. */
   readonly idempotencyKey: string;
+  readonly requestDigest: string;
 }
 
 export interface ConversionResult {
@@ -100,7 +101,7 @@ export class Ledger {
           external_reference, reverses_posting_id, reason, details, line_count,
           effective_at, recorded_at, recorded_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-       ON CONFLICT (idempotency_key) DO NOTHING
+       ON CONFLICT DO NOTHING
        RETURNING id`,
       [
         id,
@@ -124,7 +125,10 @@ export class Ledger {
       // Another transaction posted this key first and has committed.
       const winner = await this.postingIdForKey(manager, draft.idempotencyKey);
       if (winner === null) {
-        throw new Error(`Posting ${draft.idempotencyKey} conflicted but cannot be found`);
+        throw new AppError(
+          ErrorCode.IDEMPOTENCY_KEY_CONFLICT,
+          'This movement of money was already recorded under another key.',
+        );
       }
       return this.repeated(manager, winner, draft, lines);
     }
@@ -190,6 +194,12 @@ export class Ledger {
             .getRepository(LedgerConversionEntity)
             .findOne({ where: { fromPostingId: earlierOut } });
     if (earlier) {
+      if (earlier.requestDigest !== draft.requestDigest) {
+        throw new AppError(
+          ErrorCode.IDEMPOTENCY_KEY_CONFLICT,
+          'The conversion key was used for a different request.',
+        );
+      }
       return {
         conversionId: earlier.id,
         fromPostingId: earlier.fromPostingId,
@@ -243,7 +253,7 @@ export class Ledger {
       ...common,
       currency: draft.fromCurrency,
       idempotencyKey: `${draft.idempotencyKey}:from`,
-      source: { type: 'currency_conversion', id: conversionId },
+      source: { type: 'currency_conversion_from', id: conversionId },
       lines: [
         { account: draft.account, amountMinor: -sign * draft.fromAmountMinor },
         { account: conversion, amountMinor: sign * draft.fromAmountMinor },
@@ -253,7 +263,7 @@ export class Ledger {
       ...common,
       currency: draft.toCurrency,
       idempotencyKey: `${draft.idempotencyKey}:to`,
-      source: { type: 'currency_conversion', id: conversionId },
+      source: { type: 'currency_conversion_to', id: conversionId },
       lines: [
         { account: draft.account, amountMinor: sign * toAmountMinor },
         { account: conversion, amountMinor: -sign * toAmountMinor },
@@ -263,6 +273,7 @@ export class Ledger {
       id: conversionId,
       fromPostingId: out.postingId,
       toPostingId: into.postingId,
+      requestDigest: draft.requestDigest,
       fromCurrency: draft.fromCurrency,
       toCurrency: draft.toCurrency,
       fromAmountMinor: String(draft.fromAmountMinor),
@@ -355,14 +366,15 @@ export class Ledger {
     if (
       stored.kind !== draft.kind ||
       stored.currency !== draft.currency ||
+      stored.sourceType !== draft.source.type ||
+      stored.sourceId !== draft.source.id ||
+      stored.bookingId !== (draft.bookingId ?? null) ||
       fingerprint(storedLines) !== fingerprint(lines)
     ) {
-      this.logger.error(
-        `Posting key ${draft.idempotencyKey} came back with different amounts; the first stands`,
-      );
+      this.logger.error('A ledger replay conflicted with the recorded movement.');
       throw new AppError(
         ErrorCode.IDEMPOTENCY_KEY_CONFLICT,
-        'This movement of money was already recorded with different amounts.',
+        'The posting key was already used for a different movement of money.',
         { context: { postingId, kind: draft.kind } },
       );
     }

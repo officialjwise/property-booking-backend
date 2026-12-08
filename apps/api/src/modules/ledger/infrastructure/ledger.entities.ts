@@ -112,6 +112,9 @@ export class LedgerConversionEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
 
+  @Column({ name: 'request_digest', type: 'text' })
+  requestDigest!: string;
+
   @Column({ name: 'from_posting_id', type: 'uuid' })
   fromPostingId!: string;
 

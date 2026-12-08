@@ -273,8 +273,9 @@ export class Ledger1796400000000 implements MigrationInterface {
         -- A reversal is in the currency of the posting it reverses.
         CONSTRAINT ledger_postings_reverses_fk
           FOREIGN KEY (reverses_posting_id, currency) REFERENCES ledger_postings (id, currency),
-        -- PAY-028: the same originating event never posts twice.
+        -- PAY-028: each effect of an originating event posts once, across retries.
         CONSTRAINT ledger_postings_idempotency_uniq UNIQUE (idempotency_key),
+        CONSTRAINT ledger_postings_source_effect_uniq UNIQUE (source_type, source_id, kind),
         -- PAY-026: a posting is corrected once; a second correction reverses the first.
         CONSTRAINT ledger_postings_reversed_once UNIQUE (reverses_posting_id),
         -- The target of the lines' composite foreign key.
@@ -417,6 +418,7 @@ export class Ledger1796400000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE TABLE ledger_conversions (
         id                 uuid           PRIMARY KEY,
+        request_digest     text           NOT NULL,
         from_posting_id    uuid           NOT NULL REFERENCES ledger_postings (id),
         to_posting_id      uuid           NOT NULL REFERENCES ledger_postings (id),
         from_currency      text           NOT NULL REFERENCES currencies (code),

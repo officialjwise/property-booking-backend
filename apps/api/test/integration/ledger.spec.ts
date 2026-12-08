@@ -135,19 +135,24 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
       await post(payment('payment:evt_seed', 1_000_00));
     });
 
-    it('refuses to update or delete a posting, a line, an account or a currency (PAY-024)', async () => {
-      const statements = [
-        `UPDATE ledger_postings SET reason = 'rewritten'`,
-        `DELETE FROM ledger_postings`,
-        `UPDATE ledger_lines SET amount_minor = amount_minor * 2`,
-        `DELETE FROM ledger_lines`,
-        `UPDATE ledger_accounts SET type = 'write_offs'`,
-        `DELETE FROM ledger_accounts`,
-        `UPDATE currencies SET minor_unit_exponent = 2 WHERE code = 'JPY'`,
-        `DELETE FROM currencies WHERE code = 'GHS'`,
-      ];
-      for (const statement of statements) {
-        await expect(query(statement)).rejects.toThrow(/is append-only/);
+    it.each([
+      `UPDATE ledger_postings SET reason = 'rewritten'`,
+      `DELETE FROM ledger_postings`,
+      `UPDATE ledger_lines SET amount_minor = amount_minor * 2`,
+      `DELETE FROM ledger_lines`,
+      `UPDATE ledger_accounts SET type = 'write_offs'`,
+      `DELETE FROM ledger_accounts`,
+      `UPDATE currencies SET minor_unit_exponent = 2 WHERE code = 'JPY'`,
+      `DELETE FROM currencies WHERE code = 'GHS'`,
+    ])('PAY-024: PostgreSQL refuses %s', async (statement) => {
+      const runner = harness.dataSource.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        await expect(runner.query(statement)).rejects.toThrow(/is append-only/);
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
       }
       expect(await ledgerSum()).toEqual([{ currency: 'GHS', total: '0' }]);
       expect(await count('ledger_postings')).toBe(1);
@@ -165,7 +170,7 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
       expect(await count('ledger_postings')).toBe(1);
     });
 
-    it('refuses a posting missing a line it declared, and a line added to one already made', async () => {
+    it('refuses a posting missing a line it declared', async () => {
       const clearing = await accountId(LedgerAccountType.ProviderClearing);
       const prepayment = await accountId(LedgerAccountType.GuestPrepaymentLiability);
       // Declares three lines, writes two.
@@ -185,7 +190,11 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
           );
         }),
       ).rejects.toThrow(/ledger_postings_lines_complete|not the 3 it declared/);
-      // Two balancing lines added to the posting already made.
+    });
+
+    it('refuses two balancing lines appended to an already committed posting', async () => {
+      const clearing = await accountId(LedgerAccountType.ProviderClearing);
+      const prepayment = await accountId(LedgerAccountType.GuestPrepaymentLiability);
       const [made] = await query<Array<{ id: string }>>(`SELECT id FROM ledger_postings`);
       await expect(
         harness.dataSource.transaction(async (manager) => {
@@ -241,6 +250,33 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
       ).rejects.toThrow(/ledger_postings_idempotency_uniq/);
     });
 
+    it('refuses a second capture of one originating event under a different key (PAY-028)', async () => {
+      await expect(
+        query(
+          `INSERT INTO ledger_postings (id, kind, currency, idempotency_key, source_type, source_id,
+                                        reason, details, line_count, effective_at, recorded_at)
+           VALUES ($1, 'payment_captured', 'GHS', 'another:key', 'payment_event', 'payment:evt_seed',
+                   'same event', '{}', 2, now(), now())`,
+          [randomUUID()],
+        ),
+      ).rejects.toThrow(/ledger_postings_source_effect_uniq/);
+      await expect(
+        post(
+          payment('another:key', 1_000_00, {
+            source: { type: 'payment_event', id: 'payment:evt_seed' },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: ErrorCode.IDEMPOTENCY_KEY_CONFLICT });
+      await expect(
+        post(
+          payment('payment:evt_seed', 1_000_00, {
+            source: { type: 'payment_event', id: 'different' },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: ErrorCode.IDEMPOTENCY_KEY_CONFLICT });
+      expect(await count('ledger_postings')).toBe(1);
+    });
+
     it('refuses a currency the ledger does not keep, and a supplier account naming no one', async () => {
       await expect(
         post(payment('payment:evt_xxx', 10_00, { currency: 'XTS' })),
@@ -292,6 +328,27 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
       );
       expect(unindexed).toEqual([]);
     });
+  });
+
+  it('can post to every required account type (PAY-027)', async () => {
+    const accounts = [
+      platformAccount(LedgerAccountType.PlatformRevenue),
+      platformAccount(LedgerAccountType.TaxCollected),
+      supplierAccount(organizationId),
+      platformAccount(LedgerAccountType.GuestPrepaymentLiability),
+      platformAccount(LedgerAccountType.RefundsPayable),
+      platformAccount(LedgerAccountType.Chargebacks),
+      platformAccount(LedgerAccountType.WriteOffs),
+    ];
+    await post(
+      payment('all-account-types', accounts.length, {
+        lines: [debit(CLEARING, accounts.length), ...accounts.map((account) => credit(account, 1))],
+      }),
+    );
+    const rows = await query<Array<{ type: string }>>('SELECT type FROM ledger_accounts');
+    expect(rows.map((row) => row.type).sort()).toEqual(
+      [CLEARING, ...accounts].map((account) => account.type).sort(),
+    );
   });
 
   it('keeps every currency’s exponent as the contracts package does (PAY-030)', async () => {
@@ -427,16 +484,20 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
   describe('conversions (PAY-029)', () => {
     it('converts as two postings through the conversion account, at the rate stated', async () => {
       await post(payment('payment:evt_1', 1_000_00));
-      const conversion = await use(ConvertCurrencyUseCase).execute(finance, {
-        accountType: LedgerAccountType.ProviderClearing,
-        fromAmountMinor: 1_000_00,
-        fromCurrency: 'GHS',
-        toCurrency: 'USD',
-        rate: '0.083512',
-        rateQuotedAt: new Date('2027-03-01T08:00:00.000Z'),
-        rateSource: 'Sandbox settlement report',
-        reason: 'The provider settled GHS in USD',
-      });
+      const conversion = await use(ConvertCurrencyUseCase).execute(
+        finance,
+        {
+          accountType: LedgerAccountType.ProviderClearing,
+          fromAmountMinor: 1_000_00,
+          fromCurrency: 'GHS',
+          toCurrency: 'USD',
+          rate: '0.083512',
+          rateQuotedAt: new Date('2027-03-01T08:00:00.000Z'),
+          rateSource: 'Sandbox settlement report',
+          reason: 'The provider settled GHS in USD',
+        },
+        'conversion-platform',
+      );
       expect(conversion).toMatchObject({
         fromCurrency: 'GHS',
         toCurrency: 'USD',
@@ -477,17 +538,21 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
         lines: [debit(PREPAYMENT, 500_00), credit(supplierAccount(organizationId), 500_00)],
       });
       const convert = (amount: number) =>
-        use(ConvertCurrencyUseCase).execute(finance, {
-          accountType: LedgerAccountType.SupplierLiability,
-          organizationId,
-          fromAmountMinor: amount,
-          fromCurrency: 'GHS',
-          toCurrency: 'USD',
-          rate: '0.08',
-          rateQuotedAt: harness.clock.now(),
-          rateSource: 'Sandbox settlement report',
-          reason: 'Paid out in USD',
-        });
+        use(ConvertCurrencyUseCase).execute(
+          finance,
+          {
+            accountType: LedgerAccountType.SupplierLiability,
+            organizationId,
+            fromAmountMinor: amount,
+            fromCurrency: 'GHS',
+            toCurrency: 'USD',
+            rate: '0.08',
+            rateQuotedAt: harness.clock.now(),
+            rateSource: 'Sandbox settlement report',
+            reason: 'Paid out in USD',
+          },
+          'conversion-supplier',
+        );
       await expect(convert(500_01)).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
       await convert(500_00);
       const [owed] = await query<Array<{ balance: string }>>(
@@ -501,17 +566,21 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
 
     it('refuses a conversion that names no other currency, an inexact rate or no organization', async () => {
       const convert = (overrides: Record<string, unknown>) =>
-        use(ConvertCurrencyUseCase).execute(finance, {
-          accountType: LedgerAccountType.ProviderClearing,
-          fromAmountMinor: 100,
-          fromCurrency: 'GHS',
-          toCurrency: 'USD',
-          rate: '0.08',
-          rateQuotedAt: harness.clock.now(),
-          rateSource: 'Sandbox',
-          reason: 'Test',
-          ...overrides,
-        });
+        use(ConvertCurrencyUseCase).execute(
+          finance,
+          {
+            accountType: LedgerAccountType.ProviderClearing,
+            fromAmountMinor: 100,
+            fromCurrency: 'GHS',
+            toCurrency: 'USD',
+            rate: '0.08',
+            rateQuotedAt: harness.clock.now(),
+            rateSource: 'Sandbox',
+            reason: 'Test',
+            ...overrides,
+          },
+          'conversion-invalid',
+        );
       for (const overrides of [
         { toCurrency: 'GHS' },
         { rate: '0' },
@@ -582,14 +651,14 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
       const clean = await use(TrialBalanceJob).run();
       expect(clean).toMatchObject({ outcome: 'succeeded', examined: 1, affected: 0 });
 
-      // The guard removed, as a mistaken migration or a hand at a console
-      // might, for exactly one unbalanced posting; then put back.
+      // Inject one imbalance in this transaction. Foreign keys remain active.
+      // The monitor must also work if the balance triggers have been dropped.
       const clearing = await accountId(LedgerAccountType.ProviderClearing);
       const prepayment = await accountId(LedgerAccountType.GuestPrepaymentLiability);
       const broken = randomUUID();
       await harness.dataSource.transaction(async (manager) => {
-        await manager.query(`ALTER TABLE ledger_postings DISABLE TRIGGER ledger_postings_balanced`);
-        await manager.query(`ALTER TABLE ledger_lines DISABLE TRIGGER ledger_lines_balanced`);
+        await manager.query(`ALTER TABLE ledger_postings DISABLE TRIGGER USER`);
+        await manager.query(`ALTER TABLE ledger_lines DISABLE TRIGGER USER`);
         await manager.query(
           `INSERT INTO ledger_postings (id, kind, currency, idempotency_key, source_type, source_id,
                                         reason, details, line_count, effective_at, recorded_at)
@@ -601,8 +670,8 @@ describe('ledger (PAY-024 to PAY-031, INV-B6)', () => {
            VALUES ($1, $2, $3, 'GHS', 10000), ($4, $2, $5, 'GHS', -9900)`,
           [randomUUID(), broken, clearing, randomUUID(), prepayment],
         );
-        await manager.query(`ALTER TABLE ledger_postings ENABLE TRIGGER ledger_postings_balanced`);
-        await manager.query(`ALTER TABLE ledger_lines ENABLE TRIGGER ledger_lines_balanced`);
+        await manager.query(`ALTER TABLE ledger_postings ENABLE TRIGGER USER`);
+        await manager.query(`ALTER TABLE ledger_lines ENABLE TRIGGER USER`);
       });
 
       const caught = await use(TrialBalanceJob).run();

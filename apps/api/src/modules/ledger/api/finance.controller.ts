@@ -1,5 +1,16 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Header } from '@officialjwise/property-booking-contracts';
 import type {
   CurrencyConversionView,
   CursorPage,
@@ -145,19 +156,24 @@ export class FinanceController {
   async convert(
     @CurrentUser() subject: UserSubject,
     @Body() body: CurrencyConversionRequestDto,
+    @Headers(Header.IdempotencyKey) key: string,
   ): Promise<CurrencyConversionView> {
     return presentConversion(
-      await this.convertCurrency.execute(subject, {
-        accountType: body.accountType,
-        organizationId: body.organizationId,
-        fromAmountMinor: body.from.amountMinor,
-        fromCurrency: body.from.currency,
-        toCurrency: body.toCurrency,
-        rate: body.rate,
-        rateQuotedAt: new Date(body.rateQuotedAt),
-        rateSource: body.rateSource,
-        reason: body.reason,
-      }),
+      await this.convertCurrency.execute(
+        subject,
+        {
+          accountType: body.accountType,
+          organizationId: body.organizationId,
+          fromAmountMinor: body.from.amountMinor,
+          fromCurrency: body.from.currency,
+          toCurrency: body.toCurrency,
+          rate: body.rate,
+          rateQuotedAt: new Date(body.rateQuotedAt),
+          rateSource: body.rateSource,
+          reason: body.reason,
+        },
+        key,
+      ),
     );
   }
 

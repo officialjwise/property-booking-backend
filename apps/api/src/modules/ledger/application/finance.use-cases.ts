@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
@@ -12,6 +11,7 @@ import {
 import { DataSource, IsNull } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry, runWithConflictRetry } from '@/common/database/transaction';
+import { canonicalDigest } from '@/common/idempotency/idempotency.service';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
 import { AuditService } from '@/modules/audit/public';
@@ -187,7 +187,11 @@ export class ConvertCurrencyUseCase {
     private readonly audit: AuditService,
   ) {}
 
-  async execute(subject: UserSubject, input: ConversionInput): Promise<LedgerConversionEntity> {
+  async execute(
+    subject: UserSubject,
+    input: ConversionInput,
+    requestKey: string,
+  ): Promise<LedgerConversionEntity> {
     this.authorization.ensure(subject, Action.LedgerAdjust, SETTING);
     const rate = parseRate(input.rate);
     const problems = conversionProblems(input, rate !== null, this.clock.now());
@@ -219,8 +223,13 @@ export class ConvertCurrencyUseCase {
         rateSource: input.rateSource,
         reason: input.reason,
         recordedBy: subject.userId,
-        idempotencyKey: `conversion:${randomUUID()}`,
+        idempotencyKey: `conversion:${canonicalDigest([subject.userId, requestKey])}`,
+        requestDigest: canonicalDigest({
+          ...input,
+          rateQuotedAt: input.rateQuotedAt.toISOString(),
+        }),
       });
+      if (result.duplicate) return result.conversionId;
       await this.audit.record(
         {
           action: AuditAction.LedgerConverted,

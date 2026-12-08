@@ -817,11 +817,12 @@ describe('step-up freshness (ACC-029)', () => {
 
   it('is never asked of someone who could not act anyway: the refusal comes first', () => {
     for (const action of STEP_UP_ACTIONS) {
-      // Only someone's own account is concealed from a stranger; a staff
-      // action and the platform's books are refused openly.
+      // Preserve the original concealment default. Only explicitly public staff
+      // operations can return an open refusal, including the platform ledger.
       expect(evaluate(user(STRANGER), action, ownersResource(action), NOW)).toMatchObject({
         reason: DenialReason.NotPermitted,
-        concealExistence: ACCOUNT_ACTIONS.includes(action),
+        concealExistence:
+          !ADMINISTRATION_ACTIONS.includes(action) && action !== Action.LedgerAdjust,
       });
     }
   });
