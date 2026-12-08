@@ -213,3 +213,19 @@ checkouts.
   Start with the webhook route's raw-body parser, timestamped signature and durable
   inbox with atomic outbox delivery. Exercise valid, malformed, expired, duplicate,
   out-of-order and unmatched deliveries against PostgreSQL before closing those rows.
+
+### Merge blocked by GitHub Actions, 2026-12-08
+
+[PR #30](https://github.com/officialjwise/property-booking-backend/pull/30) is open on
+`feat/ledger-and-payment-boundaries`. The implementation and evidence commit is
+`0ca03be`. The local verification above passed. On that commit GitHub marked all five
+required jobs failed. Quality, tests, contract, security and search performance each
+had zero workflow steps. The contract and security check annotations both cite an
+account payment failure or an Actions spending limit. The complete
+[CI run](https://github.com/officialjwise/property-booking-backend/actions/runs/48107393961)
+records the failure.
+
+The account owner needs to restore Actions billing capacity. Then rerun CI on the
+current PR head, watch all five checks and squash merge once green. Slice 1 is still
+unmerged, `main` is at `09244c7`, and slices 2–7 have no implementation from this
+session. The next session should check PR #30 before starting another branch.
