@@ -124,6 +124,8 @@ export const ErrorCode = {
   PAYOUT_SELF_APPROVAL: 'PAYOUT_SELF_APPROVAL',
   PAYOUT_WITHHELD: 'PAYOUT_WITHHELD',
   LEDGER_IMBALANCE: 'LEDGER_IMBALANCE',
+  /** PAY-026: a posting is reversed once; a mistaken reversal is itself reversed. */
+  POSTING_ALREADY_REVERSED: 'POSTING_ALREADY_REVERSED',
 
   /* ---------------------------------------------- enquiries, leads, offers */
   /**

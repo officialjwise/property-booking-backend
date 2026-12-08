@@ -409,6 +409,10 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       guestUserId: OWNER,
     },
     'reconciliation.read': { type: 'platform_setting' },
+    'ledger.read': { type: 'platform_setting' },
+    'ledger.adjust': { type: 'platform_setting' },
+    'finance_alert.read': { type: 'platform_setting' },
+    'finance_alert.acknowledge': { type: 'platform_setting' },
   };
   return resources[action];
 }
@@ -793,11 +797,12 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes and closure', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure and a person’s own ledger entry', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
         Action.AccountClose,
         Action.CredentialChange,
+        Action.LedgerAdjust,
         Action.MfaActivate,
         Action.MfaEnrol,
         Action.MfaRecoveryCodesRegenerate,
@@ -812,9 +817,12 @@ describe('step-up freshness (ACC-029)', () => {
 
   it('is never asked of someone who could not act anyway: the refusal comes first', () => {
     for (const action of STEP_UP_ACTIONS) {
+      // Preserve the original concealment default. Only explicitly public staff
+      // operations can return an open refusal, including the platform ledger.
       expect(evaluate(user(STRANGER), action, ownersResource(action), NOW)).toMatchObject({
         reason: DenialReason.NotPermitted,
-        concealExistence: !ADMINISTRATION_ACTIONS.includes(action),
+        concealExistence:
+          !ADMINISTRATION_ACTIONS.includes(action) && action !== Action.LedgerAdjust,
       });
     }
   });

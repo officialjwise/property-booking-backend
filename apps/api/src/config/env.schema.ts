@@ -126,7 +126,11 @@ export const envSchema = z
     DEFAULT_TIMEZONE: z.string().default('Africa/Accra'),
 
     /* ----------------------------------------------------------- payments */
-    PAYMENT_PROVIDER: z.string().default('sandbox'),
+    /* The sandbox is the only adapter there is (PAY-003, PAY-010). A
+       licensed provider joins this list when [GATE-PSP] closes: an executed
+       merchant agreement and a passing certification, not an engineering
+       decision. Until then there is nothing else to name. */
+    PAYMENT_PROVIDER: z.enum(['sandbox']).default('sandbox'),
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('sandbox-webhook-secret-placeholder'),
 
     /* ------------------------------------------------------------ storage */
@@ -368,6 +372,17 @@ export const envSchema = z
         path: ['OFFER_ACCEPTANCE_NOTICE_VERSION'],
         message:
           'OFFER_ACCEPTANCE_NOTICE_VERSION names placeholder wording, which must never be shown in production',
+      });
+    }
+    // PAY-003: no payment is collected anywhere real before [GATE-PSP]
+    // closes. Switching payments on in production is refused whatever
+    // provider is named, so adding one to the list above cannot do it alone.
+    if (env.FEATURE_PAYMENTS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_PAYMENTS'],
+        message:
+          'FEATURE_PAYMENTS must never be enabled in production before [GATE-PSP] closes: an executed merchant agreement and a passing provider certification',
       });
     }
     if (env.PAYMENT_PROVIDER === 'sandbox' && env.FEATURE_PAYMENTS) {

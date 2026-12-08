@@ -31,6 +31,7 @@ import { TrackingModule } from './modules/tracking/public';
 import { ViewingsModule } from './modules/viewings/public';
 import { RatesModule } from './modules/rates/public';
 import { BookingsModule } from './modules/bookings/public';
+import { LedgerModule } from './modules/ledger/public';
 
 /**
  * The composition root.
@@ -98,6 +99,7 @@ import { BookingsModule } from './modules/bookings/public';
     TrackingModule,
     RatesModule,
     BookingsModule,
+    LedgerModule,
     HealthModule,
   ],
   providers: [

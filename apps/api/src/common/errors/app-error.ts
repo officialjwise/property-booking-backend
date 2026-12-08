@@ -98,6 +98,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   PAYOUT_SELF_APPROVAL: 403,
   PAYOUT_WITHHELD: 409,
   LEDGER_IMBALANCE: 500,
+  POSTING_ALREADY_REVERSED: 409,
 
   /* enquiries, leads, offers */
   ENQUIRY_REQUIRED: 409,

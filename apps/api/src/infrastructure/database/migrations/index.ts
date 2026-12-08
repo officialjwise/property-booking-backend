@@ -19,6 +19,7 @@ import { ProfileImages1796360000000 } from './1796360000000-ProfileImages';
 import { PropertyImages1796370000000 } from './1796370000000-PropertyImages';
 import { RatesAndAvailability1796380000000 } from './1796380000000-RatesAndAvailability';
 import { StayBookings1796390000000 } from './1796390000000-StayBookings';
+import { Ledger1796400000000 } from './1796400000000-Ledger';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -49,4 +50,5 @@ export const MIGRATIONS = [
   PropertyImages1796370000000,
   RatesAndAvailability1796380000000,
   StayBookings1796390000000,
+  Ledger1796400000000,
 ];
