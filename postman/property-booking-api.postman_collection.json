@@ -8706,7 +8706,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reason\": \"payment_after_hold_ended\",\n      \"bookingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"amount\": {},\n      \"note\": \"\",\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reason\": \"unmatched_payment\",\n      \"bookingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"amount\": {},\n      \"note\": \"\",\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -20097,129 +20097,6 @@
       "description": "",
       "item": [
         {
-          "name": "The sandbox provider’s payment events",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Correlation-Id",
-                "value": "{{$guid}}",
-                "description": "Quote this value when reporting a problem."
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"id\": \"sbx_evt_0001\",\n  \"type\": \"payment.processing\",\n  \"providerReference\": \"sbx_5f2b9c1d7e3a4b6c8d0e1f2a\",\n  \"amount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"occurredAt\": \"2026-12-02T09:00:00.000Z\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/payment-webhooks/sandbox",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "payment-webhooks",
-                "sandbox"
-              ]
-            },
-            "description": "Signed in `X-Sandbox-Signature` with HMAC-SHA256 of the exact body. Applied once per event id, however often delivered. Only `payment.succeeded`, for a booking’s exact total while its hold holds, confirms it; money that cannot become a stay goes to reconciliation (INV-B5).\n\nNo authentication required.",
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "response": [
-            {
-              "name": "200",
-              "status": "",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"outcome\": \"confirmed\",\n  \"duplicate\": false\n}"
-            },
-            {
-              "name": "401 WEBHOOK_SIGNATURE_INVALID",
-              "status": "WEBHOOK_SIGNATURE_INVALID",
-              "code": 401,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "403 FEATURE_DISABLED while payments are switched off",
-              "status": "FEATURE_DISABLED while payments are switched off",
-              "code": 403,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "422 VALIDATION_FAILED when the signed body is not a payment event",
-              "status": "VALIDATION_FAILED when the signed body is not a payment event",
-              "code": 422,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status is documented\", function () {",
-                  "    pm.expect([]).to.include(pm.response.code);",
-                  "});",
-                  "pm.test(\"carries a correlation id\", function () {",
-                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
-                  "});",
-                  "if (pm.response.code >= 400) {",
-                  "    pm.test(\"error uses the standard envelope\", function () {",
-                  "        const body = pm.response.json();",
-                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
-                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Complete a sandbox payment",
           "request": {
             "method": "POST",
@@ -20356,6 +20233,223 @@
             {
               "name": "422 VALIDATION_FAILED",
               "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment provider and operating mode",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payment-provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "payment-provider"
+              ]
+            },
+            "description": "Sandbox simulation. No real money is collected.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"provider\": \"sandbox\",\n  \"mode\": \"sandbox\",\n  \"enabled\": false\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 Finance staff only",
+              "status": "Finance staff only",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The sandbox provider’s payment events",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"sbx_evt_0001\",\n  \"type\": \"payment.processing\",\n  \"providerReference\": \"sbx_5f2b9c1d7e3a4b6c8d0e1f2a\",\n  \"amount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"occurredAt\": \"2026-12-02T09:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-webhooks/sandbox",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-webhooks",
+                "sandbox"
+              ]
+            },
+            "description": "Durably queued before acknowledgement. Signed over the timestamp, a period and the raw body. Applied once per event id, however often delivered. Only `payment.succeeded`, for a booking’s exact total while its hold holds, confirms it; money that cannot become a stay goes to reconciliation (INV-B5).\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "202",
+              "status": "",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"outcome\": \"accepted\",\n  \"duplicate\": false\n}"
+            },
+            {
+              "name": "401 WEBHOOK_SIGNATURE_INVALID",
+              "status": "WEBHOOK_SIGNATURE_INVALID",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FEATURE_DISABLED while payments are switched off",
+              "status": "FEATURE_DISABLED while payments are switched off",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED when the signed body is not a payment event",
+              "status": "VALIDATION_FAILED when the signed body is not a payment event",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [

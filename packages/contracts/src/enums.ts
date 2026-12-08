@@ -622,6 +622,7 @@ export const AuditAction = {
   TaxRuleChanged: 'tax_rule.changed',
   /** BOOK-005, INV-B1: a client named a total the server did not compute. */
   StayPriceRejected: 'stay.price_rejected',
+  PaymentSignatureRejected: 'payment.signature_rejected',
   ReconciliationRecorded: 'reconciliation.recorded',
   LedgerPosted: 'ledger.posted',
   /** PAY-026: a person reversed a posting, with a reason. */

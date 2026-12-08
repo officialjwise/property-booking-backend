@@ -1,9 +1,9 @@
 # Phase 7 evidence: payments, ledger, refunds and reconciliation
 
-**Phase 7 is in progress.** Slice 1 covers the ledger and sandbox boundaries.
-INV-B1 and INV-B5 carry Phase 6 evidence. INV-B6 has partial evidence from the ledger
-tests. The mixed booking, payment, commission, partial refund and dispute run is outstanding.
-The December 6 handoff below records the state before the December 8 work.
+**Phase 7 is in progress.** Slice 1 merged at `02afbd7`. Slice 2 covers signed payment
+deliveries, asynchronous processing, ordering and missed notifications. INV-B1 through
+INV-B5 have evidence. INV-B6 still needs the mixed booking, payment, commission,
+partial refund and dispute run. The newest handoff is at the end of this file.
 
 ## Handoff, 2026-12-06
 
@@ -214,7 +214,7 @@ checkouts.
   inbox with atomic outbox delivery. Exercise valid, malformed, expired, duplicate,
   out-of-order and unmatched deliveries against PostgreSQL before closing those rows.
 
-### Merge blocked by GitHub Actions, 2026-12-08
+### Historical Actions blocker, resolved before slice 2
 
 [PR #30](https://github.com/officialjwise/property-booking-backend/pull/30) is open on
 `feat/ledger-and-payment-boundaries`. The implementation and evidence commit is
@@ -229,3 +229,103 @@ The account owner needs to restore Actions billing capacity. Then rerun CI on th
 current PR head, watch all five checks and squash merge once green. Slice 1 is still
 unmerged, `main` is at `09244c7`, and slices 2–7 have no implementation from this
 session. The next session should check PR #30 before starting another branch.
+
+## Slice 2 evidence, 2026-12-08
+
+Slice 1 merged in [PR #30](https://github.com/officialjwise/property-booking-backend/pull/30).
+All five jobs passed on [main at `02afbd7`](https://github.com/officialjwise/property-booking-backend/actions/runs/48120233961).
+
+### Webhook contract and processing
+
+The sandbox signs the delivery timestamp, a period and the original HTTP bytes with
+HMAC-SHA256. The header is `X-Sandbox-Signature: t=<Unix seconds>,v1=<hex MAC>`.
+The acceptance window is five minutes in either direction. Every retry needs a fresh
+signature once that window expires. The original event occurrence time stays in the body.
+
+The provider webhook now returns **202 Accepted** after the database commits its
+receipt and outbox record. Consumers that previously used the synchronous result must
+read the booking for its payment status. The acknowledgement's `duplicate` describes
+the inbox identity. Each valid delivery has its own immutable bytes, signature and
+receipt time. Only the first envelope for a provider event is scheduled. The existing
+unique constraint on processed events also protects replay of pre-inbox events.
+Unverified or unsupported bodies are refused before retention. The audit entry for an
+authentication failure contains no body or signature.
+
+The sandbox checkout remains an authenticated, keyed simulation for the booking owner.
+Its new `timeout` outcome persists a capture in the fake provider's report and returns
+`pending`. The worker polls missing reports once per minute and sends them through the
+same authenticated inbox. Finance can inspect the operating mode through
+`GET /admin/payment-provider`. The OpenAPI document and 225-request Postman collection
+describe the sandbox contracts.
+
+### Invariant evidence
+
+- **INV-B2.** An independently computed HMAC vector distinguishes different encodings
+  of the same JSON. Timestamp tests accept the exact 300-second boundary in both
+  directions and reject 301 seconds. HTTP tests distinguish unsigned malformed JSON
+  (401) from signed malformed JSON (422). Integration tests count the security events
+  and check the absence of deliveries, applied payment events and queued work.
+- **INV-B3.** Six concurrent signed deliveries produce six matching byte buffers,
+  one inbox identity and one outbox record. Replaying the handler after confirmation
+  yields one payment event, one confirmation event and booking version two. Forcing
+  the outbox insert to fail rolls back all receipt writes and a subsequent retry succeeds.
+- **INV-B4.** An older processing event delivered after a newer failure leaves the
+  intent failed and the booking version unchanged. An older capture creates a finance
+  item. For equal provider timestamps, success takes precedence over failure, then
+  processing. The history includes applied events from before this migration.
+- **INV-B5.** Tests recover a missed capture both within the hold and after expiry.
+  The first confirms once. The late capture leaves the booking cancelled, the intent
+  expired and one finance item, and the outbox sends the guest a notice. An unmatched
+  delivery records the amount in a finance item linked to the verified event.
+
+### Migration on populated databases
+
+PostgreSQL 16.10 applied `PaymentInbox1796410000000` to the slice 1 cancellation
+fixture. All 554 existing data rows across 87 tables compared equal before and after,
+excluding the migration journal. A local revert and reapplication also succeeded.
+A second database ran the slice 1 inventory test which rebooks nights after a hold
+lapses. Before migration, both the historical and live intent were `created`.
+The upgrade set the system-cancelled booking's intent to `expired`, using the recorded
+hold end time. The active hold's pending booking kept its `created` intent.
+
+### Repeated ledger negative control
+
+On this slice the unmodified ledger suite passed **30/30** with the database guards
+installed. A disposable setup dropped both append-only triggers and both deferred
+balance triggers before running that same suite. It exited **1 with 8 failed and 22
+passed**. The eight failing cases were:
+
+1. `PAY-024: PostgreSQL refuses UPDATE ledger_postings SET reason = 'rewritten'`
+2. `PAY-024: PostgreSQL refuses DELETE FROM ledger_postings`
+3. `PAY-024: PostgreSQL refuses UPDATE ledger_lines SET amount_minor = amount_minor * 2`
+4. `PAY-024: PostgreSQL refuses DELETE FROM ledger_lines`
+5. `refuses at commit a posting whose lines do not balance (PAY-025)`
+6. `refuses a posting missing a line it declared`
+7. `refuses two balancing lines appended to an already committed posting`
+8. `refuses a reversal that does not move every amount back exactly (PAY-026)`
+
+All four trigger definitions were restored from the intact schema. PostgreSQL reported
+all four enabled. The mixed business workflow is still required for INV-B6.
+
+### Verification
+
+On Node 22, the slice 2 worktree ran `pnpm verify` directly and exited **0**.
+Formatting, lint, typecheck and build passed. The suites passed 1,815 unit tests
+(60 files), 780 integration (37), 292 HTTP end-to-end (26) and 6 realtime (2).
+Regenerating OpenAPI and Postman again from the final source produced identical
+SHA-256 digests for both artifacts.
+
+### Slice boundary handoff
+
+- **Branch** `feat/payments-webhook-inbox`, based on slice 1 at `02afbd7`. This PR
+  completes slice 2 of 7. Its requirement IDs come directly from the numbered Phase 7
+  prompt. It adds no reconstructed requirement text.
+- **Outstanding** PAY-019 still needs an operator resolution by rebooking or refund.
+  INV-B6 is in progress and INV-B7 through INV-B10 await their corresponding slices.
+  BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and in-progress status.
+- **Next** Branch from updated main for slice 3. Post the verified capture and the
+  confirmation-time commission once per originating event. Test concurrent replay and
+  transaction rollback against PostgreSQL before switching any booking figures to
+  ledger-backed reads. The historical partial refund fixture has a request, not a settlement.
+- **Uncommitted** All slice 2 implementation, generated contracts and evidence belong
+  to this PR. The main checkout's pre-existing untracked `docs/testing/` is separate.

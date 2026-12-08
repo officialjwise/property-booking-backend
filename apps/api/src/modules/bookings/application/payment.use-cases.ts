@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import {
@@ -6,7 +6,6 @@ import {
   BookingActor,
   BookingEventType,
   BookingStatus,
-  ErrorCode,
   HoldStatus,
   PaymentIntentStatus,
   PaymentState,
@@ -16,72 +15,36 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
-import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
+import { notFound } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { StayCheck, StayUnits, localDateAt } from '@/modules/rates/public';
 import {
-  PAYMENT_GATEWAY,
-  type PaymentGateway,
+  PaymentInbox,
+  PAYMENT_RECEIVED,
+  SANDBOX_PROVIDER,
+  SandboxPaymentGateway,
   type VerifiedPaymentEvent,
-} from '../domain/payment-gateway';
+} from '@/modules/payments/public';
 import {
   PaymentEventEntity,
   PaymentIntentEntity,
   StayHoldEntity,
   type BookingEntity,
 } from '../infrastructure/booking.entities';
-import { SANDBOX_PROVIDER, SandboxPaymentGateway } from '../infrastructure/sandbox-payment-gateway';
+import { IdentityEvent } from '@/modules/identity/public';
+import { OutboxHandlerRegistry, OutboxService } from '@/modules/outbox/public';
 import { Allocations, BookingTransitions, HoldEndings, Reconciliation } from './booking-support';
 import { STAY_RETRY_ATTEMPTS, ensurePaymentsEnabled } from './quote-hold.use-cases';
 
 export type PaymentEventOutcome = PaymentEventEntity['outcome'];
 
 export interface PaymentEventReceipt {
-  readonly eventId: string;
-  readonly outcome: PaymentEventOutcome;
+  readonly eventId: string | null;
+  readonly outcome: PaymentEventOutcome | 'pending';
   /** True when this delivery repeats an event already received: it had no effect. */
   readonly duplicate: boolean;
-}
-
-const EVENT_TYPES = new Set(['payment.processing', 'payment.succeeded', 'payment.failed']);
-
-/** The sandbox event's shape, checked field by field: nothing else is read from it. */
-export function parseSandboxEvent(body: unknown): Omit<VerifiedPaymentEvent, 'provider'> | null {
-  if (typeof body !== 'object' || body === null) {
-    return null;
-  }
-  const event = body as Record<string, unknown>;
-  const amount = event.amount as Record<string, unknown> | null | undefined;
-  const occurredAt = typeof event.occurredAt === 'string' ? new Date(event.occurredAt) : null;
-  if (
-    typeof event.id !== 'string' ||
-    !/^[A-Za-z0-9_-]{1,200}$/.test(event.id) ||
-    typeof event.type !== 'string' ||
-    !EVENT_TYPES.has(event.type) ||
-    typeof event.providerReference !== 'string' ||
-    !/^[A-Za-z0-9_-]{1,200}$/.test(event.providerReference) ||
-    typeof amount !== 'object' ||
-    amount === null ||
-    typeof amount.amountMinor !== 'number' ||
-    !Number.isSafeInteger(amount.amountMinor) ||
-    amount.amountMinor < 0 ||
-    typeof amount.currency !== 'string' ||
-    !/^[A-Z]{3}$/.test(amount.currency) ||
-    occurredAt === null ||
-    Number.isNaN(occurredAt.getTime())
-  ) {
-    return null;
-  }
-  return {
-    id: event.id,
-    type: event.type as VerifiedPaymentEvent['type'],
-    providerReference: event.providerReference,
-    amountMinor: amount.amountMinor,
-    currency: amount.currency,
-    occurredAt,
-  };
 }
 
 function isDuplicateDelivery(error: unknown): boolean {
@@ -99,14 +62,13 @@ function isDuplicateDelivery(error: unknown): boolean {
  * to reconciliation (BOOK-013, INV-B5).
  */
 @Injectable()
-export class ReceivePaymentEventUseCase {
-  private readonly logger = new Logger(ReceivePaymentEventUseCase.name);
-
+export class ReceivePaymentEventUseCase implements OnModuleInit {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
+    private readonly inbox: PaymentInbox,
+    private readonly handlers: OutboxHandlerRegistry,
+    private readonly outbox: OutboxService,
     private readonly audit: AuditService,
     private readonly transitions: BookingTransitions,
     private readonly allocations: Allocations,
@@ -116,34 +78,14 @@ export class ReceivePaymentEventUseCase {
     private readonly check: StayCheck,
   ) {}
 
-  /** The webhook: the signature over the exact bytes, then the event. */
-  async receive(
-    rawBody: Buffer | undefined,
-    signature: string | undefined,
-  ): Promise<PaymentEventReceipt> {
-    ensurePaymentsEnabled(this.config);
-    if (rawBody === undefined || !this.gateway.verify(rawBody, signature)) {
-      this.logger.warn(
-        `Refused a ${this.gateway.provider} payment event whose signature does not verify`,
-      );
-      throw new AppError(
-        ErrorCode.WEBHOOK_SIGNATURE_INVALID,
-        'The event’s signature does not verify.',
-      );
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody.toString('utf8'));
-    } catch {
-      body = null;
-    }
-    const event = parseSandboxEvent(body);
-    if (!event) {
-      throw validationFailed([
-        { field: 'body', rule: 'payment_event', message: 'The body is not a payment event.' },
-      ]);
-    }
-    return this.process({ ...event, provider: this.gateway.provider });
+  onModuleInit(): void {
+    this.handlers.register(PAYMENT_RECEIVED, async (message) => {
+      await this.processInbox(message.aggregateId);
+    });
+  }
+
+  async processInbox(inboxId: string): Promise<PaymentEventReceipt> {
+    return this.process(await this.inbox.event(inboxId));
   }
 
   async process(event: VerifiedPaymentEvent): Promise<PaymentEventReceipt> {
@@ -183,19 +125,42 @@ export class ReceivePaymentEventUseCase {
       where: { provider: event.provider, providerReference: event.providerReference },
     });
     let outcome: PaymentEventOutcome = 'ignored';
-    let reconcile: { reason: Reason; note: string; booking: BookingEntity } | null = null;
+    let reconcile: { reason: Reason; note: string; booking?: BookingEntity } | null = null;
     const booking = intent
       ? await this.transitions.find(manager, intent.bookingId, { lock: true })
       : null;
-    if (intent && booking) {
+    if (!intent || !booking) {
+      outcome = 'reconciliation';
+      reconcile = {
+        reason: ReconciliationReason.UnmatchedPayment,
+        note: 'The provider reference has no matching booking.',
+      };
+    } else if (
+      booking.status === BookingStatus.PendingPayment &&
+      (await this.isOlder(manager, event))
+    ) {
+      if (event.type === 'payment.succeeded') {
+        outcome = 'reconciliation';
+        reconcile = {
+          reason: ReconciliationReason.OlderCapture,
+          note: 'A capture predates the latest known payment state.',
+          booking,
+        };
+      }
+    } else {
       if (event.type === 'payment.succeeded') {
         const result = await this.succeeded(manager, booking, event, now);
         outcome = result.outcome;
         reconcile = result.reconcile ? { ...result.reconcile, booking } : null;
-        await intents.update(
-          { id: intent.id },
-          { status: PaymentIntentStatus.Succeeded, updatedAt: now },
-        );
+        if (
+          outcome === 'confirmed' ||
+          result.reconcile?.reason === ReconciliationReason.RestrictionFailedAtConfirmation
+        ) {
+          await intents.update(
+            { id: intent.id },
+            { status: PaymentIntentStatus.Succeeded, updatedAt: now },
+          );
+        }
       } else if (booking.status === BookingStatus.PendingPayment) {
         // Recorded only while nothing newer is known: a late `processing`
         // never overwrites a success (INV-B4).
@@ -234,8 +199,8 @@ export class ReceivePaymentEventUseCase {
     if (reconcile) {
       await this.reconciliation.record(manager, {
         reason: reconcile.reason,
-        bookingId: reconcile.booking.id,
-        holdId: reconcile.booking.holdId,
+        bookingId: reconcile.booking?.id,
+        holdId: reconcile.booking?.holdId,
         paymentEventId: eventId,
         amountMinor: event.amountMinor,
         currency: event.currency,
@@ -243,7 +208,36 @@ export class ReceivePaymentEventUseCase {
         at: now,
       });
     }
+    if (reconcile?.reason === ReconciliationReason.PaymentAfterHoldEnded && booking) {
+      await this.outbox.publish(
+        {
+          aggregateType: 'user',
+          aggregateId: booking.guestUserId,
+          eventType: IdentityEvent.LatePaymentNotice,
+          payload: { bookingId: booking.id, reference: booking.reference },
+        },
+        manager,
+      );
+    }
     return { eventId, outcome, duplicate: false };
+  }
+
+  /** Reuse the Phase 6 event history, including events recorded before the inbox existed.
+   * On equal provider timestamps, success supersedes failure, which supersedes processing. */
+  private async isOlder(manager: EntityManager, event: VerifiedPaymentEvent): Promise<boolean> {
+    const prior = await manager.query<unknown[]>(
+      `SELECT 1 FROM payment_events
+      WHERE provider=$1 AND provider_reference=$2 AND outcome IN ('recorded','confirmed')
+        AND (occurred_at, CASE type WHEN 'payment.succeeded' THEN 3 WHEN 'payment.failed' THEN 2 ELSE 1 END)
+            > ($3::timestamptz, $4::integer) LIMIT 1`,
+      [
+        event.provider,
+        event.providerReference,
+        event.occurredAt,
+        event.type === 'payment.succeeded' ? 3 : event.type === 'payment.failed' ? 2 : 1,
+      ],
+    );
+    return prior.length > 0;
   }
 
   private async succeeded(
@@ -256,7 +250,8 @@ export class ReceivePaymentEventUseCase {
     reconcile?: { reason: Reason; note: string };
   }> {
     if (booking.status !== BookingStatus.PendingPayment) {
-      const lapsed = booking.cancelledBy === BookingActor.System;
+      const lapsed =
+        booking.cancelledBy === BookingActor.System && booking.paymentState !== PaymentState.Paid;
       return {
         outcome: 'reconciliation',
         reconcile: lapsed
@@ -384,7 +379,7 @@ export class ReceivePaymentEventUseCase {
 export class CompleteSandboxPaymentUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly inbox: PaymentInbox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
     private readonly transitions: BookingTransitions,
@@ -395,7 +390,7 @@ export class CompleteSandboxPaymentUseCase {
   async execute(
     subject: UserSubject,
     providerReference: string,
-    outcome: 'processing' | 'succeeded' | 'failed',
+    outcome: 'processing' | 'succeeded' | 'failed' | 'timeout',
   ): Promise<PaymentEventReceipt> {
     ensurePaymentsEnabled(this.config);
     if (
@@ -417,15 +412,16 @@ export class CompleteSandboxPaymentUseCase {
       type: 'user',
       id: booking.guestUserId,
     });
-    const raw = Buffer.from(
-      JSON.stringify({
-        id: `sbx_evt_${providerReference}_${outcome}`,
-        type: `payment.${outcome}`,
-        providerReference,
-        amount: { amountMinor: Number(intent.amountMinor), currency: intent.currency },
-        occurredAt: this.clock.now().toISOString(),
-      }),
+    const delivery = await this.sandbox.report(
+      providerReference,
+      Number(intent.amountMinor),
+      intent.currency,
+      outcome === 'timeout' ? 'succeeded' : outcome,
     );
-    return this.receiver.receive(raw, this.sandbox.sign(raw));
+    // Simulate a provider capture whose notification never reaches the platform.
+    if (outcome === 'timeout') return { eventId: null, outcome: 'pending', duplicate: false };
+    const accepted = await this.inbox.accept(delivery.raw, delivery.signature);
+    // Interactive sandbox checkout returns the result. The provider webhook itself only acknowledges.
+    return this.receiver.processInbox(accepted.inboxId);
   }
 }

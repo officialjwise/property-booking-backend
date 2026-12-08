@@ -16,6 +16,8 @@ export const IdentityEvent = {
   PasswordResetRequested: 'identity.password_reset_requested',
   /** `{}` on the user aggregate. Tell the owner someone tried to register their address. */
   ExistingAccountRegistrationAttempted: 'identity.existing_account_registration_attempted',
+  /** A provider capture arrived after the guest’s hold ended. */
+  LatePaymentNotice: 'booking.late_payment',
   /** `{ notice }` on the user aggregate. Tell the person something happened to their account. */
   SecurityNoticeRaised: 'identity.security_notice_raised',
   /**

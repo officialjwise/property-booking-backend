@@ -28,7 +28,6 @@ import {
   type QuoteView,
   type ReconciliationItemView,
   type RecordStayProgressRequest,
-  type SandboxPaymentEvent,
   type SandboxPaymentOutcomeRequest,
   type TimeZoneId,
   type Uuid,
@@ -59,8 +58,8 @@ import {
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
-const SANDBOX_OUTCOMES = ['processing', 'succeeded', 'failed'] as const;
-const RECEIPT_OUTCOMES = ['confirmed', 'recorded', 'reconciliation', 'ignored'] as const;
+const SANDBOX_OUTCOMES = ['processing', 'succeeded', 'failed', 'timeout'] as const;
+const RECEIPT_OUTCOMES = ['confirmed', 'recorded', 'reconciliation', 'ignored', 'pending'] as const;
 
 /* ---------------------------------------------------------------- requests */
 
@@ -309,20 +308,6 @@ export class BookingReceiptViewDto implements BookingReceiptView {
   @ApiProperty({ type: MoneyDto }) refunded!: MoneyDto;
   @ApiProperty({ type: ReceiptPolicyDto }) cancellationPolicy!: ReceiptPolicyDto;
   @ApiProperty() rounding!: string;
-}
-
-/** Documentation only: the webhook reads its raw, signed bytes, never a parsed body. */
-export class SandboxPaymentEventDto implements SandboxPaymentEvent {
-  @ApiProperty({
-    example: 'sbx_evt_0001',
-    description: 'Unique per event: a repeat has no second effect.',
-  })
-  id!: string;
-  @ApiProperty({ enum: ['payment.processing', 'payment.succeeded', 'payment.failed'] })
-  type!: SandboxPaymentEvent['type'];
-  @ApiProperty({ example: 'sbx_5f2b9c1d7e3a4b6c8d0e1f2a' }) providerReference!: string;
-  @ApiProperty({ type: MoneyDto }) amount!: MoneyDto;
-  @ApiProperty({ format: 'date-time' }) occurredAt!: IsoDateTime;
 }
 
 export class PaymentEventReceiptViewDto implements PaymentEventReceiptView {

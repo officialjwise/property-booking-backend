@@ -42,8 +42,8 @@ import {
   ReleaseHoldUseCase,
 } from './application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from './application/reconciliation.use-cases';
-import { PAYMENT_GATEWAY } from './domain/payment-gateway';
-import { SandboxPaymentGateway } from './infrastructure/sandbox-payment-gateway';
+import { PaymentsModule } from '@/modules/payments/public';
+import { OutboxModule } from '@/modules/outbox/public';
 
 /**
  * Quotes, holds, bookings and the payments that confirm them (BOOK-001 to
@@ -62,11 +62,11 @@ import { SandboxPaymentGateway } from './infrastructure/sandbox-payment-gateway'
     ListingsModule,
     RatesModule,
     JobsModule,
+    PaymentsModule,
+    OutboxModule,
   ],
   controllers: [BookingsController, PaymentsController],
   providers: [
-    SandboxPaymentGateway,
-    { provide: PAYMENT_GATEWAY, useExisting: SandboxPaymentGateway },
     BookingTransitions,
     Allocations,
     Reconciliation,

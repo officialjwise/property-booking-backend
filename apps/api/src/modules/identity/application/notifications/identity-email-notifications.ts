@@ -44,6 +44,13 @@ export class IdentityEmailNotifications implements OnModuleInit {
     this.registry.register(IdentityEvent.SecurityNoticeRaised, (event) =>
       this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event))),
     );
+    this.registry.register(IdentityEvent.LatePaymentNotice, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'late_booking_payment',
+        subject: 'Your payment arrived after your hold ended',
+        text: `We received a payment for booking ${stringField(event, 'reference')} after its hold ended. The stay is unconfirmed. Our finance team will review the payment.`,
+      })),
+    );
     this.registry.register(IdentityEvent.AccountClosed, (event) => this.sendClosureNotice(event));
   }
 
