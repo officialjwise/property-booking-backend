@@ -128,10 +128,10 @@ describe('finance back office (PAY-024 to PAY-031, e2e)', () => {
       const anonymous = await route();
       expect(anonymous.status).toBe(401);
     }
-    const [{ count }] = await harness.dataSource.query<Array<{ count: string }>>(
+    const rows = await harness.dataSource.query<Array<{ count: string }>>(
       `SELECT count(*)::text AS count FROM ledger_postings`,
     );
-    expect(count).toBe('1');
+    expect(rows[0]?.count).toBe('1');
   });
 
   it('reverses once, under an Idempotency-Key, and replays rather than reversing twice', async () => {
@@ -172,10 +172,10 @@ describe('finance back office (PAY-024 to PAY-031, e2e)', () => {
       .expect(409);
     expect(again.body.error.code).toBe(ErrorCode.POSTING_ALREADY_REVERSED);
 
-    const [{ count }] = await harness.dataSource.query<Array<{ count: string }>>(
+    const rows = await harness.dataSource.query<Array<{ count: string }>>(
       `SELECT count(*)::text AS count FROM ledger_postings WHERE kind = 'reversal'`,
     );
-    expect(count).toBe('1');
+    expect(rows[0]?.count).toBe('1');
   });
 
   it('asks for a fresh re-authentication before an entry, never before a read (PAY-045)', async () => {
