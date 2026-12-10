@@ -22,6 +22,7 @@ import { StayBookings1796390000000 } from './1796390000000-StayBookings';
 import { Ledger1796400000000 } from './1796400000000-Ledger';
 
 import { PaymentInbox1796410000000 } from './1796410000000-PaymentInbox';
+import { RefundLifecycle1796420000000 } from './1796420000000-RefundLifecycle';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -54,4 +55,5 @@ export const MIGRATIONS = [
   StayBookings1796390000000,
   Ledger1796400000000,
   PaymentInbox1796410000000,
+  RefundLifecycle1796420000000,
 ];

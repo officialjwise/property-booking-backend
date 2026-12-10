@@ -37,6 +37,7 @@ import { IdentityEvent } from '@/modules/identity/public';
 import { OutboxHandlerRegistry, OutboxService } from '@/modules/outbox/public';
 import { Allocations, BookingTransitions, HoldEndings, Reconciliation } from './booking-support';
 import { STAY_RETRY_ATTEMPTS, ensurePaymentsEnabled } from './quote-hold.use-cases';
+import { Refunds } from './refunds';
 import { StayPostings } from './stay-postings';
 
 export type PaymentEventOutcome = PaymentEventEntity['outcome'];
@@ -78,6 +79,7 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly postings: StayPostings,
+    private readonly refunds: Refunds,
   ) {}
 
   onModuleInit(): void {
@@ -122,6 +124,9 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
     }
     const now = this.clock.now();
     const eventId = randomUUID();
+    if (event.type === 'refund.succeeded' || event.type === 'refund.failed') {
+      return this.applyRefund(manager, event, eventId, now);
+    }
     const intents = manager.getRepository(PaymentIntentEntity);
     const intent = await intents.findOne({
       where: { provider: event.provider, providerReference: event.providerReference },
@@ -231,6 +236,41 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
       );
     }
     return { eventId, outcome, duplicate: false };
+  }
+
+  /** INV-B7: a provider's refund outcome, recorded once like any other event. */
+  private async applyRefund(
+    manager: EntityManager,
+    event: VerifiedPaymentEvent,
+    eventId: string,
+    now: Date,
+  ): Promise<PaymentEventReceipt> {
+    const result = await this.refunds.applyEvent(manager, event, now);
+    await manager.getRepository(PaymentEventEntity).insert({
+      id: eventId,
+      provider: event.provider,
+      providerEventId: event.id,
+      type: event.type,
+      providerReference: event.providerReference,
+      amountMinor: String(event.amountMinor),
+      currency: event.currency,
+      occurredAt: event.occurredAt,
+      receivedAt: now,
+      bookingId: result.bookingId,
+      outcome: result.outcome,
+    });
+    if (result.reconcile) {
+      await this.reconciliation.record(manager, {
+        reason: result.reconcile.reason,
+        bookingId: result.bookingId ?? undefined,
+        paymentEventId: eventId,
+        amountMinor: event.amountMinor,
+        currency: event.currency,
+        note: result.reconcile.note,
+        at: now,
+      });
+    }
+    return { eventId, outcome: result.outcome, duplicate: false };
   }
 
   /** Reuse the Phase 6 event history, including events recorded before the inbox existed.

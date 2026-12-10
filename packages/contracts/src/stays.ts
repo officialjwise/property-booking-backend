@@ -109,6 +109,8 @@ export const ReconciliationReason = {
   PaymentForEndedBooking: 'payment_for_ended_booking',
   /** BOOK-041: cancelled while payment was uncertain; nothing refunded. */
   CancelledWithUncertainPayment: 'cancelled_with_uncertain_payment',
+  /** A verified refund outcome for no refund the platform asked for. */
+  UnmatchedRefund: 'unmatched_refund',
 } as const;
 export type ReconciliationReason = (typeof ReconciliationReason)[keyof typeof ReconciliationReason];
 

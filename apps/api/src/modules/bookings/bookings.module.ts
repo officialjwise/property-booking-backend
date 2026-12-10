@@ -44,6 +44,8 @@ import {
   ReleaseHoldUseCase,
 } from './application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from './application/reconciliation.use-cases';
+import { RefundSubmissionJob } from './application/refund-submission.job';
+import { Refunds } from './application/refunds';
 import { StayPostings } from './application/stay-postings';
 import { PaymentsModule } from '@/modules/payments/public';
 import { OutboxModule } from '@/modules/outbox/public';
@@ -95,6 +97,8 @@ import { OutboxModule } from '@/modules/outbox/public';
     AmendBookingUseCase,
     RecordStayProgressUseCase,
     StayPostings,
+    Refunds,
+    RefundSubmissionJob,
     ReceivePaymentEventUseCase,
     CompleteSandboxPaymentUseCase,
     ListReconciliationItemsUseCase,

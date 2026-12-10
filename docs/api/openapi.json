@@ -28210,7 +28210,8 @@
               "restriction_failed_at_confirmation",
               "amount_mismatch",
               "payment_for_ended_booking",
-              "cancelled_with_uncertain_payment"
+              "cancelled_with_uncertain_payment",
+              "unmatched_refund"
             ]
           },
           "bookingId": {
@@ -28778,7 +28779,9 @@
             "type": "string",
             "enum": [
               "ledger_imbalance",
-              "commission_unresolved"
+              "commission_unresolved",
+              "refund_retrying",
+              "refund_manual_settlement"
             ]
           },
           "subjectType": {

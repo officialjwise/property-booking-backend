@@ -519,3 +519,183 @@ which belongs to no change.
     (PAY-056). Remember that the historical partial refund fixture is a request, not
     a settlement.
 - **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
+
+## Slice 4a evidence, 2026-12-10
+
+Slice 3 merged in [PR #32](https://github.com/officialjwise/property-booking-backend/pull/32)
+as `c4f083f`. Post-merge CI on main was green before this branch was cut.
+
+**Slice 4 is split in two pull requests:**
+
+- **4a (this PR):** the refund lifecycle on the ledger, and the backfill it needs.
+- **4b:** booking figures read from the ledger (PAY-056), and pending refunds shown
+  apart from settled ones on the booking and the receipt (PAY-034).
+
+Each is one reviewable slice. Both carry the handoff's slice 4 scope between them.
+
+### What a refund does now
+
+1. **Owed.** The cancellation or amendment that decides a refund inserts it and
+   posts `refund_owed`, both in its own transaction. The posting:
+   - credits `refunds_payable`;
+   - debits the accounts the booking's money sits in, in proportion. For a booking
+     never earned out, that is the guest prepayment. Otherwise it is tax, platform
+     revenue, the agency's and the host's liabilities.
+
+   This is how commission reverses (PAY-039): by a compensating posting, while the
+   accrual stays as written. If less is held for the booking than the refund, nothing
+   is posted; the refund goes to `manual_settlement_required` with a finance alert.
+
+2. **Submitted.** `RefundSubmissionJob` runs each minute on worker nodes:
+   - each due refund is claimed `FOR UPDATE SKIP LOCKED`;
+   - the ledger must hold verified captures covering it and every refund already
+     submitted (PAY-032);
+   - it is sent through the gateway port, with the refund id as the provider's
+     idempotency key;
+   - an accepted refund becomes `processing`.
+3. **Settled** only by the provider's verified `refund.succeeded`. It arrives
+   through the same signed inbox as payments and is recorded once in
+   `payment_events`, which now admits refund types. Settlement:
+   - marks the refund `settled`;
+   - posts `refund_settled`: a debit to `refunds_payable` and a credit to
+     `provider_clearing`.
+
+   An amount other than the one asked for settles nothing and goes to
+   reconciliation. A refund outcome for no refund raises the new reason
+   `unmatched_refund`.
+
+4. **Failed** (PAY-035). A declined submission or a verified `refund.failed`
+   returns the refund to `failed`:
+   - the next attempt waits 1, 2, 4, 8, 16, 32 then 60 minutes;
+   - after 3 failures finance gets one `refund_retrying` alert;
+   - after 8, the refund goes to `manual_settlement_required` with a
+     `refund_manual_settlement` alert. It stays owed in `refunds_payable`. Nothing
+     is dropped or written off.
+
+**The sandbox.** It accepts a refund at most once per refund id and writes a signed
+`refund.succeeded` report, which the existing poll delivers. Tests use
+`declineNextRefunds(n)` to make it refuse. No real provider and no credential are
+involved.
+
+### The migration: `RefundLifecycle1796420000000`
+
+**Refunds table.** New columns: `attempts`, `next_attempt_at`,
+`provider_reference` (unique), `failure_code`, `settled_at` and `updated_at`. New
+checks:
+
+- settled exactly when `settled_at` is set;
+- due exactly while owed and not with the provider;
+- a submitted refund has a provider reference.
+
+There is also a partial index on due refunds.
+
+**Other constraints.** `payment_events_type_valid` admits `refund.succeeded` and
+`refund.failed`. `reconciliation_items_reason_valid` admits `unmatched_refund`.
+
+**PAY-033 in the database.** The deferred constraint trigger
+`refunds_within_capture` refuses a commit in which a booking's refunds exceed its
+`payment_captured` debits. It first locks the booking row, so the second of two
+racing refunds counts the first.
+
+**Backfill, once:**
+
+- every verified capture without a posting gets a `payment_captured` posting;
+- every refund without one gets a `refund_owed` posting, drawn in proportion in SQL
+  by the same largest-remainder rule;
+- a confirmed booking from before the ledger gets a `commission_unresolved` alert.
+  It has no commission accrued, and finance settles it rather than the migration
+  guessing;
+- a refund nothing is held for goes to manual settlement with an alert.
+
+**The ledger caught a migration bug.** The first run of this migration on a populated
+database was refused at commit by the ledger's own balance trigger: "ledger posting …
+does not balance: its lines sum to 1". PostgreSQL's `sum()` over `bigint` returns
+`numeric`, so the proportional division was not integer division, and the parts were
+rounded on insert. The fix casts the weights and totals back to `bigint`. The
+refusal rolled the whole migration back, and nothing was applied.
+
+**Upgrade of populated databases.** Both used PostgreSQL 16 and `pnpm db:migrate`
+from this branch. Each table's rows were fingerprinted (count and an md5 over every
+row) before and after. Tables that the migration writes were checked by the
+specific assertions in the table.
+
+| Fixture                                                                                      | Migrations applied                  | Unchanged tables     | After                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A: main at `c4f083f`, the cancellation-by-tiers test (capture, commission, refund of 72,500) | 1                                   | 86 of 86, 9,057 rows | One backfilled `refund_owed`: 1,813 from the agency, 70,687 from the owner, -72,500 to refunds payable. Refund core columns identical. Ledger sums to 0, no posting imbalanced |
+| B: phase 6 at `09244c7`, the same test (verified capture of 145,000, refund of 72,500)       | 3 (ledger, inbox, refund lifecycle) | 81 of 81             | One backfilled capture and one `refund_owed` from the prepayment. One `commission_unresolved` alert. Refund `requested`, due. Ledger sums to 0                                 |
+
+### Invariant evidence
+
+`test/integration/refunds.spec.ts` (10 tests, real PostgreSQL):
+
+| Case                                                                                                           | Proves                    |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Half refund: 7,250 from platform revenue, agency and host halves within one unit, commission posting untouched | PAY-039, INV-B6           |
+| Settled only on the provider's event; provider clearing nets to the captured amount less the refund            | PAY-032, PAY-034 (ledger) |
+| Four concurrent retries of one cancellation: one refund, one `refund_owed`                                     | INV-B7                    |
+| `refundOwed` asked three more times at once returns the first posting                                          | INV-B8, PAY-039           |
+| Five workers submit one refund at once: one submission, one provider report; four settlement replays post once | INV-B7                    |
+| Three declines: backoff 1, 2, 4 minutes, not due early, one `refund_retrying` alert, then settled              | PAY-035                   |
+| Declined past 8 attempts: manual settlement, both alerts, still owed in `refunds_payable`                      | PAY-035                   |
+| Provider failure, then a wrong amount (reconciliation), then success; a late failure is ignored                | INV-B7, INV-B4 pattern    |
+| A refund outcome for no refund: `unmatched_refund`, nothing posted                                             | INV-B5 pattern            |
+| Direct over-refund, and an update past the capture, refused; exactly the capture allowed                       | PAY-033                   |
+| Two transactions racing refunds that together exceed the capture: one commits                                  | PAY-033                   |
+
+`stays-journey.e2e-spec.ts` now runs the job, the poll and the outbox after the
+cancellation. It reads the booking's four postings over HTTP: capture, commission,
+refund owed and refund settled.
+
+**Bug found by the new tests.** The replay case failed at first with "the posting key
+was already used for a different movement of money". `refundOwed` recomputed the
+proportional draw against balances its own first posting had already moved. A replay
+now returns the posting already made.
+
+### Slice 4a negative controls
+
+**Database guard.** `refunds.spec.ts` (10) and `bookings.spec.ts` (26) ran against a
+disposable database three times. A throwaway global setup ran the normal migration
+rebuild and then changed the schema as below. The test files were identical across
+runs, and `pg_trigger` and `pg_proc` confirmed each mutation.
+
+| Run                                                       | Exit | Result                  | Failing cases                                                       |
+| --------------------------------------------------------- | ---- | ----------------------- | ------------------------------------------------------------------- |
+| Intact                                                    | 0    | 36 passed               |                                                                     |
+| `DROP TRIGGER refunds_within_capture ON refunds`          | 1    | **2 failed**, 34 passed | The race (both refunds inserted); the direct over-refund (accepted) |
+| The trigger kept, its `FOR UPDATE` on the booking removed | 1    | **1 failed**, 35 passed | The race (both refunds inserted)                                    |
+
+The race test is deterministic. Both transactions check immediately
+(`SET CONSTRAINTS ALL IMMEDIATE`), and the first holds its transaction open while the
+second inserts. An earlier version checked at commit and depended on timing, so it
+passed even without the lock. It was rewritten rather than recorded as a control.
+
+**Code guard.** The submission claim's `FOR UPDATE SKIP LOCKED` was removed from
+`refunds.ts`, and the unchanged `refunds.spec.ts` was run. It exited 1 with **1 failed
+and 9 passed**. In "refunds exactly once when five workers submit at once", 4 of the 5
+workers submitted; an earlier run saw 3. The sandbox still kept one report, because it
+deduplicates by refund id, as a provider's idempotency key would. The file was
+restored and its clause checked present.
+
+The disposable database was dropped. The normal test database carries the trigger
+with its lock.
+
+### Decisions a reviewer might make differently
+
+- **Refunds are owed at the decision and settled only on the provider's word.** A
+  refund the provider never confirms stays `processing`. The existing poll is the
+  backstop.
+- **The provider call is made inside the transaction that holds the claim.** For
+  the sandbox that costs nothing. A real adapter may prefer to record the submission
+  first and call after commit, relying on the provider's idempotency key.
+- **A non-retryable decline goes straight to manual settlement.** It does not wait
+  out the attempts.
+- **The legacy backfill draws legacy refunds from current balances.** That is
+  correct for one refund per booking. Two legacy refunds on one booking each draw
+  against the balances before either. The ledger still balances, but the split
+  between accounts can be off by the second refund's share. No such data exists
+  outside development.
+
+### Verification
+
+Recorded in the slice boundary handoff below, once `pnpm verify` has run on the
+committed tree.

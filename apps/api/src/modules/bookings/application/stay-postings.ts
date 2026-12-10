@@ -10,10 +10,12 @@ import type { EntityManager } from 'typeorm';
 import {
   FinanceAlerts,
   Ledger,
+  allocateByWeights,
   credit,
   debit,
   platformAccount,
   supplierAccount,
+  type AccountRef,
   type PostingResult,
 } from '@/modules/ledger/public';
 import { ListingDirectory } from '@/modules/listings/public';
@@ -21,7 +23,15 @@ import { MandateCommissionQueries } from '@/modules/mandates/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
 import type { VerifiedPaymentEvent } from '@/modules/payments/public';
 import { splitCommission, taxIn, type AgencyCommission } from '../domain/commission';
-import type { BookingEntity } from '../infrastructure/booking.entities';
+import type { BookingEntity, RefundEntity } from '../infrastructure/booking.entities';
+
+/** Where a booking's money can sit once it is captured: what a refund draws back from. */
+const HELD_ACCOUNTS = [
+  LedgerAccountType.GuestPrepaymentLiability,
+  LedgerAccountType.TaxCollected,
+  LedgerAccountType.PlatformRevenue,
+  LedgerAccountType.SupplierLiability,
+] as const;
 
 /** The ledger source a provider event posts under: one capture and one commission at most. */
 export function paymentEventSource(event: VerifiedPaymentEvent): { type: string; id: string } {
@@ -176,5 +186,95 @@ export class StayPostings {
       ],
     });
     return { posted };
+  }
+
+  /**
+   * PAY-033, PAY-039: a refund owed draws back from wherever the booking's
+   * money sits, in proportion: the guest's prepayment if it was never earned
+   * out; otherwise tax, the platform's commission, the agency's and the
+   * host's share, each in the part the refund is of what remains. It is a
+   * compensating posting; nothing earlier changes. Null when less is held
+   * for the booking than is owed, which nothing posts for.
+   */
+  async refundOwed(
+    manager: EntityManager,
+    booking: BookingEntity,
+    refund: RefundEntity,
+  ): Promise<PostingResult | null> {
+    // A replay returns what was posted. Recomputing would draw against
+    // balances the first posting already moved, and differ from it.
+    const key = `refund_owed:${refund.id}`;
+    const [earlier] = await manager.query<Array<{ id: string }>>(
+      'SELECT id FROM ledger_postings WHERE idempotency_key = $1',
+      [key],
+    );
+    if (earlier) {
+      return { postingId: earlier.id, duplicate: true };
+    }
+    const held = await manager.query<
+      Array<{ type: string; organization_id: string | null; held: string }>
+    >(
+      `SELECT a.type, a.organization_id, (-sum(l.amount_minor))::text AS held
+         FROM ledger_lines l
+         JOIN ledger_postings p ON p.id = l.posting_id
+         JOIN ledger_accounts a ON a.id = l.account_id
+        WHERE p.booking_id = $1 AND p.currency = $2 AND a.type = ANY($3::text[])
+        GROUP BY a.type, a.organization_id
+       HAVING -sum(l.amount_minor) > 0
+        ORDER BY a.type, a.organization_id NULLS FIRST`,
+      [booking.id, refund.currency, HELD_ACCOUNTS],
+    );
+    const amount = Number(refund.amountMinor);
+    const total = held.reduce((sum, row) => sum + BigInt(row.held), 0n);
+    if (total < BigInt(amount)) {
+      return null;
+    }
+    const parts = allocateByWeights(
+      amount,
+      held.map((row) => BigInt(row.held)),
+    );
+    const accounts: AccountRef[] = held.map((row) =>
+      row.type === LedgerAccountType.SupplierLiability
+        ? supplierAccount(row.organization_id!)
+        : platformAccount(row.type as Exclude<LedgerAccountType, 'supplier_liability'>),
+    );
+    return this.ledger.post(manager, {
+      kind: LedgerPostingKind.RefundOwed,
+      currency: refund.currency,
+      idempotencyKey: key,
+      source: { type: 'refund', id: refund.id },
+      bookingId: booking.id,
+      reason: 'A refund is owed to the guest: drawn back from where the booking’s money sits.',
+      effectiveAt: refund.createdAt,
+      details: { refundId: refund.id, heldMinor: Number(total) },
+      lines: [
+        ...accounts.map((account, index) => debit(account, parts[index]!)),
+        credit(platformAccount(LedgerAccountType.RefundsPayable), amount),
+      ],
+    });
+  }
+
+  /** The provider verified it returned the money: what was owed leaves its clearing account. */
+  refundSettled(
+    manager: EntityManager,
+    refund: RefundEntity,
+    event: VerifiedPaymentEvent,
+  ): Promise<PostingResult> {
+    const amount = Number(refund.amountMinor);
+    return this.ledger.post(manager, {
+      kind: LedgerPostingKind.RefundSettled,
+      currency: refund.currency,
+      idempotencyKey: `refund_settled:${refund.id}`,
+      source: { type: 'refund', id: refund.id },
+      bookingId: refund.bookingId,
+      externalReference: event.providerReference,
+      reason: 'The payment provider verified the refund.',
+      effectiveAt: event.occurredAt,
+      details: { refundId: refund.id, provider: event.provider, providerEventId: event.id },
+      lines: [
+        debit(platformAccount(LedgerAccountType.RefundsPayable), amount),
+        credit(platformAccount(LedgerAccountType.ProviderClearing), amount),
+      ],
+    });
   }
 }

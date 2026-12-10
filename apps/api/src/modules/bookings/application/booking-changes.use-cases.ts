@@ -11,7 +11,6 @@ import {
   OrganizationRole,
   PaymentState,
   ReconciliationReason,
-  RefundStatus,
   StayProgress,
   type CreateAmendmentRequest,
   type CreateCancellationRequest,
@@ -37,11 +36,7 @@ import {
   type CancellationTerms,
   type CancellingSide,
 } from '../domain/cancellation-terms';
-import {
-  RefundEntity,
-  StayHoldEntity,
-  type BookingEntity,
-} from '../infrastructure/booking.entities';
+import { StayHoldEntity, type BookingEntity } from '../infrastructure/booking.entities';
 import {
   Allocations,
   BookingTransitions,
@@ -51,6 +46,7 @@ import {
 } from './booking-support';
 import { withIntent, type BookingRecord } from './booking.use-cases';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
+import { Refunds } from './refunds';
 
 const CANCELLED_STATUS: Record<CancellingSide, BookingStatus> = {
   guest: BookingStatus.CancelledByGuest,
@@ -110,29 +106,6 @@ async function lockedBooking(
   return booking;
 }
 
-async function initiateRefund(
-  manager: EntityManager,
-  booking: BookingEntity,
-  eventId: string,
-  amountMinor: number,
-  at: Date,
-): Promise<void> {
-  if (amountMinor <= 0) {
-    return;
-  }
-  // Initiated here; settled by the payments phase. One per cancellation or
-  // amendment, by unique constraint, however often a request is retried.
-  await manager.getRepository(RefundEntity).insert({
-    id: randomUUID(),
-    bookingId: booking.id,
-    bookingEventId: eventId,
-    amountMinor: String(amountMinor),
-    currency: booking.currency,
-    status: RefundStatus.Requested,
-    createdAt: at,
-  });
-}
-
 /**
  * `GET /bookings/{bookingId}/cancellation-terms`: what cancelling now would
  * refund, itemised, before anyone confirms (BOOK-035).
@@ -179,6 +152,7 @@ export class CancelBookingUseCase {
     private readonly allocations: Allocations,
     private readonly holds: HoldEndings,
     private readonly reconciliation: Reconciliation,
+    private readonly refunds: Refunds,
   ) {}
 
   async execute(
@@ -253,7 +227,7 @@ export class CancelBookingUseCase {
         if (hold.status === HoldStatus.Active) {
           await this.holds.end(manager, hold, HoldStatus.Released, now);
         }
-        await initiateRefund(manager, booking, eventId, refund, now);
+        await this.refunds.request(manager, booking, eventId, refund, now);
         if (uncertain) {
           await this.reconciliation.record(manager, {
             reason: ReconciliationReason.CancelledWithUncertainPayment,
@@ -303,6 +277,7 @@ export class AmendBookingUseCase {
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly pricer: StayPricer,
+    private readonly refunds: Refunds,
   ) {}
 
   async execute(
@@ -393,7 +368,7 @@ export class AmendBookingUseCase {
           },
           at: now,
         });
-        await initiateRefund(manager, booking, eventId, refund, now);
+        await this.refunds.request(manager, booking, eventId, refund, now);
         await this.audit.record(
           {
             action: AuditAction.BookingStateChanged,

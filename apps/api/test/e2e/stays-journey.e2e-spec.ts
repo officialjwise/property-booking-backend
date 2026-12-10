@@ -18,6 +18,8 @@ import {
   type Money,
   type QuoteView,
 } from '@officialjwise/property-booking-contracts';
+import { RefundSubmissionJob } from '../../src/modules/bookings/application/refund-submission.job';
+import { PaymentPollJob } from '../../src/modules/payments/application/payment-poll.job';
 import { SandboxPaymentGateway } from '../../src/modules/payments/public';
 import { truncateAll } from '../database-harness';
 import { api } from '../support/http-harness';
@@ -273,6 +275,42 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
       ),
     ).toEqual([{ amount: threeNights / 2, currency: 'GHS', status: RefundStatus.Requested }]);
     expect(await calendar(5, 8)).toEqual([true, true, true]);
+
+    // The worker submits the refund; the provider's signed settlement arrives
+    // through the inbox; finance sees it owed and then settled, once each (INV-B7).
+    await harness.moduleRef.get(RefundSubmissionJob).run();
+    await harness.moduleRef.get(PaymentPollJob).run();
+    await harness.deliverOutbox();
+    expect(
+      await harness.dataSource.query(`SELECT status FROM refunds WHERE booking_id = $1`, [
+        booked.id,
+      ]),
+    ).toEqual([{ status: RefundStatus.Settled }]);
+    const refundPostings = (
+      await http()
+        .get(api('/admin/ledger-postings'))
+        .query({ bookingId: booked.id })
+        .set('Authorization', finance)
+        .expect(200)
+    ).body as CursorPage<LedgerPostingView>;
+    expect(refundPostings.items.map((posting) => posting.kind).sort()).toEqual([
+      LedgerPostingKind.CommissionAccrued,
+      LedgerPostingKind.PaymentCaptured,
+      LedgerPostingKind.RefundOwed,
+      LedgerPostingKind.RefundSettled,
+    ]);
+    const settled = refundPostings.items.find(
+      (posting) => posting.kind === LedgerPostingKind.RefundSettled,
+    )!;
+    expect(settled.lines).toEqual(
+      expect.arrayContaining([
+        {
+          account: { type: 'provider_clearing', currency: 'GHS', organizationId: null },
+          side: 'credit',
+          amount: total(threeNights / 2),
+        },
+      ]),
+    );
 
     const history = (
       await http()
