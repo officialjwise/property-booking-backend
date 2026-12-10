@@ -52,32 +52,44 @@ with no database constraint behind it.
 Every posting traces to a verified provider event or an audited internal decision. No
 client input determines an amount or a paid status.
 
-**Harm prevented.** A free booking obtained by editing a total in the browser. Money that
-cannot be explained to a provider, an auditor or a guest.
+**Harm prevented.** A listing published without its fee, by editing an amount in the
+browser or forging a payment notice. Money that cannot be explained to a provider, an
+auditor or the organization that paid it.
+
+**What money this covers.** Since ADR-0010, the money the platform takes is the listing
+fee paid by owners and agencies. Guests reserve for free and settle with the owner or
+agency off the platform. The guest-payment path built in phases 6 and 7 is switched off
+and kept; its evidence items below are withdrawn, and their tests still run against the
+dormant code.
 
 **Mechanism.** Server-side pricing from stored snapshots. Cryptographic webhook
 verification over the raw body. Unique constraints on provider event identifiers and
 idempotency keys. Double-entry postings with a balance check at write time. Compensating
 entries for corrections. Scheduled reconciliation against the provider's own report.
 
-**Not acceptable.** Updating a ledger row. Trusting a client-supplied amount. Confirming a
-booking on a browser redirect. Deriving a revenue figure from booking records rather than
-from the ledger.
+**Not acceptable.** Updating a ledger row. Trusting a client-supplied amount. Marking a fee
+paid, or confirming anything, on a browser redirect. Deriving a revenue figure from
+invoice or booking records rather than from the ledger.
 
 **Evidence required.**
 
-| ID      | Demonstration                                                                        |
-| ------- | ------------------------------------------------------------------------------------ |
-| INV-B1  | A client-supplied amount differing from the server total is rejected and logged      |
-| INV-B2  | A webhook with a forged or absent signature changes no state and raises an event     |
-| INV-B3  | A duplicate webhook delivery produces exactly one effect                             |
-| INV-B4  | An out-of-order event never overwrites newer known state                             |
-| INV-B5  | A payment arriving after hold expiry creates no booking and lands in reconciliation  |
-| INV-B6  | Every posting balances, and a trial balance for any date reconciles                  |
-| INV-B7  | A refund is never issued twice for one cancellation, under concurrent retries        |
-| INV-B8  | Commission accrual and reversal are idempotent per transaction                       |
-| INV-B9  | A payout cannot be created and approved by the same person, and cannot execute twice |
-| INV-B10 | A receipt for any past booking is reproducible from stored snapshots and the ledger  |
+| ID      | Demonstration                                                                       |
+| ------- | ----------------------------------------------------------------------------------- |
+| INV-B1  | A client-supplied amount differing from the server total is rejected and logged     |
+| INV-B2  | A webhook with a forged or absent signature changes no state and raises an event    |
+| INV-B3  | A duplicate webhook delivery produces exactly one effect                            |
+| INV-B4  | An out-of-order event never overwrites newer known state                            |
+| INV-B5  | Withdrawn (ADR-0010): a guest payment after hold expiry. Proven before withdrawal   |
+| INV-B6  | Every posting balances, and a trial balance for any date reconciles                 |
+| INV-B7  | Withdrawn (ADR-0010): a guest refund issued once. Proven before withdrawal          |
+| INV-B8  | Withdrawn (ADR-0010): commission accrual. Proven before withdrawal                  |
+| INV-B9  | Withdrawn (ADR-0010): payout separation. The platform pays nobody out               |
+| INV-B10 | A receipt for any past fee payment is reproducible from its invoice and the ledger  |
+| INV-B11 | A fee comes from the schedule in force at invoicing, never from the client          |
+| INV-B12 | One paid invoice grants exactly one period, under duplicate and concurrent delivery |
+
+INV-B1 to INV-B4 were proven for guest payments in phases 6 and 7, and are proven again
+for fee payments: the mechanism is the same port, inbox and ledger.
 
 ---
 
@@ -129,7 +141,8 @@ protection impact assessment is signed off.
 
 **Property.** A publicly visible listing always has, at that moment, an active
 organization, in-date required verification, a valid licence where the market requires
-one, and either ownership or a live mandate covering that property and that intent.
+one, either ownership or a live mandate covering that property and that intent, and,
+since ADR-0010, a paid listing fee period covering the present.
 
 **Harm prevented.** A property marketed by someone with no right to market it, including
 after the owner revoked their mandate.
@@ -152,6 +165,7 @@ direct write. A stale mandate left in force because a scheduled job failed quiet
 | INV-D5 | A direct state write bypassing the gate is impossible through any endpoint           |
 | INV-D6 | No interface describes an accepted offer as a completed transfer of title            |
 | INV-D7 | Identity evidence and title documents never reach a public, partner or index surface |
+| INV-D8 | A listing is visible only while a paid fee period covers the present (ADR-0010)      |
 
 ---
 

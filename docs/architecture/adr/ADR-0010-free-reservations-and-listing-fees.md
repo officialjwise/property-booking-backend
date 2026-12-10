@@ -1,0 +1,132 @@
+# ADR-0010: Free reservations; revenue from listing fees
+
+- **Status:** Accepted
+- **Date:** 2026-12-10
+- **Decided by:** the product owner
+- **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
+  BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
+  FEE-013 and BOOK-043 to BOOK-046 (`[DERIVED]`)
+
+## Context
+
+The phase 6 and phase 7 prompts were written for one business model: the platform sells
+short stays as a merchant of record and keeps a commission. Under that model the guest
+pays the platform, a booking is confirmed only by a verified payment, and the platform
+refunds guests and pays hosts and agencies out. Phases 6 and 7 built most of it:
+
+- payment intents;
+- signed webhooks;
+- the ledger;
+- commission accrual;
+- refunds;
+- payout details.
+
+All of it runs against the sandbox only. `SRS-PMTP-001` is not in this repository, so
+nothing contradicted the prompts.
+
+The product owner has said that is not how the business works:
+
+- **Guests reserve for free.** Payment for a stay is settled between the guest and the
+  property owner or agency, off the platform.
+- **Revenue is a listing fee.** Owners and agencies pay the platform to be listed, at a
+  rate the platform's administrators set.
+
+Building on the merchant-of-record model would have the platform holding guests' money
+and owing it to suppliers. Neither is something this business does.
+
+## Options
+
+**Carry on as the prompts say.** Rejected: it builds custody, refund and payout
+obligations the business does not have, and nothing that earns its revenue.
+
+**Delete the guest-payment code.** Clean, and it loses tested work that a later product
+decision might want back. Retiring the tables also needs forward-only migrations whose
+only purpose is removal. The product owner chose not to.
+
+**Switch the guest-payment path off and keep it; reuse the money machinery for listing
+fees.** Chosen. The parts that do not depend on who pays are needed unchanged:
+
+- the payment port and the sandbox;
+- signature verification over the raw body;
+- the verbatim inbox and idempotency;
+- the ledger and its trial balance.
+
+Only the payer changes: an organization paying the platform instead of a guest.
+
+## Decision
+
+**Reservations.** Making a reservation charges the guest nothing. A short-stay
+reservation keeps everything INV-A requires: quote, hold, server price, the serialised
+claim on the nights. Its outcome differs:
+
+1. It is requested. Its nights stay claimed while it waits.
+2. The organization that listed the stay accepts or declines it within **24 hours**. Its
+   members who may already record a stay can answer (BOOK-027).
+3. Unanswered by then, it expires and its nights are released.
+4. Accepted, it is confirmed, with the guest-and-host lifecycle phase 6 built: amendment,
+   cancellation by either side, recorded stay.
+5. The cancellation policy is still captured and shown, as the terms the guest and the
+   host agreed. The platform refunds nothing, because it took nothing.
+
+**Guest payment is switched off, not removed.** In phase 7 slice 2 it moves behind its
+own flag, `FEATURE_GUEST_PAYMENTS`, which is off in every environment and refused at boot
+in production. That covers:
+
+- payment intents for bookings;
+- confirmation by payment;
+- commission accrual;
+- guest refunds;
+- payout details (slice 5a);
+- the payout work of slice 5b, which was never merged and is not to be merged.
+
+The integration suite turns the flag on for those specs alone, so the code stays proven
+while it is dormant. `FEATURE_PAYMENTS` keeps its meaning (collection is possible at all)
+and now gates listing-fee collection.
+
+**Listing fees.**
+
+- **Who sets the fees:** platform administrators set them: one fee per listing intent
+  (sale, long-term rent, short stay) per currency. Fees take effect from a date, and
+  earlier fees are kept, not overwritten.
+- **Period:** one month, paid in advance. No part-month charges, no proration.
+- **Who pays:** the organization that lists, owner or agency, for each listing. The
+  amount comes from the schedule in force when the invoice is issued, never from the
+  client.
+- **Payment:** through the payment port, confirmed only by a verified provider event,
+  applied once.
+- **The ledger:** each payment posts as platform revenue (debit provider clearing, credit
+  platform revenue).
+- **The publish gate:** a listing publishes only with a paid period covering the present.
+  When a period ends unpaid, the listing is withdrawn at the end of the period. Renewal
+  pays the next period.
+
+**What stays true.**
+
+- **INV-B:** money is server-computed, provider-verified and recorded in an immutable
+  ledger. The ledger's rules are unchanged (ADR-0004).
+- **No custody:** the platform holds no client money, takes no deposits and is no escrow
+  agent.
+
+## Consequences
+
+- **Good:**
+  - The platform never holds a guest's money, so no refund, chargeback or payout
+    obligation to guests or suppliers arises.
+  - Most of the phase 7 machinery carries over unchanged.
+- **Bad:**
+  - **Dormant code to maintain.** It is tested behind its flag, but it is code nobody
+    runs. Revisit after a period with no request to revive it, and remove it then with
+    forward-only migrations.
+- **INV-A:** a held reservation now blocks nights while the listing organization decides.
+  The 24-hour window bounds how long a slow or absent host can hold a unit.
+- **Requirements withdrawn.** The traceability matrix marks the guest-money rows
+  `withdrawn` with this record as the reason. Their code and tests remain as evidence of
+  the dormant path. New rows (`FEE-*`, `BOOK-043` on) are `[DERIVED]` from this decision
+  until `SRS-PMTP-001` is available to reconcile them.
+- **Questions this record does not settle.** The product owner should answer these; until
+  then the defaults stand:
+  - **Tax on listing fees** (for example VAT). Default: none charged.
+  - **Moderation withdrawals.** Whether a listing withdrawn by moderation, or by losing
+    its mandate, mid-period gets any fee back. Default: no refund.
+  - **Rate changes.** Whether a fee change applies to a period already paid for. Default:
+    no; it applies from the next invoice.

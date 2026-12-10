@@ -1098,3 +1098,96 @@ CI on the pull request passed all five checks.
   - Provider payout events reach the payouts module through a handler registry in
     the payments module, since bookings must not import payouts.
 - **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
+
+## Change of direction: free reservations and listing fees (2026-12-10)
+
+### What changed
+
+Partway through slice 5b, the product owner said the platform does not take payment for
+stays:
+
+- **Free reservations:** guests reserve for free and settle with the owner or agency off
+  the platform.
+- **Listing fees:** the platform earns a fee that owners and agencies pay per listing,
+  set by its administrators.
+
+This prompt assumed the opposite: a merchant of record that collects for stays, keeps a
+commission and pays suppliers out. Nothing in the repository could have caught the
+mismatch, because `SRS-PMTP-001` is not in it. The decision is recorded in
+[ADR-0010](../../architecture/adr/ADR-0010-free-reservations-and-listing-fees.md).
+Phase 7 continues from
+[`phase-07-listing-fees.md`](../../prompts/phase-07-listing-fees.md).
+
+### The product owner's choices
+
+- **The guest-payment code is switched off, not deleted.** Slice 2 puts it behind
+  `FEATURE_GUEST_PAYMENTS`, which is off everywhere.
+- **Fees are charged per listing per period:** monthly, in advance, with no part-month
+  charges.
+- **A listing cannot publish until its fee is paid.** It is withdrawn when an unpaid
+  period ends.
+- **The organization that listed a stay confirms a reservation,** within 24 hours.
+
+### What happens to the work of this phase
+
+| Slices | What                                          | Now                                                                                             |
+| ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1, 2   | Boundaries, the ledger, the port and webhooks | Kept, and used for fee payments                                                                 |
+| 3      | Captures posted, commission accrued           | Capture posting kept for fees; commission withdrawn (PAY-038, PAY-039, INV-B8)                  |
+| 4a, 4b | Guest refunds, ledger-derived booking money   | Withdrawn (PAY-032 to PAY-035, INV-B7); `bookingFigures` stays for the dormant path             |
+| 5a     | Payout details                                | Withdrawn (PAY-049); kept, and closed to callers from slice 2                                   |
+| 5b     | Payouts                                       | Built and tested on `feat/payouts-approval-execution` (`e616c80`), not pushed, not to be merged |
+
+### Slice 5b at the point it stopped
+
+Built before the instruction arrived, so the next reader knows what exists and need not
+rebuild it if payouts ever return:
+
+- migration `1796440000000-Payouts`;
+- the payouts module (create, approve, cancel, execute, provider events);
+- sandbox payout reports.
+
+At that commit the tests passed:
+
+- 19 integration tests (`payouts.spec.ts`);
+- the tenant-scoping proof, 222 tests;
+- the full e2e suite, 298 tests in 27 files;
+- 1,876 unit tests.
+
+`pnpm verify` was never run on it, no negative controls were recorded, and the migration
+never shipped. Nothing of it reached `main`.
+
+### Rows reconciled
+
+The traceability matrix marks the guest-money rows `withdrawn`, each with its reason:
+
+- BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to BOOK-042;
+- PAY-001, PAY-013, PAY-019, PAY-032 to PAY-035, PAY-038, PAY-039, PAY-044 to PAY-046,
+  PAY-049;
+- INV-B5, INV-B7, INV-B8, INV-B9.
+
+Rows marked `verified` before withdrawal keep their evidence, because their tests still
+run against the dormant code. The new rows FEE-001 to FEE-013, BOOK-043 to BOOK-046,
+INV-B10 to INV-B12 and INV-D8 are `[DERIVED]` from ADR-0010.
+
+How the three settlements this prompt asked for resolve:
+
+- **BOOK-031:** withdrawn. No difference is settled, because nothing was paid. Repricing
+  stays, under BOOK-030.
+- **BOOK-039:** stays in progress and moves to slice 2 with the reservation lifecycle.
+- **BOOK-042:** withdrawn. Reconciliation now concerns fee payments.
+
+PAY-019 is withdrawn too.
+
+### Slice boundary handoff
+
+- **Branch:** `chore/docs-listing-fee-model`, from main at `750035d`. Documents only.
+- **Next:** slice 2 of `phase-07-listing-fees.md`, free reservations confirmed by the
+  listing organization, with guest payment moved behind `FEATURE_GUEST_PAYMENTS`.
+- **Open questions** for the product owner (ADR-0010 sets the defaults):
+  - tax on fees;
+  - a refund when moderation withdraws a listing mid-period;
+  - whether a fee change touches a period already paid;
+  - how phase 8's subscriptions (ADS-020 to ADS-024) relate to per-listing fees.
+- **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
+  `feat/payouts-approval-execution` holds slice 5b and is not pushed.

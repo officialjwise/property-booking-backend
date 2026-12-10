@@ -1,5 +1,11 @@
 # Phase 7: Payments, ledger, refunds and reconciliation
 
+> **Superseded on 2026-12-10 by [`phase-07-listing-fees.md`](phase-07-listing-fees.md)
+> and [ADR-0010](../architecture/adr/ADR-0010-free-reservations-and-listing-fees.md).**
+> This prompt assumed guests pay the platform for stays. They do not: reservations are
+> free, and revenue is a listing fee paid by owners and agencies. It is kept as the record
+> of what slices 1 to 4b and 5a were built against. Do not build from it.
+
 > Paste into Claude Code at the repository root. Phase 6 must be complete with all seven
 > INV-A items green. Read ADR-0004 before writing section 2.
 
