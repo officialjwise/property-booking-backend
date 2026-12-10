@@ -329,3 +329,193 @@ SHA-256 digests for both artifacts.
   ledger-backed reads. The historical partial refund fixture has a request, not a settlement.
 - **Uncommitted** All slice 2 implementation, generated contracts and evidence belong
   to this PR. The main checkout's pre-existing untracked `docs/testing/` is separate.
+
+## Slice 3 evidence, 2026-12-10
+
+Slice 2 merged in [PR #31](https://github.com/officialjwise/property-booking-backend/pull/31)
+as `c1e044a`; post-merge CI on main was green before this branch was cut.
+
+### What a verified payment posts
+
+Both postings are written by `StayPostings` inside the serializable transaction that
+applies the provider event, so they commit with the booking change and the
+`payment_events` row or not at all.
+
+- **Capture** (`payment_captured`). Every newly applied `payment.succeeded` posts:
+  - a debit to `provider_clearing`;
+  - a credit to `guest_prepayment_liability`, for the verified amount and currency.
+
+  This happens whatever becomes of the booking: confirmed, late, mismatched,
+  unmatched, an older capture, or a restriction failure. The provider holds that
+  money, and until it is earned or refunded the platform owes it to the guest.
+  - Source: `payment_event`, `<provider>:<provider event id>`.
+  - Key: `payment_captured:<provider>:<event id>`.
+  - Effective at the provider's `occurredAt`; external reference is the provider
+    reference.
+  - `payment.processing` and `payment.failed` post nothing.
+
+- **Commission** (`commission_accrued`). Only when the event confirms the booking, from
+  the same source and keyed `commission_accrued:<provider>:<event id>`. It releases the
+  whole prepayment:
+  - tax (additive tax lines plus tax shown inside a line) to `tax_collected`;
+  - the platform's rate to `platform_revenue`;
+  - the selling agency's mandate commission to its `supplier_liability`;
+  - the rest to the host's `supplier_liability`.
+
+  Rates apply to the total less tax. They are read as in force at the capture's
+  `occurredAt`, not at processing time:
+  - the platform's rate from the seller's commercial terms;
+  - the agency's from the version of the mandate the listing was last published
+    under at or before that instant.
+
+  The terms id and version, mandate id and version, rates, base and tax are recorded
+  in the posting's details.
+
+- **Terms that cannot be applied.** Examples: rates that sum past 100%, a fixed
+  commission in another currency, or no mandate from host to seller. In these cases
+  the booking still confirms, no commission is posted, and a
+  `commission_unresolved` finance alert names the booking. The prepayment stays in
+  `guest_prepayment_liability` until finance settles it. Guessing a split would put
+  money in the wrong account.
+
+The split is `splitCommission` over `splitByBasisPoints`, largest remainder in
+`BigInt`. The integration fixture is an odd three-way split:
+
+- Base 127,391 minor units: 148,625 total less 21,234 tax.
+- 10% to the platform: 12,739.
+- 2.5% to the agency: 3,185. It gets the leftover unit, as the largest dropped
+  fraction (.775).
+- The rest to the host: 111,467.
+
+Together the parts are exactly 127,391. The unit spec also checks every odd total
+from 1 to 2,001 against six rate pairs. No minor unit is lost or made.
+
+### Invariant evidence
+
+`test/integration/stay-postings.spec.ts` (8 tests) runs against real PostgreSQL:
+
+| Case                                                                                     | Proves                   |
+| ---------------------------------------------------------------------------------------- | ------------------------ |
+| Three-way split with additive and inclusive tax; ledger and prepayment both net to zero  | PAY-038, INV-B6          |
+| Four concurrent inbox accepts, six concurrent workers, then an outbox redelivery         | INV-B8, PAY-028          |
+| Five READ COMMITTED writers racing one capture draft                                     | PAY-028 (database guard) |
+| Failure injected after the commission is written: nothing survives; the retry posts once | INV-B8, atomicity        |
+| Platform terms changed after the capture, before processing: version 1 applies           | PAY-038                  |
+| Mandate revoked after the capture, before processing: version 1 still pays the agency    | ORG-023 (accrual half)   |
+| Late, unmatched and mismatched captures post a capture only; failure/processing nothing  | INV-B5 with the ledger   |
+| Unapplicable terms: confirmed, capture only, one `commission_unresolved` alert           | PAY-038                  |
+
+In the concurrent-replay case, exactly one of the six workers applies the event. The
+others report a duplicate, and the database holds one `payment_events` row, one
+`payment_captured` and one `commission_accrued`, all from one source. The rollback
+case confirms the capture was written inside the failed transaction before checking
+that the ledger, the event table and the booking (still `pending_payment`,
+`awaiting_payment`) show nothing of it.
+
+`stays-journey.e2e-spec.ts` now reads `GET /admin/ledger-postings?bookingId=` after the
+sandbox payment. Finance sees exactly the capture and a three-line commission (no
+platform terms set: 3,625 to the agency at 2.5%, 141,375 to the owner).
+
+### Slice 3 negative control
+
+Three suites ran twice against a disposable database: `stay-postings.spec.ts` (8),
+`ledger.spec.ts` (30) and `payment-inbox.spec.ts` (8). A throwaway global setup ran
+the normal migration rebuild and then, for the second run only, dropped these
+constraints:
+
+```sql
+ALTER TABLE ledger_postings DROP CONSTRAINT ledger_postings_idempotency_uniq;
+ALTER TABLE ledger_postings DROP CONSTRAINT ledger_postings_source_effect_uniq;
+ALTER TABLE payment_events DROP CONSTRAINT payment_events_once;
+```
+
+The test files were identical in both runs.
+
+- **Intact:** 46/46 passed, exit 0.
+- **Constraints dropped:** exit 1, with **4 failed and 42 passed**. A catalogue query
+  on the mutated database found 0 of the 3 constraints. The failing cases:
+  1. `refuses a second posting under one idempotency key (PAY-028)` (ledger)
+  2. `refuses a second capture of one originating event under a different key (PAY-028)` (ledger)
+  3. `posts once per key, however often or however concurrently it is asked (PAY-028)` (ledger)
+  4. `posts once when the same capture draft races into the ledger from callers that are not serializable` (stay-postings)
+
+The disposable database was then dropped. The normal test database still carries all
+three constraints, checked in `pg_constraint`.
+
+**What the control does not show.** The end-to-end replay and rollback cases still
+passed with the constraints gone. Event processing has more than one layer:
+
+- it runs at SERIALIZABLE;
+- it locks the booking row before its `seen` check;
+- PostgreSQL aborts the losing transaction of a race with a serialization failure,
+  and the retry then finds the event already applied.
+
+An earlier draft of the direct race test ran SERIALIZABLE and so passed without the
+constraints. It now runs READ COMMITTED, so it fails without them. The record is
+therefore: the uniqueness constraints are proven necessary for any caller that is not
+serializable. For the webhook path they are a second guard behind isolation. They are
+not its only one.
+
+### Decisions a reviewer might make differently
+
+- **Commission accrues at confirmation and releases the whole prepayment.** Revenue is
+  recognised on confirmation, not at check-in. Refunds (slice 4) will reverse it by
+  compensating posting (PAY-039).
+- **Tax goes to `tax_collected`.** It is not passed to the host. Whether the platform
+  or the host remits it is a legal question outside `SRS-PMTP-001` as held here.
+- **Commission is on the total less tax.** The platform's rate and the agency's rate
+  are both applied to that base. The host has the remainder.
+- **The platform's rate comes from the seller's commercial terms.** With no terms in
+  force, the rate is 0, and the posting records that.
+- **An older capture still posts a capture.** It is a verified movement of money
+  whatever its timestamp. If a provider reports one capture under two event ids, the
+  ledger shows two captures until reconciliation (slice 6) matches the settlement
+  report.
+
+### Not done in this slice
+
+- **Booking figures are not yet read from the ledger (PAY-056).**
+  - Bookings created before this slice have no capture postings. The historical
+    partial refund fixture carries a refund request, not a settlement.
+  - `paid` and `refunded` switch together in the refunds slice, with a backfill that
+    posts the legacy captures.
+- **An unknown currency stops processing.** A verified capture in a currency absent
+  from `currencies` fails the transaction. The outbox retries and then dead-letters;
+  the inbox row keeps the delivery.
+- **No migration.** The slice adds one contract value, `FinanceAlertKind.CommissionUnresolved`
+  (`commission_unresolved`). It is additive: OpenAPI changes only in that enum, and
+  the Postman collection is unchanged.
+
+### Verification
+
+`pnpm verify` ran directly in a clean worktree of the slice 3 commit (`b83fb1b`),
+after `pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build
+passed. The suites passed:
+
+- 1,821 unit tests (61 files);
+- 788 integration (38);
+- 292 HTTP end-to-end (26);
+- 6 realtime (2).
+
+The main checkout's verify fails its format step only on the untracked `docs/testing/`,
+which belongs to no change.
+
+### Slice boundary handoff
+
+- **Branch** `feat/ledger-capture-and-commission`, from main at `c1e044a`. Completes
+  slice 3 of 7.
+- **Outstanding**
+  - INV-B8 is in progress until commission reversal on refund is proven.
+  - PAY-039 is in progress. PAY-056 (ledger-backed booking figures) is not started.
+  - INV-B6 still needs the mixed zero-sum run. INV-B7, INV-B9 and INV-B10 await
+    their slices.
+  - PAY-019 needs an operator resolution.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 4: refunds.
+  - A refund only against a settled capture, never more than net captured,
+    idempotent on its cause, and retried with backoff (PAY-032 to PAY-035, INV-B7).
+  - Commission reversal by compensating posting (PAY-039, INV-B8).
+  - Switch `paid` and `refunded` to ledger reads, with a backfill of legacy captures
+    (PAY-056). Remember that the historical partial refund fixture is a request, not
+    a settlement.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
