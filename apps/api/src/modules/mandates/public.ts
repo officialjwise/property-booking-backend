@@ -18,6 +18,10 @@ export {
   MandateEvent,
   type MandateEndedPayload,
 } from './application/mandate-events';
+export {
+  MandateCommissionQueries,
+  type MandateCommission,
+} from './application/commission-terms.queries';
 export { MANDATE_EXPIRY_INTERVAL_MS } from './application/mandate-jobs';
 export {
   confersAuthority,

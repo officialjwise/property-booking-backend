@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { JobsModule } from '@/common/jobs/jobs.module';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
+import { LedgerModule } from '@/modules/ledger/public';
 import { ListingsModule } from '@/modules/listings/public';
+import { MandatesModule } from '@/modules/mandates/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { RatesModule } from '@/modules/rates/public';
 import { BookingsController } from './api/bookings.controller';
@@ -42,6 +44,7 @@ import {
   ReleaseHoldUseCase,
 } from './application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from './application/reconciliation.use-cases';
+import { StayPostings } from './application/stay-postings';
 import { PaymentsModule } from '@/modules/payments/public';
 import { OutboxModule } from '@/modules/outbox/public';
 
@@ -60,6 +63,8 @@ import { OutboxModule } from '@/modules/outbox/public';
     AuthorizationModule,
     OrganizationsModule,
     ListingsModule,
+    LedgerModule,
+    MandatesModule,
     RatesModule,
     JobsModule,
     PaymentsModule,
@@ -89,6 +94,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     CancelBookingUseCase,
     AmendBookingUseCase,
     RecordStayProgressUseCase,
+    StayPostings,
     ReceivePaymentEventUseCase,
     CompleteSandboxPaymentUseCase,
     ListReconciliationItemsUseCase,

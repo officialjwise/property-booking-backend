@@ -5,6 +5,7 @@ import {
   BookingStatus,
   ErrorCode,
   HoldStatus,
+  LedgerPostingKind,
   PaymentState,
   RefundStatus,
   type BookingEventView,
@@ -13,6 +14,7 @@ import {
   type CancellationTermsView,
   type CursorPage,
   type HoldView,
+  type LedgerPostingView,
   type Money,
   type QuoteView,
 } from '@officialjwise/property-booking-contracts';
@@ -43,6 +45,7 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
   let harness: HttpApplicationHarness;
   let world: StayWorld;
   let guest: string;
+  let finance: string;
 
   const http = () => harness.http();
   const day = (days: number) => localDay(harness, days);
@@ -88,6 +91,7 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
     await truncateAll(harness.dataSource);
     world = await stayWorld(harness);
     guest = `Bearer ${world.guest.accessToken}`;
+    finance = `Bearer ${(await financeOf(harness)).accessToken}`;
   });
 
   afterAll(async () => {
@@ -160,6 +164,48 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
       version: 2,
     });
     expect(confirmed.confirmedAt).not.toBeNull();
+
+    // Finance sees the capture and the commission it earned, once each (PAY-028, PAY-038).
+    // No platform terms are set, so the agency takes its mandate's 2.5% and the owner the rest.
+    const postings = (
+      await http()
+        .get(api('/admin/ledger-postings'))
+        .query({ bookingId: booked.id })
+        .set('Authorization', finance)
+        .expect(200)
+    ).body as CursorPage<LedgerPostingView>;
+    expect(postings.items.map((posting) => posting.kind).sort()).toEqual([
+      LedgerPostingKind.CommissionAccrued,
+      LedgerPostingKind.PaymentCaptured,
+    ]);
+    const commission = postings.items.find(
+      (posting) => posting.kind === LedgerPostingKind.CommissionAccrued,
+    )!;
+    const agencyShare = 3_625; // 2.5% of 145,000
+    expect(commission.lines).toEqual(
+      expect.arrayContaining([
+        {
+          account: { type: 'guest_prepayment_liability', currency: 'GHS', organizationId: null },
+          side: 'debit',
+          amount: total(threeNights),
+        },
+        {
+          account: { type: 'supplier_liability', currency: 'GHS', organizationId: world.agency },
+          side: 'credit',
+          amount: total(agencyShare),
+        },
+        {
+          account: {
+            type: 'supplier_liability',
+            currency: 'GHS',
+            organizationId: world.ownerOrganization,
+          },
+          side: 'credit',
+          amount: total(threeNights - agencyShare),
+        },
+      ]),
+    );
+    expect(commission.lines).toHaveLength(3);
 
     const receipt = (
       await http()
@@ -308,14 +354,9 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
   it('shows finance the sandbox mode and refuses an ordinary guest (PAY-011)', async () => {
     await http().get(api('/admin/payment-provider')).expect(401);
     await http().get(api('/admin/payment-provider')).set('Authorization', guest).expect(403);
-    const finance = await financeOf(harness);
     expect(
-      (
-        await http()
-          .get(api('/admin/payment-provider'))
-          .set('Authorization', `Bearer ${finance.accessToken}`)
-          .expect(200)
-      ).body,
+      (await http().get(api('/admin/payment-provider')).set('Authorization', finance).expect(200))
+        .body,
     ).toEqual({ provider: 'sandbox', mode: 'sandbox', enabled: true });
   });
 

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MandateCommissionQueries } from './application/commission-terms.queries';
 import { JobsModule } from '@/common/jobs/jobs.module';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
@@ -49,10 +50,11 @@ import {
     ListMandateVersionsUseCase,
     AuthorityQueries,
     EligibilityQueries,
+    MandateCommissionQueries,
     CheckPublishingEligibilityUseCase,
     MandateExpiryJob,
     MandateNoticeHandler,
   ],
-  exports: [AuthorityQueries, EligibilityQueries],
+  exports: [AuthorityQueries, EligibilityQueries, MandateCommissionQueries],
 })
 export class MandatesModule {}

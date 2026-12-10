@@ -5,7 +5,7 @@ import {
   OrganizationStatus,
   type ListingIntent,
 } from '@officialjwise/property-booking-contracts';
-import { In, type EntityManager } from 'typeorm';
+import { In, LessThanOrEqual, type EntityManager } from 'typeorm';
 import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
 import { ModerationQueries } from '@/modules/moderation/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
@@ -75,6 +75,28 @@ export class ListingDirectory {
       { id: listingId },
     );
     return listing ? factsOf(listing) : null;
+  }
+
+  /**
+   * The mandate the listing was published under at `at`: its latest pass of
+   * the publish gate at or before that instant. Null when that pass rested
+   * on ownership, or there was none. Commission is settled on it (PAY-038).
+   */
+  async mandateAt(manager: EntityManager, listingId: string, at: Date): Promise<string | null> {
+    const listing = await this.facts(manager, listingId);
+    if (!listing) {
+      return null;
+    }
+    const [publication] = await ListingTables.publications.find(
+      manager,
+      OrganizationScope.forSystem('event-reaction', [listing.organizationId]),
+      {
+        where: { listingId, publishedAt: LessThanOrEqual(at) },
+        order: { publishedAt: 'DESC', id: 'DESC' },
+        take: 1,
+      },
+    );
+    return publication?.mandateId ?? null;
   }
 
   /** Titles by listing id, for naming a listing in a conversation or a lead. */

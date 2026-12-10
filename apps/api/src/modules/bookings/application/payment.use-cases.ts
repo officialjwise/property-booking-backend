@@ -37,6 +37,7 @@ import { IdentityEvent } from '@/modules/identity/public';
 import { OutboxHandlerRegistry, OutboxService } from '@/modules/outbox/public';
 import { Allocations, BookingTransitions, HoldEndings, Reconciliation } from './booking-support';
 import { STAY_RETRY_ATTEMPTS, ensurePaymentsEnabled } from './quote-hold.use-cases';
+import { StayPostings } from './stay-postings';
 
 export type PaymentEventOutcome = PaymentEventEntity['outcome'];
 
@@ -76,6 +77,7 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
     private readonly reconciliation: Reconciliation,
     private readonly units: StayUnits,
     private readonly check: StayCheck,
+    private readonly postings: StayPostings,
   ) {}
 
   onModuleInit(): void {
@@ -196,6 +198,15 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
       bookingId: booking?.id ?? null,
       outcome,
     });
+    // INV-B, PAY-028: a verified capture is money the provider holds for the
+    // guest, posted once per provider event in this transaction, whatever
+    // became of the booking. Confirmation earns it out (PAY-038).
+    if (event.type === 'payment.succeeded') {
+      await this.postings.capture(manager, event, booking?.id ?? null);
+      if (outcome === 'confirmed' && booking) {
+        await this.postings.accrueCommission(manager, booking, event);
+      }
+    }
     if (reconcile) {
       await this.reconciliation.record(manager, {
         reason: reconcile.reason,

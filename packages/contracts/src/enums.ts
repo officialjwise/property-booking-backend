@@ -486,6 +486,11 @@ export type LedgerPostingKind = (typeof LedgerPostingKind)[keyof typeof LedgerPo
 export const FinanceAlertKind = {
   /** The trial balance job found a posting, or a currency, whose debits and credits differ. */
   LedgerImbalance: 'ledger_imbalance',
+  /**
+   * A confirmed booking's commission could not be worked out from the terms
+   * in force, so its prepayment stays undistributed until finance settles it.
+   */
+  CommissionUnresolved: 'commission_unresolved',
 } as const;
 export type FinanceAlertKind = (typeof FinanceAlertKind)[keyof typeof FinanceAlertKind];
 
