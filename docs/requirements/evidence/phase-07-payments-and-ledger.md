@@ -850,3 +850,39 @@ make the disagreement on the ledger side, by reversal.
 - No migration. The `bookings` money columns are still written; dropping or renaming
   them is a later decision, and forward-only.
 - Search and quotes are untouched: they show prices, not money moved.
+
+### Verification
+
+`pnpm verify` ran directly in a clean worktree of the slice 4b commit (`8c37aa1`),
+after `pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build
+passed. The suites passed:
+
+- 1,823 unit tests (62 files);
+- 801 integration (40);
+- 292 HTTP end-to-end (26);
+- 6 realtime (2).
+
+CI on the pull request passed all five checks before merging.
+
+### Slice boundary handoff
+
+- **Branch** `feat/ledger-booking-figures`, from main at `05828a2`. Completes slice 4
+  (4a and 4b).
+- **Outstanding**
+  - PAY-056 is in progress until payout statements read the ledger (slice 5).
+  - INV-B6 still needs the mixed zero-sum run. INV-B9 and INV-B10 await their
+    slices.
+  - PAY-019 needs an operator resolution. That resolution must also post a legacy
+    "not held" refund when finance settles it.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 5: payouts.
+  - Two distinct approvers, never the creator, with step-up authentication and an
+    audit record (PAY-044, PAY-045).
+  - Withholding grounds (PAY-046).
+  - Beneficiary changes suspend payouts (PAY-049).
+  - Execution retried without double disbursement, and separation of payouts
+    (INV-B9).
+  - Supplier statements from the ledger (PAY-056).
+  - A refund after a payout must not overdraw a supplier's liability silently: decide
+    whether a clawback posts a negative balance or is withheld from the next payout.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
