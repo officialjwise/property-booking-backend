@@ -485,3 +485,37 @@ not its only one.
 - **No migration.** The slice adds one contract value, `FinanceAlertKind.CommissionUnresolved`
   (`commission_unresolved`). It is additive: OpenAPI changes only in that enum, and
   the Postman collection is unchanged.
+
+### Verification
+
+`pnpm verify` ran directly in a clean worktree of the slice 3 commit (`b83fb1b`),
+after `pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build
+passed. The suites passed:
+
+- 1,821 unit tests (61 files);
+- 788 integration (38);
+- 292 HTTP end-to-end (26);
+- 6 realtime (2).
+
+The main checkout's verify fails its format step only on the untracked `docs/testing/`,
+which belongs to no change.
+
+### Slice boundary handoff
+
+- **Branch** `feat/ledger-capture-and-commission`, from main at `c1e044a`. Completes
+  slice 3 of 7.
+- **Outstanding**
+  - INV-B8 is in progress until commission reversal on refund is proven.
+  - PAY-039 is in progress. PAY-056 (ledger-backed booking figures) is not started.
+  - INV-B6 still needs the mixed zero-sum run. INV-B7, INV-B9 and INV-B10 await
+    their slices.
+  - PAY-019 needs an operator resolution.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 4: refunds.
+  - A refund only against a settled capture, never more than net captured,
+    idempotent on its cause, and retried with backoff (PAY-032 to PAY-035, INV-B7).
+  - Commission reversal by compensating posting (PAY-039, INV-B8).
+  - Switch `paid` and `refunded` to ledger reads, with a backfill of legacy captures
+    (PAY-056). Remember that the historical partial refund fixture is a request, not
+    a settlement.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
