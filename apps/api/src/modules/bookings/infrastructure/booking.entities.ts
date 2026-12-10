@@ -380,6 +380,28 @@ export class RefundEntity {
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
+
+  /** Submissions to the provider so far (PAY-035). */
+  @Column({ type: 'integer' })
+  attempts!: number;
+
+  /** When the refund is next submitted; set exactly while it is owed and not with the provider. */
+  @Column({ name: 'next_attempt_at', type: 'timestamptz', nullable: true })
+  nextAttemptAt!: Date | null;
+
+  @Column({ name: 'provider_reference', type: 'text', nullable: true })
+  providerReference!: string | null;
+
+  /** The provider's or the platform's reason the last attempt failed. Never a payload. */
+  @Column({ name: 'failure_code', type: 'text', nullable: true })
+  failureCode!: string | null;
+
+  /** When the provider settled it, by its verified event. */
+  @Column({ name: 'settled_at', type: 'timestamptz', nullable: true })
+  settledAt!: Date | null;
+
+  @Column({ name: 'updated_at', type: 'timestamptz' })
+  updatedAt!: Date;
 }
 
 /** Money and bookings that disagree, for finance to settle by hand (BOOK-013, BOOK-041). */

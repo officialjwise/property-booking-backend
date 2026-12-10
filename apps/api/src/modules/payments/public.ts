@@ -3,6 +3,8 @@ export { PaymentInbox, PAYMENT_RECEIVED } from './application/payment-inbox';
 export {
   PAYMENT_GATEWAY,
   type PaymentGateway,
+  type RefundRequest,
+  type RefundSubmission,
   type VerifiedPaymentEvent,
 } from './domain/payment-gateway';
 export {

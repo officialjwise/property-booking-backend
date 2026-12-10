@@ -491,6 +491,10 @@ export const FinanceAlertKind = {
    * in force, so its prepayment stays undistributed until finance settles it.
    */
   CommissionUnresolved: 'commission_unresolved',
+  /** A refund has failed repeatedly and is still being retried (PAY-035). */
+  RefundRetrying: 'refund_retrying',
+  /** A refund the platform will no longer retry or cannot fund: finance settles it by hand. */
+  RefundManualSettlement: 'refund_manual_settlement',
 } as const;
 export type FinanceAlertKind = (typeof FinanceAlertKind)[keyof typeof FinanceAlertKind];
 

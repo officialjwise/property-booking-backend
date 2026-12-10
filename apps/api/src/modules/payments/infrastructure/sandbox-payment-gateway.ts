@@ -8,6 +8,8 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import type {
   PaymentGateway,
+  RefundRequest,
+  RefundSubmission,
   SignedDelivery,
   VerifiedPaymentEvent,
 } from '../domain/payment-gateway';
@@ -15,7 +17,13 @@ import type {
 export const SANDBOX_PROVIDER = 'sandbox';
 export const SANDBOX_SIGNATURE_HEADER = 'x-sandbox-signature';
 const identifier = /^[A-Za-z0-9_-]{1,200}$/;
-const eventTypes = ['payment.processing', 'payment.failed', 'payment.succeeded'] as const;
+const eventTypes = [
+  'payment.processing',
+  'payment.failed',
+  'payment.succeeded',
+  'refund.succeeded',
+  'refund.failed',
+] as const;
 
 /** Validate the exact wire schema before retaining any bytes. */
 export function decodeSandboxEvent(raw: Buffer): VerifiedPaymentEvent | null {
@@ -71,6 +79,8 @@ export function decodeSandboxEvent(raw: Buffer): VerifiedPaymentEvent | null {
 @Injectable()
 export class SandboxPaymentGateway implements PaymentGateway {
   readonly provider = SANDBOX_PROVIDER;
+  /** Submissions the fake declines before it accepts again: set only by tests. */
+  private refundDeclines = 0;
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -125,6 +135,39 @@ export class SandboxPaymentGateway implements PaymentGateway {
     );
     return { raw: row!.raw_body, signature: this.sign(row!.raw_body) };
   }
+  /**
+   * The fake provider takes a refund at most once per refund id, however
+   * often it is asked, and reports its settlement as a signed event that the
+   * poll delivers (PAY-033, INV-B7). No money moves anywhere.
+   */
+  async requestRefund(request: RefundRequest): Promise<RefundSubmission> {
+    if (this.refundDeclines > 0) {
+      this.refundDeclines -= 1;
+      return { accepted: false, code: 'sandbox_temporarily_unavailable', retryable: true };
+    }
+    const reference = `sbx_rf_${createHash('sha256').update(request.refundId).digest('hex').slice(0, 24)}`;
+    const id = `sbx_evt_${reference}_succeeded`;
+    const body = Buffer.from(
+      JSON.stringify({
+        id,
+        type: 'refund.succeeded',
+        providerReference: reference,
+        amount: { amountMinor: request.amountMinor, currency: request.currency },
+        occurredAt: this.clock.now().toISOString(),
+      }),
+    );
+    await this.db.query(
+      'INSERT INTO sandbox_payment_reports(event_id,raw_body) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+      [id, body],
+    );
+    return { accepted: true, providerReference: reference };
+  }
+
+  /** Test hook of the deterministic fake: the next `count` refund submissions are declined. */
+  declineNextRefunds(count: number): void {
+    this.refundDeclines = count;
+  }
+
   async missedDeliveries(limit: number): Promise<SignedDelivery[]> {
     const rows = await this.db.query<{ raw_body: Buffer }[]>(
       `SELECT r.raw_body FROM sandbox_payment_reports r
