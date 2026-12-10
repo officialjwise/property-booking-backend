@@ -9,7 +9,7 @@
  */
 import type { CurrencyCode, IsoDate, IsoDateTime, TimeZoneId, Uuid } from './common/branded';
 import type { Money } from './common/money';
-import type { BookingStatus, ChargeBasis, HoldStatus } from './enums';
+import type { BookingStatus, ChargeBasis, HoldStatus, RefundStatus } from './enums';
 
 /* ----------------------------------------------------------------- enums */
 
@@ -395,9 +395,16 @@ export interface CreateBookingRequest {
 export interface BookingPaymentView {
   readonly state: PaymentState;
   readonly amountDue: Money;
+  /** Captured for the booking, as the ledger records it (PAY-056). */
   readonly paid: Money;
-  /** Given back so far, by cancellation or by a cheaper amendment. Never more than `paid`. */
+  /**
+   * Given back: refunds the provider verified it returned (PAY-034). A
+   * refund decided but not yet returned is in `refundPending`, never here.
+   * `refunded` and `refundPending` together are never more than `paid`.
+   */
   readonly refunded: Money;
+  /** Refunds owed to the guest, by cancellation or a cheaper amendment, not yet returned. */
+  readonly refundPending: Money;
   /** The provider's reference for the payment the guest completes with it. */
   readonly providerReference: string | null;
   readonly provider: string | null;
@@ -409,7 +416,13 @@ export interface BookingCancellationView {
   readonly reason: string;
   /** The date it was on the property's clock. */
   readonly localDate: IsoDate;
+  /** What the cancellation decided to give back; null when nothing. */
   readonly refund: Money | null;
+  /**
+   * Where that refund stands (PAY-034): only `settled` means the provider
+   * verified it returned the money. Null when there is no refund.
+   */
+  readonly refundStatus: RefundStatus | null;
 }
 
 export interface BookingView {
@@ -455,6 +468,7 @@ export interface CancellationTermsView {
   /** Today on the property's clock. */
   readonly localDate: IsoDate;
   readonly daysBeforeArrival: number;
+  /** What a refund could still come from: captured, less every refund already owed. */
   readonly paid: Money;
   readonly refundable: Money;
   readonly retained: Money;
@@ -494,8 +508,12 @@ export interface BookingReceiptView {
   readonly lines: readonly StayPriceLine[];
   readonly includedTaxes: readonly StayPriceLine[];
   readonly total: Money;
+  /** Captured, from the ledger. */
   readonly paid: Money;
+  /** Returned to the guest, verified by the provider. */
   readonly refunded: Money;
+  /** Owed back to the guest, not yet returned. */
+  readonly refundPending: Money;
   readonly cancellationPolicy: {
     readonly name: string;
     readonly version: number;

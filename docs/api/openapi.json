@@ -27640,10 +27640,28 @@
             "$ref": "#/components/schemas/MoneyDto"
           },
           "paid": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "Captured, as the ledger records it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "refunded": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "Returned to the guest, verified by the provider. Pending refunds are not here.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "refundPending": {
+            "description": "Owed back to the guest, not yet returned.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "providerReference": {
             "type": "string",
@@ -27659,6 +27677,7 @@
           "amountDue",
           "paid",
           "refunded",
+          "refundPending",
           "providerReference",
           "provider"
         ]
@@ -27690,12 +27709,25 @@
           },
           "refund": {
             "nullable": true,
+            "description": "What the cancellation decided.",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MoneyDto"
               }
             ]
+          },
+          "refundStatus": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "processing",
+              "settled",
+              "failed",
+              "manual_settlement_required"
+            ],
+            "nullable": true,
+            "description": "Only `settled` means the provider verified it returned the money."
           }
         },
         "required": [
@@ -27703,7 +27735,8 @@
           "by",
           "reason",
           "localDate",
-          "refund"
+          "refund",
+          "refundStatus"
         ]
       },
       "BookingViewDto": {
@@ -27999,10 +28032,28 @@
             "$ref": "#/components/schemas/MoneyDto"
           },
           "paid": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "Captured, as the ledger records it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "refunded": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "Returned to the guest, verified by the provider.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "refundPending": {
+            "description": "Owed back to the guest, not yet returned.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "cancellationPolicy": {
             "$ref": "#/components/schemas/ReceiptPolicyDto"
@@ -28025,6 +28076,7 @@
           "total",
           "paid",
           "refunded",
+          "refundPending",
           "cancellationPolicy",
           "rounding"
         ]
@@ -28089,7 +28141,12 @@
             "type": "number"
           },
           "paid": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "What a refund could still come from: captured, less every refund already owed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "refundable": {
             "$ref": "#/components/schemas/MoneyDto"

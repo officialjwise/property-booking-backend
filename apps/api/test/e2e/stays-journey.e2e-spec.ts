@@ -136,6 +136,7 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
         amountDue: total(threeNights),
         paid: total(0),
         refunded: total(0),
+        refundPending: total(0),
         provider: 'sandbox',
       },
       cancellation: null,
@@ -221,6 +222,7 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
       total: total(threeNights),
       paid: total(threeNights),
       refunded: total(0),
+      refundPending: total(0),
       cancellationPolicy: { name: 'Flexible', version: 1 },
     });
     expect(receipt.nights).toHaveLength(3);
@@ -258,12 +260,18 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
     ).body as BookingView;
     expect(cancelled).toMatchObject({
       status: BookingStatus.CancelledByGuest,
-      payment: { paid: total(threeNights), refunded: total(threeNights / 2) },
+      // PAY-034: owed, not yet given back.
+      payment: {
+        paid: total(threeNights),
+        refunded: total(0),
+        refundPending: total(threeNights / 2),
+      },
       cancellation: {
         by: BookingActor.Guest,
         reason: 'Our plans changed.',
         localDate: day(0),
         refund: total(threeNights / 2),
+        refundStatus: RefundStatus.Requested,
       },
       version: 3,
     });
@@ -286,6 +294,28 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
         booked.id,
       ]),
     ).toEqual([{ status: RefundStatus.Settled }]);
+    // Now given back, on the booking and on its receipt alike.
+    const given = {
+      paid: total(threeNights),
+      refunded: total(threeNights / 2),
+      refundPending: total(0),
+    };
+    const afterSettlement = (
+      await http()
+        .get(api(`/bookings/${booked.id}`))
+        .set('Authorization', guest)
+        .expect(200)
+    ).body as BookingView;
+    expect(afterSettlement.payment).toMatchObject(given);
+    expect(afterSettlement.cancellation).toMatchObject({ refundStatus: RefundStatus.Settled });
+    expect(
+      (
+        await http()
+          .get(api(`/bookings/${booked.id}/receipt`))
+          .set('Authorization', guest)
+          .expect(200)
+      ).body,
+    ).toMatchObject(given);
     const refundPostings = (
       await http()
         .get(api('/admin/ledger-postings'))

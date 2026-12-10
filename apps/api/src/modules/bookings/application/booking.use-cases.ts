@@ -12,6 +12,7 @@ import {
   PaymentState,
   PlatformRole,
   type CreateBookingRequest,
+  type RefundStatus,
   type CursorPage,
   type CursorPageQuery,
 } from '@officialjwise/property-booking-contracts';
@@ -28,6 +29,7 @@ import {
   OrganizationScope,
   type UserSubject,
 } from '@/modules/authorization/public';
+import { bookingFigures, type BookingFigures } from '@/modules/ledger/public';
 import { ListingDirectory } from '@/modules/listings/public';
 import { scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import { StayUnits, bookingReference } from '@/modules/rates/public';
@@ -50,7 +52,14 @@ export interface BookingRecord {
   readonly intent: PaymentIntentEntity | null;
   /** What its cancellation refunded, when it was cancelled with a refund; otherwise null. */
   readonly cancellationRefundMinor: number | null;
+  /** Where that refund stands: requested, settled, or handed to finance. */
+  readonly cancellationRefundStatus: RefundStatus | null;
+  /** Its money as the ledger records it (PAY-056). */
+  readonly figures: BookingFigures;
 }
+
+/** A booking just made: nothing captured, nothing owed back. */
+const NO_MONEY: BookingFigures = { paidMinor: 0, refundOwedMinor: 0, refundSettledMinor: 0 };
 
 const CANCELLED_STATUSES: readonly BookingStatus[] = [
   BookingStatus.CancelledByGuest,
@@ -71,8 +80,15 @@ export async function withIntent(
   const intent = await manager
     .getRepository(PaymentIntentEntity)
     .findOne({ where: { bookingId: booking.id } });
+  const figures = await bookingFigures(manager, booking.id, booking.currency);
   if (!CANCELLED_STATUSES.includes(booking.status)) {
-    return { booking, intent, cancellationRefundMinor: null };
+    return {
+      booking,
+      intent,
+      cancellationRefundMinor: null,
+      cancellationRefundStatus: null,
+      figures,
+    };
   }
   const refund = await manager
     .getRepository(RefundEntity)
@@ -81,7 +97,13 @@ export async function withIntent(
     .where('refund.bookingId = :bookingId', { bookingId: booking.id })
     .andWhere('event.type = :cancelled', { cancelled: BookingEventType.Cancelled })
     .getOne();
-  return { booking, intent, cancellationRefundMinor: refund ? Number(refund.amountMinor) : null };
+  return {
+    booking,
+    intent,
+    cancellationRefundMinor: refund ? Number(refund.amountMinor) : null,
+    cancellationRefundStatus: refund ? refund.status : null,
+    figures,
+  };
 }
 
 /** A booking the subject may read, or not found. */
@@ -276,7 +298,16 @@ export class CreateBookingUseCase {
       updatedAt: now,
     };
     await manager.getRepository(PaymentIntentEntity).insert(intent);
-    return { kind: 'created', record: { booking, intent, cancellationRefundMinor: null } };
+    return {
+      kind: 'created',
+      record: {
+        booking,
+        intent,
+        cancellationRefundMinor: null,
+        cancellationRefundStatus: null,
+        figures: NO_MONEY,
+      },
+    };
   }
 
   /** BOOK-022: random, so nothing can be read from it; unique, by constraint as well as by look. */
@@ -463,9 +494,13 @@ export class GetReceiptUseCase {
     private readonly authorization: AuthorizationService,
   ) {}
 
-  async execute(subject: UserSubject, bookingId: string): Promise<BookingEntity> {
-    return this.dataSource.transaction(async (manager) =>
-      readableBooking(manager, this.authorization, subject, bookingId),
-    );
+  async execute(
+    subject: UserSubject,
+    bookingId: string,
+  ): Promise<{ booking: BookingEntity; figures: BookingFigures }> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await readableBooking(manager, this.authorization, subject, bookingId);
+      return { booking, figures: await bookingFigures(manager, booking.id, booking.currency) };
+    });
   }
 }

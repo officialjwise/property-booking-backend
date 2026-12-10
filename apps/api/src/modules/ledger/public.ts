@@ -7,7 +7,12 @@
  */
 export { LedgerModule } from './ledger.module';
 export { Ledger, type PostingResult } from './application/ledger';
-export { LedgerQueries, type PostingDetail } from './application/ledger-queries';
+export {
+  LedgerQueries,
+  bookingFigures,
+  type BookingFigures,
+  type PostingDetail,
+} from './application/ledger-queries';
 export { FinanceAlerts, type AlertDraft } from './application/finance-alerts';
 export { TrialBalanceJob } from './application/trial-balance.job';
 export { allocateByWeights, splitByBasisPoints, BASIS_POINTS } from './domain/allocation';
