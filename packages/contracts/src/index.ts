@@ -20,6 +20,7 @@ export * from './health';
 export * from './identity';
 export * from './organizations';
 export * from './verification';
+export * from './payouts';
 export * from './mandates';
 export * from './moderation';
 export * from './properties';

@@ -640,6 +640,8 @@ export const AuditAction = {
   LedgerConverted: 'ledger.converted',
   FinanceAlertAcknowledged: 'finance_alert.acknowledged',
   PayoutApproved: 'payout.approved',
+  /** PAY-049: an organization's payout details changed; its payouts wait for re-verification. */
+  PayoutBeneficiaryChanged: 'payout_beneficiary.changed',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

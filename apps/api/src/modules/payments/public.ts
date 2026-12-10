@@ -4,6 +4,7 @@ export {
   PAYMENT_GATEWAY,
   type PaymentGateway,
   type RefundRequest,
+  type BeneficiaryRegistration,
   type RefundSubmission,
   type VerifiedPaymentEvent,
 } from './domain/payment-gateway';

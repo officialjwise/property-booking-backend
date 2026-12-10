@@ -265,6 +265,11 @@
       "entity": "BookingEntity",
       "table": "bookings",
       "scopedBy": ["organization_id", "host_organization_id"]
+    },
+    {
+      "entity": "PayoutBeneficiaryEntity",
+      "table": "payout_beneficiaries",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

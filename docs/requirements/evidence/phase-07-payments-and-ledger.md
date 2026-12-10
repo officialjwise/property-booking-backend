@@ -886,3 +886,215 @@ CI on the pull request passed all five checks before merging.
   - A refund after a payout must not overdraw a supplier's liability silently: decide
     whether a clawback posts a negative balance or is withheld from the next payout.
 - **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
+
+## Slice 5a evidence, 2026-12-10
+
+Slice 4b merged in [PR #34](https://github.com/officialjwise/property-booking-backend/pull/34)
+as `4ebc7f4`. Post-merge CI on main (run `48546325512`) was green before this branch
+was cut.
+
+**Slice 5 is split in three pull requests**, each one reviewable slice:
+
+- **5a (this PR):** where an organization's payouts go, and the verification they
+  wait on (PAY-049).
+- **5b:** payouts:
+  - two distinct approvers who are never the creator, with step-up authentication
+    and an audit record (PAY-044, PAY-045, INV-B9);
+  - withholding grounds (PAY-046);
+  - execution that cannot disburse twice;
+  - the payout postings.
+- **5c:** supplier statements from the ledger (PAY-056), and what a refund after a
+  payout does to the supplier's balance.
+
+### What an organization's payout details are now
+
+- **A new module, `payouts`, and a new table, `payout_beneficiaries`.** Each change
+  of details is a new version. The previous version is kept, superseded, and the
+  database refuses to rewrite or delete one.
+  - The trigger `payout_beneficiaries_history` allows a version to change only from
+    current to superseded, once.
+  - The unique index `payout_beneficiaries_one_current` allows one current version
+    per organization.
+  - `payout_beneficiaries_version_uniq` makes each version number unique within its
+    organization.
+- **The account number is never stored.** It goes to the payment provider through a
+  new port method, `PaymentGateway.registerBeneficiary`, keyed by the beneficiary's
+  id. The table keeps the provider's reference and the last four digits. A check
+  constraint holds `account_ending` to exactly four digits. The sandbox derives its
+  reference from the id alone and keeps nothing.
+- **Changing the details** (`PUT /organizations/{id}/payout-beneficiary`):
+  - only an administrator, in person (not impersonated), freshly re-authenticated
+    (`payout_beneficiary.set` joins `STEP_UP_ACTIONS`, as ACC-029 names it), under an
+    `Idempotency-Key`;
+  - the change runs under the organization's row lock, and the actor's memberships
+    are read again under it;
+  - every payout verification approval in force for the organization ends
+    (`ApprovalEnder`), with the reason;
+  - every administrator is emailed (`organization.payout_details_changed`, through the
+    outbox and the identity email handler), whoever made the change. That is the out
+    of band notice: a change from a stolen session reaches the other administrators'
+    inboxes;
+  - the change is audited (`payout_beneficiary.changed`) with the version, the
+    previous version, the last four digits and how many approvals ended.
+- **Reading the details** (`GET`): the organization's administrators and finance
+  members, and platform finance staff. Anyone outside the organization gets `404`.
+- **Payouts are suspended** (`payoutsSuspended`, and `PayoutBeneficiaries.standing`
+  for 5b) until a payout verification is approved whose evidence was submitted after
+  the details were set.
+  - That rule is a new query, `VerificationQueries.isVerifiedSince`.
+  - A case submitted before a change and approved after it does not count: its
+    officer examined evidence of the old details.
+
+### Evidence
+
+`test/integration/payout-beneficiaries.spec.ts` runs five tests on real PostgreSQL:
+
+1. **Only the last four digits and the provider's reference are kept.** The full
+   number appears nowhere: not in `payout_beneficiaries`, `audit_events` or
+   `outbox_events` (each searched as text after delivery), and not in the view.
+2. **Payouts stay suspended until the right verification.**
+   - An approval from before any details were set does not count.
+   - A case submitted before a change and approved after it does not count.
+   - A case submitted after the change does.
+   - A further change supersedes the old version, ends every approval in force (2),
+     and emails both administrators (four emails each, one per change). The finance
+     member and the agent get none.
+   - The audit metadata names versions 4 and 3.
+3. **Only an administrator may change the details.**
+   - An agent and a finance member are refused `FORBIDDEN`, and an outsider gets
+     `NOT_FOUND`. Nothing reaches the table.
+   - The finance member may read.
+   - Six minutes after sign-in, the administrator is refused `STEP_UP_REQUIRED`.
+4. **Four concurrent changes** leave versions 1 to 4, exactly one of them current,
+   and all four requests succeed.
+5. **The database refuses** to change the last four digits, to revive a superseded
+   version, to change a provider reference, or to delete a version.
+
+`test/e2e/payouts.e2e-spec.ts` covers the same over HTTP:
+
+- a missing `Idempotency-Key` is refused;
+- a replay returns the same body and makes no second version;
+- `422` for a non-digit or short account number, an unknown method, and an unknown
+  `cardNumber` field;
+- `403` for an agent and `404` for an outsider;
+- `STEP_UP_REQUIRED` after six minutes, with nothing written.
+
+`payout.policies.spec.ts` checks every cell of the two actions for eight kinds of
+caller, the concealment, the step-up and the impersonation refusal.
+`tenant-scoping-tables.spec.ts` now proves `payout_beneficiaries` like every other
+organization-owned table (218 tests).
+
+### Slice 5a negative controls
+
+Each control ran the unchanged `payout-beneficiaries.spec.ts` against a disposable
+database, `pmtp_phase7_negctl`, after a throwaway global setup removed the guard
+named. Each removal was confirmed in `pg_trigger` and `pg_indexes`. Code controls
+changed one file in a copy saved beforehand and put it back. The diff was compared
+byte for byte with the one taken before, and was identical. Intact: 5 of 5, exit 0.
+
+| Control                                                   | Result                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| History trigger dropped                                   | exit 1, 1 of 5 failed: the rewrite and delete test                   |
+| One-current index dropped                                 | exit 0, 5 of 5: the organization lock serialises the changes         |
+| Organization lock removed (code)                          | exit 1, 1 of 5: concurrent changes refused on the version uniqueness |
+| Index dropped and lock removed                            | exit 1, 1 of 5: as above                                             |
+| Index, version uniqueness and lock all removed            | exit 1, 1 of 5: **3 versions current at once**                       |
+| `isVerifiedSince` ignores when the evidence was submitted | exit 1, 1 of 5: the stale case counted as verified                   |
+| Approvals not ended on a change                           | exit 1, 1 of 5: the approvals stayed `approved`                      |
+
+Two results are layered rather than single guards:
+
+- **Concurrent changes.** The lock, the version uniqueness and the one-current
+  index each stand in the way. Only with all three gone did two versions (here
+  three) end up current together.
+- **Ended approvals.** With the approvals left in force, payouts still stayed
+  suspended, because the evidence-date rule alone refused them. The test caught the
+  missing end at its status assertion.
+
+### Upgrade of a populated database
+
+The fixture was main at `4ebc7f4`, with `tenant-scoping-tables.spec.ts` run against
+`pmtp_upgrade5a`. That spec seeds every organization-owned table for three
+organizations: 91 tables, 9,136 rows. `pnpm db:migrate` from this branch applied
+`PayoutBeneficiaries1796430000000` and nothing else.
+
+- All 91 existing tables were identical by row count and an md5 over every row.
+- `payout_beneficiaries` was created empty, with its trigger and all five indexes.
+- The database was dropped afterwards.
+
+### Decisions a reviewer might make differently
+
+- **Who changes the details.** Only an organization administrator. Platform finance
+  staff read and never change them: the organization says where its money goes. An
+  organization's finance member reads but does not change them.
+- **What counts as re-verification.**
+  - The existing `payout_beneficiary` verification subject is the organization
+    itself, as phase 2 registered it, not each version.
+  - I kept that, and made a version's verification "an approval in force whose
+    evidence was submitted after the version was set". An approval in force alone is
+    not enough.
+- **Out of band means email to every administrator,** not an in-app notice: the
+  person who made the change is in the app. MSG-012 to MSG-020 (slice 7) may route it
+  through a notification service later.
+- **The account number is checked only for shape** (6 to 34 digits). A real provider
+  would validate it against the institution when registering; the sandbox does not.
+
+### Not done in this slice
+
+- No payout exists yet, so "suspends payouts" is shown by the standing that 5b will
+  check, not yet by a payout refused. PAY-049 stays in progress until 5b proves it.
+
+### Verification
+
+**The first run failed.** `pnpm verify` on the first slice 5a commit (`4f9e69a`)
+exited **1**, and so did CI's end-to-end job. The cause was NFR-026's route census in
+`organization-authorization.e2e-spec.ts`, which requires a cross-organization case
+for every identifier-bearing organization route. The two new routes had none.
+`a3318a0` adds them: the victim has payout details, and a rival administrator gets
+`404` on both `GET` and `PUT`.
+
+`pnpm verify` then ran directly in a clean worktree of `a3318a0`, after
+`pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build passed.
+The suites passed:
+
+- 1,842 unit tests (63 files);
+- 810 integration (41);
+- 296 HTTP end-to-end (27);
+- 6 realtime (2).
+
+CI on the pull request passed all five checks.
+
+### Slice boundary handoff
+
+- **Branch** `feat/payouts-beneficiaries`, from main at `4ebc7f4`. Completes slice 5a.
+- **Outstanding**
+  - PAY-049 is in progress until 5b refuses a payout while suspended.
+  - PAY-056 is in progress until statements read the ledger (5c).
+  - INV-B6 still needs the mixed zero-sum run. INV-B9 and INV-B10 await their
+    slices.
+  - PAY-019 needs an operator resolution.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 5b: payouts.
+  - A `payouts` table with its approvals. A database trigger refuses an approval by
+    the creator or a second one by the same person, and a payout cannot become
+    approved without two distinct approvers (INV-B9, PAY-044). `payout.approve`
+    joins `STEP_UP_ACTIONS`, and each approval is audited (`payout.approved`,
+    PAY-045).
+  - A deferred trigger refuses open payouts beyond the supplier's
+    `supplier_liability` balance, with the organization row locked.
+  - Execution by job, claiming with `SKIP LOCKED`, keyed by the payout id at the
+    provider. Withholding is re-checked at execution, on these grounds:
+    - suspended organization;
+    - payout details unverified (`PayoutBeneficiaries.standing`);
+    - open moderation flags or a pending appeal;
+    - unresolved reconciliation items;
+    - open disputes, which wait for slice 6.
+  - Postings:
+    - `payout_initiated` debits `supplier_liability` and credits
+      `payouts_in_transit`;
+    - a provider `payout.succeeded` posts `payout_settled` (debit
+      `payouts_in_transit`, credit `provider_clearing`);
+    - `payout.failed` posts `payout_returned`.
+  - Provider payout events reach the payouts module through a handler registry in
+    the payments module, since bookings must not import payouts.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.

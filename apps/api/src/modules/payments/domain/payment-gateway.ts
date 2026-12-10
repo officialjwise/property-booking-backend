@@ -33,6 +33,21 @@ export interface RefundRequest {
   readonly currency: string;
 }
 
+/**
+ * PAY-049: an organization's payout account, handed to the provider to keep.
+ * The account number goes no further than the provider: the platform stores
+ * the reference it returns and the last four digits.
+ */
+export interface BeneficiaryRegistration {
+  /** The platform's beneficiary id: the provider's idempotency key. */
+  readonly beneficiaryId: string;
+  readonly organizationId: string;
+  readonly method: 'bank_account' | 'mobile_money';
+  readonly accountHolder: string;
+  readonly institutionCode: string;
+  readonly accountNumber: string;
+}
+
 export interface PaymentGateway {
   readonly provider: string;
   createIntent(input: { bookingId: string; amountMinor: number; currency: string }): {
@@ -42,6 +57,10 @@ export interface PaymentGateway {
   decode(raw: Buffer): VerifiedPaymentEvent | null;
   missedDeliveries(limit: number): Promise<SignedDelivery[]>;
   requestRefund(request: RefundRequest): Promise<RefundSubmission>;
+  /** Returns the provider's reference for the beneficiary; the same one for the same id. */
+  registerBeneficiary(
+    registration: BeneficiaryRegistration,
+  ): Promise<{ providerReference: string }>;
 }
 
 export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');

@@ -9,6 +9,7 @@ import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import type {
   PaymentGateway,
   RefundRequest,
+  BeneficiaryRegistration,
   RefundSubmission,
   SignedDelivery,
   VerifiedPaymentEvent,
@@ -161,6 +162,17 @@ export class SandboxPaymentGateway implements PaymentGateway {
       [id, body],
     );
     return { accepted: true, providerReference: reference };
+  }
+
+  /**
+   * Deterministic: the reference is derived from the beneficiary id alone, so
+   * a retry gets the same one. The account number is neither kept nor logged.
+   */
+  registerBeneficiary(
+    registration: BeneficiaryRegistration,
+  ): Promise<{ providerReference: string }> {
+    const digest = createHash('sha256').update(registration.beneficiaryId).digest('hex');
+    return Promise.resolve({ providerReference: `sbx_bf_${digest.slice(0, 24)}` });
   }
 
   /** Test hook of the deterministic fake: the next `count` refund submissions are declined. */

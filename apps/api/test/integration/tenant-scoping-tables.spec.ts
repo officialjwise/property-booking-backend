@@ -8,6 +8,7 @@ import {
   PlatformRole,
   CommissionBasis,
   ListingIntent,
+  PayoutMethod,
   PayoutSchedule,
   UnitType,
   AddressDisplayPolicy,
@@ -46,6 +47,7 @@ import { ViewingTables } from '../../src/modules/viewings/infrastructure/viewing
 import { TrackingTables } from '../../src/modules/tracking/infrastructure/tracking-tables';
 import { RateTables } from '../../src/modules/rates/infrastructure/rate-tables';
 import { BookingTables } from '../../src/modules/bookings/infrastructure/booking-tables';
+import { PayoutTables } from '../../src/modules/payouts/infrastructure/payout-tables';
 import {
   StayHoldEntity,
   StayQuoteEntity,
@@ -425,6 +427,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: BookingTables.bookings,
       ownersOf: (row) => [row.organizationId as string, row.hostOrganizationId as string],
       touch: { listingTitle: 'Tampered', version: 2 },
+    },
+    {
+      table: 'payout_beneficiaries',
+      repository: PayoutTables.beneficiaries,
+      ownersOf: byOrganization,
+      touch: { status: 'superseded', supersededAt: new Date(0) },
     },
   ];
 
@@ -1094,6 +1102,24 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         endedBy: null,
       });
       await engagementFixture(organizationId, listingId, propertyId, actorId, reporter.userId);
+      await PayoutTables.beneficiaries.insert(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('scheduled-sweep', [organizationId]),
+        {
+          id: crypto.randomUUID(),
+          organizationId,
+          version: 1,
+          method: PayoutMethod.BankAccount,
+          accountHolder: 'Scoping fixture',
+          institutionCode: 'GCB',
+          accountEnding: '7890',
+          providerReference: `sbx_bf_${organizationId}`,
+          status: 'current',
+          createdBy: actorId,
+          createdAt: harness.clock.now(),
+          supersededAt: null,
+        },
+      );
       await stayFixture({
         seller: organizationId,
         host: organizationId,

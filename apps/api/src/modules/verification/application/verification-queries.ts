@@ -8,7 +8,7 @@ import {
   type VerificationSubjectType,
   type VerificationSummary,
 } from '@officialjwise/property-booking-contracts';
-import { In, LessThanOrEqual, MoreThan, type EntityManager } from 'typeorm';
+import { In, LessThanOrEqual, MoreThan, MoreThanOrEqual, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AuditService } from '@/modules/audit/public';
 import { OrganizationScope } from '@/modules/authorization/public';
@@ -66,6 +66,36 @@ export class VerificationQueries {
   ): Promise<VerificationSummary | null> {
     const approval = await this.currentApproval(manager, subjectType, subjectId, at);
     return approval ? summarise(approval) : null;
+  }
+
+  /**
+   * Whether an approval is in force at `at` for a case whose evidence was
+   * submitted at or after `since`: what a subject whose details changed at
+   * `since` needs, since evidence submitted earlier was about the old ones
+   * (PAY-049).
+   */
+  async isVerifiedSince(
+    manager: EntityManager,
+    subjectType: VerificationSubjectType,
+    subjectId: string,
+    at: Date,
+    since: Date,
+  ): Promise<boolean> {
+    const approvals = await VerificationTables.cases.find(
+      manager,
+      OrganizationScope.forSystem('eligibility-evaluation'),
+      {
+        where: {
+          subjectType,
+          subjectId,
+          status: VerificationStatus.Approved,
+          submittedAt: MoreThanOrEqual(since),
+          validFrom: LessThanOrEqual(at),
+          validUntil: MoreThan(at),
+        },
+      },
+    );
+    return approvals.some((approval) => isCurrentApproval(approval, at));
   }
 
   /** TRU-015's summary of the subject's latest decided case, or null when none was decided. */
