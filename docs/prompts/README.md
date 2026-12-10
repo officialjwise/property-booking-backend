@@ -59,12 +59,16 @@ not something to settle inside a build session.
 | 4     | Search and map                                | 3 (something to find) |
 | 5     | Leads, viewings, consented tracking           | 3                     |
 | 6     | Rates, availability, holds, bookings          | 3 (units)             |
-| 7     | Payments, ledger, refunds                     | 6                     |
+| 7     | Listing fees, free reservations, ledger       | 6                     |
 | 8     | Storefronts, partners, referrals, analytics   | 3, 7                  |
 
 Identity is first because every later authorization decision rests on it. Payments are
 late because they are hardest to retrofit and their commercial dependency, the merchant
 agreement, runs in parallel.
+
+Phase 7's prompt is [`phase-07-listing-fees.md`](phase-07-listing-fees.md). The earlier
+`phase-07-payments-and-ledger.md` assumed guests pay for stays and is kept only as a
+record; ADR-0010 explains the change.
 
 **A phase does not start while an earlier phase's invariant lacks evidence.** This is the
 rule most likely to be broken under pressure and the one that protects guests and money.

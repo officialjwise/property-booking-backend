@@ -22,6 +22,7 @@ history of what was believed and when stays readable.
 | [0007](ADR-0007-test-runner.md)                             | Vitest with SWC as the test runner                       | Accepted |
 | [0008](ADR-0008-tenant-scoping-in-the-data-access-layer.md) | Tenant scoping in the data access layer                  | Accepted |
 | [0009](ADR-0009-live-tracking-transport.md)                 | Live tracking over server-sent events, woken by Postgres | Accepted |
+| [0010](ADR-0010-free-reservations-and-listing-fees.md)      | Free reservations; revenue from listing fees             | Accepted |
 
 ## Writing one
 

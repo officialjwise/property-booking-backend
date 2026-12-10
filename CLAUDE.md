@@ -5,7 +5,7 @@ Instructions for Claude Code working in this repository. Read this first, every 
 ## What this is
 
 Backend for a property marketplace that does four jobs on one catalogue: property
-discovery for sale and long-term rent, short-stay accommodation sold as dated inventory,
+discovery for sale and long-term rent, short-stay accommodation reserved as dated inventory,
 consented live tracking for physical viewings, and governed distribution to agencies and
 partners.
 
@@ -295,4 +295,17 @@ PROP-037 are closed. Evidence: `docs/requirements/evidence/phase-06-rates-availa
   - SEA-005: search does not yet use the dated inventory or the server price;
   - INV-D4 waits on partner feeds (phase 8).
 
-Phase 7 is next: `docs/prompts/phase-07-payments-and-ledger.md`.
+**Phase 7 in progress, redirected by ADR-0010.** The platform does not take payment for
+stays. Guests reserve for free, and owners and agencies pay a monthly listing fee per
+listing, set by platform administrators. Build from
+`docs/prompts/phase-07-listing-fees.md`, not the superseded
+`phase-07-payments-and-ledger.md`.
+
+- Slices 1 to 4b and 5a (boundaries, port, webhooks, ledger, commission, refunds, payout
+  details) are merged. Their guest-money parts are to be switched off behind
+  `FEATURE_GUEST_PAYMENTS` in slice 2, not deleted, and their matrix rows read
+  `withdrawn`.
+- Payouts (slice 5b) sit unmerged on the local branch `feat/payouts-approval-execution`.
+  Never merge it.
+- Next: slice 2, free reservations confirmed by the listing organization within 24
+  hours. Evidence: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
