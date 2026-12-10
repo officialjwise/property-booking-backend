@@ -29,6 +29,14 @@ import {
  * answered as if the resource did not exist; staff routes refuse outright.
  */
 
+/** Payout details the victim sets, and the rival tries to. */
+const PAYOUT_DETAILS = {
+  method: 'bank_account',
+  accountHolder: 'Victim Homes Ltd',
+  institutionCode: 'GCB',
+  accountNumber: '4410023456789012',
+};
+
 /** A minimal PNG for the logo routes. */
 const LOGO = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -475,6 +483,29 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    // PAY-049. The victim has payout details, so a 404 means hidden, not absent.
+    'GET /api/v1/organizations/{organizationId}/payout-beneficiary': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/payout-beneficiary`))
+            .set('Authorization', as),
+      ],
+    },
+    'PUT /api/v1/organizations/{organizationId}/payout-beneficiary': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .put(api(`/organizations/${w.victim.id}/payout-beneficiary`))
+            .set('Authorization', as)
+            .set('Idempotency-Key', 'rival-payout-details')
+            .send(PAYOUT_DETAILS),
+      ],
+    },
     // Public only while the organization is active; the victim is a draft.
     'GET /api/v1/organizations/{organizationId}/logo': {
       status: 404,
@@ -626,6 +657,13 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
       .put(api(`/organizations/${victim.id}/logo`))
       .set('Authorization', victimAdmin)
       .attach('file', LOGO, 'logo.png')
+      .expect(200);
+    await harness
+      .http()
+      .put(api(`/organizations/${victim.id}/payout-beneficiary`))
+      .set('Authorization', victimAdmin)
+      .set('Idempotency-Key', 'victim-payout-details')
+      .send(PAYOUT_DETAILS)
       .expect(200);
 
     const toAgent = (
