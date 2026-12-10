@@ -723,3 +723,130 @@ passed. The suites passed:
   the cancellation terms. Keep the `bookings` money columns as written history;
   stop showing them. This is a contract change for the frontend.
 - **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
+
+## Slice 4b evidence, 2026-12-10
+
+Slice 4a merged in [PR #33](https://github.com/officialjwise/property-booking-backend/pull/33)
+as `05828a2`. Post-merge CI on main (run `48535496208`) was green before this branch
+was cut.
+
+### What the booking shows now
+
+Every figure for money that has moved is summed from the ledger (PAY-056). It is
+never read from the `bookings` money columns.
+
+- **`bookingFigures`** in the ledger module sums one booking's lines in its
+  currency. It returns three figures:
+  - **paid:** what `provider_clearing` was debited under `payment_captured`;
+  - **owed back:** what `refunds_payable` was credited under `refund_owed`;
+  - **given back:** what `refunds_payable` was debited under `refund_settled`.
+- **A reversal counts against the kind of posting it reverses.** A reversed capture
+  lowers `paid`. A reversed settlement puts the refund back into pending.
+- **Where the figures are read:**
+  - **Booking view:** `payment.paid` and `payment.refunded` (settled only), and the
+    new `payment.refundPending`.
+  - **Receipt:** `paid` and `refunded`, and the new `refundPending`.
+  - **Cancellation block:** `cancellation.refundStatus` is new (`requested`,
+    `processing`, `failed`, `settled` or `manual_settlement_required`). Only
+    `settled` means the money was returned (PAY-034).
+  - **Cancellation terms:** the refund base is paid less every refund owed, settled
+    or not, so a second refund can never draw on money a first one already took.
+  - **Amendment:** what the guest has paid and not been owed back decides whether new
+    dates need more money.
+- **The `bookings` columns `paid_minor` and `refunded_minor` are written as before**
+  and kept as written history. Nothing shows them.
+
+### Contract change for the frontend
+
+| Field                                                         | Before                               | Now                                                         |
+| ------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| `BookingView.payment.paid`, `BookingReceiptView.paid`         | The booking row                      | Captures on the ledger                                      |
+| `BookingView.payment.refunded`, `BookingReceiptView.refunded` | Every refund decided, settled or not | Refunds the provider verified it returned                   |
+| `refundPending` on both (new)                                 | n/a                                  | Refunds owed and not yet returned                           |
+| `BookingCancellationView.refundStatus` (new)                  | n/a                                  | Where the cancellation's refund stands                      |
+| `CancellationTermsView.paid`                                  | The booking row                      | Unchanged in shape; captured less every refund already owed |
+
+The new fields are additive. The meaning of `refunded` narrows: a client that showed it
+as "given back" was wrong for a pending refund and is now right. A client that added
+`refunded` to work out what was left must now add `refundPending` as well. The PR
+records this as a contract change.
+
+### Evidence
+
+`test/integration/booking-figures.spec.ts` runs three tests on real PostgreSQL.
+Each makes the ledger say something the booking row does not.
+
+1. **A guest cancels five days out.**
+   - The view and receipt show half the total as `refundPending` and `refunded` 0.
+     The cancellation reads `refundStatus: requested`. The row's `refunded_minor`
+     already says half.
+   - After the job submits the refund and the provider's signed settlement arrives,
+     both show it as `refunded`, with nothing pending, and the status reads `settled`.
+   - When finance reverses the settlement, the view shows it pending again.
+2. **Finance reverses a confirmed booking's capture.**
+   - The row still says paid in full.
+   - The view and receipt say paid 0. The cancellation terms give a refund base and a
+     refundable amount of 0.
+   - An amendment to dates at the same price is refused `AMENDMENT_REQUIRES_PAYMENT`.
+3. **A cheaper amendment owes one night back.**
+   - The night counts against what the guest can draw on before it is settled:
+     amending back to three nights is refused.
+   - A cancellation then owes exactly what remains. Owed back equals paid, never more.
+
+`stays-journey.e2e-spec.ts` checks the same over HTTP:
+
+- the booking shows a pending refund after cancellation;
+- after the settlement arrives through the inbox, the booking and the receipt both
+  show the refund given back and nothing pending, and the cancellation reads
+  `settled`.
+
+### Slice 4b negative controls
+
+Each control changed one piece of code in a copy saved beforehand, ran the unchanged
+`booking-figures.spec.ts` against `pmtp_phase7_test`, and put the saved file back. The
+restored diff was compared byte for byte with the one taken before the controls began,
+and was identical. Intact, the spec passes 3 of 3 with exit 0.
+
+| Control                                                           | Result                | Caught by                                                                     |
+| ----------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------- |
+| Presenter shows every refund owed as `refunded`, nothing pending  | exit 1, 2 of 3 failed | Tests 1 and 3: the pending figure                                             |
+| Cancellation terms read `paid_minor` and `refunded_minor` again   | exit 1, 1 of 3 failed | Test 2: the terms after the reversal                                          |
+| Amendment reads `paid_minor` and `refunded_minor` again           | exit 1, 1 of 3 failed | Test 2: the amendment was accepted (the promise resolved instead of refusing) |
+| `bookingFigures` ignores what a reversal reverses (`p.kind` only) | exit 1, 2 of 3 failed | Tests 1 and 2: the reversed settlement and the reversed capture               |
+
+A booking row cannot be edited directly to fake a disagreement: the database refuses
+any change to a booking that does not advance its version by exactly one. So the tests
+make the disagreement on the ledger side, by reversal.
+
+### Decisions a reviewer might make differently
+
+- **Prices are not ledger figures.**
+  - `amountDue`, the receipt's lines and its total come from the stored price
+    snapshot (PAY-006), not the ledger. Before a capture the ledger knows nothing of
+    what is due.
+  - I read PAY-056's "every monetary figure" as every figure of money that has moved.
+- **Late or mismatched captures show as paid.**
+  - A capture verified for a booking whose hold had lapsed now shows on that booking
+    as paid. The row said 0.
+  - The money is held, and reconciliation decides its fate. The booking still says it
+    is not confirmed, and the refund base stays 0 until the payment is verified as
+    the booking's.
+- **Legacy refunds show as pending.**
+  - The 4a backfill posted `refund_owed` for refunds recorded before phase 7, and no
+    settlement: the historical partial refund fixture is a request, not a settlement.
+  - Such a booking now reads `refunded` 0 and `refundPending` the amount, until
+    finance settles it.
+  - A legacy refund in `manual_settlement_required` with nothing held (4a, "not
+    held") has no `refund_owed` posting. It shows neither as pending nor as
+    refunded, though the cancellation still shows its amount and status. Slice 6's
+    operator resolution posts it when finance settles.
+  - This was not re-run against an upgraded database. The slice has no migration, and
+    the 4a upgrade evidence above shows the postings these figures are read from.
+- **PAY-056 stays in progress.** The booking surfaces read the ledger. Payout
+  statements (slice 5) must too, and are not built yet.
+
+### Not done in this slice
+
+- No migration. The `bookings` money columns are still written; dropping or renaming
+  them is a later decision, and forward-only.
+- Search and quotes are untouched: they show prices, not money moved.

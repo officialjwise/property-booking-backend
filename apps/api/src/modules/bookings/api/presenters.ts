@@ -18,6 +18,7 @@ import {
   type StayPriceSnapshot,
 } from '@officialjwise/property-booking-contracts';
 import type { Clock } from '@/common/clock/clock';
+import type { BookingFigures } from '@/modules/ledger/public';
 import type { CancellationTerms } from '../domain/cancellation-terms';
 import type { BookingRecord } from '../application/booking.use-cases';
 import type { PaymentEventReceipt } from '../application/payment.use-cases';
@@ -126,8 +127,7 @@ export function presentBooking(record: BookingRecord): BookingView {
     payment: {
       state: booking.paymentState,
       amountDue: amount(booking.totalMinor, booking.currency),
-      paid: amount(booking.paidMinor, booking.currency),
-      refunded: amount(booking.refundedMinor, booking.currency),
+      ...ledgerMoney(record.figures, booking.currency),
       providerReference: intent?.providerReference ?? null,
       provider: intent?.provider ?? null,
     },
@@ -145,6 +145,7 @@ export function presentBooking(record: BookingRecord): BookingView {
               record.cancellationRefundMinor === null
                 ? null
                 : amount(record.cancellationRefundMinor, booking.currency),
+            refundStatus: record.cancellationRefundStatus,
           }
         : null,
     createdAt: asIsoDateTime(booking.createdAt),
@@ -196,8 +197,29 @@ export function presentCancellationTerms(
   };
 }
 
-/** RATE-033: from the booking's snapshot and amounts alone. */
-export function presentReceipt(booking: BookingEntity): BookingReceiptView {
+/**
+ * PAY-056, PAY-034: paid and given back as the ledger records them, with a
+ * refund owed but not yet returned shown apart from one that was.
+ */
+function ledgerMoney(
+  figures: BookingFigures,
+  currency: string,
+): Pick<BookingReceiptView, 'paid' | 'refunded' | 'refundPending'> {
+  return {
+    paid: amount(figures.paidMinor, currency),
+    refunded: amount(figures.refundSettledMinor, currency),
+    refundPending: amount(figures.refundOwedMinor - figures.refundSettledMinor, currency),
+  };
+}
+
+/** RATE-033: the stay from the booking's own snapshot; its money from the ledger. */
+export function presentReceipt({
+  booking,
+  figures,
+}: {
+  booking: BookingEntity;
+  figures: BookingFigures;
+}): BookingReceiptView {
   const snapshot = presentSnapshot(booking.priceSnapshot);
   return {
     reference: booking.reference,
@@ -211,8 +233,7 @@ export function presentReceipt(booking: BookingEntity): BookingReceiptView {
     lines: snapshot.lines,
     includedTaxes: snapshot.includedTaxes,
     total: snapshot.total,
-    paid: amount(booking.paidMinor, booking.currency),
-    refunded: amount(booking.refundedMinor, booking.currency),
+    ...ledgerMoney(figures, booking.currency),
     cancellationPolicy: {
       name: snapshot.cancellationPolicy.name,
       version: snapshot.cancellationPolicy.version,

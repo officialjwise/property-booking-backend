@@ -6,6 +6,7 @@ import {
   HoldStatus,
   PaymentState,
   ReconciliationReason,
+  RefundStatus,
   StayProgress,
   type BookingCancellationView,
   type BookingEventView,
@@ -199,8 +200,15 @@ export class HoldViewDto implements HoldView {
 export class BookingPaymentViewDto implements BookingPaymentView {
   @ApiProperty({ enum: Object.values(PaymentState) }) state!: PaymentState;
   @ApiProperty({ type: MoneyDto }) amountDue!: MoneyDto;
-  @ApiProperty({ type: MoneyDto }) paid!: MoneyDto;
-  @ApiProperty({ type: MoneyDto }) refunded!: MoneyDto;
+  @ApiProperty({ type: MoneyDto, description: 'Captured, as the ledger records it.' })
+  paid!: MoneyDto;
+  @ApiProperty({
+    type: MoneyDto,
+    description: 'Returned to the guest, verified by the provider. Pending refunds are not here.',
+  })
+  refunded!: MoneyDto;
+  @ApiProperty({ type: MoneyDto, description: 'Owed back to the guest, not yet returned.' })
+  refundPending!: MoneyDto;
   @ApiProperty({ type: String, nullable: true }) providerReference!: string | null;
   @ApiProperty({ type: String, nullable: true }) provider!: string | null;
 }
@@ -211,7 +219,14 @@ export class BookingCancellationViewDto implements BookingCancellationView {
   @ApiProperty() reason!: string;
   @ApiProperty({ format: 'date', description: 'The date it was on the property’s clock.' })
   localDate!: IsoDate;
-  @ApiProperty({ type: MoneyDto, nullable: true }) refund!: MoneyDto | null;
+  @ApiProperty({ type: MoneyDto, nullable: true, description: 'What the cancellation decided.' })
+  refund!: MoneyDto | null;
+  @ApiProperty({
+    enum: Object.values(RefundStatus),
+    nullable: true,
+    description: 'Only `settled` means the provider verified it returned the money.',
+  })
+  refundStatus!: RefundStatus | null;
 }
 
 export class BookingViewDto implements BookingView {
@@ -276,7 +291,11 @@ export class CancellationTermsViewDto implements CancellationTermsView {
   @ApiProperty({ format: 'date', description: 'Today on the property’s clock.' })
   localDate!: IsoDate;
   @ApiProperty() daysBeforeArrival!: number;
-  @ApiProperty({ type: MoneyDto }) paid!: MoneyDto;
+  @ApiProperty({
+    type: MoneyDto,
+    description: 'What a refund could still come from: captured, less every refund already owed.',
+  })
+  paid!: MoneyDto;
   @ApiProperty({ type: MoneyDto }) refundable!: MoneyDto;
   @ApiProperty({ type: MoneyDto }) retained!: MoneyDto;
   @ApiProperty({ type: CancellationTierViewDto, nullable: true })
@@ -304,8 +323,12 @@ export class BookingReceiptViewDto implements BookingReceiptView {
   @ApiProperty({ type: [StayPriceLineDto] }) lines!: StayPriceLineDto[];
   @ApiProperty({ type: [StayPriceLineDto] }) includedTaxes!: StayPriceLineDto[];
   @ApiProperty({ type: MoneyDto }) total!: MoneyDto;
-  @ApiProperty({ type: MoneyDto }) paid!: MoneyDto;
-  @ApiProperty({ type: MoneyDto }) refunded!: MoneyDto;
+  @ApiProperty({ type: MoneyDto, description: 'Captured, as the ledger records it.' })
+  paid!: MoneyDto;
+  @ApiProperty({ type: MoneyDto, description: 'Returned to the guest, verified by the provider.' })
+  refunded!: MoneyDto;
+  @ApiProperty({ type: MoneyDto, description: 'Owed back to the guest, not yet returned.' })
+  refundPending!: MoneyDto;
   @ApiProperty({ type: ReceiptPolicyDto }) cancellationPolicy!: ReceiptPolicyDto;
   @ApiProperty() rounding!: string;
 }

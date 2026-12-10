@@ -21,6 +21,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry, runWithConflictRetry } from '@/common/database/transaction';
 import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
+import { bookingFigures } from '@/modules/ledger/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { withCurrentMemberships } from '@/modules/organizations/public';
 import {
@@ -75,15 +76,26 @@ function sideOf(subject: UserSubject, booking: BookingEntity): CancellingSide {
   return member ? 'organization' : 'platform';
 }
 
-function termsFor(booking: BookingEntity, side: CancellingSide, at: Date): CancellationTerms {
+/**
+ * PAY-056: what was paid and what is already owed back come from the
+ * ledger, not the booking row; every refund owed counts, settled or not, so
+ * a second refund can never draw on money a first one already took.
+ */
+async function termsFor(
+  manager: EntityManager,
+  booking: BookingEntity,
+  side: CancellingSide,
+  at: Date,
+): Promise<CancellationTerms> {
+  const figures = await bookingFigures(manager, booking.id, booking.currency);
   return cancellationTerms({
     side,
     tiers: booking.priceSnapshot.cancellationPolicy.tiers,
     arrival: booking.arrivalDate,
     timeZone: booking.timeZone,
     at,
-    paidMinor: Number(booking.paidMinor),
-    refundedMinor: Number(booking.refundedMinor),
+    paidMinor: figures.paidMinor,
+    refundedMinor: figures.refundOwedMinor,
     paymentVerified: booking.paymentState === PaymentState.Paid,
   });
 }
@@ -130,7 +142,10 @@ export class GetCancellationTermsUseCase {
       }
       const actor = await withCurrentMemberships(manager, subject);
       this.authorization.ensure(actor, Action.BookingCancel, bookingResource(booking));
-      return { booking, terms: termsFor(booking, sideOf(actor, booking), this.clock.now()) };
+      return {
+        booking,
+        terms: await termsFor(manager, booking, sideOf(actor, booking), this.clock.now()),
+      };
     });
   }
 }
@@ -185,7 +200,7 @@ export class CancelBookingUseCase {
             'The stay has ended: there is nothing left to cancel.',
           );
         }
-        const terms = termsFor(booking, side, now);
+        const terms = await termsFor(manager, booking, side, now);
         const uncertain = booking.paymentState === PaymentState.Processing;
         const refund = terms.refundableMinor;
         const eventId = randomUUID();
@@ -320,7 +335,9 @@ export class AmendBookingUseCase {
         if (snapshot.currency !== booking.currency) {
           throw new AppError(ErrorCode.CONFLICT, 'Those dates are priced in another currency.');
         }
-        const paidNet = Number(booking.paidMinor) - Number(booking.refundedMinor);
+        // PAY-056: what the guest has paid and not been owed back, from the ledger.
+        const figures = await bookingFigures(manager, booking.id, booking.currency);
+        const paidNet = figures.paidMinor - figures.refundOwedMinor;
         const total = snapshot.total.amountMinor;
         if (total > paidNet) {
           throw new AppError(

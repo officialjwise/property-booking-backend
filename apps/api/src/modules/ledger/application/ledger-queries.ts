@@ -49,6 +49,56 @@ export interface PostingDefect {
   readonly total: bigint;
 }
 
+/**
+ * What the ledger says of one booking's money, in its currency (PAY-056).
+ * A reversal counts against the kind of posting it reverses.
+ */
+export interface BookingFigures {
+  /** Verified captures for the booking. */
+  readonly paidMinor: number;
+  /** Every refund owed to the guest, settled or not. */
+  readonly refundOwedMinor: number;
+  /** Refunds the provider verified it returned. */
+  readonly refundSettledMinor: number;
+}
+
+/**
+ * PAY-056, PAY-034: a booking's paid, owed-back and given-back figures,
+ * summed from its postings' lines. Captures are what the provider clearing
+ * account was debited for the booking; refunds owed and settled are what
+ * the refunds payable account was credited and debited.
+ */
+export async function bookingFigures(
+  manager: EntityManager,
+  bookingId: string,
+  currency: string,
+): Promise<BookingFigures> {
+  const [row] = await manager.query<
+    Array<{ paid: string; refund_owed: string; refund_settled: string }>
+  >(
+    `SELECT coalesce(sum(l.amount_minor) FILTER (
+              WHERE a.type = 'provider_clearing' AND coalesce(o.kind, p.kind) = 'payment_captured'
+            ), 0)::text AS paid,
+            coalesce(-sum(l.amount_minor) FILTER (
+              WHERE a.type = 'refunds_payable' AND coalesce(o.kind, p.kind) = 'refund_owed'
+            ), 0)::text AS refund_owed,
+            coalesce(sum(l.amount_minor) FILTER (
+              WHERE a.type = 'refunds_payable' AND coalesce(o.kind, p.kind) = 'refund_settled'
+            ), 0)::text AS refund_settled
+       FROM ledger_postings p
+       JOIN ledger_lines l ON l.posting_id = p.id
+       JOIN ledger_accounts a ON a.id = l.account_id
+       LEFT JOIN ledger_postings o ON o.id = p.reverses_posting_id
+      WHERE p.booking_id = $1 AND l.currency = $2`,
+    [bookingId, currency],
+  );
+  return {
+    paidMinor: Number(row?.paid ?? '0'),
+    refundOwedMinor: Number(row?.refund_owed ?? '0'),
+    refundSettledMinor: Number(row?.refund_settled ?? '0'),
+  };
+}
+
 /** A currency whose whole ledger does not sum to zero. */
 export interface CurrencyDefect {
   readonly currency: string;

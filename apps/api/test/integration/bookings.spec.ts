@@ -921,8 +921,9 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         tiers: [{ daysBeforeArrival: 0, refundPercent: 0 }],
       });
       const after = await use(GetReceiptUseCase).execute(guest, record.booking.id);
-      expect(after.priceSnapshot).toEqual(before.priceSnapshot);
-      expect(after.priceSnapshot.total).toEqual({
+      expect(after.booking.priceSnapshot).toEqual(before.booking.priceSnapshot);
+      expect(after.figures).toEqual(before.figures);
+      expect(after.booking.priceSnapshot.total).toEqual({
         amountMinor: threeNights,
         currency: asCurrencyCode('GHS'),
       });
@@ -1002,7 +1003,8 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         booking: { status: BookingStatus.Confirmed },
       });
       expect(
-        (await use(GetReceiptUseCase).execute(guest, record.booking.id)).priceSnapshot.total,
+        (await use(GetReceiptUseCase).execute(guest, record.booking.id)).booking.priceSnapshot
+          .total,
       ).toEqual({ amountMinor: threeNights, currency: asCurrencyCode('GHS') });
       expect(await use(ReleasePreciseAddressUseCase).execute(guest, world.listingId)).toMatchObject(
         { ground: { type: AddressReleaseGround.ConfirmedBooking, id: record.booking.id } },
