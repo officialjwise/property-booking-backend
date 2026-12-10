@@ -1043,3 +1043,58 @@ organizations: 91 tables, 9,136 rows. `pnpm db:migrate` from this branch applied
 
 - No payout exists yet, so "suspends payouts" is shown by the standing that 5b will
   check, not yet by a payout refused. PAY-049 stays in progress until 5b proves it.
+
+### Verification
+
+**The first run failed.** `pnpm verify` on the first slice 5a commit (`4f9e69a`)
+exited **1**, and so did CI's end-to-end job. The cause was NFR-026's route census in
+`organization-authorization.e2e-spec.ts`, which requires a cross-organization case
+for every identifier-bearing organization route. The two new routes had none.
+`a3318a0` adds them: the victim has payout details, and a rival administrator gets
+`404` on both `GET` and `PUT`.
+
+`pnpm verify` then ran directly in a clean worktree of `a3318a0`, after
+`pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build passed.
+The suites passed:
+
+- 1,842 unit tests (63 files);
+- 810 integration (41);
+- 296 HTTP end-to-end (27);
+- 6 realtime (2).
+
+CI on the pull request passed all five checks.
+
+### Slice boundary handoff
+
+- **Branch** `feat/payouts-beneficiaries`, from main at `4ebc7f4`. Completes slice 5a.
+- **Outstanding**
+  - PAY-049 is in progress until 5b refuses a payout while suspended.
+  - PAY-056 is in progress until statements read the ledger (5c).
+  - INV-B6 still needs the mixed zero-sum run. INV-B9 and INV-B10 await their
+    slices.
+  - PAY-019 needs an operator resolution.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 5b: payouts.
+  - A `payouts` table with its approvals. A database trigger refuses an approval by
+    the creator or a second one by the same person, and a payout cannot become
+    approved without two distinct approvers (INV-B9, PAY-044). `payout.approve`
+    joins `STEP_UP_ACTIONS`, and each approval is audited (`payout.approved`,
+    PAY-045).
+  - A deferred trigger refuses open payouts beyond the supplier's
+    `supplier_liability` balance, with the organization row locked.
+  - Execution by job, claiming with `SKIP LOCKED`, keyed by the payout id at the
+    provider. Withholding is re-checked at execution, on these grounds:
+    - suspended organization;
+    - payout details unverified (`PayoutBeneficiaries.standing`);
+    - open moderation flags or a pending appeal;
+    - unresolved reconciliation items;
+    - open disputes, which wait for slice 6.
+  - Postings:
+    - `payout_initiated` debits `supplier_liability` and credits
+      `payouts_in_transit`;
+    - a provider `payout.succeeded` posts `payout_settled` (debit
+      `payouts_in_transit`, credit `provider_clearing`);
+    - `payout.failed` posts `payout_returned`.
+  - Provider payout events reach the payouts module through a handler registry in
+    the payments module, since bookings must not import payouts.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
