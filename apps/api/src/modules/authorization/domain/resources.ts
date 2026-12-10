@@ -421,6 +421,8 @@ export const ACTION_RESOURCE_TYPES = {
   'ledger.adjust': 'platform_setting',
   'finance_alert.read': 'platform_setting',
   'finance_alert.acknowledge': 'platform_setting',
+  'payout_beneficiary.read': 'organization',
+  'payout_beneficiary.set': 'organization',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

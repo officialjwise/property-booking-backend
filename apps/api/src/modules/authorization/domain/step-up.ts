@@ -17,7 +17,8 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * everywhere else; granting or revoking a staff role is a privilege change of
  * the same weight; closing the account is the most final change of all.
  * Phase 7 adds a person's own entry in the ledger, a reversal or a
- * conversion (PAY-026, PAY-029); the payout actions join with payouts.
+ * conversion (PAY-026, PAY-029), and changing where payouts go (PAY-049);
+ * approving a payout joins with payouts.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -31,6 +32,7 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'platform_role.revoke',
   'account.close',
   'ledger.adjust',
+  'payout_beneficiary.set',
 ]);
 
 function lastProofMs(subject: UserSubject): number {

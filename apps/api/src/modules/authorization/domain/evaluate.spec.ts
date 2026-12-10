@@ -413,6 +413,8 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'ledger.adjust': { type: 'platform_setting' },
     'finance_alert.read': { type: 'platform_setting' },
     'finance_alert.acknowledge': { type: 'platform_setting' },
+    'payout_beneficiary.read': { type: 'organization', id: ORG_A },
+    'payout_beneficiary.set': { type: 'organization', id: ORG_A },
   };
   return resources[action];
 }
@@ -810,6 +812,7 @@ describe('step-up freshness (ACC-029)', () => {
         Action.PersonalDataExport,
         Action.PlatformRoleGrant,
         Action.PlatformRoleRevoke,
+        Action.PayoutBeneficiarySet,
         Action.SessionRevoke,
       ].sort(),
     );

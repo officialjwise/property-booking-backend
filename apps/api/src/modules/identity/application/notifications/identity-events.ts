@@ -16,6 +16,13 @@ export const IdentityEvent = {
   PasswordResetRequested: 'identity.password_reset_requested',
   /** `{}` on the user aggregate. Tell the owner someone tried to register their address. */
   ExistingAccountRegistrationAttempted: 'identity.existing_account_registration_attempted',
+  /**
+   * `{ organizationName, accountEnding }` on the user aggregate, one per
+   * administrator. PAY-049: an organization's payout details changed. Told
+   * by email, away from the session that made the change, so a change from
+   * a stolen session does not go unnoticed.
+   */
+  PayoutDetailsChanged: 'organization.payout_details_changed',
   /** A provider capture arrived after the guest’s hold ended. */
   LatePaymentNotice: 'booking.late_payment',
   /** `{ notice }` on the user aggregate. Tell the person something happened to their account. */

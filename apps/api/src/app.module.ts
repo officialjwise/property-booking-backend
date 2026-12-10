@@ -32,6 +32,7 @@ import { ViewingsModule } from './modules/viewings/public';
 import { RatesModule } from './modules/rates/public';
 import { BookingsModule } from './modules/bookings/public';
 import { LedgerModule } from './modules/ledger/public';
+import { PayoutsModule } from './modules/payouts/public';
 
 /**
  * The composition root.
@@ -100,6 +101,7 @@ import { LedgerModule } from './modules/ledger/public';
     RatesModule,
     BookingsModule,
     LedgerModule,
+    PayoutsModule,
     HealthModule,
   ],
   providers: [

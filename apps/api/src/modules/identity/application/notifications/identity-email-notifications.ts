@@ -51,6 +51,16 @@ export class IdentityEmailNotifications implements OnModuleInit {
         text: `We received a payment for booking ${stringField(event, 'reference')} after its hold ended. The stay is unconfirmed. Our finance team will review the payment.`,
       })),
     );
+    this.registry.register(IdentityEvent.PayoutDetailsChanged, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'payout_details_changed',
+        subject: 'Your organization’s payout details were changed',
+        text:
+          `The account that ${stringField(event, 'organizationName')} is paid out to was changed ` +
+          `to one ending ${stringField(event, 'accountEnding')}. Payouts are paused until the new ` +
+          'details are verified. If you did not expect this change, contact support at once.',
+      })),
+    );
     this.registry.register(IdentityEvent.AccountClosed, (event) => this.sendClosureNotice(event));
   }
 

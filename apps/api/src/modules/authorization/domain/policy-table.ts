@@ -6,6 +6,7 @@ import { ENGAGEMENT_POLICIES } from './policies/engagement.policies';
 import { FINANCE_POLICIES } from './policies/finance.policies';
 import { MODERATION_POLICIES } from './policies/moderation.policies';
 import { ORGANIZATION_POLICIES } from './policies/organization.policies';
+import { PAYOUT_POLICIES } from './policies/payout.policies';
 import { SEARCH_POLICIES } from './policies/search.policies';
 import { STAY_POLICIES } from './policies/stay.policies';
 import { VERIFICATION_POLICIES } from './policies/verification.policies';
@@ -27,4 +28,5 @@ export const POLICIES: PolicyTable = {
   ...ENGAGEMENT_POLICIES,
   ...STAY_POLICIES,
   ...FINANCE_POLICIES,
+  ...PAYOUT_POLICIES,
 };

@@ -18439,6 +18439,187 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/payout-beneficiary": {
+      "get": {
+        "description": "Administrators and finance members of the organization, and platform finance staff. The account number is never shown: the platform keeps only its last four digits.",
+        "operationId": "PayoutBeneficiary_get",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutBeneficiaryViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: a member without the administrator or finance role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such organization, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the organization is paid out to",
+        "tags": [
+          "Payouts"
+        ]
+      },
+      "put": {
+        "description": "PAY-049: an administrator, freshly re-authenticated. The new details are a new version; payouts are suspended until a payout verification is approved after the change, and every administrator is told by email. The account number goes to the payment provider and is not kept here. Audited.",
+        "operationId": "PayoutBeneficiary_put",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPayoutBeneficiaryRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutBeneficiaryViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but an administrator; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such organization, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change where the organization is paid out to",
+        "tags": [
+          "Payouts"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -28991,6 +29172,90 @@
         "required": [
           "outcome",
           "duplicate"
+        ]
+      },
+      "PayoutBeneficiaryViewDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "bank_account",
+              "mobile_money"
+            ]
+          },
+          "accountHolder": {
+            "type": "string"
+          },
+          "institutionCode": {
+            "type": "string"
+          },
+          "accountEnding": {
+            "type": "string",
+            "example": "7890",
+            "description": "The account number’s last four digits."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutsSuspended": {
+            "type": "boolean",
+            "description": "True until a payout verification, with evidence submitted after these details were set, is approved. Nothing is paid out while it is."
+          }
+        },
+        "required": [
+          "organizationId",
+          "version",
+          "method",
+          "accountHolder",
+          "institutionCode",
+          "accountEnding",
+          "createdAt",
+          "payoutsSuspended"
+        ]
+      },
+      "SetPayoutBeneficiaryRequestDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "bank_account",
+              "mobile_money"
+            ]
+          },
+          "accountHolder": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 140,
+            "example": "Coastline Stays Ltd"
+          },
+          "institutionCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{2,32}$",
+            "example": "GCB"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^[0-9]{6,34}$",
+            "example": "1234567890",
+            "description": "Digits only. Passed to the payment provider, which keeps it. Never returned, never stored here.",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "method",
+          "accountHolder",
+          "institutionCode",
+          "accountNumber"
         ]
       },
       "LivenessResponseDto": {

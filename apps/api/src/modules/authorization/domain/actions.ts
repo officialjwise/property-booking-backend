@@ -178,6 +178,9 @@ export const Action = {
   LedgerAdjust: 'ledger.adjust',
   FinanceAlertRead: 'finance_alert.read',
   FinanceAlertAcknowledge: 'finance_alert.acknowledge',
+
+  PayoutBeneficiaryRead: 'payout_beneficiary.read',
+  PayoutBeneficiarySet: 'payout_beneficiary.set',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 
