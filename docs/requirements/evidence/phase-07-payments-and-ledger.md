@@ -697,5 +697,29 @@ with its lock.
 
 ### Verification
 
-Recorded in the slice boundary handoff below, once `pnpm verify` has run on the
-committed tree.
+`pnpm verify` ran directly in a clean worktree of the slice 4a commit (`176518b`),
+after `pnpm bootstrap` there. It exited **0**. Format, lint, typecheck and build
+passed. The suites passed:
+
+- 1,823 unit tests (62 files);
+- 798 integration (39);
+- 292 HTTP end-to-end (26);
+- 6 realtime (2).
+
+### Slice boundary handoff
+
+- **Branch** `feat/ledger-refunds`, from main at `c4f083f`. Completes slice 4a. Slice
+  4 is split into 4a and 4b.
+- **Outstanding**
+  - PAY-034 is in progress until the booking view and receipt read pending and
+    settled refunds apart.
+  - PAY-056 is not started.
+  - INV-B6 still needs the mixed zero-sum run. INV-B9 and INV-B10 await their
+    slices.
+  - PAY-019 needs an operator resolution. Its refund path can now use `Refunds`.
+  - BOOK-031, BOOK-039 and BOOK-042 keep their Phase 6 wording and status.
+- **Next** Slice 4b. Derive the booking's `paid` and `refunded` from the ledger,
+  and add a pending-refund figure. Apply it to the booking view, the receipt and
+  the cancellation terms. Keep the `bookings` money columns as written history;
+  stop showing them. This is a contract change for the frontend.
+- **Uncommitted** Nothing of this slice. The untracked `docs/testing/` is not ours.
