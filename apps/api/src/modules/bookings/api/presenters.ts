@@ -125,12 +125,21 @@ export function presentBooking(record: BookingRecord): BookingView {
     timeZone: asTimeZoneId(booking.timeZone),
     price: presentSnapshot(booking.priceSnapshot),
     payment: {
+      collection: booking.collection,
       state: booking.paymentState,
       amountDue: amount(booking.totalMinor, booking.currency),
       ...ledgerMoney(record.figures, booking.currency),
       providerReference: intent?.providerReference ?? null,
       provider: intent?.provider ?? null,
     },
+    reservation:
+      booking.respondBy === null
+        ? null
+        : {
+            respondBy: asIsoDateTime(booking.respondBy),
+            decidedAt: booking.decidedAt === null ? null : asIsoDateTime(booking.decidedAt),
+            declineReason: booking.decisionReason,
+          },
     cancellation:
       booking.cancelledAt !== null &&
       booking.cancelledBy !== null &&

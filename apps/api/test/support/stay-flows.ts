@@ -1,10 +1,12 @@
 import {
+  BookingStatus,
   ChargeBasis,
   ListingIntent,
   OccupancyBasis,
   PlatformRole,
   PriceBasis,
   PropertyType,
+  ReservationDecision,
   UnitType,
   VerificationSubjectType,
   asCurrencyCode,
@@ -27,6 +29,7 @@ import {
   CreateHoldUseCase,
   CreateQuoteUseCase,
 } from '../../src/modules/bookings/application/quote-hold.use-cases';
+import { DecideReservationUseCase } from '../../src/modules/bookings/application/reservation.use-cases';
 import type {
   StayHoldEntity,
   StayQuoteEntity,
@@ -315,6 +318,57 @@ export async function confirmedStay(
     throw new Error(`Expected the payment to confirm the stay, got ${receipt.outcome}`);
   }
   return record;
+}
+
+/**
+ * Quote, hold and book with guest payments off (ADR-0010): a free request
+ * that holds its nights while the listing organization decides (BOOK-043).
+ */
+export async function requestStay(
+  harness: ApplicationHarness,
+  guest: UserSubject,
+  listingId: string,
+  arrival: string,
+  departure: string,
+): Promise<BookingRecord> {
+  const hold = await holdStay(harness, guest, listingId, arrival, departure);
+  const record = await bookHold(harness, guest, hold.id);
+  if (record.booking.status !== BookingStatus.Requested) {
+    throw new Error(`Expected a requested booking, got ${record.booking.status}`);
+  }
+  return record;
+}
+
+/** The listing organization's answer to a request (BOOK-044). */
+export function decideRequest(
+  harness: ApplicationHarness,
+  member: UserSubject,
+  record: BookingRecord,
+  decision: ReservationDecision,
+  reason?: string,
+): Promise<BookingRecord> {
+  return harness.moduleRef.get(DecideReservationUseCase).execute(member, record.booking.id, {
+    expectedVersion: record.booking.version,
+    decision,
+    ...(reason === undefined ? {} : { reason }),
+  });
+}
+
+/**
+ * A request accepted by a member of the listing organization's front desk:
+ * the confirmed stay of the free-reservation lifecycle. Returns the booking
+ * as it stands after acceptance.
+ */
+export async function acceptedStay(
+  harness: ApplicationHarness,
+  guest: UserSubject,
+  member: UserSubject,
+  listingId: string,
+  arrival: string,
+  departure: string,
+): Promise<BookingRecord> {
+  const record = await requestStay(harness, guest, listingId, arrival, departure);
+  return decideRequest(harness, member, record, ReservationDecision.Accept);
 }
 
 /** Every night a unit's live allocations claim, by date: what INV-A counts. */

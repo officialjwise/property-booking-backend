@@ -15,6 +15,20 @@ describe('environment schema', () => {
     expect(env.PORT).toBe(3000);
     expect(env.BOOKING_HOLD_TTL_SECONDS).toBe(900);
     expect(env.FEATURE_PAYMENTS).toBe(false);
+    // ADR-0010: guests reserve for free, and have 24 hours of the host's attention.
+    expect(env.FEATURE_GUEST_PAYMENTS).toBe(false);
+    expect(env.RESERVATION_RESPONSE_HOURS).toBe(24);
+  });
+
+  it('bounds the time a host has to answer a request to a week (BOOK-045)', () => {
+    expect(
+      parseEnv({ ...MINIMUM, RESERVATION_RESPONSE_HOURS: '168' }).RESERVATION_RESPONSE_HOURS,
+    ).toBe(168);
+    for (const hours of ['0', '169', '1.5']) {
+      expect(() => parseEnv({ ...MINIMUM, RESERVATION_RESPONSE_HOURS: hours })).toThrow(
+        /RESERVATION_RESPONSE_HOURS/,
+      );
+    }
   });
 
   it('reports every problem at once, not just the first', () => {
@@ -145,6 +159,12 @@ describe('environment schema', () => {
       ).toThrow(/PAYMENT_WEBHOOK_SECRET is a placeholder/);
     });
 
+    it('refuses guest payments in production: guests reserve for free (ADR-0010)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_GUEST_PAYMENTS: 'true' })).toThrow(
+        /FEATURE_GUEST_PAYMENTS must never be enabled in production/,
+      );
+    });
+
     it('refuses live tracking in production until its impact assessment is signed off (TRK-042)', () => {
       expect(() => parseEnv({ ...production, FEATURE_LIVE_TRACKING: 'true' })).toThrow(
         /FEATURE_LIVE_TRACKING must never be enabled in production/,
@@ -173,6 +193,7 @@ describe('environment schema', () => {
           LOG_PRETTY: 'true',
           SWAGGER_ENABLED: 'true',
           FEATURE_LIVE_TRACKING: 'true',
+          FEATURE_GUEST_PAYMENTS: 'true',
           MALWARE_SCANNER: 'signature_fake',
           OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
         }),

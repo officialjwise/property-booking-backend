@@ -35,6 +35,7 @@ type StayAction =
   | 'booking.cancel'
   | 'booking.amend'
   | 'booking.record_stay'
+  | 'booking.respond'
   | 'reconciliation.read';
 
 /** Members who keep a unit's calendar and look after guests. */
@@ -136,7 +137,9 @@ function changingBooking(
  * A booking is seen by its guest, by members of the organization that sold
  * it and of the one whose unit it is, and by support and finance staff. The
  * guest cancels or amends in person; either organization's front desk
- * cancels or records the stay; a platform administrator cancels, in person.
+ * cancels or records the stay; the listing organization's front desk
+ * answers a requested reservation; a platform administrator cancels, in
+ * person.
  * Nothing is written while impersonating.
  */
 export const STAY_POLICIES: AreaPolicies<StayAction> = {
@@ -181,5 +184,10 @@ export const STAY_POLICIES: AreaPolicies<StayAction> = {
         () => frontDesk(subject, booking.hostOrganizationId),
       ),
     ),
+  // BOOK-044: the organization that listed the stay answers its requests,
+  // through the members who keep its calendar. Not the unit's organization
+  // when that is another: the listing is the agency's word to the guest.
+  'booking.respond': (subject, booking) =>
+    changingBooking(subject, booking, () => frontDesk(subject, booking.organizationId)),
   'reconciliation.read': (subject) => holdsRole(subject, FINANCE),
 };

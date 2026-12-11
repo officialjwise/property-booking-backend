@@ -46,7 +46,8 @@ describe('booking figures from the ledger (PAY-056, PAY-034)', () => {
   const total = 3 * NIGHTLY + CLEANING; // 145,000
 
   beforeAll(async () => {
-    h = await bootApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    h = await bootApplication(STAY_START, { guestPayments: true });
   });
   afterAll(async () => {
     await h.close();

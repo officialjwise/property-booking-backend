@@ -8,6 +8,7 @@ import {
   BookingStatus,
   ErrorCode,
   HoldStatus,
+  PaymentCollection,
   PaymentIntentStatus,
   PaymentState,
   PlatformRole,
@@ -21,7 +22,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { invalidCursor, keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { APP_CONFIG, guestPaymentsEnabled, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import {
   Action,
@@ -43,8 +44,9 @@ import {
   StayQuoteEntity,
   type BookingEntity,
 } from '../infrastructure/booking.entities';
-import { bookingResource, stayInventoryScope } from './booking-support';
-import { STAY_RETRY_ATTEMPTS, ensurePaymentsEnabled } from './quote-hold.use-cases';
+import { Allocations, bookingResource, stayInventoryScope } from './booking-support';
+import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
+import { ReservationNotices } from './reservation-support';
 
 /** A booking with the payment the guest completes it with. */
 export interface BookingRecord {
@@ -125,11 +127,17 @@ export async function readableBooking(
 }
 
 /**
- * `POST /bookings`. A booking made from a live hold, waiting for its
- * payment. It is not confirmed here and cannot be by anything the client
- * sends: only a verified payment event confirms it (BOOK-019, BOOK-020).
- * The total is the quote's, computed on the server; a client that names a
- * different one is refused, and the refusal is audited (BOOK-005, INV-B1).
+ * `POST /bookings`. A free reservation made from a live hold (ADR-0010,
+ * BOOK-043): nothing is charged, and it is `requested` until the listing
+ * organization accepts or declines it, or its deadline passes. The hold's
+ * allocation becomes the booking's in this transaction, so its nights are
+ * never unclaimed between the two (BOOK-021). The total shown is the
+ * quote's, computed on the server; a client that names a different one is
+ * refused, and the refusal is audited (BOOK-005, INV-B1).
+ *
+ * With `FEATURE_GUEST_PAYMENTS` on, which production refuses, it is the
+ * dormant guest-payment path instead: a booking waiting for a payment that
+ * only a verified provider event confirms (BOOK-019, BOOK-020, withdrawn).
  */
 @Injectable()
 export class CreateBookingUseCase {
@@ -144,10 +152,11 @@ export class CreateBookingUseCase {
     private readonly audit: AuditService,
     private readonly listings: ListingDirectory,
     private readonly units: StayUnits,
+    private readonly allocations: Allocations,
+    private readonly notices: ReservationNotices,
   ) {}
 
   async execute(subject: UserSubject, input: CreateBookingRequest): Promise<BookingRecord> {
-    ensurePaymentsEnabled(this.config);
     const outcome = await runSerializableWithRetry(
       this.dataSource,
       async (manager) => this.create(manager, subject, input),
@@ -187,9 +196,11 @@ export class CreateBookingUseCase {
     | { kind: 'created'; record: BookingRecord }
     | { kind: 'mismatch'; totalMinor: number; currency: string }
   > {
+    // Locked: the sweeper ending this hold at the same moment waits for this
+    // transaction, or this one for it, and only one of them has the hold.
     const hold = await manager
       .getRepository(StayHoldEntity)
-      .findOne({ where: { id: input.holdId } });
+      .findOne({ where: { id: input.holdId }, lock: { mode: 'pessimistic_write' } });
     if (!hold) {
       throw notFound('Hold');
     }
@@ -218,7 +229,8 @@ export class CreateBookingUseCase {
     ) {
       return { kind: 'mismatch', totalMinor, currency: quote.currency };
     }
-    if (totalMinor <= 0) {
+    const guestPays = guestPaymentsEnabled(this.config);
+    if (guestPays && totalMinor <= 0) {
       throw new AppError(
         ErrorCode.CONFLICT,
         'A stay with nothing to pay cannot be confirmed by a payment.',
@@ -240,7 +252,7 @@ export class CreateBookingUseCase {
       guestUserId: hold.guestUserId,
       holdId: hold.id,
       quoteId: quote.id,
-      status: BookingStatus.PendingPayment,
+      status: guestPays ? BookingStatus.PendingPayment : BookingStatus.Requested,
       exclusive: false,
       arrivalDate: hold.arrivalDate,
       departureDate: hold.departureDate,
@@ -250,7 +262,7 @@ export class CreateBookingUseCase {
       totalMinor: quote.totalMinor,
       paidMinor: '0',
       refundedMinor: '0',
-      paymentState: PaymentState.AwaitingPayment,
+      paymentState: guestPays ? PaymentState.AwaitingPayment : PaymentState.NotTaken,
       priceSnapshot: quote.snapshot,
       listingTitle: listing.title,
       confirmedAt: null,
@@ -262,12 +274,22 @@ export class CreateBookingUseCase {
       createdAt: now,
       updatedAt: now,
       version: 1,
+      collection: guestPays ? PaymentCollection.Platform : PaymentCollection.OffPlatform,
+      respondBy: guestPays
+        ? null
+        : new Date(now.getTime() + this.config.domain.reservationResponseSeconds * 1000),
+      decidedAt: null,
+      decidedByUserId: null,
+      decisionReason: null,
     };
     await BookingTables.bookings.insert(
       manager,
       OrganizationScope.forSystem('stay-inventory', [booking.organizationId]),
       booking,
     );
+    if (!guestPays) {
+      return { kind: 'created', record: await this.request(manager, subject, hold, booking, now) };
+    }
     await manager.getRepository(BookingEventEntity).insert({
       id: randomUUID(),
       bookingId: booking.id,
@@ -307,6 +329,54 @@ export class CreateBookingUseCase {
         cancellationRefundStatus: null,
         figures: NO_MONEY,
       },
+    };
+  }
+
+  /**
+   * BOOK-043: the free reservation's part. The hold's allocation becomes the
+   * booking's in place and the hold ends, converted, in the same transaction:
+   * the nights pass from one claim to the other with no moment unclaimed, and
+   * from here they are held by the request, until its deadline, not by the
+   * hold's few minutes.
+   */
+  private async request(
+    manager: EntityManager,
+    subject: UserSubject,
+    hold: StayHoldEntity,
+    booking: BookingEntity,
+    now: Date,
+  ): Promise<BookingRecord> {
+    await this.allocations.book(manager, hold.id, booking.id);
+    await manager
+      .getRepository(StayHoldEntity)
+      .update(
+        { id: hold.id, status: HoldStatus.Active },
+        { status: HoldStatus.Converted, endedAt: now },
+      );
+    await manager.getRepository(BookingEventEntity).insert({
+      id: randomUUID(),
+      bookingId: booking.id,
+      bookingVersion: 1,
+      type: BookingEventType.Created,
+      fromStatus: null,
+      toStatus: BookingStatus.Requested,
+      actor: BookingActor.Guest,
+      actorUserId: subject.userId,
+      reason: 'Requested from a hold. Nothing is charged; the listing organization answers it.',
+      details: {
+        holdId: hold.id,
+        quoteId: booking.quoteId,
+        respondBy: booking.respondBy!.toISOString(),
+      },
+      occurredAt: now,
+    });
+    await this.notices.requested(manager, booking);
+    return {
+      booking,
+      intent: null,
+      cancellationRefundMinor: null,
+      cancellationRefundStatus: null,
+      figures: NO_MONEY,
     };
   }
 

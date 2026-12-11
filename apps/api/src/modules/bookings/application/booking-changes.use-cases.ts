@@ -9,6 +9,7 @@ import {
   ErrorCode,
   HoldStatus,
   OrganizationRole,
+  PaymentCollection,
   PaymentState,
   ReconciliationReason,
   StayProgress,
@@ -97,6 +98,7 @@ async function termsFor(
     paidMinor: figures.paidMinor,
     refundedMinor: figures.refundOwedMinor,
     paymentVerified: booking.paymentState === PaymentState.Paid,
+    collection: booking.collection,
   });
 }
 
@@ -184,6 +186,7 @@ export class CancelBookingUseCase {
         staleUnless(booking, input.expectedVersion);
         if (
           booking.status !== BookingStatus.PendingPayment &&
+          booking.status !== BookingStatus.Requested &&
           booking.status !== BookingStatus.Confirmed
         ) {
           throw new AppError(
@@ -194,6 +197,14 @@ export class CancelBookingUseCase {
         const now = this.clock.now();
         const localDate = localDateAt(now, booking.timeZone);
         const side = sideOf(actor, booking);
+        // BOOK-044: the listing organization answers a request; it does not
+        // cancel one. The guest may withdraw it, and the platform may end it.
+        if (booking.status === BookingStatus.Requested && side === 'organization') {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            'This stay is still requested: decline the request instead of cancelling it.',
+          );
+        }
         if (side === 'guest' && localDate >= booking.departureDate) {
           throw new AppError(
             ErrorCode.CANCELLATION_NOT_PERMITTED,
@@ -308,6 +319,16 @@ export class AmendBookingUseCase {
         this.authorization.ensure(actor, Action.BookingAmend, bookingResource(booking));
         staleUnless(booking, input.expectedVersion);
         const now = this.clock.now();
+        // ADR-0010: the listing organization accepted these dates and no
+        // others. Moving them is a new request it can answer, not a change
+        // the guest makes alone.
+        if (booking.collection === PaymentCollection.OffPlatform) {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            'A free reservation’s dates are not changed here: cancel it and request the new dates, ' +
+              'so the listing organization can answer them.',
+          );
+        }
         // Once the arrival date has come at the property, the stay has begun
         // or been missed: the front desk records which, and nobody moves it.
         if (

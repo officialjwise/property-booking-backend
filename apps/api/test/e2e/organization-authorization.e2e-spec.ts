@@ -645,7 +645,9 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
   }
 
   beforeAll(async () => {
-    harness = await bootHttp();
+    // Payout details answer FEATURE_DISABLED unless guest payments are on
+    // (ADR-0010); this matrix proves their tenant scoping on the dormant path.
+    harness = await bootHttp({ guestPayments: true });
     await harness.reset();
     const victimAdmin = await signedUp('victim.admin@example.test');
     const victimAgent = await signedUp('victim.agent@example.test');

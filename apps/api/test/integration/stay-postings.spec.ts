@@ -54,7 +54,8 @@ describe('capture and commission postings (PAY-028, PAY-038, INV-B8)', () => {
   let finance: Person | null;
 
   beforeAll(async () => {
-    h = await bootApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    h = await bootApplication(STAY_START, { guestPayments: true });
     inbox = h.moduleRef.get(PaymentInbox);
     gateway = h.moduleRef.get(SandboxPaymentGateway);
     processor = h.moduleRef.get(ReceivePaymentEventUseCase);

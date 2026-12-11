@@ -7,7 +7,7 @@ import type TestAgent from 'supertest/lib/agent';
 import { AppModule } from '../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../src/bootstrap/create-app';
 import { CLOCK, FixedClock } from '../../src/common/clock/clock';
-import { APP_CONFIG, type AppConfig } from '../../src/config/app-config';
+import { APP_CONFIG, buildAppConfig, type AppConfig } from '../../src/config/app-config';
 import { OutboxRelayService } from '../../src/modules/outbox/application/outbox-relay.service';
 import { drainOutbox } from './outbox';
 import { EMAIL_SENDER } from '../../src/modules/identity/domain/ports';
@@ -32,13 +32,34 @@ export interface ApplicationHarness {
 
 export const ORIGIN: RequestOrigin = { sourceAddress: '203.0.113.7', userAgent: 'vitest' };
 
+/** What one suite changes about the application it boots, and nothing else does. */
+export interface BootOptions {
+  /**
+   * ADR-0010: the dormant guest-payment path. Off everywhere, production
+   * included, which refuses it; a suite that proves the dormant code turns
+   * it on for itself alone, here, and never through the environment.
+   */
+  readonly guestPayments?: boolean;
+}
+
+function configFor(options: BootOptions): AppConfig {
+  const config = buildAppConfig();
+  return {
+    ...config,
+    features: { ...config.features, guestPayments: options.guestPayments ?? false },
+  };
+}
+
 export async function bootApplication(
   start = '2026-06-01T09:00:00.000Z',
+  options: BootOptions = {},
 ): Promise<ApplicationHarness> {
   const clock = new FixedClock(start);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CLOCK)
     .useValue(clock)
+    .overrideProvider(APP_CONFIG)
+    .useValue(configFor(options))
     .compile();
   await moduleRef.init();
 
@@ -81,11 +102,14 @@ export interface HttpApplicationHarness extends ApplicationHarness {
 
 export async function bootHttpApplication(
   start = '2026-06-01T09:00:00.000Z',
+  options: BootOptions = {},
 ): Promise<HttpApplicationHarness> {
   const clock = new FixedClock(start);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CLOCK)
     .useValue(clock)
+    .overrideProvider(APP_CONFIG)
+    .useValue(configFor(options))
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   configureApp(app);

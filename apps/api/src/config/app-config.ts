@@ -75,6 +75,8 @@ export interface AppConfig {
     readonly bookingHorizonDays: number;
     /** BOOK-014: the most active holds one guest may have at once. */
     readonly holdLimitPerGuest: number;
+    /** BOOK-045: how long the listing organization has to answer a free reservation. */
+    readonly reservationResponseSeconds: number;
     readonly trackingSessionMaxMinutes: number;
     readonly trackingRawRetentionHours: number;
     readonly defaultCurrency: string;
@@ -172,7 +174,10 @@ export interface AppConfig {
   readonly features: {
     readonly swagger: boolean;
     readonly liveTracking: boolean;
+    /** Collecting listing fees through the payment port (ADR-0010). */
     readonly payments: boolean;
+    /** The dormant guest-payment path. Off everywhere but its own specs; production refuses it. */
+    readonly guestPayments: boolean;
     readonly partnerFeed: boolean;
     readonly channelSync: boolean;
   };
@@ -232,6 +237,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       quoteTtlSeconds: env.QUOTE_TTL_SECONDS,
       bookingHorizonDays: env.BOOKING_HORIZON_DAYS,
       holdLimitPerGuest: env.BOOKING_HOLD_LIMIT,
+      reservationResponseSeconds: env.RESERVATION_RESPONSE_HOURS * 60 * 60,
       trackingSessionMaxMinutes: env.TRACKING_SESSION_MAX_MINUTES,
       trackingRawRetentionHours: env.TRACKING_RAW_RETENTION_HOURS,
       defaultCurrency: env.DEFAULT_CURRENCY,
@@ -310,6 +316,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       swagger: env.SWAGGER_ENABLED,
       liveTracking: env.FEATURE_LIVE_TRACKING,
       payments: env.FEATURE_PAYMENTS,
+      guestPayments: env.FEATURE_GUEST_PAYMENTS,
       partnerFeed: env.FEATURE_PARTNER_FEED,
       channelSync: env.FEATURE_CHANNEL_SYNC,
     },
@@ -317,3 +324,12 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/**
+ * ADR-0010: guests reserve for free and do not pay through the platform.
+ * The guest-payment path is kept, switched off, behind its own flag, which
+ * production refuses; it also needs the payment port itself.
+ */
+export function guestPaymentsEnabled(config: AppConfig): boolean {
+  return config.features.guestPayments && config.features.payments;
+}

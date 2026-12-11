@@ -416,6 +416,7 @@ export const ACTION_RESOURCE_TYPES = {
   'booking.cancel': 'booking',
   'booking.amend': 'booking',
   'booking.record_stay': 'booking',
+  'booking.respond': 'booking',
   'reconciliation.read': 'platform_setting',
   'ledger.read': 'platform_setting',
   'ledger.adjust': 'platform_setting',

@@ -17,7 +17,10 @@ Source: SRS-PMTP-001 section 24.
 ## INV-A: inventory is never double-sold
 
 **Property.** For any unit and any local calendar date, the number of confirmed bookings
-plus live holds consuming that date never exceeds the capacity available for that date.
+plus requested bookings plus live holds consuming that date never exceeds the capacity
+available for that date. A requested booking is a free reservation awaiting the listing
+organization's answer (ADR-0010); it holds its nights until accepted, declined or past
+its deadline.
 
 **Harm prevented.** Two guests confirmed into one room. A host forced to turn someone away
 on arrival, in a different country, at night.

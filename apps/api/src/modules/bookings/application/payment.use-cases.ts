@@ -36,7 +36,7 @@ import {
 import { IdentityEvent } from '@/modules/identity/public';
 import { OutboxHandlerRegistry, OutboxService } from '@/modules/outbox/public';
 import { Allocations, BookingTransitions, HoldEndings, Reconciliation } from './booking-support';
-import { STAY_RETRY_ATTEMPTS, ensurePaymentsEnabled } from './quote-hold.use-cases';
+import { STAY_RETRY_ATTEMPTS, ensureGuestPaymentsEnabled } from './quote-hold.use-cases';
 import { Refunds } from './refunds';
 import { StayPostings } from './stay-postings';
 
@@ -443,7 +443,7 @@ export class CompleteSandboxPaymentUseCase {
     providerReference: string,
     outcome: 'processing' | 'succeeded' | 'failed' | 'timeout',
   ): Promise<PaymentEventReceipt> {
-    ensurePaymentsEnabled(this.config);
+    ensureGuestPaymentsEnabled(this.config);
     if (
       this.config.payments.provider !== SANDBOX_PROVIDER ||
       !/^[A-Za-z0-9_-]{1,200}$/.test(providerReference)

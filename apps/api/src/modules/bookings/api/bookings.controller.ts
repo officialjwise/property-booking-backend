@@ -55,6 +55,7 @@ import {
   ReleaseHoldUseCase,
 } from '../application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from '../application/reconciliation.use-cases';
+import { DecideReservationUseCase } from '../application/reservation.use-cases';
 import {
   BookingEventPageDto,
   BookingPageDto,
@@ -66,6 +67,7 @@ import {
   CreateCancellationRequestDto,
   CreateHoldRequestDto,
   CreateQuoteRequestDto,
+  CreateReservationDecisionRequestDto,
   HoldViewDto,
   QuoteViewDto,
   ReconciliationItemPageDto,
@@ -83,14 +85,14 @@ import {
 
 const BOOKING_CONCEALED = [404, 'No such booking, or not yours to see'] as const;
 const INVALID = [422, 'VALIDATION_FAILED'] as const;
-const PAYMENTS_OFF = [403, 'FEATURE_DISABLED while payments are switched off'] as const;
 const STALE = [409, 'STALE_VERSION when the booking changed since you read it'] as const;
 
 /**
- * Quotes, holds and bookings of short stays (BOOK-001 to BOOK-042). A quote
+ * Quotes, holds and bookings of short stays (BOOK-001 to BOOK-046). A quote
  * is a price and holds nothing; a hold sets the nights aside for a few
- * minutes; a booking is the stay, and is confirmed only when its payment is
- * verified by the provider, never by anything the client sends.
+ * minutes; a booking is a free reservation (ADR-0010), requested from the
+ * listing organization, which accepts or declines it before its deadline.
+ * Nothing is paid through the platform.
  */
 @ApiTags('Bookings')
 @Controller()
@@ -112,6 +114,7 @@ export class BookingsController {
     private readonly cancel: CancelBookingUseCase,
     private readonly amend: AmendBookingUseCase,
     private readonly recordStay: RecordStayProgressUseCase,
+    private readonly decide: DecideReservationUseCase,
     private readonly listReconciliation: ListReconciliationItemsUseCase,
   ) {}
 
@@ -167,7 +170,6 @@ export class BookingsController {
     [410, 'QUOTE_EXPIRED'],
     [422, 'VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON'],
     [429, 'HOLD_LIMIT_REACHED'],
-    PAYMENTS_OFF,
   )
   async createStayHold(
     @CurrentUser() subject: UserSubject,
@@ -214,11 +216,13 @@ export class BookingsController {
   @IdempotentRoute()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Book a held stay',
+    summary: 'Request a held stay',
     description:
-      'A booking waiting for its payment, at the quote’s total, with the payment reference to complete ' +
-      'it with. It is confirmed only when the provider’s verified payment arrives (BOOK-019, BOOK-020). ' +
-      'An `acknowledgedTotal` that is not the server’s total is refused and logged (INV-B1).',
+      'A free reservation, `requested` from the organization that listed the stay (BOOK-043). Nothing ' +
+      'is charged: the guest settles the price with the host. The hold’s nights pass to the request at ' +
+      'once and stay claimed until the organization accepts or declines it, or until ' +
+      '`reservation.respondBy`, when it expires and they are released (BOOK-045). The price shown is the ' +
+      'server’s; an `acknowledgedTotal` that differs is refused and logged (INV-B1).',
   })
   @ApiCreatedResponse({ type: BookingViewDto })
   @ApiErrors(
@@ -226,7 +230,6 @@ export class BookingsController {
     [409, 'PRICE_MISMATCH; CONFLICT when the hold already has a booking'],
     [410, 'HOLD_EXPIRED'],
     INVALID,
-    PAYMENTS_OFF,
   )
   async createStayBooking(
     @CurrentUser() subject: UserSubject,
@@ -306,10 +309,11 @@ export class BookingsController {
   @Get('bookings/:bookingId/cancellation-terms')
   @ApiSession()
   @ApiOperation({
-    summary: 'What cancelling now would refund',
+    summary: 'The cancellation policy, and what cancelling now would refund',
     description:
-      'Itemised, under the policy captured on the booking, with each tier’s last day on the property’s ' +
-      'calendar (BOOK-035). A host or the platform cancelling refunds everything paid.',
+      'The policy captured on the booking, with each tier’s last day on the property’s calendar ' +
+      '(BOOK-035). A free reservation paid nothing through the platform, so the platform refunds ' +
+      'nothing, and `override` says so; the tiers are what guest and host agreed.',
   })
   @ApiOkResponse({ type: CancellationTermsViewDto })
   @ApiErrors(BOOKING_CONCEALED)
@@ -328,14 +332,15 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Cancel a booking',
     description:
-      'The nights go back at once (BOOK-036). The guest is refunded under the captured policy; a host or ' +
-      'the platform refunds in full. A payment still processing is never refunded on trust: it goes to ' +
-      'reconciliation (BOOK-041). Returns the cancelled booking.',
+      'The nights go back at once (BOOK-036). A free reservation carries no money, so nothing is ' +
+      'refunded through the platform: any refund is between the guest and the host, under the policy ' +
+      'shown. The guest may withdraw a stay still requested; the listing organization declines it ' +
+      'instead. Returns the cancelled booking.',
   })
   @ApiCreatedResponse({ type: BookingViewDto })
   @ApiErrors(
     BOOKING_CONCEALED,
-    [409, 'BOOKING_STATE_INVALID; STALE_VERSION'],
+    [409, 'BOOKING_STATE_INVALID, including an organization cancelling a request; STALE_VERSION'],
     [422, 'VALIDATION_FAILED; CANCELLATION_NOT_PERMITTED once the stay has ended'],
   )
   async cancelBooking(
@@ -353,9 +358,10 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Change a confirmed stay’s dates',
     description:
-      'The new nights are taken before the old are given back, and if any cannot be had nothing changes ' +
-      '(INV-A6). Priced as a new stay under the captured cancellation policy. A cheaper stay refunds the ' +
-      'difference under that policy; a dearer one is refused until the difference can be taken.',
+      'Guest-payment bookings only. A free reservation’s dates are what the listing organization ' +
+      'accepted, so it is refused with `BOOKING_STATE_INVALID`: cancel it and request the new dates. ' +
+      'Otherwise the new nights are taken before the old are given back, and if any cannot be had ' +
+      'nothing changes (INV-A6).',
   })
   @ApiCreatedResponse({ type: BookingViewDto })
   @ApiErrors(
@@ -373,6 +379,39 @@ export class BookingsController {
     @Body() body: CreateAmendmentRequestDto,
   ): Promise<BookingView> {
     return presentBooking(await this.amend.execute(subject, bookingId, body));
+  }
+
+  @Post('bookings/:bookingId/decisions')
+  @ApiSession()
+  @IdempotentRoute()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Accept or decline a requested stay',
+    description:
+      'By the front desk of the organization that listed it (BOOK-044). Accepting confirms the stay; ' +
+      'declining needs a reason, which the guest is shown, and releases the nights at once. Either is ' +
+      'one version of the booking, audited, and the guest is told (BOOK-046). After ' +
+      '`reservation.respondBy` the request has expired whatever is sent, and its nights are released ' +
+      '(BOOK-045). Returns the booking.',
+  })
+  @ApiCreatedResponse({ type: BookingViewDto })
+  @ApiErrors(
+    BOOKING_CONCEALED,
+    [403, 'FORBIDDEN to anyone but the listing organization’s front desk'],
+    [409, 'BOOKING_STATE_INVALID when it is not requested'],
+    STALE,
+    [410, 'RESERVATION_EXPIRED'],
+    [
+      422,
+      'VALIDATION_FAILED; RESTRICTION_VIOLATED when accepting a stay the calendar no longer allows',
+    ],
+  )
+  async decideReservation(
+    @CurrentUser() subject: UserSubject,
+    @Param('bookingId', uuidParam('bookingId')) bookingId: string,
+    @Body() body: CreateReservationDecisionRequestDto,
+  ): Promise<BookingView> {
+    return presentBooking(await this.decide.execute(subject, bookingId, body));
   }
 
   @Post('bookings/:bookingId/stay-progress')

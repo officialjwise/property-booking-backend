@@ -14,8 +14,9 @@ const ADDRESS_RELEASING_STATUSES = [
 
 /**
  * PROP-037: a confirmed booking is a ground for releasing a listing's
- * precise address to its guest. A booking only waiting for payment is not:
- * nothing is confirmed until the money is verified.
+ * precise address to its guest. A request the listing organization has not
+ * accepted is not, nor a booking still waiting for its payment: neither is
+ * confirmed.
  */
 @Injectable()
 export class BookingAddressRelease implements OnModuleInit {

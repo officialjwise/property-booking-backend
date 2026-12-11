@@ -111,6 +111,8 @@ export const ErrorCode = {
   PRICE_MISMATCH: 'PRICE_MISMATCH',
   HOLD_EXPIRED: 'HOLD_EXPIRED',
   HOLD_LIMIT_REACHED: 'HOLD_LIMIT_REACHED',
+  /** A requested reservation was not answered in time: it has expired and its nights are gone. */
+  RESERVATION_EXPIRED: 'RESERVATION_EXPIRED',
   BOOKING_STATE_INVALID: 'BOOKING_STATE_INVALID',
   CANCELLATION_NOT_PERMITTED: 'CANCELLATION_NOT_PERMITTED',
   /** The new stay costs more than was paid; taking the difference arrives with payments. */

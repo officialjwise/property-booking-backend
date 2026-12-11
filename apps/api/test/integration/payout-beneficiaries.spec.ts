@@ -47,7 +47,8 @@ describe('payout beneficiaries (PAY-049)', () => {
   let organizationId: string;
 
   beforeAll(async () => {
-    h = await bootApplication('2027-03-01T09:00:00.000Z');
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    h = await bootApplication('2027-03-01T09:00:00.000Z', { guestPayments: true });
   });
   afterAll(async () => {
     await h.close();

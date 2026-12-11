@@ -68,6 +68,10 @@ export type BookingActor = (typeof BookingActor)[keyof typeof BookingActor];
 export const BookingEventType = {
   Created: 'created',
   Confirmed: 'confirmed',
+  /** The listing organization accepted a requested reservation. */
+  Accepted: 'accepted',
+  Declined: 'declined',
+  Expired: 'expired',
   Amended: 'amended',
   Cancelled: 'cancelled',
   StayStarted: 'stay_started',
@@ -83,6 +87,25 @@ export const StayProgress = {
   NoShow: 'no_show',
 } as const;
 export type StayProgress = (typeof StayProgress)[keyof typeof StayProgress];
+
+/**
+ * Who collects the stay's price (ADR-0010). A free reservation is
+ * `off_platform`: the guest and the listing organization settle it between
+ * them, and the platform records no money for it. `platform` is the dormant
+ * guest-payment path, behind `FEATURE_GUEST_PAYMENTS`.
+ */
+export const PaymentCollection = {
+  Platform: 'platform',
+  OffPlatform: 'off_platform',
+} as const;
+export type PaymentCollection = (typeof PaymentCollection)[keyof typeof PaymentCollection];
+
+/** The listing organization's answer to a requested reservation (BOOK-044). */
+export const ReservationDecision = {
+  Accept: 'accept',
+  Decline: 'decline',
+} as const;
+export type ReservationDecision = (typeof ReservationDecision)[keyof typeof ReservationDecision];
 
 export const PaymentState = {
   /** Nothing verified yet. A client's word is never enough (BOOK-020). */
@@ -393,7 +416,14 @@ export interface CreateBookingRequest {
 }
 
 export interface BookingPaymentView {
+  /**
+   * `off_platform` for a free reservation: the price below is settled
+   * between the guest and the listing organization, and the platform takes
+   * nothing, so `paid`, `refunded` and `refundPending` stay zero.
+   */
+  readonly collection: PaymentCollection;
   readonly state: PaymentState;
+  /** The stay's price as quoted. Collected by the platform only when `collection` is `platform`. */
   readonly amountDue: Money;
   /** Captured for the booking, as the ledger records it (PAY-056). */
   readonly paid: Money;
@@ -425,6 +455,16 @@ export interface BookingCancellationView {
   readonly refundStatus: RefundStatus | null;
 }
 
+/** A free reservation's request: when it must be answered, and the answer (BOOK-043 to BOOK-045). */
+export interface BookingReservationView {
+  /** The listing organization must answer by then, or the request expires and its nights go back. */
+  readonly respondBy: IsoDateTime;
+  /** When it was accepted, declined or expired; null while it is still requested. */
+  readonly decidedAt: IsoDateTime | null;
+  /** The organization's reason for declining; null otherwise. */
+  readonly declineReason: string | null;
+}
+
 export interface BookingView {
   readonly id: Uuid;
   /** Human-readable, non-sequential, safe to read out on the phone (BOOK-022). */
@@ -440,6 +480,8 @@ export interface BookingView {
   readonly timeZone: TimeZoneId;
   readonly price: StayPriceSnapshot;
   readonly payment: BookingPaymentView;
+  /** The request and its answer, for a free reservation; null on the guest-payment path. */
+  readonly reservation: BookingReservationView | null;
   readonly cancellation: BookingCancellationView | null;
   readonly createdAt: IsoDateTime;
   readonly confirmedAt: IsoDateTime | null;
@@ -488,6 +530,17 @@ export interface CreateAmendmentRequest {
   readonly expectedVersion: number;
   readonly arrival: IsoDate;
   readonly departure: IsoDate;
+}
+
+/**
+ * `POST /bookings/{bookingId}/decisions`: the listing organization accepts
+ * or declines a requested reservation (BOOK-044). A reason is required to
+ * decline and refused with an acceptance.
+ */
+export interface CreateReservationDecisionRequest {
+  readonly expectedVersion: number;
+  readonly decision: ReservationDecision;
+  readonly reason?: string;
 }
 
 export interface RecordStayProgressRequest {

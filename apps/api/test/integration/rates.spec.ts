@@ -51,9 +51,9 @@ import {
   FLEXIBLE_POLICY,
   NIGHTLY,
   STAY_START,
+  acceptedStay,
   availableByDate,
   bookHold,
-  confirmedStay,
   financeOf,
   holdStay,
   localDay,
@@ -262,7 +262,14 @@ describe('rates and availability (RATE-001 to RATE-034, BOOK-007, BOOK-008, PROP
 
     it('changes a plan only against the version read, and moves nothing already quoted, held or booked (RATE-007, RATE-008)', async () => {
       const original = 3 * NIGHTLY + CLEANING;
-      const booked = await confirmedStay(harness, guest, world.listingId, day(10), day(13));
+      const booked = await acceptedStay(
+        harness,
+        guest,
+        await world.agent.subject(),
+        world.listingId,
+        day(10),
+        day(13),
+      );
       const quoted = await quoteStay(harness, guest, world.listingId, day(20), day(23));
       const held = await holdStay(harness, guest, world.listingId, day(30), day(33));
 
@@ -657,7 +664,14 @@ describe('rates and availability (RATE-001 to RATE-034, BOOK-007, BOOK-008, PROP
     });
 
     it('shows anyone whether a date can be had and never why: a host’s block and a sold night read the same (RATE-018, RATE-024)', async () => {
-      await confirmedStay(harness, guest, world.listingId, day(10), day(13));
+      await acceptedStay(
+        harness,
+        guest,
+        await world.agent.subject(),
+        world.listingId,
+        day(10),
+        day(13),
+      );
       await calendar(owner, world.dwellingUnitId, 20, 23, { open: false });
 
       const publicView = use(GetPublicAvailabilityUseCase);

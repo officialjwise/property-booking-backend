@@ -51,6 +51,43 @@ export class IdentityEmailNotifications implements OnModuleInit {
         text: `We received a payment for booking ${stringField(event, 'reference')} after its hold ended. The stay is unconfirmed. Our finance team will review the payment.`,
       })),
     );
+    this.registry.register(IdentityEvent.ReservationRequested, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'reservation_requested',
+        subject: 'A guest asked to reserve a stay',
+        text:
+          `A guest asked to reserve stay ${stringField(event, 'reference')}. Accept or decline it ` +
+          `by ${stringField(event, 'respondBy')} (UTC). If nobody answers by then, the request ` +
+          'expires and the nights are released.',
+      })),
+    );
+    this.registry.register(IdentityEvent.ReservationAccepted, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'reservation_accepted',
+        subject: 'Your stay is confirmed',
+        text:
+          `Your request for stay ${stringField(event, 'reference')} was accepted. You settle ` +
+          'payment directly with the host; nothing is charged through us.',
+      })),
+    );
+    this.registry.register(IdentityEvent.ReservationDeclined, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'reservation_declined',
+        subject: 'Your stay request was declined',
+        text:
+          `Your request for stay ${stringField(event, 'reference')} was declined. The host said: ` +
+          `${stringField(event, 'reason')}`,
+      })),
+    );
+    this.registry.register(IdentityEvent.ReservationExpired, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'reservation_expired',
+        subject: 'Your stay request expired',
+        text:
+          `Nobody answered your request for stay ${stringField(event, 'reference')} in time, so ` +
+          'it has expired and the dates were released. You can ask for them again.',
+      })),
+    );
     this.registry.register(IdentityEvent.PayoutDetailsChanged, (event) =>
       this.sendToAccount(event, () => ({
         template: 'payout_details_changed',

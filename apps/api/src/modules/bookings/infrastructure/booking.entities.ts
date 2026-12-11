@@ -3,6 +3,7 @@ import type {
   BookingEventType,
   BookingStatus,
   HoldStatus,
+  PaymentCollection,
   PaymentIntentStatus,
   PaymentState,
   ReconciliationReason,
@@ -211,6 +212,25 @@ export class BookingEntity {
 
   @Column({ type: 'integer' })
   version!: number;
+
+  /** Who collects the price: the platform (dormant guest payments) or nobody here (ADR-0010). */
+  @Column({ type: 'text' })
+  collection!: PaymentCollection;
+
+  /** A free reservation's deadline for an answer; null on the guest-payment path. Never changes. */
+  @Column({ name: 'respond_by', type: 'timestamptz', nullable: true })
+  respondBy!: Date | null;
+
+  /** When the request was accepted, declined or expired. */
+  @Column({ name: 'decided_at', type: 'timestamptz', nullable: true })
+  decidedAt!: Date | null;
+
+  @Column({ name: 'decided_by_user_id', type: 'uuid', nullable: true })
+  decidedByUserId!: string | null;
+
+  /** The listing organization's reason for declining. */
+  @Column({ name: 'decision_reason', type: 'text', nullable: true })
+  decisionReason!: string | null;
 }
 
 /**

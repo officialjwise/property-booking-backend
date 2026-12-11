@@ -8,6 +8,7 @@ import {
   ErrorCode,
   HoldStatus,
   ListingStatus,
+  PaymentCollection,
   PaymentState,
   PlatformRole,
   ReconciliationReason,
@@ -27,7 +28,11 @@ import {
   GetCancellationTermsUseCase,
   RecordStayProgressUseCase,
 } from '../../src/modules/bookings/application/booking-changes.use-cases';
-import { Allocations, HoldEndings } from '../../src/modules/bookings/application/booking-support';
+import { Allocations } from '../../src/modules/bookings/application/booking-support';
+import {
+  LapsedClaims,
+  ReservationNotices,
+} from '../../src/modules/bookings/application/reservation-support';
 import {
   CreateBookingUseCase,
   GetBookingUseCase,
@@ -168,7 +173,8 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
     });
 
   beforeAll(async () => {
-    harness = await bootApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    harness = await bootApplication(STAY_START, { guestPayments: true });
   });
 
   afterAll(async () => {
@@ -280,7 +286,11 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
       expect(await refunds(record.booking.id)).toEqual([]);
     });
 
-    it('holds and books nothing while payments are switched off (FEATURE_PAYMENTS)', async () => {
+    // Until ADR-0010 this proved that a hold and a booking were refused with
+    // payments off. A hold and a booking no longer take money: with payments
+    // off, a hold is taken and the booking is a free request (BOOK-043). What
+    // still needs payments, and guest payments, is the checkout itself.
+    it('holds, and books as a free request, while payments are switched off (FEATURE_PAYMENTS, ADR-0010)', async () => {
       const off: AppConfig = {
         ...harness.config,
         features: { ...harness.config.features, payments: false },
@@ -294,7 +304,7 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         use(StayUnits),
         use(StayCheck),
         use(Allocations),
-        use(HoldEndings),
+        use(LapsedClaims),
       );
       const bookings = new CreateBookingUseCase(
         harness.dataSource,
@@ -305,15 +315,20 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         use(AuditService),
         use(ListingDirectory),
         use(StayUnits),
+        use(Allocations),
+        use(ReservationNotices),
       );
       const quote = await quoteStay(harness, guest, world.listingId, day(10), day(13));
-      await expect(holds.execute(guest, quote.id)).rejects.toMatchObject({
-        code: ErrorCode.FEATURE_DISABLED,
+      const hold = await holds.execute(guest, quote.id);
+      expect(hold.status).toBe(HoldStatus.Active);
+      const record = await bookings.execute(guest, { holdId: asUuid(hold.id) });
+      expect(record.intent).toBeNull();
+      expect(record.booking).toMatchObject({
+        status: BookingStatus.Requested,
+        paymentState: PaymentState.NotTaken,
+        collection: PaymentCollection.OffPlatform,
       });
-      const hold = await use(CreateHoldUseCase).execute(guest, quote.id);
-      await expect(bookings.execute(guest, { holdId: asUuid(hold.id) })).rejects.toMatchObject({
-        code: ErrorCode.FEATURE_DISABLED,
-      });
+      expect(await query(`SELECT 1 FROM payment_intents`)).toEqual([]);
     });
   });
 
