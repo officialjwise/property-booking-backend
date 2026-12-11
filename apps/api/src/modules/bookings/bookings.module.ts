@@ -45,19 +45,29 @@ import {
 } from './application/quote-hold.use-cases';
 import { ListReconciliationItemsUseCase } from './application/reconciliation.use-cases';
 import { RefundSubmissionJob } from './application/refund-submission.job';
+import { ReservationExpiryJob } from './application/reservation-expiry.job';
+import {
+  LapsedClaims,
+  ReservationEndings,
+  ReservationNotices,
+} from './application/reservation-support';
+import { DecideReservationUseCase } from './application/reservation.use-cases';
 import { Refunds } from './application/refunds';
 import { StayPostings } from './application/stay-postings';
 import { PaymentsModule } from '@/modules/payments/public';
 import { OutboxModule } from '@/modules/outbox/public';
 
 /**
- * Quotes, holds, bookings and the payments that confirm them (BOOK-001 to
- * BOOK-042, INV-A, INV-B1, INV-B5). Inventory is consumed only by
- * allocation rows, which the database refuses when a night is gone; nothing
- * in this module decides that a night is free.
+ * Quotes, holds and bookings of short stays (BOOK-001 to BOOK-046, INV-A,
+ * INV-B1). A booking is a free reservation the listing organization accepts
+ * or declines (ADR-0010). Inventory is consumed only by allocation rows,
+ * which the database refuses when a night is gone; nothing in this module
+ * decides that a night is free.
  *
- * The payment provider sits behind `PAYMENT_GATEWAY`. The only
- * implementation is the sandbox: deterministic, in-process, no credentials.
+ * The guest-payment path, and the payments that confirmed it, are kept
+ * behind `FEATURE_GUEST_PAYMENTS`, off everywhere. The payment provider sits
+ * behind `PAYMENT_GATEWAY`; the only implementation is the sandbox:
+ * deterministic, in-process, no credentials.
  */
 @Module({
   imports: [
@@ -78,9 +88,13 @@ import { OutboxModule } from '@/modules/outbox/public';
     Allocations,
     Reconciliation,
     HoldEndings,
+    ReservationNotices,
+    ReservationEndings,
+    LapsedClaims,
     BookingAddressRelease,
     ChannelInventoryEntry,
     HoldExpiryJob,
+    ReservationExpiryJob,
     CreateQuoteUseCase,
     GetQuoteUseCase,
     CreateHoldUseCase,
@@ -96,6 +110,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     CancelBookingUseCase,
     AmendBookingUseCase,
     RecordStayProgressUseCase,
+    DecideReservationUseCase,
     StayPostings,
     Refunds,
     RefundSubmissionJob,

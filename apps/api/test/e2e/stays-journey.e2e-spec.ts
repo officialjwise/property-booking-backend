@@ -89,7 +89,8 @@ describe('a short stay over HTTP, from quote to refund (phase 6 journey, e2e)', 
     ).days.map((date) => date.available);
 
   beforeAll(async () => {
-    harness = await bootHttpApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    harness = await bootHttpApplication(STAY_START, { guestPayments: true });
     await truncateAll(harness.dataSource);
     world = await stayWorld(harness);
     guest = `Bearer ${world.guest.accessToken}`;

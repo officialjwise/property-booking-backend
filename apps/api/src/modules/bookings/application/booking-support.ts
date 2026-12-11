@@ -37,6 +37,7 @@ const INVENTORY_REFUSALS = new Set([
 /** The statuses in which a booking still holds its unit. */
 export const LIVE_STATUSES: readonly BookingStatus[] = [
   BookingStatus.PendingPayment,
+  BookingStatus.Requested,
   BookingStatus.Confirmed,
   BookingStatus.InStay,
 ];

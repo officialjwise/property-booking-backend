@@ -215,7 +215,8 @@ describe('inventory is never double-sold (INV-A1 to INV-A7)', () => {
     );
 
   beforeAll(async () => {
-    harness = await bootApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    harness = await bootApplication(STAY_START, { guestPayments: true });
   });
 
   afterAll(async () => {

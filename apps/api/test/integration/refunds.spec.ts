@@ -58,7 +58,8 @@ describe('refunds (PAY-032 to PAY-035, PAY-039, INV-B7)', () => {
   const total = 3 * NIGHTLY + CLEANING; // 145,000
 
   beforeAll(async () => {
-    h = await bootApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    h = await bootApplication(STAY_START, { guestPayments: true });
     refunds = h.moduleRef.get(Refunds);
     sandbox = h.moduleRef.get(SandboxPaymentGateway);
   });

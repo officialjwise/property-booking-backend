@@ -7024,19 +7024,6 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "403 FEATURE_DISABLED while payments are switched off",
-              "status": "FEATURE_DISABLED while payments are switched off",
-              "code": 403,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
               "name": "404 No such quote, or not yours",
               "status": "No such quote, or not yours",
               "code": 404,
@@ -7347,7 +7334,7 @@
           ]
         },
         {
-          "name": "Book a held stay",
+          "name": "Request a held stay",
           "request": {
             "method": "POST",
             "header": [
@@ -7390,7 +7377,7 @@
                 "bookings"
               ]
             },
-            "description": "A booking waiting for its payment, at the quote’s total, with the payment reference to complete it with. It is confirmed only when the provider’s verified payment arrives (BOOK-019, BOOK-020). An `acknowledgedTotal` that is not the server’s total is refused and logged (INV-B1).\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "A free reservation, `requested` from the organization that listed the stay (BOOK-043). Nothing is charged: the guest settles the price with the host. The hold’s nights pass to the request at once and stay claimed until the organization accepts or declines it, or until `reservation.respondBy`, when it expires and they are released (BOOK-045). The price shown is the server’s; an `acknowledgedTotal` that differs is refused and logged (INV-B1).\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -7404,7 +7391,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
             },
             {
               "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
@@ -7423,19 +7410,6 @@
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
               "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
               "code": 401,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "403 FEATURE_DISABLED while payments are switched off",
-              "status": "FEATURE_DISABLED while payments are switched off",
-              "code": 403,
               "_postman_previewlanguage": "json",
               "header": [
                 {
@@ -7570,7 +7544,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -7678,7 +7652,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reference\": \"7KQ4-M2XD\",\n      \"status\": \"pending_payment\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingTitle\": \"\",\n      \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"arrival\": \"2026-12-02\",\n      \"departure\": \"2026-12-02\",\n      \"guests\": 0,\n      \"timeZone\": \"Africa/Accra\",\n      \"price\": {\n        \"currency\": null,\n        \"arrival\": null,\n        \"departure\": null,\n        \"guests\": null,\n        \"timeZone\": null,\n        \"nights\": null,\n        \"lines\": null,\n        \"includedTaxes\": null,\n        \"total\": null,\n        \"ratePlan\": null,\n        \"cancellationPolicy\": null,\n        \"rounding\": null\n      },\n      \"payment\": {\n        \"state\": null,\n        \"amountDue\": null,\n        \"paid\": null,\n        \"refunded\": null,\n        \"refundPending\": null,\n        \"providerReference\": null,\n        \"provider\": null\n      },\n      \"cancellation\": {},\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"version\": 0\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reference\": \"7KQ4-M2XD\",\n      \"status\": \"pending_payment\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingTitle\": \"\",\n      \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"arrival\": \"2026-12-02\",\n      \"departure\": \"2026-12-02\",\n      \"guests\": 0,\n      \"timeZone\": \"Africa/Accra\",\n      \"price\": {\n        \"currency\": null,\n        \"arrival\": null,\n        \"departure\": null,\n        \"guests\": null,\n        \"timeZone\": null,\n        \"nights\": null,\n        \"lines\": null,\n        \"includedTaxes\": null,\n        \"total\": null,\n        \"ratePlan\": null,\n        \"cancellationPolicy\": null,\n        \"rounding\": null\n      },\n      \"payment\": {\n        \"collection\": null,\n        \"state\": null,\n        \"amountDue\": null,\n        \"paid\": null,\n        \"refunded\": null,\n        \"refundPending\": null,\n        \"providerReference\": null,\n        \"provider\": null\n      },\n      \"reservation\": {},\n      \"cancellation\": {},\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"version\": 0\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -7794,7 +7768,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reference\": \"7KQ4-M2XD\",\n      \"status\": \"pending_payment\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingTitle\": \"\",\n      \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"arrival\": \"2026-12-02\",\n      \"departure\": \"2026-12-02\",\n      \"guests\": 0,\n      \"timeZone\": \"Africa/Accra\",\n      \"price\": {\n        \"currency\": null,\n        \"arrival\": null,\n        \"departure\": null,\n        \"guests\": null,\n        \"timeZone\": null,\n        \"nights\": null,\n        \"lines\": null,\n        \"includedTaxes\": null,\n        \"total\": null,\n        \"ratePlan\": null,\n        \"cancellationPolicy\": null,\n        \"rounding\": null\n      },\n      \"payment\": {\n        \"state\": null,\n        \"amountDue\": null,\n        \"paid\": null,\n        \"refunded\": null,\n        \"refundPending\": null,\n        \"providerReference\": null,\n        \"provider\": null\n      },\n      \"cancellation\": {},\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"version\": 0\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reference\": \"7KQ4-M2XD\",\n      \"status\": \"pending_payment\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingTitle\": \"\",\n      \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"arrival\": \"2026-12-02\",\n      \"departure\": \"2026-12-02\",\n      \"guests\": 0,\n      \"timeZone\": \"Africa/Accra\",\n      \"price\": {\n        \"currency\": null,\n        \"arrival\": null,\n        \"departure\": null,\n        \"guests\": null,\n        \"timeZone\": null,\n        \"nights\": null,\n        \"lines\": null,\n        \"includedTaxes\": null,\n        \"total\": null,\n        \"ratePlan\": null,\n        \"cancellationPolicy\": null,\n        \"rounding\": null\n      },\n      \"payment\": {\n        \"collection\": null,\n        \"state\": null,\n        \"amountDue\": null,\n        \"paid\": null,\n        \"refunded\": null,\n        \"refundPending\": null,\n        \"providerReference\": null,\n        \"provider\": null\n      },\n      \"reservation\": {},\n      \"cancellation\": {},\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"version\": 0\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -8092,7 +8066,7 @@
           ]
         },
         {
-          "name": "What cancelling now would refund",
+          "name": "The cancellation policy, and what cancelling now would refund",
           "request": {
             "method": "GET",
             "header": [
@@ -8126,7 +8100,7 @@
                 }
               ]
             },
-            "description": "Itemised, under the policy captured on the booking, with each tier’s last day on the property’s calendar (BOOK-035). A host or the platform cancelling refunds everything paid.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "The policy captured on the booking, with each tier’s last day on the property’s calendar (BOOK-035). A free reservation paid nothing through the platform, so the platform refunds nothing, and `override` says so; the tiers are what guest and host agreed.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -8246,7 +8220,7 @@
                 }
               ]
             },
-            "description": "The nights go back at once (BOOK-036). The guest is refunded under the captured policy; a host or the platform refunds in full. A payment still processing is never refunded on trust: it goes to reconciliation (BOOK-041). Returns the cancelled booking.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "The nights go back at once (BOOK-036). A free reservation carries no money, so nothing is refunded through the platform: any refund is between the guest and the host, under the policy shown. The guest may withdraw a stay still requested; the listing organization declines it instead. Returns the cancelled booking.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -8260,7 +8234,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
             },
             {
               "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
@@ -8302,8 +8276,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "409 BOOKING_STATE_INVALID; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-              "status": "BOOKING_STATE_INVALID; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "name": "409 BOOKING_STATE_INVALID, including an organization cancelling a request; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "BOOKING_STATE_INVALID, including an organization cancelling a request; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
               "code": 409,
               "_postman_previewlanguage": "json",
               "header": [
@@ -8405,7 +8379,7 @@
                 }
               ]
             },
-            "description": "The new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6). Priced as a new stay under the captured cancellation policy. A cheaper stay refunds the difference under that policy; a dearer one is refused until the difference can be taken.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Guest-payment bookings only. A free reservation’s dates are what the listing organization accepted, so it is refused with `BOOKING_STATE_INVALID`: cancel it and request the new dates. Otherwise the new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6).\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -8419,7 +8393,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
             },
             {
               "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
@@ -8476,6 +8450,191 @@
             {
               "name": "422 VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON",
               "status": "VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept or decline a requested stay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 0,\n  \"decision\": \"accept\",\n  \"reason\": \"The house is closed for repairs that week.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/:bookingId/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                ":bookingId",
+                "decisions"
+              ],
+              "variable": [
+                {
+                  "key": "bookingId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "By the front desk of the organization that listed it (BOOK-044). Accepting confirms the stay; declining needs a reason, which the guest is shown, and releases the nights at once. Either is one version of the booking, audited, and the guest is told (BOOK-046). After `reservation.respondBy` the request has expired whatever is sent, and its nights are released (BOOK-045). Returns the booking.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN to anyone but the listing organization’s front desk",
+              "status": "FORBIDDEN to anyone but the listing organization’s front desk",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such booking, or not yours to see",
+              "status": "No such booking, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 BOOKING_STATE_INVALID when it is not requested\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "BOOKING_STATE_INVALID when it is not requested\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "410 RESERVATION_EXPIRED",
+              "status": "RESERVATION_EXPIRED",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED; RESTRICTION_VIOLATED when accepting a stay the calendar no longer allows",
+              "status": "VALIDATION_FAILED; RESTRICTION_VIOLATED when accepting a stay the calendar no longer allows",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -8573,7 +8732,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"reference\": \"7KQ4-M2XD\",\n  \"status\": \"pending_payment\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingTitle\": \"\",\n  \"guestUserId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"arrival\": \"2026-12-02\",\n  \"departure\": \"2026-12-02\",\n  \"guests\": 0,\n  \"timeZone\": \"Africa/Accra\",\n  \"price\": {\n    \"currency\": \"GHS\",\n    \"arrival\": \"2026-12-02\",\n    \"departure\": \"2026-12-02\",\n    \"guests\": 0,\n    \"timeZone\": \"Africa/Accra\",\n    \"nights\": [\n      {\n        \"date\": null,\n        \"amount\": null,\n        \"source\": null\n      }\n    ],\n    \"lines\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"includedTaxes\": [\n      {\n        \"kind\": null,\n        \"code\": null,\n        \"label\": null,\n        \"amount\": null\n      }\n    ],\n    \"total\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"ratePlan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\"\n    },\n    \"cancellationPolicy\": {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"name\": \"\",\n      \"text\": \"\",\n      \"tiers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    },\n    \"rounding\": \"\"\n  },\n  \"payment\": {\n    \"collection\": \"platform\",\n    \"state\": \"awaiting_payment\",\n    \"amountDue\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"paid\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refunded\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"refundPending\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"providerReference\": \"\",\n    \"provider\": \"\"\n  },\n  \"reservation\": {\n    \"respondBy\": \"2026-12-02T09:00:00.000Z\",\n    \"decidedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"declineReason\": \"\"\n  },\n  \"cancellation\": {\n    \"at\": \"2026-12-02T09:00:00.000Z\",\n    \"by\": \"guest\",\n    \"reason\": \"\",\n    \"localDate\": \"2026-12-02\",\n    \"refund\": {},\n    \"refundStatus\": \"requested\"\n  },\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"confirmedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"version\": 0\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",

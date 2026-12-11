@@ -393,7 +393,13 @@ export type ChargeBasis = (typeof ChargeBasis)[keyof typeof ChargeBasis];
 /* ------------------------------------------------------------------ booking */
 
 export const BookingStatus = {
+  /** Guest payment only (dormant since ADR-0010): waiting for a verified payment. */
   PendingPayment: 'pending_payment',
+  /**
+   * A free reservation waiting for the listing organization to accept or
+   * decline it. Its nights are claimed until it is decided or lapses (BOOK-043).
+   */
+  Requested: 'requested',
   Confirmed: 'confirmed',
   InStay: 'in_stay',
   Completed: 'completed',
@@ -402,6 +408,10 @@ export const BookingStatus = {
   CancelledByPlatform: 'cancelled_by_platform',
   NoShow: 'no_show',
   Disputed: 'disputed',
+  /** The listing organization declined the request; its nights went back (BOOK-044). */
+  Declined: 'declined',
+  /** Nobody answered the request in time; its nights went back (BOOK-045). */
+  Expired: 'expired',
 } as const;
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
 

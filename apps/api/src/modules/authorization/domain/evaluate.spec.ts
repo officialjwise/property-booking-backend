@@ -408,6 +408,12 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       hostOrganizationId: ORG_B,
       guestUserId: OWNER,
     },
+    'booking.respond': {
+      type: 'booking',
+      organizationId: ORG_A,
+      hostOrganizationId: ORG_B,
+      guestUserId: OWNER,
+    },
     'reconciliation.read': { type: 'platform_setting' },
     'ledger.read': { type: 'platform_setting' },
     'ledger.adjust': { type: 'platform_setting' },

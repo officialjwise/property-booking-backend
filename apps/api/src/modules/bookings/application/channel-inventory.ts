@@ -7,7 +7,8 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
 import { AppError } from '@/common/errors/app-error';
 import { InventoryAllocationEntity } from '../infrastructure/booking.entities';
-import { HoldEndings, claimingInventory, stayRange } from './booking-support';
+import { claimingInventory, stayRange } from './booking-support';
+import { LapsedClaims } from './reservation-support';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
 
 export interface ChannelStay {
@@ -34,7 +35,7 @@ export class ChannelInventoryEntry {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    private readonly holds: HoldEndings,
+    private readonly claims: LapsedClaims,
   ) {}
 
   /**
@@ -63,8 +64,8 @@ export class ChannelInventoryEntry {
           return { allocationId: existing.id, duplicate: true };
         }
         const now = this.clock.now();
-        // BOOK-012: a lapsed hold never stands in a channel's way either.
-        await this.holds.releaseLapsed(manager, {
+        // BOOK-012, BOOK-045: a lapsed hold or request never stands in a channel's way either.
+        await this.claims.releaseLapsed(manager, {
           now,
           unitId: stay.unitId,
           stay: { arrival: stay.arrival, departure: stay.departure },

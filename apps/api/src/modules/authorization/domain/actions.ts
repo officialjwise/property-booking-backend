@@ -172,6 +172,8 @@ export const Action = {
   BookingCancel: 'booking.cancel',
   BookingAmend: 'booking.amend',
   BookingRecordStay: 'booking.record_stay',
+  /** Accept or decline a requested reservation (BOOK-044). */
+  BookingRespond: 'booking.respond',
   ReconciliationRead: 'reconciliation.read',
 
   LedgerRead: 'ledger.read',

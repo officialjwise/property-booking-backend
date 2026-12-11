@@ -11,7 +11,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
 import { AppError, notFound } from '@/common/errors/app-error';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { APP_CONFIG, guestPaymentsEnabled, type AppConfig } from '@/config/app-config';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
 import {
@@ -23,6 +23,7 @@ import {
 } from '@/modules/rates/public';
 import { StayHoldEntity, StayQuoteEntity } from '../infrastructure/booking.entities';
 import { Allocations, HoldEndings, liveHoldCount, unitUnavailable } from './booking-support';
+import { LapsedClaims } from './reservation-support';
 
 /**
  * How many times a hold, booking, payment or cancellation runs again after
@@ -32,10 +33,13 @@ import { Allocations, HoldEndings, liveHoldCount, unitUnavailable } from './book
  */
 export const STAY_RETRY_ATTEMPTS = 10;
 
-/** Holds and bookings are paid for: without payments there is nothing to hold for. */
-export function ensurePaymentsEnabled(config: AppConfig): void {
-  if (!config.features.payments) {
-    throw new AppError(ErrorCode.FEATURE_DISABLED, 'Short stays cannot be booked yet.');
+/** The dormant guest-payment path (ADR-0010), refused while it is switched off. */
+export function ensureGuestPaymentsEnabled(config: AppConfig): void {
+  if (!guestPaymentsEnabled(config)) {
+    throw new AppError(
+      ErrorCode.FEATURE_DISABLED,
+      'Guests do not pay through the platform: a stay is reserved for free and settled with the host.',
+    );
   }
 }
 
@@ -73,7 +77,7 @@ export class CreateQuoteUseCase {
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly pricer: StayPricer,
-    private readonly holds: HoldEndings,
+    private readonly claims: LapsedClaims,
   ) {}
 
   async execute(subject: UserSubject, input: CreateQuoteRequest): Promise<StayQuoteEntity> {
@@ -95,8 +99,8 @@ export class CreateQuoteUseCase {
           `This unit sleeps at most ${unit.maxOccupancy}.`,
         );
       }
-      // BOOK-012: a lapsed hold stops holding when the next request wants its nights.
-      await this.holds.releaseLapsed(manager, { now, unitId: unit.id, stay: input });
+      // BOOK-012, BOOK-045: a lapsed hold or request stops holding when the next request wants its nights.
+      await this.claims.releaseLapsed(manager, { now, unitId: unit.id, stay: input });
       await this.check.ensure(manager, unit, input, now, true);
       const { plan, policy, snapshot } = await this.pricer.price(manager, unit, input);
       const quote: StayQuoteEntity = {
@@ -155,7 +159,8 @@ export class GetQuoteUseCase {
 
 /**
  * `POST /stay-holds`. The quote's nights, set aside for a short while
- * (BOOK-009 to BOOK-016). In one serializable transaction it re-checks the
+ * (BOOK-009 to BOOK-016). Free: a hold leads to a free reservation (ADR-0010),
+ * so nothing here waits on payments being switched on. In one serializable transaction it re-checks the
  * quote, the guest's other holds, the listing and the restrictions, then
  * inserts the allocation, which the database refuses if any night is gone
  * (RATE-021, INV-A1). Nothing in this class decides that a night is free.
@@ -171,11 +176,10 @@ export class CreateHoldUseCase {
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly allocations: Allocations,
-    private readonly holds: HoldEndings,
+    private readonly claims: LapsedClaims,
   ) {}
 
   async execute(subject: UserSubject, quoteId: string): Promise<StayHoldEntity> {
-    ensurePaymentsEnabled(this.config);
     return runSerializableWithRetry(
       this.dataSource,
       async (manager) => {
@@ -217,7 +221,7 @@ export class CreateHoldUseCase {
           throw unitUnavailable();
         }
         const stay = { arrival: quote.arrivalDate, departure: quote.departureDate };
-        await this.holds.releaseLapsed(manager, { now, unitId: unit.id, stay });
+        await this.claims.releaseLapsed(manager, { now, unitId: unit.id, stay });
         // BOOK-009: the restrictions and the horizon as they stand now. The
         // counts are the allocation's to decide, below.
         await this.check.ensure(manager, unit, stay, now, false);

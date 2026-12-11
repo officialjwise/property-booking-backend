@@ -1,3 +1,4 @@
+import { PaymentCollection } from '@officialjwise/property-booking-contracts';
 import { describe, expect, it } from 'vitest';
 import { cancellationTerms } from './cancellation-terms';
 
@@ -62,5 +63,26 @@ describe('cancellation terms (BOOK-034, BOOK-035, BOOK-041)', () => {
     });
     expect(terms.refundableMinor).toBe(0);
     expect(terms.override).toMatch(/No payment has been verified/);
+  });
+
+  it('computes no refund on a free reservation, whoever cancels and whatever the tier (ADR-0010)', () => {
+    for (const side of ['guest', 'organization', 'platform'] as const) {
+      const terms = cancellationTerms({
+        side,
+        tiers: TIERS,
+        // Inside the full-refund tier: a paid booking would refund everything.
+        arrival: '2027-04-30',
+        timeZone: 'Africa/Accra',
+        at: AT,
+        paidMinor: 0,
+        refundedMinor: 0,
+        paymentVerified: false,
+        collection: PaymentCollection.OffPlatform,
+      });
+      expect(terms).toMatchObject({ refundBaseMinor: 0, refundableMinor: 0, retainedMinor: 0 });
+      // The policy is still the one shown; the platform only does not apply it to money.
+      expect(terms.override).toMatch(/Nothing was paid through the platform/);
+      expect(terms.override).toMatch(/under the policy shown/);
+    }
   });
 });

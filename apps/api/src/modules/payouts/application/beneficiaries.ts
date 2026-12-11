@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import {
   AuditAction,
+  ErrorCode,
   OrganizationRole,
   VerificationSubjectType,
   type SetPayoutBeneficiaryRequest,
@@ -10,7 +11,8 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runWithConflictRetry } from '@/common/database/transaction';
-import { notFound } from '@/common/errors/app-error';
+import { AppError, notFound } from '@/common/errors/app-error';
+import { APP_CONFIG, guestPaymentsEnabled, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import {
   Action,
@@ -76,17 +78,33 @@ export class PayoutBeneficiaries {
   }
 }
 
+/**
+ * ADR-0010: the platform pays nobody out, so where payouts would go is a
+ * question for the dormant guest-payment path alone. Switched off, the
+ * endpoints answer `FEATURE_DISABLED` to everyone, before anything is read.
+ */
+function ensurePayoutDetailsEnabled(config: AppConfig): void {
+  if (!guestPaymentsEnabled(config)) {
+    throw new AppError(
+      ErrorCode.FEATURE_DISABLED,
+      'The platform pays nobody out: guests settle stays with the host directly.',
+    );
+  }
+}
+
 /** `GET /organizations/{organizationId}/payout-beneficiary`. */
 @Injectable()
 export class GetPayoutBeneficiaryUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
     private readonly beneficiaries: PayoutBeneficiaries,
   ) {}
 
   async execute(subject: UserSubject, organizationId: string): Promise<BeneficiaryStanding> {
+    ensurePayoutDetailsEnabled(this.config);
     return this.dataSource.transaction(async (manager) => {
       const actor = await withCurrentMemberships(manager, subject);
       this.authorization.ensure(actor, Action.PayoutBeneficiaryRead, {
@@ -116,6 +134,7 @@ export class SetPayoutBeneficiaryUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
@@ -129,6 +148,7 @@ export class SetPayoutBeneficiaryUseCase {
     organizationId: string,
     input: SetPayoutBeneficiaryRequest,
   ): Promise<BeneficiaryStanding> {
+    ensurePayoutDetailsEnabled(this.config);
     const resource = { type: 'organization', id: organizationId } as const;
     // Refused before the provider hears of it.
     await this.dataSource.transaction(async (manager) => {

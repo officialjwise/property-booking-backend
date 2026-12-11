@@ -25,6 +25,18 @@ export const IdentityEvent = {
   PayoutDetailsChanged: 'organization.payout_details_changed',
   /** A provider capture arrived after the guest’s hold ended. */
   LatePaymentNotice: 'booking.late_payment',
+  /**
+   * `{ reference, respondBy }` on the user aggregate, one per front-desk
+   * member of the listing organization. A guest asked for a stay; it must be
+   * answered by `respondBy` or it expires (BOOK-045).
+   */
+  ReservationRequested: 'booking.reservation_requested',
+  /** `{ reference }` on the guest. The listing organization accepted the stay (BOOK-046). */
+  ReservationAccepted: 'booking.reservation_accepted',
+  /** `{ reference, reason }` on the guest. The listing organization declined it (BOOK-046). */
+  ReservationDeclined: 'booking.reservation_declined',
+  /** `{ reference }` on the guest. Nobody answered in time (BOOK-046). */
+  ReservationExpired: 'booking.reservation_expired',
   /** `{ notice }` on the user aggregate. Tell the person something happened to their account. */
   SecurityNoticeRaised: 'identity.security_notice_raised',
   /**

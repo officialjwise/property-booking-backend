@@ -253,6 +253,18 @@ describe('cross-organization denial on every phase 6 identifier route (NFR-026, 
         body: (w) => ({ expectedVersion: w.bookingVersion, arrival: day(6), departure: day(9) }),
       }),
     ),
+    // BOOK-044. Refused for who asks before any state is read, so the paid
+    // booking serves; reservations.e2e-spec.ts refuses it on a live request.
+    'POST /api/v1/bookings/{bookingId}/decisions': concealed(
+      call('post', (w) => `/bookings/${w.bookingId}/decisions`, {
+        idempotent: true,
+        body: (w) => ({
+          expectedVersion: w.bookingVersion,
+          decision: 'decline',
+          reason: 'Not mine to answer.',
+        }),
+      }),
+    ),
     'POST /api/v1/bookings/{bookingId}/stay-progress': concealed(
       call('post', (w) => `/bookings/${w.bookingId}/stay-progress`, {
         body: (w) => ({ expectedVersion: w.bookingVersion, status: StayProgress.NoShow }),
@@ -284,7 +296,8 @@ describe('cross-organization denial on every phase 6 identifier route (NFR-026, 
   }
 
   beforeAll(async () => {
-    harness = await bootHttpApplication(STAY_START);
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    harness = await bootHttpApplication(STAY_START, { guestPayments: true });
     await truncateAll(harness.dataSource);
     const base = await stayWorld(harness);
     const guest = await base.guest.subject();

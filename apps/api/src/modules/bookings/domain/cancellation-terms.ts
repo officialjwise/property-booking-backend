@@ -1,3 +1,4 @@
+import { PaymentCollection } from '@officialjwise/property-booking-contracts';
 import { refundOutcome, type RefundOutcome, type RefundTier } from '@/modules/rates/public';
 
 /** Who is cancelling, which decides whether the policy applies. */
@@ -26,7 +27,25 @@ export function cancellationTerms(input: {
   readonly paidMinor: number;
   readonly refundedMinor: number;
   readonly paymentVerified: boolean;
+  /** Who collected the price. The platform refunds nothing it did not take (ADR-0010). */
+  readonly collection?: PaymentCollection;
 }): CancellationTerms {
+  if (input.collection === PaymentCollection.OffPlatform) {
+    const none = refundOutcome({
+      tiers: input.tiers,
+      arrival: input.arrival,
+      timeZone: input.timeZone,
+      at: input.at,
+      paidMinor: 0,
+    });
+    return {
+      ...none,
+      refundBaseMinor: 0,
+      override:
+        'Nothing was paid through the platform for this reservation, so it refunds nothing. Any ' +
+        'refund is settled between the guest and the listing organization, under the policy shown.',
+    };
+  }
   const refundBaseMinor = input.paymentVerified ? input.paidMinor - input.refundedMinor : 0;
   const policy = refundOutcome({
     tiers: input.tiers,

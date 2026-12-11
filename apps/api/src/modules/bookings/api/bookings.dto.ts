@@ -4,14 +4,17 @@ import {
   BookingEventType,
   BookingStatus,
   HoldStatus,
+  PaymentCollection,
   PaymentState,
   ReconciliationReason,
   RefundStatus,
+  ReservationDecision,
   StayProgress,
   type BookingCancellationView,
   type BookingEventView,
   type BookingPaymentView,
   type BookingReceiptView,
+  type BookingReservationView,
   type BookingView,
   type CancellationTermsView,
   type CreateAmendmentRequest,
@@ -19,6 +22,7 @@ import {
   type CreateCancellationRequest,
   type CreateHoldRequest,
   type CreateQuoteRequest,
+  type CreateReservationDecisionRequest,
   type CurrencyCode,
   type CursorPage,
   type HoldView,
@@ -154,6 +158,29 @@ export class CreateAmendmentRequestDto implements CreateAmendmentRequest {
   departure!: IsoDate;
 }
 
+export class CreateReservationDecisionRequestDto implements CreateReservationDecisionRequest {
+  @ApiProperty({ minimum: 1, description: 'The version you read: a stale one is refused.' })
+  @IsInt()
+  @Min(1)
+  expectedVersion!: number;
+
+  @ApiProperty({ enum: Object.values(ReservationDecision) })
+  @IsIn(Object.values(ReservationDecision))
+  decision!: ReservationDecision;
+
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 500,
+    example: 'The house is closed for repairs that week.',
+    description: 'Required to decline, and shown to the guest. Refused with an acceptance.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 500)
+  reason?: string;
+}
+
 export class RecordStayProgressRequestDto implements RecordStayProgressRequest {
   @ApiProperty({ minimum: 1 })
   @IsInt()
@@ -198,8 +225,20 @@ export class HoldViewDto implements HoldView {
 }
 
 export class BookingPaymentViewDto implements BookingPaymentView {
+  @ApiProperty({
+    enum: Object.values(PaymentCollection),
+    description:
+      '`off_platform` for a free reservation: the guest settles the price with the listing ' +
+      'organization, and the platform records no payment, so the amounts below stay zero.',
+  })
+  collection!: PaymentCollection;
   @ApiProperty({ enum: Object.values(PaymentState) }) state!: PaymentState;
-  @ApiProperty({ type: MoneyDto }) amountDue!: MoneyDto;
+  @ApiProperty({
+    type: MoneyDto,
+    description:
+      'The quoted price. Collected by the platform only when `collection` is `platform`.',
+  })
+  amountDue!: MoneyDto;
   @ApiProperty({ type: MoneyDto, description: 'Captured, as the ledger records it.' })
   paid!: MoneyDto;
   @ApiProperty({
@@ -229,6 +268,17 @@ export class BookingCancellationViewDto implements BookingCancellationView {
   refundStatus!: RefundStatus | null;
 }
 
+export class BookingReservationViewDto implements BookingReservationView {
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Answer by then, or the request expires and its nights are released.',
+  })
+  respondBy!: IsoDateTime;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  decidedAt!: IsoDateTime | null;
+  @ApiProperty({ type: String, nullable: true }) declineReason!: string | null;
+}
+
 export class BookingViewDto implements BookingView {
   @ApiProperty({ format: 'uuid' }) id!: Uuid;
   @ApiProperty({ example: '7KQ4-M2XD' }) reference!: string;
@@ -243,6 +293,12 @@ export class BookingViewDto implements BookingView {
   @ApiProperty({ example: 'Africa/Accra' }) timeZone!: TimeZoneId;
   @ApiProperty({ type: StayPriceSnapshotDto }) price!: StayPriceSnapshotDto;
   @ApiProperty({ type: BookingPaymentViewDto }) payment!: BookingPaymentViewDto;
+  @ApiProperty({
+    type: BookingReservationViewDto,
+    nullable: true,
+    description: 'The request and its answer, for a free reservation.',
+  })
+  reservation!: BookingReservationViewDto | null;
   @ApiProperty({ type: BookingCancellationViewDto, nullable: true })
   cancellation!: BookingCancellationViewDto | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: IsoDateTime;

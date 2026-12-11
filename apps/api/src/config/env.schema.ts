@@ -118,6 +118,9 @@ export const envSchema = z
     BOOKING_HORIZON_DAYS: positiveInt.max(1_095).default(730),
     /* The most holds one guest may have at once, so nobody floods inventory (BOOK-014). */
     BOOKING_HOLD_LIMIT: positiveInt.max(20).default(3),
+    /* How long the listing organization has to answer a free reservation before it
+       expires and its nights go back, in hours (BOOK-045, ADR-0010). A week at most. */
+    RESERVATION_RESPONSE_HOURS: positiveInt.max(168).default(24),
     /* The longest a tracking consent may last, whatever is asked for (TRK-020). */
     TRACKING_SESSION_MAX_MINUTES: positiveInt.max(480).default(180),
     /* Raw samples are deleted this long after their session ends: 24 at most (TRK-037). */
@@ -262,6 +265,10 @@ export const envSchema = z
     SWAGGER_ENABLED: booleanish.default(true),
     FEATURE_LIVE_TRACKING: booleanish.default(false),
     FEATURE_PAYMENTS: booleanish.default(false),
+    /* The guest-payment path ADR-0010 retired: payment intents for stays,
+       confirmation by payment, commission, guest refunds and payout details.
+       Off everywhere; only the specs that prove the dormant path turn it on. */
+    FEATURE_GUEST_PAYMENTS: booleanish.default(false),
     FEATURE_PARTNER_FEED: booleanish.default(false),
     FEATURE_CHANNEL_SYNC: booleanish.default(false),
   })
@@ -383,6 +390,17 @@ export const envSchema = z
         path: ['FEATURE_PAYMENTS'],
         message:
           'FEATURE_PAYMENTS must never be enabled in production before [GATE-PSP] closes: an executed merchant agreement and a passing provider certification',
+      });
+    }
+    // ADR-0010: guests do not pay through the platform. The code that took
+    // their money is kept, switched off, and never switched on where real
+    // people are.
+    if (env.FEATURE_GUEST_PAYMENTS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_GUEST_PAYMENTS'],
+        message:
+          'FEATURE_GUEST_PAYMENTS must never be enabled in production: guests reserve for free and do not pay through the platform (ADR-0010)',
       });
     }
     if (env.PAYMENT_PROVIDER === 'sandbox' && env.FEATURE_PAYMENTS) {

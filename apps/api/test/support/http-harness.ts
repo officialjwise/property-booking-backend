@@ -41,8 +41,26 @@ export interface HttpHarness {
   close(): Promise<void>;
 }
 
-export async function bootHttp(): Promise<HttpHarness> {
-  const { app } = await createApp();
+export interface HttpBootOptions {
+  /**
+   * Boots with the dormant guest-payment path on (ADR-0010), for the specs
+   * that still prove it. The configuration is read once, at boot, so the
+   * variable is set only for that moment and put back.
+   */
+  readonly guestPayments?: boolean;
+}
+
+export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarness> {
+  const previous = process.env.FEATURE_GUEST_PAYMENTS;
+  process.env.FEATURE_GUEST_PAYMENTS = options.guestPayments === true ? 'true' : 'false';
+  let created: Awaited<ReturnType<typeof createApp>>;
+  try {
+    created = await createApp();
+  } finally {
+    if (previous === undefined) delete process.env.FEATURE_GUEST_PAYMENTS;
+    else process.env.FEATURE_GUEST_PAYMENTS = previous;
+  }
+  const { app } = created;
   await app.init();
 
   const relay = app.get(OutboxRelayService);

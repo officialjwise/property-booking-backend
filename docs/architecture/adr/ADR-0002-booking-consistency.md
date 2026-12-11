@@ -47,7 +47,7 @@ ALTER TABLE bookings ADD CONSTRAINT bookings_no_overlap_excl
   EXCLUDE USING gist (
     unit_id WITH =,
     daterange(arrival_date, departure_date, '[)') WITH &&
-  ) WHERE (exclusive AND status IN ('confirmed', 'in_stay'));
+  ) WHERE (exclusive AND status IN ('requested', 'confirmed', 'in_stay'));
 ```
 
 The half-open range is deliberate: a departure on the 10th does not collide with an
@@ -67,6 +67,22 @@ the constraint.
 Do not remove the predicate to make the constraint match an earlier draft of this ADR.
 The draft was wrong.
 
+**`requested` joined the status list on 2026-12-11** (phase 7 slice 2,
+`FreeReservations1796450000000`). Under ADR-0010 a guest no longer pays to confirm. A
+booking made from a hold is a free request: it keeps the hold's nights while the listing
+organization decides, for up to 24 hours, then is accepted, declined or expires. A
+request holds nights just as a confirmed stay does, so it belongs inside the constraint.
+Before, two unpaid bookings could overlap at this layer, and only their confirmations
+raced. Now the race happens at the request itself. The allocation layers already counted
+a request, because its allocation is `booked`. This constraint now agrees with them.
+
+The decision is unchanged, so the status is unchanged: correctness lives in PostgreSQL,
+by this exclusion constraint for single units and by the counted decrement for pools.
+This note records the predicate. The evidence is in
+`docs/requirements/evidence/phase-07-payments-and-ledger.md`, slice 2:
+`reservation-inventory.spec.ts` proves this layer alone, at a barrier and by forced
+interleaving, on requests.
+
 **Pooled units** use an atomic conditional decrement against a check constraint:
 
 ```sql
@@ -84,7 +100,9 @@ compete through one mechanism rather than two.
 
 **Expiry** is belt and braces. A reaper releases expired holds on a schedule, and the
 allocation check at the next competing request also treats a lapsed hold as released. A
-stalled worker cannot block inventory indefinitely.
+stalled worker cannot block inventory indefinitely. Since ADR-0010, a request past its
+response deadline is ended the same way, by its own sweeper or by the next request that
+wants its nights, whichever comes first.
 
 Transactions that must not interleave run `SERIALIZABLE` and retry `40001` and `40P01`
 with jittered backoff.

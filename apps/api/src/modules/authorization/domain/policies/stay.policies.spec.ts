@@ -13,9 +13,10 @@ import { userSubject, type UserSubject } from '../subject';
 import { type STAY_POLICIES } from './stay.policies';
 
 /**
- * RATE-001 to RATE-034, BOOK-001 to BOOK-042, NFR-026: who may keep a
+ * RATE-001 to RATE-034, BOOK-001 to BOOK-044, NFR-026: who may keep a
  * unit's rates and calendar, who may quote, hold and book, and who may see,
- * cancel, amend or record a booking. Every cell, for every kind of caller.
+ * cancel, amend, record or answer a booking. Every cell, for every kind of
+ * caller.
  */
 
 const NOW = new Date('2027-03-01T12:00:00.000Z');
@@ -83,6 +84,7 @@ const RESOURCES: { [A in StayAction]: ResourceFor<A> } = {
   'booking.cancel': BOOKING,
   'booking.amend': BOOKING,
   'booking.record_stay': BOOKING,
+  'booking.respond': BOOKING,
   'reconciliation.read': { type: 'platform_setting' },
 };
 
@@ -128,6 +130,8 @@ const MATRIX: { [K in StayAction]: readonly Outcome[] } = {
   'booking.cancel':             [A, D, D, A, A, D, A, D, D, D, A],
   'booking.amend':              [A, D, D, D, D, D, D, D, D, D, D],
   'booking.record_stay':        [D, D, D, A, A, D, A, D, D, D, D],
+  // BOOK-044: the listing organization alone, not the unit's (the host).
+  'booking.respond':            [D, D, D, D, D, D, A, D, D, D, D],
   'reconciliation.read':        [D, D, D, D, D, D, D, D, D, A, A],
 };
 
@@ -148,6 +152,7 @@ describe('stay policies (RATE, BOOK, NFR-026)', () => {
       'booking.cancel',
       'booking.amend',
       'booking.record_stay',
+      'booking.respond',
     ] as const;
     for (const action of actions) {
       expect(evaluate(CALLERS.stranger, action, BOOKING, NOW)).toMatchObject({
@@ -164,6 +169,9 @@ describe('stay policies (RATE, BOOK, NFR-026)', () => {
       [CALLERS.finance, 'booking.cancel'],
       [CALLERS.hostAdmin, 'booking.amend'],
       [CALLERS.guest, 'booking.record_stay'],
+      [CALLERS.guest, 'booking.respond'],
+      [CALLERS.hostAdmin, 'booking.respond'],
+      [CALLERS.platformAdmin, 'booking.respond'],
     ] as const;
     for (const [who, action] of refusals) {
       expect(evaluate(who, action, BOOKING, NOW)).toMatchObject({

@@ -1191,3 +1191,283 @@ PAY-019 is withdrawn too.
   - how phase 8's subscriptions (ADS-020 to ADS-024) relate to per-listing fees.
 - **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
   `feat/payouts-approval-execution` holds slice 5b and is not pushed.
+
+## Listing-fees slice 2 evidence: free reservations, 2026-12-11
+
+Prompt: [`phase-07-listing-fees.md`](../../prompts/phase-07-listing-fees.md), slice 2.
+Requirements: BOOK-043 to BOOK-046 (new, `[DERIVED]` from ADR-0010), and BOOK-039,
+carried here from phase 6. Invariants: INV-A1 to INV-A7, re-proven on the new
+lifecycle rather than assumed to carry over.
+
+### What a booking is now
+
+- **A request.** A booking made from a hold charges nothing. Its status is
+  `requested`, its payment state `not_taken`, and its way of paying
+  (`collection`) is `off_platform`. In the same transaction, the hold's allocation
+  becomes the request's (`held` to `booked`) and the hold is converted. The nights are
+  never unclaimed (BOOK-021, BOOK-043).
+- **An answer.** The organization that listed the stay answers through
+  `POST /bookings/{bookingId}/decisions` (`Idempotency-Key`, `expectedVersion`), by an
+  administrator or agent of its front desk (`booking.respond`):
+  - accepting confirms the stay;
+  - declining needs a reason and releases the nights in the same transaction.
+
+  Each answer is one version, with its own event, audit record and notice (BOOK-044).
+
+- **A deadline.** `respondBy` is the request time plus `RESERVATION_RESPONSE_HOURS`
+  (default 24, at most 168). A request unanswered by then expires and its nights are
+  released, by whichever comes first (BOOK-045):
+  - the sweeper, `ReservationExpiryJob`, every 15 seconds, recorded in `job_runs` as
+    `stay-reservation-expiry`;
+  - the next quote, hold or channel entry that wants the nights (`LapsedClaims`).
+
+  An answer after the deadline confirms nothing. It ends the request itself, commits
+  that, and answers `410 RESERVATION_EXPIRED`.
+
+- **Notices.** All go through the outbox, in the transaction that made the change
+  (BOOK-046):
+  - the listing organization's front desk is told of each request it must answer;
+  - the guest is told of acceptance, of a decline with its reason, and of expiry.
+- **Cancellation.** The captured policy is still shown. The platform computes and
+  records no refund: the terms carry `refundableMinor: 0` and say that any refund is
+  between the guest and the host, under the policy shown.
+  - The guest may withdraw a request, and the platform may end one.
+  - The listing organization declines a request rather than cancelling it.
+  - An accepted reservation cancels as a confirmed stay does, with no money.
+- **Guest payment** is behind `FEATURE_GUEST_PAYMENTS`.
+  - It is off everywhere, and production refuses to start with it on.
+  - With it off, the sandbox checkout and the payout details endpoints answer
+    `403 FEATURE_DISABLED`.
+  - The dormant specs turn it on for themselves only, through the boot option
+    `{ guestPayments: true }`, never through the environment.
+
+### Contract change for the frontend
+
+- `BookingStatus` gains `requested`, `declined` and `expired`.
+- `BookingEventType` gains `accepted`, `declined` and `expired`.
+- `BookingView.payment.collection` is `platform` or `off_platform`.
+- `BookingView.reservation` is `{ respondBy, decidedAt, declineReason }`, or `null` on a
+  booking that was paid for.
+- `CreateReservationDecisionRequest` and `ReservationDecision` are new.
+- `ErrorCode.RESERVATION_EXPIRED` answers `410`.
+- `POST /bookings` now answers with a request and no provider reference.
+
+OpenAPI and Postman are regenerated.
+
+### The migration: `FreeReservations1796450000000`
+
+Hand-written and forward-only. Existing bookings keep their states.
+
+- **New columns on `bookings`:** `collection`, `respond_by`, `decided_at`,
+  `decided_by_user_id` (foreign key, indexed) and `decision_reason`. Also a partial
+  index on `respond_by` for requests that are due.
+- **New checks:**
+  - `bookings_collection_states`: `requested`, `declined` and `expired` only off the
+    platform; `pending_payment` only on it;
+  - `bookings_off_platform_takes_no_money`;
+  - `bookings_respond_by_when_off_platform`;
+  - `bookings_decision_consistent`;
+  - `bookings_decision_reason_bounded`.
+- **`bookings_confirmed_is_paid`** now allows an off-platform confirmation.
+- **`pmtp_bookings_guard`:**
+  - a booking starts either `pending_payment` on the platform or `requested` off it;
+  - its way of paying and its deadline never change;
+  - `declined` and `expired` are final;
+  - a request moves only to confirmed, declined, expired, or cancelled by the guest or
+    the platform.
+- **`bookings_no_overlap_excl`** now reads
+  `WHERE (exclusive AND status IN ('requested', 'confirmed', 'in_stay'))`. ADR-0002
+  carries a dated note on it, with its status unchanged.
+
+**Fresh database:** the integration and e2e global setup rebuild the schema from every
+migration on each run.
+
+**Populated database:** a temporary spec, deleted after the run and not committed,
+did the following:
+
+1. made four bookings through the guest-payment path, one in each phase 6 state;
+2. reverted this migration;
+3. checked the rows;
+4. applied the migration again;
+5. compared the rows.
+
+```
+BEFORE ["pending_payment","confirmed","cancelled_by_guest","cancelled_by_host"]
+DOWN: new columns left 0
+UP: applied [ 'FreeReservations1796450000000' ]
+UP: new columns [{"collection":"platform","respond_by":null,"decided_at":null,"decided_by_user_id":null,"decision_reason":null,"n":4}]
+✓ keeps every existing booking as it was, down and up again
+```
+
+### INV-A, re-proven on the new lifecycle
+
+Phase 6 proved INV-A1 to INV-A7 against bookings that waited for a payment. In that
+lifecycle the nights belonged to the hold, and a verified payment confirmed the
+booking. A free reservation is a different lifecycle:
+
+- the booking itself holds the nights, as `requested`;
+- it holds them for up to 24 hours while a host decides;
+- it has an expiry path of its own.
+
+So the proofs were run again against this lifecycle, to phase 6's standard, in
+`test/integration/reservation-inventory.spec.ts`, with guest payments off:
+
+- real transactions on PostgreSQL at the same moment, through the use-cases;
+- raw connections at a barrier;
+- forced interleavings seen in `pg_stat_activity`;
+- a mutation run with the database guards dropped.
+
+| Item   | What is proven on requests                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV-A1 | Eight guests race the whole request path (quote, hold, book) for the last nights: exactly one is requested, seven refused `UNIT_UNAVAILABLE`. Eight guests racing for nights a request holds, over every kind of overlap, are all refused, at once and again one second before its deadline. An accepted request keeps its nights past the deadline it no longer has, against six racers and a concurrent sweeper                                          |
+| INV-A2 | Five rounds of six guests racing the request path over overlapping windows, each acceptance sent twice at once. After every round: no two overlapping requests or confirmations; each twin answer `STALE_VERSION`; every live booking has exactly one live allocation and every count agrees                                                                                                                                                               |
+| Layers | A raw allocation over a request is refused by the counted decrement and, with the counts made wrong, by `inventory_allocations_no_overlap`. Two overlapping requests inserted raw at a barrier, with no allocation behind them: one lands, the other refused by `bookings_no_overlap_excl`. Forced interleaving on two requests: the second, its own check clear, is seen waiting on the first; refused at the first's commit, accepted after its rollback |
+| INV-A3 | Twelve guests request a pool of three: exactly three win. A day later, with the sweeper never run, exactly three of twelve more win, and the first three are expired                                                                                                                                                                                                                                                                                       |
+| INV-A5 | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV-A7 | A channel and five guests race for a lapsed request's nights: exactly one wins, the sweeper never run                                                                                                                                                                                                                                                                                                                                                      |
+
+**The 24-hour expiry is held to INV-A5's standard.** Phase 6 proved that an expired
+hold's nights go to exactly one of six racing guests with the sweeper never running.
+For requests, every one of these tests asserts `job_runs` holds no
+`stay-reservation-expiry` run unless the test started one:
+
+- **Exactly one wins.** A request lapsed at 24 hours: six guests race for its nights,
+  exactly one wins, the request is expired, and the sweeper has never run.
+- **The request ends once.** Six guests, two sweeper runs, a late acceptance and a late
+  decline all find the same lapsed request at once. Exactly one guest wins. The request
+  is expired once: one `expired` event, one system audit record, one notice to the
+  guest. Each late answer is refused as expired if it ended the request itself, or as
+  stale if someone else ended it first. Neither confirms or declines anything.
+- **At the deadline**, the host's acceptance races five guests. The acceptance is always
+  refused and exactly one guest wins.
+- **One second before**, the same race gives the nights to the acceptance and to no
+  guest.
+
+The sweeper itself, with nothing racing, expires a request at its deadline and not a
+second before (`reservations.spec.ts`).
+
+**The mutation run.** A temporary copy of the spec dropped the three database guards
+before running. It was deleted after the run and nothing of it is committed. The guards
+were the allocation trigger with its counted decrement, `inventory_allocations_no_overlap`
+and `bookings_no_overlap_excl`.
+
+```
+× gives the last nights to exactly one of eight guests racing the whole request path
+× refuses every guest racing for nights a request holds, up to the last second before its deadline
+× keeps an accepted request’s nights past the deadline it no longer has
+× never holds or confirms two overlapping stays over five rounds of six guests and a doubled answer
+× by the counted decrement and by inventory_allocations_no_overlap: no allocation can be written over a request
+× by bookings_no_overlap_excl alone: of two overlapping requests written at a barrier, one lands
+× by bookings_no_overlap_excl alone: a request checked and found clear is refused at the other’s commit
+    Error: backend 9465 never waited on the first writer
+× by bookings_no_overlap_excl alone: the same request is accepted when the other rolls back
+    Error: backend 9484 never waited on the first writer
+× lets exactly n of twelve guests request the same nights, and exactly n more once those lapse
+× gives a lapsed request’s nights to exactly one of six racing guests, the sweeper never having run
+× ends a lapsed request once, however many racing guests, sweepers and late answers find it
+× at the deadline, gives the nights to one racing guest and never to the host’s late acceptance
+× one second before the deadline, gives the nights to the host’s acceptance and to no racing guest
+× lets a channel and direct guests race for a lapsed request’s nights, and gives them to exactly one
+Tests  14 failed (14)
+```
+
+Every test failed. The races failed because more than one guest won: eight of eight,
+twelve of twelve. The interleavings failed because nothing in the database made the
+second writer wait.
+
+### What the existing INV-A tests prove now, and what they no longer prove
+
+`stay-inventory.spec.ts` is unchanged in every assertion. It now boots with guest
+payments on, because much of it books and pays, and with guest payments off a booking
+is a request. Read its green run as follows.
+
+**Still on the live path.** These race holds, raw allocations or channel entries, which
+the new lifecycle uses unchanged:
+
+- INV-A1, all four tests;
+- the barrier and interleaving tests on allocations;
+- INV-A3's first, raw and RATE-017 tests;
+- INV-A5's second test;
+- INV-A7.
+
+**Now on the dormant guest-payment path only.** They still pass, and they still prove
+that path. They no longer prove anything about a free reservation:
+
+- **INV-A2's confirmation loop, its barrier, and the two interleavings on
+  confirmations.** They race `pending_payment` bookings to confirmation by payment. On
+  the new lifecycle there is no confirmation race: the overlap is refused at the
+  request. That is proven separately, above.
+- **INV-A3's staggered test.** It pays through the sandbox.
+- **INV-A4, both tests.** A late payment against a lapsed hold. On the new lifecycle a
+  hold is converted when the guest books, so no booking waits on a hold. The successor
+  property is proven in `reservations.spec.ts` "confirms nothing after the deadline" and
+  in the INV-A5 tests above: a request past its deadline releases its nights, and a late
+  answer does not revive it.
+- **INV-A5's first test.** A booking waiting on a lapsed hold, cancelled by the platform
+  when the hold is ended.
+- **INV-A6, all three tests.** A free reservation is never amended (BOOK-030 refuses it),
+  so INV-A6 is proven on the dormant path only, the only path that amends. Should
+  amendment of free reservations be built, INV-A6 must be proven again on it.
+- **INV-B1 and INV-B5.** These are money. INV-B5 is already withdrawn.
+
+### Existing tests changed
+
+No assertion was loosened and no case deleted.
+
+- **`bookings.spec.ts`, "holds and books nothing while payments are switched off".**
+  This asserted that a hold and a booking were refused `FEATURE_DISABLED` with
+  `FEATURE_PAYMENTS` off. ADR-0010 reverses that: a hold and a booking no longer take
+  money, so with payments off a hold is taken and the booking is a free request. The
+  test is rewritten to assert exactly that: a requested booking, `not_taken`, no
+  payment intent. The refusal that remains, of the sandbox checkout, is asserted in
+  `reservations.spec.ts` and `reservations.e2e-spec.ts`.
+- **`rates.spec.ts`.** Two tests used a paid stay only to occupy nights (RATE-007 and
+  RATE-008, RATE-018 and RATE-024). They now use an accepted free reservation, the live
+  lifecycle. Their assertions are unchanged.
+- **The dormant specs boot with `{ guestPayments: true }`:**
+  - `bookings.spec.ts`, `stay-inventory.spec.ts`, `booking-figures.spec.ts`,
+    `stay-postings.spec.ts`, `refunds.spec.ts`, `payment-inbox.spec.ts` and
+    `payout-beneficiaries.spec.ts`;
+  - in e2e, `stays-journey`, `stays-authorization`, `payouts` and
+    `organization-authorization`, through `bootHttp({ guestPayments: true })`.
+
+  Nothing else in them changed.
+
+- **`stays-authorization.e2e-spec.ts`** gains the case for the new route, because its
+  inventory comes from OpenAPI.
+
+### Decisions a reviewer might make differently
+
+Each is reversible. None is in the prompt, which was silent on each.
+
+- **The hold converts when the guest books.** Its allocation becomes the request's at
+  once, so a request holds nights in all three layers. The alternative, a hold living
+  24 hours, would have made hold expiry and request expiry one mechanism, but a hold
+  belongs to a guest's checkout and a request does not.
+- **`requested` is inside `bookings_no_overlap_excl`.** Without it, the bookings layer
+  would not hold a request's nights, and only the allocation layers would.
+- **No database check on the deadline.** The application clock is a fixed clock in
+  tests, and the database's `now()` is not. Expiry is enforced where the clock is: in
+  the use-cases and the sweeper, under the booking's row lock.
+- **Acceptance re-checks the restrictions (RATE-030).** A restriction changed since the
+  request refuses the acceptance and leaves the request for the organization to
+  decline.
+- **Who may answer.** Only the listing organization's front desk: its administrators
+  and agents. The host organization, the guest and platform staff cannot answer. The
+  guest may withdraw a request; a platform administrator may end one; the listing
+  organization must decline rather than cancel.
+- **Amending a free reservation is refused.** The guest cancels and requests the new
+  dates instead.
+- **The organization is told of each request,** not only the guest of each outcome.
+- **A reservation with a zero total is allowed,** since nothing is charged.
+- **BOOK-039 is settled as reconstructed.** A guest cannot cancel a stay that is over,
+  on either lifecycle. The doubt came from the superseded payments prompt pairing it
+  with refunds, and guest refunds are withdrawn.
+
+### Not done in this slice
+
+- No staff screen lists requests near their deadline; the sweeper is the only
+  reporter.
+- `GET /bookings/{bookingId}/receipt` was not changed for free reservations, and no
+  test reads one for a request.
+- The fee slices (FEE-001 onwards) follow.

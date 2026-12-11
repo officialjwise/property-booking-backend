@@ -32,7 +32,8 @@ describe('payout beneficiary (PAY-049, e2e)', () => {
   const path = () => api(`/organizations/${organizationId}/payout-beneficiary`);
 
   beforeAll(async () => {
-    harness = await bootHttpApplication('2027-03-01T09:00:00.000Z');
+    // The guest-payment path, dormant since ADR-0010, proven as it was built.
+    harness = await bootHttpApplication('2027-03-01T09:00:00.000Z', { guestPayments: true });
   });
   afterAll(async () => {
     await harness.close();

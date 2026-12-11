@@ -302,10 +302,17 @@ listing, set by platform administrators. Build from
 `phase-07-payments-and-ledger.md`.
 
 - Slices 1 to 4b and 5a (boundaries, port, webhooks, ledger, commission, refunds, payout
-  details) are merged. Their guest-money parts are to be switched off behind
-  `FEATURE_GUEST_PAYMENTS` in slice 2, not deleted, and their matrix rows read
-  `withdrawn`.
+  details) are merged. Their guest-money parts are switched off behind
+  `FEATURE_GUEST_PAYMENTS`, not deleted, and their matrix rows read `withdrawn`.
 - Payouts (slice 5b) sit unmerged on the local branch `feat/payouts-approval-execution`.
   Never merge it.
-- Next: slice 2, free reservations confirmed by the listing organization within 24
-  hours. Evidence: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
+- Slice 2 is merged: free reservations. A booking is `requested`, holds its nights, and
+  is accepted or declined by the listing organization's front desk; unanswered after
+  `RESERVATION_RESPONSE_HOURS` (24), it expires by the sweeper or the next request for
+  its nights. Guest payment is behind `FEATURE_GUEST_PAYMENTS`, off everywhere and
+  refused in production; the dormant specs boot with `{ guestPayments: true }`. INV-A is
+  re-proven on this lifecycle in `reservation-inventory.spec.ts`. INV-A6, INV-A4 and the
+  confirmation races of INV-A2 in `stay-inventory.spec.ts` now run on the dormant path
+  only; the evidence file says which test proves what.
+- Next: slice 3, the fee schedule. Evidence:
+  `docs/requirements/evidence/phase-07-payments-and-ledger.md`.

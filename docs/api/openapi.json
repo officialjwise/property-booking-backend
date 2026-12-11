@@ -16450,16 +16450,6 @@
               }
             }
           },
-          "403": {
-            "description": "FEATURE_DISABLED while payments are switched off",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
           "404": {
             "description": "No such quote, or not yours",
             "content": {
@@ -16657,7 +16647,7 @@
     },
     "/api/v1/bookings": {
       "post": {
-        "description": "A booking waiting for its payment, at the quote’s total, with the payment reference to complete it with. It is confirmed only when the provider’s verified payment arrives (BOOK-019, BOOK-020). An `acknowledgedTotal` that is not the server’s total is refused and logged (INV-B1).",
+        "description": "A free reservation, `requested` from the organization that listed the stay (BOOK-043). Nothing is charged: the guest settles the price with the host. The hold’s nights pass to the request at once and stay claimed until the organization accepts or declines it, or until `reservation.respondBy`, when it expires and they are released (BOOK-045). The price shown is the server’s; an `acknowledgedTotal` that differs is refused and logged (INV-B1).",
         "operationId": "Bookings_createStayBooking",
         "parameters": [
           {
@@ -16703,16 +16693,6 @@
           },
           "401": {
             "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FEATURE_DISABLED while payments are switched off",
             "content": {
               "application/json": {
                 "schema": {
@@ -16767,7 +16747,7 @@
             "bearer": []
           }
         ],
-        "summary": "Book a held stay",
+        "summary": "Request a held stay",
         "tags": [
           "Bookings"
         ]
@@ -17131,7 +17111,7 @@
     },
     "/api/v1/bookings/{bookingId}/cancellation-terms": {
       "get": {
-        "description": "Itemised, under the policy captured on the booking, with each tier’s last day on the property’s calendar (BOOK-035). A host or the platform cancelling refunds everything paid.",
+        "description": "The policy captured on the booking, with each tier’s last day on the property’s calendar (BOOK-035). A free reservation paid nothing through the platform, so the platform refunds nothing, and `override` says so; the tiers are what guest and host agreed.",
         "operationId": "Bookings_getCancellationTerms",
         "parameters": [
           {
@@ -17180,7 +17160,7 @@
             "bearer": []
           }
         ],
-        "summary": "What cancelling now would refund",
+        "summary": "The cancellation policy, and what cancelling now would refund",
         "tags": [
           "Bookings"
         ]
@@ -17188,7 +17168,7 @@
     },
     "/api/v1/bookings/{bookingId}/cancellations": {
       "post": {
-        "description": "The nights go back at once (BOOK-036). The guest is refunded under the captured policy; a host or the platform refunds in full. A payment still processing is never refunded on trust: it goes to reconciliation (BOOK-041). Returns the cancelled booking.",
+        "description": "The nights go back at once (BOOK-036). A free reservation carries no money, so nothing is refunded through the platform: any refund is between the guest and the host, under the policy shown. The guest may withdraw a stay still requested; the listing organization declines it instead. Returns the cancelled booking.",
         "operationId": "Bookings_cancelBooking",
         "parameters": [
           {
@@ -17261,7 +17241,7 @@
             }
           },
           "409": {
-            "description": "BOOKING_STATE_INVALID; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "description": "BOOKING_STATE_INVALID, including an organization cancelling a request; STALE_VERSION\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
             "content": {
               "application/json": {
                 "schema": {
@@ -17294,7 +17274,7 @@
     },
     "/api/v1/bookings/{bookingId}/amendments": {
       "post": {
-        "description": "The new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6). Priced as a new stay under the captured cancellation policy. A cheaper stay refunds the difference under that policy; a dearer one is refused until the difference can be taken.",
+        "description": "Guest-payment bookings only. A free reservation’s dates are what the listing organization accepted, so it is refused with `BOOKING_STATE_INVALID`: cancel it and request the new dates. Otherwise the new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6).",
         "operationId": "Bookings_amendBooking",
         "parameters": [
           {
@@ -17393,6 +17373,132 @@
           }
         ],
         "summary": "Change a confirmed stay’s dates",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{bookingId}/decisions": {
+      "post": {
+        "description": "By the front desk of the organization that listed it (BOOK-044). Accepting confirms the stay; declining needs a reason, which the guest is shown, and releases the nights at once. Either is one version of the booking, audited, and the guest is told (BOOK-046). After `reservation.respondBy` the request has expired whatever is sent, and its nights are released (BOOK-045). Returns the booking.",
+        "operationId": "Bookings_decideReservation",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReservationDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but the listing organization’s front desk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such booking, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOOKING_STATE_INVALID when it is not requested\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "RESERVATION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED; RESTRICTION_VIOLATED when accepting a stay the calendar no longer allows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept or decline a requested stay",
         "tags": [
           "Bookings"
         ]
@@ -18899,6 +19005,7 @@
               "PRICE_MISMATCH",
               "HOLD_EXPIRED",
               "HOLD_LIMIT_REACHED",
+              "RESERVATION_EXPIRED",
               "BOOKING_STATE_INVALID",
               "CANCELLATION_NOT_PERMITTED",
               "AMENDMENT_REQUIRES_PAYMENT",
@@ -27807,6 +27914,14 @@
       "BookingPaymentViewDto": {
         "type": "object",
         "properties": {
+          "collection": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "off_platform"
+            ],
+            "description": "`off_platform` for a free reservation: the guest settles the price with the listing organization, and the platform records no payment, so the amounts below stay zero."
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -27818,7 +27933,12 @@
             ]
           },
           "amountDue": {
-            "$ref": "#/components/schemas/MoneyDto"
+            "description": "The quoted price. Collected by the platform only when `collection` is `platform`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           },
           "paid": {
             "description": "Captured, as the ledger records it.",
@@ -27854,6 +27974,7 @@
           }
         },
         "required": [
+          "collection",
           "state",
           "amountDue",
           "paid",
@@ -27861,6 +27982,30 @@
           "refundPending",
           "providerReference",
           "provider"
+        ]
+      },
+      "BookingReservationViewDto": {
+        "type": "object",
+        "properties": {
+          "respondBy": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Answer by then, or the request expires and its nights are released."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "declineReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "respondBy",
+          "decidedAt",
+          "declineReason"
         ]
       },
       "BookingCancellationViewDto": {
@@ -27935,6 +28080,7 @@
             "type": "string",
             "enum": [
               "pending_payment",
+              "requested",
               "confirmed",
               "in_stay",
               "completed",
@@ -27942,7 +28088,9 @@
               "cancelled_by_host",
               "cancelled_by_platform",
               "no_show",
-              "disputed"
+              "disputed",
+              "declined",
+              "expired"
             ]
           },
           "listingId": {
@@ -27981,6 +28129,16 @@
           "payment": {
             "$ref": "#/components/schemas/BookingPaymentViewDto"
           },
+          "reservation": {
+            "nullable": true,
+            "description": "The request and its answer, for a free reservation.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingReservationViewDto"
+              }
+            ]
+          },
           "cancellation": {
             "nullable": true,
             "type": "object",
@@ -28017,6 +28175,7 @@
           "timeZone",
           "price",
           "payment",
+          "reservation",
           "cancellation",
           "createdAt",
           "confirmedAt",
@@ -28049,6 +28208,9 @@
             "enum": [
               "created",
               "confirmed",
+              "accepted",
+              "declined",
+              "expired",
               "amended",
               "cancelled",
               "stay_started",
@@ -28060,6 +28222,7 @@
             "type": "string",
             "enum": [
               "pending_payment",
+              "requested",
               "confirmed",
               "in_stay",
               "completed",
@@ -28067,7 +28230,9 @@
               "cancelled_by_host",
               "cancelled_by_platform",
               "no_show",
-              "disputed"
+              "disputed",
+              "declined",
+              "expired"
             ],
             "nullable": true
           },
@@ -28075,6 +28240,7 @@
             "type": "string",
             "enum": [
               "pending_payment",
+              "requested",
               "confirmed",
               "in_stay",
               "completed",
@@ -28082,7 +28248,9 @@
               "cancelled_by_host",
               "cancelled_by_platform",
               "no_show",
-              "disputed"
+              "disputed",
+              "declined",
+              "expired"
             ]
           },
           "actor": {
@@ -28166,6 +28334,7 @@
             "type": "string",
             "enum": [
               "pending_payment",
+              "requested",
               "confirmed",
               "in_stay",
               "completed",
@@ -28173,7 +28342,9 @@
               "cancelled_by_host",
               "cancelled_by_platform",
               "no_show",
-              "disputed"
+              "disputed",
+              "declined",
+              "expired"
             ]
           },
           "arrival": {
@@ -28409,6 +28580,34 @@
           "expectedVersion",
           "arrival",
           "departure"
+        ]
+      },
+      "CreateReservationDecisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The version you read: a stale one is refused."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "decline"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "The house is closed for repairs that week.",
+            "description": "Required to decline, and shown to the guest. Refused with an acceptance."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "decision"
         ]
       },
       "RecordStayProgressRequestDto": {
