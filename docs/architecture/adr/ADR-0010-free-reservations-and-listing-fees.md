@@ -3,9 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Decided by:** the product owner
+- **Amended:** 2026-12-11. Tax on listing fees settled; see "Settled after acceptance"
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
-  FEE-013 and BOOK-043 to BOOK-046 (`[DERIVED]`)
+  FEE-014 and BOOK-043 to BOOK-046 (`[DERIVED]`)
 
 ## Context
 
@@ -123,9 +124,26 @@ and now gates listing-fee collection.
   `withdrawn` with this record as the reason. Their code and tests remain as evidence of
   the dormant path. New rows (`FEE-*`, `BOOK-043` on) are `[DERIVED]` from this decision
   until `SRS-PMTP-001` is available to reconcile them.
-- **Questions this record does not settle.** The product owner should answer these; until
-  then the defaults stand:
-  - **Tax on listing fees** (for example VAT). Default: none charged.
+- **Settled after acceptance.** Answers the product owner gave later, recorded here so the
+  decision and its answers stay in one place. Neither changes the decision above or its
+  status.
+  - **Tax on listing fees: none is charged.** Decided by the product owner on
+    2026-12-11, replacing the open question and its default of the same answer.
+    - No tax is a decision about what the platform charges. It is not a reason to make
+      tax impossible to express.
+    - The fee and the tax stay separate concepts:
+      - Each scheduled fee records its tax treatment, which is `none`.
+      - Each invoice records the fee amount and the tax amount as separate figures,
+        with the total as their sum. The tax amount is zero, written explicitly rather
+        than implied by a missing figure.
+      - A receipt renders no tax line while the tax is zero.
+    - If VAT or another tax is ever required, it arrives as a new tax treatment and a
+      new line on the invoice. Invoices already issued keep their recorded zero and
+      read exactly as they did. Adding a tax must never need a migration that
+      reinterprets an issued invoice.
+    - Requirement FEE-014.
+- **Questions this record does not settle.** The product owner should answer these. As
+  of 2026-12-11 neither is decided, and until then the defaults stand:
   - **Moderation withdrawals.** Whether a listing withdrawn by moderation, or by losing
     its mandate, mid-period gets any fee back. Default: no refund.
   - **Rate changes.** Whether a fee change applies to a period already paid for. Default:

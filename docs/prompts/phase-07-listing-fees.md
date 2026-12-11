@@ -63,7 +63,7 @@ These were reconciled against ADR-0010:
 
 - **Still required:** PAY-002, PAY-003, PAY-006, PAY-008 to PAY-011, PAY-014 to PAY-018,
   PAY-020 to PAY-031, PAY-050 to PAY-056. They now apply to fee payments.
-- **New, `[DERIVED]` from ADR-0010:** FEE-001 to FEE-013, and BOOK-043 to BOOK-046.
+- **New, `[DERIVED]` from ADR-0010:** FEE-001 to FEE-014, and BOOK-043 to BOOK-046.
 - **MSG-012 to MSG-020:** read as fee receipts and reservation notifications.
 - **Withdrawn:** the guest-money requirements, listed with their reason in the
   traceability matrix.
@@ -99,6 +99,8 @@ described guest money. No code.
   per listing intent (sale, long-term rent, short stay) per currency. Each change takes
   effect from a date and never rewrites an earlier fee (FEE-001, FEE-002).
 - Anyone may read the fees in force; organizations need them before they list (FEE-003).
+- Each fee records its tax treatment, which is `none` (FEE-014). No tax is charged, but
+  the treatment is a stored fact, not an assumption.
 
 ### 4. Fee invoices, payment and receipts
 
@@ -114,6 +116,15 @@ described guest money. No code.
   arrives (FEE-008).
 - A receipt is reproducible from the invoice's stored snapshot and the ledger alone
   (FEE-009, INV-B10).
+- The invoice keeps the fee amount and the tax amount apart (FEE-014):
+  - It stores the fee, the tax and their total as separate figures, with a check
+    constraint that the total is the fee plus the tax.
+  - The tax is zero, and it is written as zero rather than left empty.
+  - The receipt renders no tax line while the tax is zero.
+  - A future tax is a new treatment and a new line. It never needs a migration that
+    reinterprets an issued invoice.
+  - Prove that an invoice and its receipt carry no tax line and charge exactly the
+    fee.
 - An unmatched or mismatched fee payment goes to reconciliation, never discarded
   (PAY-020).
 - Nothing in an interface or a document describes the platform as holding money for
@@ -172,7 +183,8 @@ counted.
 ADR-0010 sets these defaults until the product owner decides otherwise. Do not build past
 a default without asking.
 
-- **Tax on fees:** none is charged.
+- **Tax on fees: decided 2026-12-11.** None is charged, and the fee and its tax stay
+  separate figures (FEE-014). This is no longer a default; see ADR-0010.
 - **A listing withdrawn mid-period** by moderation or a lost mandate: no fee is refunded.
 - **A fee change:** applies from the next invoice, never to a period already paid.
 - **Phase 8 subscriptions** (ADS-020 to ADS-024) grant a listing quota, which overlaps
