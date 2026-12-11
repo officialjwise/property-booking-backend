@@ -810,6 +810,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         paidMinor: '0',
         refundedMinor: '0',
         paymentState: 'awaiting_payment',
+        // The dormant guest-payment shape (ADR-0010): paid through the platform, no deadline.
+        collection: 'platform',
+        respondBy: null,
+        decidedAt: null,
+        decidedByUserId: null,
+        decisionReason: null,
         priceSnapshot: snapshot,
         listingTitle: 'Scoping fixture',
         confirmedAt: null,

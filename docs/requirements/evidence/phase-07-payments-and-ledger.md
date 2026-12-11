@@ -1375,6 +1375,20 @@ Every test failed. The races failed because more than one guest won: eight of ei
 twelve of twelve. The interleavings failed because nothing in the database made the
 second writer wait.
 
+### Recorded output
+
+`reservation-inventory.spec.ts` run five times in a row, then `stay-inventory.spec.ts`
+with guest payments on:
+
+```
+run 1:  Tests 14 passed (14)  Duration 53.52s
+run 2:  Tests 14 passed (14)  Duration 63.89s
+run 3:  Tests 14 passed (14)  Duration 57.63s
+run 4:  Tests 14 passed (14)  Duration 71.07s
+run 5:  Tests 14 passed (14)  Duration 53.24s
+stay-inventory (guest payments on):  Tests 26 passed (26)  Duration 72.98s
+```
+
 ### What the existing INV-A tests prove now, and what they no longer prove
 
 `stay-inventory.spec.ts` is unchanged in every assertion. It now boots with guest
