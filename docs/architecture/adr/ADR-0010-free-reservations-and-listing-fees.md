@@ -3,10 +3,11 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Decided by:** the product owner
-- **Amended:** 2026-12-11. Tax on listing fees settled; see "Settled after acceptance"
+- **Amended:** 2026-12-11. Its three open questions settled; see "Settled after
+  acceptance"
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
-  FEE-014 and BOOK-043 to BOOK-046 (`[DERIVED]`)
+  FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`)
 
 ## Context
 
@@ -125,8 +126,9 @@ and now gates listing-fee collection.
   the dormant path. New rows (`FEE-*`, `BOOK-043` on) are `[DERIVED]` from this decision
   until `SRS-PMTP-001` is available to reconcile them.
 - **Settled after acceptance.** Answers the product owner gave later, recorded here so the
-  decision and its answers stay in one place. Neither changes the decision above or its
-  status.
+  decision and its answers stay in one place. None changes the decision above or its
+  status. All three were open questions with defaults when this record was accepted, and
+  each answer keeps its default.
   - **Tax on listing fees: none is charged.** Decided by the product owner on
     2026-12-11, replacing the open question and its default of the same answer.
     - No tax is a decision about what the platform charges. It is not a reason to make
@@ -142,9 +144,25 @@ and now gates listing-fee collection.
       read exactly as they did. Adding a tax must never need a migration that
       reinterprets an issued invoice.
     - Requirement FEE-014.
-- **Questions this record does not settle.** The product owner should answer these. As
-  of 2026-12-11 neither is decided, and until then the defaults stand:
-  - **Moderation withdrawals.** Whether a listing withdrawn by moderation, or by losing
-    its mandate, mid-period gets any fee back. Default: no refund.
-  - **Rate changes.** Whether a fee change applies to a period already paid for. Default:
-    no; it applies from the next invoice.
+  - **A listing withdrawn mid-period gets no fee back.** Decided by the product owner on
+    2026-12-11. This holds whether moderation withdrew it or it lost its mandate.
+    - Why:
+      - The organization had the listing published for the part of the period it held
+        it.
+      - This record removed every refund obligation the platform had. Bringing one back
+        for a part period would also bring back partial amounts, provider refunds and
+        reversal postings.
+    - "No refund" is only half of it. The other half:
+      - The listing stops being published at once.
+      - The current paid period is not extended to make up the lost time.
+      - The organization is not invoiced for the next period while the listing stays
+        withdrawn.
+    - Requirement FEE-015.
+  - **A fee change applies from the next invoice only.** Decided by the product owner on
+    2026-12-11.
+    - It never applies to a period already invoiced. That holds for a decrease as well
+      as an increase.
+    - This follows from INV-B11: a fee comes from the schedule in force at invoicing, so
+      an issued invoice keeps the fee it was issued with.
+    - A retroactive decrease would mean issuing refunds, which this record removed.
+    - Requirement FEE-016.

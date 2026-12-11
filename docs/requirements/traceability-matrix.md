@@ -663,6 +663,8 @@ The other 19 PAY rows await later slices: PAY-004, PAY-005, PAY-007, PAY-012, PA
 | FEE-012 | Renewal pays the next period before the current one ends, with no gap on the public surface                                                | Slice 5        |       | not-started |
 | FEE-013 | The platform collects listing fees only. It offers no custody, deposit-taking or lending, and no interface implies otherwise (was PAY-001) | Slice 4        |       | not-started |
 | FEE-014 | A fee records its tax treatment (`none`) and an invoice its fee, tax and total apart; no tax is charged and no tax line rendered           | Slices 3, 4    |       | not-started |
+| FEE-015 | A listing withdrawn mid-period by moderation or a lost mandate gets no fee back, no extension, and no invoice while withdrawn              | Slice 5        |       | not-started |
+| FEE-016 | A fee change applies from the next invoice only, never to a period already invoiced, whether a decrease or an increase                     | Slice 3        |       | not-started |
 
 ## MSG (MSG-012 on), ADS, PRT, ADM (except ADM-001 to ADM-011), ANL
 
@@ -690,7 +692,7 @@ satisfy, and the phase is not closed until its rows here read `verified`.
 | NFR     | 53    | 12       | 2           | 39          | 0         |
 | INV     | 43    | 27       | 2           | 10          | 4         |
 | PAY     | 56    | 23       | 1           | 19          | 13        |
-| FEE     | 14    | 0        | 0           | 14          | 0         |
+| FEE     | 16    | 0        | 0           | 16          | 0         |
 | Others  | ~58   | 1        | 1           | ~56         | 0         |
 
 The six ORG and TRU rows in progress each name their gap: a booking, payment, search or

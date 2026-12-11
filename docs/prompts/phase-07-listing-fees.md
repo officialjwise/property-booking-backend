@@ -63,7 +63,7 @@ These were reconciled against ADR-0010:
 
 - **Still required:** PAY-002, PAY-003, PAY-006, PAY-008 to PAY-011, PAY-014 to PAY-018,
   PAY-020 to PAY-031, PAY-050 to PAY-056. They now apply to fee payments.
-- **New, `[DERIVED]` from ADR-0010:** FEE-001 to FEE-014, and BOOK-043 to BOOK-046.
+- **New, `[DERIVED]` from ADR-0010:** FEE-001 to FEE-016, and BOOK-043 to BOOK-046.
 - **MSG-012 to MSG-020:** read as fee receipts and reservation notifications.
 - **Withdrawn:** the guest-money requirements, listed with their reason in the
   traceability matrix.
@@ -99,6 +99,9 @@ described guest money. No code.
   per listing intent (sale, long-term rent, short stay) per currency. Each change takes
   effect from a date and never rewrites an earlier fee (FEE-001, FEE-002).
 - Anyone may read the fees in force; organizations need them before they list (FEE-003).
+- A fee change applies from the next invoice only, never to a period already invoiced,
+  whether it is a decrease or an increase (FEE-016, INV-B11). Prove both directions
+  against an invoice already issued.
 - Each fee records its tax treatment, which is `none` (FEE-014). No tax is charged, but
   the treatment is a stored fact, not an assumption.
 
@@ -138,6 +141,14 @@ described guest money. No code.
   same withdrawal path as any lost condition (FEE-011). Renewal pays the next period
   before the current one ends, and the listing is never off the public surface in
   between (FEE-012).
+- A listing withdrawn mid-period by moderation or a lost mandate (FEE-015):
+  - stops being published at once;
+  - gets no fee back, and the platform posts no reversal;
+  - does not have its current period extended;
+  - cannot be invoiced for the next period while it stays withdrawn.
+
+  This does not apply to a listing withdrawn because its period lapsed unpaid. That
+  listing must still be invoiceable, or it could never return.
 
 ### 6. Reconciliation, disputes and notifications
 
@@ -180,13 +191,16 @@ counted.
 
 ## Questions for the product owner
 
-ADR-0010 sets these defaults until the product owner decides otherwise. Do not build past
-a default without asking.
+The product owner settled ADR-0010's three open questions on 2026-12-11, and the ADR
+records each answer with its reasoning. One question is still open. Do not build past it
+without asking.
 
 - **Tax on fees: decided 2026-12-11.** None is charged, and the fee and its tax stay
   separate figures (FEE-014). This is no longer a default; see ADR-0010.
-- **A listing withdrawn mid-period** by moderation or a lost mandate: no fee is refunded.
-- **A fee change:** applies from the next invoice, never to a period already paid.
+- **A listing withdrawn mid-period: decided 2026-12-11.** It gets no fee back, its period
+  is not extended, and it is not invoiced while it stays withdrawn (FEE-015).
+- **A fee change: decided 2026-12-11.** It applies from the next invoice only, up or
+  down (FEE-016).
 - **Phase 8 subscriptions** (ADS-020 to ADS-024) grant a listing quota, which overlaps
   per-listing fees. Reconcile the two before phase 8 starts.
 
