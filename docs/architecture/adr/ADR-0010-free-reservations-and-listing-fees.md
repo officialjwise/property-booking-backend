@@ -3,11 +3,12 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Decided by:** the product owner
-- **Amended:** 2026-12-11. Its three open questions settled; see "Settled after
-  acceptance"
+- **Amended:** 2026-12-11. Its three open questions settled, and its relation to
+  subscriptions; see "Settled after acceptance"
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
-  FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`)
+  FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
+  phase 8
 
 ## Context
 
@@ -127,8 +128,8 @@ and now gates listing-fee collection.
   until `SRS-PMTP-001` is available to reconcile them.
 - **Settled after acceptance.** Answers the product owner gave later, recorded here so the
   decision and its answers stay in one place. None changes the decision above or its
-  status. All three were open questions with defaults when this record was accepted, and
-  each answer keeps its default.
+  status. The first three were this record's open questions, and each answer keeps its
+  default. The fourth was raised by the phase 7 prompt.
   - **Tax on listing fees: none is charged.** Decided by the product owner on
     2026-12-11, replacing the open question and its default of the same answer.
     - No tax is a decision about what the platform charges. It is not a reason to make
@@ -166,3 +167,27 @@ and now gates listing-fee collection.
       an issued invoice keeps the fee it was issued with.
     - A retroactive decrease would mean issuing refunds, which this record removed.
     - Requirement FEE-016.
+  - **Subscriptions and listing fees stay orthogonal.** Decided by the product owner on
+    2026-12-11.
+    - A subscription buys capability, never listing count: promoted placement,
+      analytics depth, storefront features, advertising credits.
+    - Nowhere in the system is there a listing allowance, a quota or an overage.
+    - Every published listing is billed per listing per month under this record,
+      whatever the organization's subscription tier. A tier never changes:
+      - what a listing costs;
+      - how many listings an organization may publish;
+      - whether a listing is invoiced.
+    - **Why. Do not reconcile the two.**
+      - An allowance model and a per-listing model are two prices for the same thing.
+      - Reconciling them would need quota tracking, behaviour at the quota edge,
+        mid-period downgrades, and quota changes against periods already invoiced.
+      - It would also need a decision on whether listings beyond the allowance are
+        charged or refused.
+      - None of that exists if a tier grants no listings.
+    - **Phase 8 re-points ADS-020 to ADS-024 rather than contradicting this record.**
+      - Their requirement text describes tiers by features and credits, never by
+        listing counts.
+      - Any text rewritten is marked `[DERIVED]`, and every row touched is listed.
+    - If a later product decision moves listing revenue to plan allowances, that
+      supersedes the revenue half of this record and needs its own decision record. It
+      is never a quota added to the per-listing system.

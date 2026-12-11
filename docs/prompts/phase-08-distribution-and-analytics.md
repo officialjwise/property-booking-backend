@@ -65,6 +65,24 @@ Partnership comes in three tiers that must not be confused:
 
 ### 3. Subscriptions
 
+> **Re-pointed by ADR-0010 (settled 2026-12-11).** A subscription buys capability, never
+> listing count. Listings are billed per listing per month under ADR-0010, whatever the
+> tier.
+>
+> - Read ADR-0010's "Settled after acceptance" before building this section.
+> - The "listing quota" entitlement and the quota-based downgrade below are not to be
+>   built.
+> - Rewrite ADS-020 to ADS-024 to describe tiers by features and credits:
+>   - promoted placement;
+>   - analytics depth;
+>   - storefront features;
+>   - advertising credits.
+> - Never describe a tier by listing counts.
+> - Mark every rewritten text `[DERIVED]`, and list every row you touch.
+>
+> Do not reconcile subscriptions with per-listing fees. There is no quota, allowance or
+> overage anywhere.
+
 - A subscription grants named entitlements: listing quota, storefront tier, advertising
   access, feed access, staff seats (ADS-020).
 - Entitlement checks in the use-case layer, taking effect on the next request rather than

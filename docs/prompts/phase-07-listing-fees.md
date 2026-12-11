@@ -191,9 +191,8 @@ counted.
 
 ## Questions for the product owner
 
-The product owner settled ADR-0010's three open questions on 2026-12-11, and the ADR
-records each answer with its reasoning. One question is still open. Do not build past it
-without asking.
+The product owner settled all four on 2026-12-11. ADR-0010 records each answer and its
+reasoning under "Settled after acceptance".
 
 - **Tax on fees: decided 2026-12-11.** None is charged, and the fee and its tax stay
   separate figures (FEE-014). This is no longer a default; see ADR-0010.
@@ -201,8 +200,9 @@ without asking.
   is not extended, and it is not invoiced while it stays withdrawn (FEE-015).
 - **A fee change: decided 2026-12-11.** It applies from the next invoice only, up or
   down (FEE-016).
-- **Phase 8 subscriptions** (ADS-020 to ADS-024) grant a listing quota, which overlaps
-  per-listing fees. Reconcile the two before phase 8 starts.
+- **Phase 8 subscriptions: decided 2026-12-11.** They stay orthogonal to listing fees. A
+  subscription buys capability, never listing count. There is no quota, no allowance and
+  no overage, and a tier never changes what a listing costs or whether it is invoiced.
 
 ## Do not
 
