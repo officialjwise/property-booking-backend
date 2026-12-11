@@ -1485,3 +1485,34 @@ Each is reversible. None is in the prompt, which was silent on each.
 - `GET /bookings/{bookingId}/receipt` was not changed for free reservations, and no
   test reads one for a request.
 - The fee slices (FEE-001 onwards) follow.
+
+### Verification
+
+`pnpm verify` ran in a clean worktree after `pnpm bootstrap`, with its exit code read
+directly:
+
+- **First run (`9275734`): exit 1.** `tenant-scoping-tables.spec.ts` writes a booking row
+  directly, and its fixture predated the `collection` column (`null value in column
+"collection"`). The fixture now states the dormant shape (`platform`, no deadline).
+  Nothing about the proof changed.
+- **Second run (`5b93a2d`): exit 0.**
+
+```
+unit         Test Files 63 passed (63)   Tests 1856 passed (1856)
+integration  Test Files 43 passed (43)   Tests 844 passed (844)
+e2e          Test Files 28 passed (28)   Tests 302 passed (302)
+realtime     Test Files 2 passed (2)     Tests 6 passed (6)
+```
+
+### Slice boundary handoff
+
+- **Branch:** `feat/bookings-free-reservations`, from main at `4f04719`. One pull
+  request. It carries the migration `FreeReservations1796450000000`, a contract change
+  (new booking states, `payment.collection`, `reservation`, the decisions route,
+  `RESERVATION_EXPIRED`) and an ADR-0002 note on its predicate, with its status
+  unchanged. It adds notes to the INV-A evidence rows, with every status unchanged.
+- **Next:** slice 3 of `phase-07-listing-fees.md`, the fee schedule.
+- **Watch for:** a free reservation is never amended, so INV-A6 has no proof on the
+  live lifecycle. If amendment of reservations is ever built, prove INV-A6 again on it.
+- **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
+  `feat/payouts-approval-execution` holds slice 5b and is not pushed.
