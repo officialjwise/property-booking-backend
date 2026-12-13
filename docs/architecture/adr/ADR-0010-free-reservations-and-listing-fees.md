@@ -5,7 +5,8 @@
 - **Decided by:** the product owner
 - **Amended:** 2026-12-11. Its three open questions settled, and its relation to
   subscriptions; see "Settled after acceptance". 2026-12-13: what gates publication
-  while production cannot collect a fee
+  while production cannot collect a fee. 2026-12-13, later: scheduling while collection
+  is off, the billing currency, and a charged-back fee payment
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
@@ -220,3 +221,41 @@ and now gates listing-fee collection.
       mandate gets no fee back, no extension and no invoice while withdrawn, and its
       publication stops at once.
     - Requirements FEE-010, FEE-011, FEE-012 and INV-D8.
+  - **Scheduling a listing fee is refused while fee collection is off.** Decided by the
+    product owner on 2026-12-13, answering the first question phase 7 slice 5's
+    evidence raised.
+    - **Why:**
+      - The schedule is append-only and immutable, and a fee is greater than zero. A
+        fee scheduled by mistake cannot be withdrawn.
+      - In production, with `FEATURE_PAYMENTS` off, such a fee would stop publication
+        of its intent at once. A month later it would withdraw every listing it covers,
+        with nobody able to pay.
+    - **Where:** the refusal is in the use case, with its own error code, not only on
+      the route.
+    - New requirement FEE-017 (`[DERIVED]`).
+  - **A listing fee is not tied to the listing's price currency.** Decided by the product
+    owner on 2026-12-13, answering the second question phase 7 slice 5's evidence
+    raised: a listing priced in a currency with no fee owed nothing, so repricing
+    avoided the fee.
+    - **Fees are scheduled per intent.** They are quoted and invoiced in the platform's
+      own billing currency. That currency is configured, not chosen per listing.
+    - **A listing's price currency does not affect what its organization owes.**
+      Changing it avoids nothing.
+    - **No conversion and no exchange rate** enters an invoice or the ledger.
+    - **Done now, not carried forward.** Nothing is live and no fee is scheduled, so
+      this is a new forward-only migration and a contract change in this phase.
+    - FEE-001, FEE-004, FEE-010 and INV-D8 read "for its intent" where they read "for
+      its intent and currency". New requirement FEE-018 (`[DERIVED]`).
+  - **A charged-back fee payment withdraws the listing.** Decided by the product owner
+    on 2026-12-13, answering the question the phase 7 prompt left for slice 6.
+    - **What the chargeback does:**
+      - A reversal is posted.
+      - The period the payment bought is ended.
+    - **Periods stay immutable.** A period is never deleted or edited. Its ending is
+      recorded beside it.
+    - **What happens to the listing:**
+      - It fails the publish gate.
+      - It lapses as `fee_lapsed`, through the path slice 5 built.
+      - It stays invoiceable, so it can be paid again and return.
+    - Requirements PAY-053, PAY-054, FEE-011 and INV-D8. New requirement FEE-019
+      (`[DERIVED]`).
