@@ -314,5 +314,10 @@ listing, set by platform administrators. Build from
   re-proven on this lifecycle in `reservation-inventory.spec.ts`. INV-A6, INV-A4 and the
   confirmation races of INV-A2 in `stay-inventory.spec.ts` now run on the dormant path
   only; the evidence file says which test proves what.
-- Next: slice 3, the fee schedule. Evidence:
+- Slice 3 is merged with the core of slice 4: the fee schedule, invoices, a sandbox fee
+  payment applied by a verified event, one paid period per paid invoice, and receipts.
+  INV-B10, INV-B11 and INV-B12 are verified, with a mutation run. Fee collection needs
+  `FEATURE_PAYMENTS`, so production has none until [GATE-PSP].
+- Next: slice 5, the publish gate and lapse. First get the product owner's answer on
+  publishing while production cannot collect a fee; the evidence file asks it. Evidence:
   `docs/requirements/evidence/phase-07-payments-and-ledger.md`.

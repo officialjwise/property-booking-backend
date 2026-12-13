@@ -3,6 +3,7 @@ import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
 import { AUTHORITY_POLICIES } from './policies/authority.policies';
 import { CATALOGUE_POLICIES } from './policies/catalogue.policies';
 import { ENGAGEMENT_POLICIES } from './policies/engagement.policies';
+import { FEE_POLICIES } from './policies/fee.policies';
 import { FINANCE_POLICIES } from './policies/finance.policies';
 import { MODERATION_POLICIES } from './policies/moderation.policies';
 import { ORGANIZATION_POLICIES } from './policies/organization.policies';
@@ -29,4 +30,5 @@ export const POLICIES: PolicyTable = {
   ...STAY_POLICIES,
   ...FINANCE_POLICIES,
   ...PAYOUT_POLICIES,
+  ...FEE_POLICIES,
 };

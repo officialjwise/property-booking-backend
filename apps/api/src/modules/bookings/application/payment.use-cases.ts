@@ -21,8 +21,8 @@ import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { StayCheck, StayUnits, localDateAt } from '@/modules/rates/public';
 import {
+  PaymentEventRouter,
   PaymentInbox,
-  PAYMENT_RECEIVED,
   SANDBOX_PROVIDER,
   SandboxPaymentGateway,
   type VerifiedPaymentEvent,
@@ -34,7 +34,7 @@ import {
   type BookingEntity,
 } from '../infrastructure/booking.entities';
 import { IdentityEvent } from '@/modules/identity/public';
-import { OutboxHandlerRegistry, OutboxService } from '@/modules/outbox/public';
+import { OutboxService } from '@/modules/outbox/public';
 import { Allocations, BookingTransitions, HoldEndings, Reconciliation } from './booking-support';
 import { STAY_RETRY_ATTEMPTS, ensureGuestPaymentsEnabled } from './quote-hold.use-cases';
 import { Refunds } from './refunds';
@@ -69,7 +69,7 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly inbox: PaymentInbox,
-    private readonly handlers: OutboxHandlerRegistry,
+    private readonly router: PaymentEventRouter,
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
     private readonly transitions: BookingTransitions,
@@ -82,10 +82,12 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
     private readonly refunds: Refunds,
   ) {}
 
+  /**
+   * Every event no other module claims comes here, as every event did
+   * before listing fees: a booking's, or one to reconcile.
+   */
   onModuleInit(): void {
-    this.handlers.register(PAYMENT_RECEIVED, async (message) => {
-      await this.processInbox(message.aggregateId);
-    });
+    this.router.otherwise((inboxId) => this.processInbox(inboxId));
   }
 
   async processInbox(inboxId: string): Promise<PaymentEventReceipt> {

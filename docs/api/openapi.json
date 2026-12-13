@@ -17910,7 +17910,8 @@
                 "chargeback_written_off",
                 "chargeback_recovered",
                 "currency_conversion",
-                "reversal"
+                "reversal",
+                "listing_fee_paid"
               ]
             }
           },
@@ -18726,6 +18727,609 @@
         ]
       }
     },
+    "/api/v1/listing-fees": {
+      "get": {
+        "description": "FEE-003: public, so an organization knows what a listing costs before it lists. One monthly fee per listing intent and currency, newest first. With `history=true`, superseded fees too. A fee applies to invoices issued while it is in force; an invoice keeps the fee it was issued with.",
+        "operationId": "ListingFees_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "history",
+            "required": false,
+            "in": "query",
+            "description": "Include superseded fees. Only those in force and those scheduled by default.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeePageDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The listing fees in force, and those scheduled",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/admin/listing-fees": {
+      "post": {
+        "description": "FEE-001, FEE-002, FEE-014, FEE-016: the monthly fee for one listing intent in one currency, from `effectiveFrom` (now if omitted, never in the past). The fee it replaces is kept, and so is every invoice issued under it: a change, up or down, applies from the next invoice only. The tax treatment is stated; `none` is the only one. Audited.",
+        "operationId": "ListingFees_schedule",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleListingFeeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_FEE_CHANGE_TOO_EARLY when an invoice was issued at or after effectiveFrom; CONFLICT when a fee already takes effect at that instant\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Schedule a listing fee",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/listings/{listingId}/fee-invoices": {
+      "post": {
+        "description": "FEE-004, FEE-005, FEE-014: one month, in advance, in the property’s calendar, following on from the last paid period while it runs. The fee comes from the schedule in force now, in the currency the listing is priced in, and is stored on the invoice with its tax (zero) and total; the body is empty and any field in it is refused. A repeat with the same key returns the same invoice. An administrator, agent or finance member of the listing organization.",
+        "operationId": "ListingFeeInvoices_issue",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueListingFeeInvoiceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeInvoiceViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to other members; FEATURE_DISABLED while fee collection is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such listing, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_FEE_INVOICE_OPEN when an unpaid invoice for the next period exists; LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent and currency; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invoice a listing’s next period",
+        "tags": [
+          "Listing fees"
+        ]
+      },
+      "get": {
+        "operationId": "ListingFeeInvoices_list",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeInvoicePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such listing, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A listing’s fee invoices, newest first",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/listing-fee-invoices/{invoiceId}": {
+      "get": {
+        "operationId": "ListingFeeInvoices_get",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeInvoiceViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such invoice, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One fee invoice, every figure as issued",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/listing-fee-invoices/{invoiceId}/receipt": {
+      "get": {
+        "description": "FEE-009, INV-B10: rebuilt on every read from the invoice’s stored figures and the ledger posting its payment made. The fee line; a tax line only when a tax was charged, and none is.",
+        "operationId": "ListingFeeInvoices_receipt",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeReceiptViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such invoice, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_FEE_INVOICE_STATE_INVALID until it is paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The receipt for a paid invoice",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/listing-fee-invoices/{invoiceId}/sandbox-payments": {
+      "post": {
+        "description": "What the sandbox’s hosted checkout reports. It signs a provider event and delivers it to the webhook inbox; only that verified event, for the invoice’s exact total, pays the invoice and grants its period, once. Sandbox only. Returns the invoice.",
+        "operationId": "ListingFeeInvoices_pay",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxListingFeePaymentRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeInvoiceViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to other members\n\nFEATURE_DISABLED while fee collection is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such invoice, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pay an invoice in the sandbox",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -19017,6 +19621,10 @@
               "PAYOUT_WITHHELD",
               "LEDGER_IMBALANCE",
               "POSTING_ALREADY_REVERSED",
+              "LISTING_FEE_NOT_SCHEDULED",
+              "LISTING_FEE_CHANGE_TOO_EARLY",
+              "LISTING_FEE_INVOICE_OPEN",
+              "LISTING_FEE_INVOICE_STATE_INVALID",
               "ENQUIRY_REQUIRED",
               "LEAD_STATE_INVALID",
               "OFFER_STATE_INVALID",
@@ -28956,7 +29564,8 @@
               "chargeback_written_off",
               "chargeback_recovered",
               "currency_conversion",
-              "reversal"
+              "reversal",
+              "listing_fee_paid"
             ]
           },
           "currency": {
@@ -29455,6 +30064,396 @@
           "accountHolder",
           "institutionCode",
           "accountNumber"
+        ]
+      },
+      "ListingFeeViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "fee": {
+            "description": "For one month of one listing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "in_force",
+              "scheduled",
+              "superseded"
+            ]
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "intent",
+          "fee",
+          "taxTreatment",
+          "effectiveFrom",
+          "standing",
+          "recordedAt"
+        ]
+      },
+      "ListingFeePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingFeeViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "FeeMoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 15000,
+            "description": "Integer minor units, more than zero. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "ScheduleListingFeeRequestDto": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "fee": {
+            "description": "For one month of one listing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeMoneyDto"
+              }
+            ]
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ],
+            "description": "Stated, not assumed. `none` is the only treatment: no tax is charged on fees."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the fee takes effect: now if omitted, never in the past. It applies to invoices issued from then on, never to one already issued."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Annual review of listing fees"
+          }
+        },
+        "required": [
+          "intent",
+          "fee",
+          "taxTreatment",
+          "reason"
+        ]
+      },
+      "IssueListingFeeInvoiceRequestDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ListingFeePeriodViewDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-03-14"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-04-14",
+            "description": "Exclusive: the first date after the period."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "The property’s time zone."
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "timeZone"
+        ]
+      },
+      "ListingFeePaymentReferenceDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "example": "sandbox"
+          },
+          "providerReference": {
+            "type": "string",
+            "example": "sbx_fee_5f2b9c1d7e3a4b6c8d0e1f2a"
+          }
+        },
+        "required": [
+          "provider",
+          "providerReference"
+        ]
+      },
+      "ListingFeeInvoiceViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "issued",
+              "paid",
+              "void"
+            ]
+          },
+          "period": {
+            "$ref": "#/components/schemas/ListingFeePeriodViewDto"
+          },
+          "listingFeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The schedule entry the fee came from."
+          },
+          "fee": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ]
+          },
+          "tax": {
+            "description": "Zero, stated, while the treatment is `none`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "total": {
+            "description": "Always the fee plus the tax.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/ListingFeePaymentReferenceDto"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "organizationId",
+          "intent",
+          "status",
+          "period",
+          "listingFeeId",
+          "fee",
+          "taxTreatment",
+          "tax",
+          "total",
+          "payment",
+          "issuedAt",
+          "paidAt",
+          "voidedAt"
+        ]
+      },
+      "ListingFeeInvoicePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingFeeInvoiceViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ListingFeeReceiptLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "example": "Listing fee, long-term rent, 2027-03-14 to 2027-04-13"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        },
+        "required": [
+          "description",
+          "amount"
+        ]
+      },
+      "ListingFeeReceiptViewDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ListingFeePeriodViewDto"
+          },
+          "lines": {
+            "description": "The fee. A tax line appears only when a tax was charged; none is.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingFeeReceiptLineDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ledgerPostingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerReference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "listingId",
+          "organizationId",
+          "period",
+          "lines",
+          "total",
+          "paidAt",
+          "ledgerPostingId",
+          "providerReference"
+        ]
+      },
+      "SandboxListingFeePaymentRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "processing",
+              "succeeded",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "LivenessResponseDto": {

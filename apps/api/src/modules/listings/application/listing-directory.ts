@@ -25,6 +25,8 @@ export interface ListingFacts {
   readonly contentVersion: number;
   /** The member whose licence the current publication relies on. */
   readonly agentUserId: string | null;
+  /** The currency the listing is priced in, if it has a price: what its listing fee is invoiced in. */
+  readonly priceCurrency: string | null;
 }
 
 function factsOf(listing: ListingEntity): ListingFacts {
@@ -38,6 +40,7 @@ function factsOf(listing: ListingEntity): ListingFacts {
     title: listing.title,
     contentVersion: listing.contentVersion,
     agentUserId: listing.agentUserId,
+    priceCurrency: listing.priceCurrency,
   };
 }
 

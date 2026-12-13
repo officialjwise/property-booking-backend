@@ -1516,3 +1516,421 @@ realtime     Test Files 2 passed (2)     Tests 6 passed (6)
   live lifecycle. If amendment of reservations is ever built, prove INV-A6 again on it.
 - **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
   `feat/payouts-approval-execution` holds slice 5b and is not pushed.
+
+## Listing-fees slice 3 evidence: the fee schedule, invoices and paid periods, 2026-12-13
+
+Prompt: [`phase-07-listing-fees.md`](../../prompts/phase-07-listing-fees.md), slice 3, and
+the core of slice 4. Requirements: FEE-001 to FEE-009, FEE-014 and FEE-016 (`verified`),
+FEE-013 (`in-progress`). Invariants: INV-B10, INV-B11 and INV-B12. ADR-0010's four
+settled answers govern it.
+
+### Scope: why this pull request carries part of slice 4
+
+The prompt and the matrix put INV-B11 and INV-B12 in slice 4, because both are about
+invoices. INV-B11 cannot be proven without an invoice for a fee change to leave alone,
+and INV-B12 is about paying one. So this slice carries the schedule (slice 3) and the
+core of slice 4:
+
+- issuing an invoice;
+- applying a verified provider event to it, through the sandbox;
+- one paid period per paid invoice;
+- the ledger posting and the receipt.
+
+Left to slices 4 to 6, and recorded as open below: the finance queue for a fee payment
+that goes to reconciliation (PAY-020), fee notifications (MSG), reconciliation runs,
+and FEE-010 to FEE-013 and FEE-015.
+
+### What a listing fee is now
+
+- **The schedule.** A platform administrator, freshly re-authenticated and not
+  impersonating anyone, adds a fee with `POST /admin/listing-fees` under an
+  `Idempotency-Key`. Each fee is for one intent and one currency, takes effect from an
+  instant that is not in the past, and carries a reason. A fee is never changed or
+  deleted: a change is a new row (FEE-001, FEE-002). `GET /listing-fees` is public. It
+  shows the fees in force and those scheduled, with `?history=true` for those superseded,
+  and never who set a fee or why (FEE-003).
+- **Tax.** Each fee records its tax treatment, which is only `none` today. An invoice
+  stores the fee, the tax (written as `0`, never left empty) and the total as three
+  figures. The database checks the total is the fee plus the tax, and that the tax is
+  zero under `none`. A receipt renders a tax line only for a non-zero tax. A future tax is
+  a new treatment value and a new line, and no issued invoice is ever reinterpreted
+  (FEE-014, ADR-0010 answer 1).
+- **An invoice.** `POST /listings/{listingId}/fee-invoices` with an empty body and an
+  `Idempotency-Key`. It is for an administrator, agent or finance member of the listing
+  organization. Its terms:
+  - the period is one calendar month in the property's IANA zone, clamped at a month's
+    end. It starts today, or when the last paid period ends while that period runs;
+  - the fee is the schedule's entry in force at the instant of issue, for the listing's
+    intent and the currency its price is in. Any field in the body is refused with 422
+    (FEE-004, INV-B11);
+  - a repeat with the same key returns the same invoice (FEE-005). A second request for
+    the same period answers `409 LISTING_FEE_INVOICE_OPEN`;
+  - once an unpaid invoice's period has begun, the next request voids it and issues a
+    fresh one, at the fee then in force. A void invoice is never revived;
+  - a listing let, sold or archived is not invoiced. Nor is one paid more than a month
+    ahead.
+- **Payment.** In the sandbox, `POST /listing-fee-invoices/{invoiceId}/sandbox-payments`
+  reports an outcome to the fake provider. Its signed event goes through the existing
+  inbox. A new `PaymentEventRouter` in the payments module hands each event to the module
+  that claims it:
+  - the fee module claims any `payment.*` event whose reference is an invoice's;
+  - everything else goes to the bookings path, as before.
+
+  Only that verified event marks an invoice paid (FEE-006). In one transaction it marks
+  the invoice paid, grants its period, and posts `listing_fee_paid`, debiting provider
+  clearing and crediting platform revenue by the total (FEE-007, FEE-008). Every event is
+  recorded in `listing_fee_payment_events`:
+  - processing and failure are recorded and change nothing;
+  - a wrong amount or currency goes to reconciliation (`amount_mismatch`);
+  - so does a second capture of a paid invoice (`invoice_already_paid`), and a payment
+    for a voided one (`invoice_void`).
+
+- **A receipt.** `GET /listing-fee-invoices/{invoiceId}/receipt` is built from the
+  invoice's stored figures and its `listing_fee_paid` posting, read by source, and
+  nothing else. It is refused unless the invoice is paid, and refused if the ledger's
+  revenue differs from the invoice's total (FEE-009, INV-B10).
+- **Switch.** Issuing and paying need `FEATURE_PAYMENTS`, which is on in development
+  and tests against the sandbox only. Production still refuses the sandbox with payments
+  on, so production has no fee collection until [GATE-PSP].
+
+### Contract change for the frontend
+
+- New `fees.ts`:
+  - `FeeTaxTreatment`, `ListingFeeStanding` and `ListingFeeInvoiceStatus`;
+  - `ListingFeeView`, `ScheduleListingFeeRequest` and `ListingFeeListQuery`;
+  - `ListingFeeInvoiceView`, `ListingFeePeriodView` (end exclusive) and
+    `IssueListingFeeInvoiceRequest` (empty);
+  - `ListingFeeInvoiceListQuery`, `ListingFeeReceiptView`, `ListingFeeReceiptLine` and
+    `SandboxListingFeePaymentRequest`.
+- New error codes, each answering `409`: `LISTING_FEE_NOT_SCHEDULED`,
+  `LISTING_FEE_CHANGE_TOO_EARLY`, `LISTING_FEE_INVOICE_OPEN` and
+  `LISTING_FEE_INVOICE_STATE_INVALID`.
+- `LedgerPostingKind.ListingFeePaid`, and four audit actions.
+- New routes: `GET /listing-fees`, `POST /admin/listing-fees`,
+  `POST` and `GET /listings/{listingId}/fee-invoices`,
+  `GET /listing-fee-invoices/{invoiceId}`, `GET …/receipt` and `POST …/sandbox-payments`.
+
+Additive only: no existing type or route changed. OpenAPI and Postman are regenerated.
+
+### The migration: `ListingFees1796460000000`
+
+Hand-written and forward-only. Every foreign key has an index.
+
+- **`listing_fees`**, append-only (`listing_fees_immutable`):
+  - `listing_fees_not_backdated`: `effective_from >= created_at`;
+  - `listing_fees_one_per_instant (intent, currency, effective_from)`;
+  - `listing_fees_tax_treatment_valid`, `listing_fees_amount_positive`;
+  - `listing_fees_never_reach_issued_invoice`: a fee may not take effect at or before
+    any invoice already issued for its intent and currency. Inserting a fee and issuing
+    an invoice take the same transaction-scoped advisory lock per intent and currency
+    (`pmtp_listing_fee_lock`), so the two are ordered and neither reads the other stale.
+- **`listing_fee_invoices`:**
+  - `listing_fee_invoices_fee_from_schedule`: a composite foreign key to the entry's
+    `(id, intent, currency, amount_minor, tax_treatment)`, so the fee on an invoice is
+    its entry's, exactly;
+  - `listing_fee_invoices_fee_in_force` (trigger): the cited entry is the latest in
+    force at `issued_at`;
+  - `listing_fee_invoices_listing_matches` (trigger): the listing's organization and
+    intent;
+  - `listing_fee_invoices_tax_follows_treatment`, `total_is_fee_plus_tax`,
+    `tax_not_negative`, `period_valid`, `paid_complete`, `void_complete`;
+  - `listing_fee_invoices_figures_fixed` (trigger): no figure, period, reference or key
+    ever changes, and no invoice is deleted;
+  - `listing_fee_invoices_settled_once` (trigger): issued to paid, or issued to void,
+    and nothing else;
+  - `listing_fee_invoices_issue_once (listing_id, issue_key)`,
+    `reference_once (provider, provider_reference)`;
+  - partial unique indexes: `one_open` (one issued invoice per listing) and
+    `one_per_period` (one invoice not void per listing and period start).
+- **`listing_fee_periods`:**
+  - `one_per_invoice`;
+  - `no_overlap`: an exclusion constraint on `(listing_id, daterange)`;
+  - `from_paid_invoice` (trigger): only for a paid invoice, for exactly its dates;
+  - `immutable` (trigger).
+- **`listing_fee_invoices_paid_grants_period`:** a deferred constraint trigger. A paid
+  invoice must have its period by commit.
+- **`listing_fee_payment_events`:** `listing_fee_payment_events_once (provider,
+provider_event_id)`, append-only.
+
+**Fresh database:** the integration and e2e global setup rebuild the schema from every
+migration on each run.
+
+**Populated database:** a temporary spec, deleted after the run and not committed, did
+the following:
+
+1. built the catalogue world, made a draft listing, scheduled a fee, and issued and paid
+   an invoice;
+2. reverted this migration;
+3. counted the other rows;
+4. applied it again;
+5. counted again, then invoiced and paid the listing that already existed, at a new fee.
+
+```
+BEFORE {"listings":1,"properties":2,"organizations":2,"postings":1,"audit":72} periods=[{"invoice_id":"27bd4cff-…","period":"[2027-03-14,2027-04-14)"}]
+DOWN: listing-fee tables left 0
+UP: applied ["ListingFees1796460000000"]
+AFTER: invoice 17500 GHS, periods ["[2027-03-14,2027-04-14)"]
+✓ reverts and applies again over existing rows, and the existing listing is then invoiced and paid
+```
+
+The ledger posting outlived the revert, because the ledger is append-only. That is
+expected: `down()` exists for development, and the migration is forward-only.
+
+### INV-B11: a fee comes from the schedule in force at invoicing, never from the client
+
+`test/integration/listing-fees.spec.ts` (17 tests) and `test/e2e/listing-fees.e2e-spec.ts`.
+
+| Case                                                                                                                                                                                                                                                            | Proves                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| An increase after an invoice is issued: the invoice's stored row is byte-identical before and after, it is paid at its own fee, and the next invoice carries the increase                                                                                       | INV-B11, FEE-016                    |
+| A decrease after an invoice is issued: the invoice is untouched and still owed in full, a payment of the lower amount goes to reconciliation, and the next invoice carries the decrease                                                                         | INV-B11, FEE-016                    |
+| A change scheduled ahead applies to invoices issued from its instant, and to none before                                                                                                                                                                        | FEE-016                             |
+| Five rounds of six concurrent issues racing one fee change at one instant: every invoice carries the fee in force at its own instant, and the change is accepted or refused accordingly. Recorded: "fee changes that took effect while racing invoices: 4 of 5" | INV-B11 under concurrency           |
+| Raw SQL: an invoice citing one entry with another's amount, or citing an entry not in force at its instant, is refused                                                                                                                                          | `fee_from_schedule`, `fee_in_force` |
+| Raw SQL: no change to an issued invoice's figures, and no deletion                                                                                                                                                                                              | `figures_fixed`                     |
+| Raw SQL: a fee change taking effect at or before an issued invoice is refused                                                                                                                                                                                   | `never_reach_issued_invoice`        |
+| A fee change and an invoice at the same instant, forced: the change waits on the invoice's lock (seen in `pg_stat_activity`), is refused at its commit and accepted after its rollback                                                                          | the shared advisory lock            |
+| HTTP: a body naming `amount`, `fee` or `listingFeeId` answers 422                                                                                                                                                                                               | INV-B11 at the edge                 |
+
+### INV-B12: one paid invoice grants exactly one period
+
+`test/integration/listing-fee-periods.spec.ts` (16 tests). The payment use-case takes no
+lock of its own before deciding to pay, and updates the invoice with no status predicate,
+so whatever these tests prove, the database proves.
+
+| Case                                                                                                                                                                                                                                     | Proves                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| One event: paid, one period, one posting, in one transaction                                                                                                                                                                             | FEE-006 to FEE-008                                                  |
+| Processing and failure recorded, a wrong amount or currency reconciled, nothing granted                                                                                                                                                  | INV-B3 pattern, PAY-020                                             |
+| A repeat of the event is a duplicate; a second capture is reconciled                                                                                                                                                                     | INV-B2 pattern                                                      |
+| One signed delivery accepted eight times at once through the inbox: one inbox entry, paid once, and the event never reaches the guest-payment path                                                                                       | INV-B2, the router                                                  |
+| A forged signature and a tampered body are refused; a processing and a failure older than the capture are recorded and change nothing; a signed payment for no invoice and no booking becomes an `unmatched_payment` reconciliation item | INV-B3, INV-B4, PAY-020                                             |
+| The same event applied eight times at once, five rounds: one paid, seven duplicates, one period, one posting                                                                                                                             | INV-B12                                                             |
+| Six different captures of one invoice at once, five rounds: one paid, five reconciled `invoice_already_paid`                                                                                                                             | INV-B12                                                             |
+| A late payment racing the invoice's replacement, six rounds: never both paid and void, and a replacement after a payment follows the paid period                                                                                         | INV-B12 with the void path                                          |
+| The same race, forced: the replacement waits on the payment's row lock, then follows the paid period after commit, and voids the invoice after rollback                                                                                  | the fix below                                                       |
+| A repeat of one request, held by a lock between its lookup by key and its lookup of the open invoice, while the first request commits in between: replayed, one invoice                                                                  | FEE-005, the second fix below                                       |
+| Eight issues with distinct keys at once: one invoice, seven `LISTING_FEE_INVOICE_OPEN`. Eight with one key: one invoice for all eight                                                                                                    | FEE-005                                                             |
+| Raw SQL, four writers at a barrier: four payments of one invoice, one lands, three refused by `settled_once` (five rounds)                                                                                                               | `settled_once`                                                      |
+| Raw SQL, four more grants of a paid invoice at a barrier: none lands, each refused by `one_per_invoice`                                                                                                                                  | `one_per_invoice`                                                   |
+| Raw SQL: a later invoice for an overlapping period cannot be paid                                                                                                                                                                        | `no_overlap`                                                        |
+| Raw SQL, forced: a second payment of one invoice waits on the first, is refused at its commit and accepted after its rollback                                                                                                            | the row lock and `settled_once`                                     |
+| Raw SQL: a period for an unpaid invoice, a paid invoice with no period at commit, and any change to a period, an event or a paid invoice are refused                                                                                     | `from_paid_invoice`, `paid_grants_period`, the append-only triggers |
+
+`listing_fee_invoices_one_open` means a listing has one open invoice at a time, so two
+writers can only ever compete for the same invoice. Its row lock and `settled_once`
+decide that contest, and `one_per_invoice` backs them. Two invoices for overlapping
+periods can meet only one after the other, where `no_overlap` refuses the second. There
+is no concurrent test of `no_overlap` because no concurrent path to it exists.
+
+### Bug found by the new tests
+
+The race between a late payment and the invoice's replacement failed at first: in one
+round the payment committed, and the replacement was still issued for the period just
+paid (`expected '2027-03-15' to be '2027-04-14'`). Paying that replacement would have
+been refused by `no_overlap` on every retry. The replacement voided the open invoice
+with `WHERE id = … AND status = 'issued'`, which matched no row once the payment
+committed, and nothing said so.
+
+It now voids by id alone, so `settled_once` refuses when the invoice was paid first. That
+refusal is retryable, and the retry reads the paid period. The forced test above was
+written for it. It passes, and fails against the old line with the same message.
+
+### Second bug, found by CI
+
+CI's first run of this pull request failed "eight repeats of one request": 4 of the 8
+were refused with `LISTING_FEE_INVOICE_OPEN` instead of being given the invoice their
+own key had created. Locally it passed ten runs in ten, and it had failed once during
+the `one_open` mutation run.
+
+Under READ COMMITTED, each statement sees what had committed when it began. A repeat
+looked for its key and found nothing, because the first request had not committed. The
+first request then committed, and the repeat found an open invoice for the same period.
+It answered as if a different request held that invoice.
+
+An open invoice that carries the request's own key is now a replay. A new test makes the
+gap deterministic. A raw transaction holds `listing_fee_periods` in `ACCESS EXCLUSIVE`
+mode, which stops the repeat between its two lookups, and the first request's invoice is
+committed in that moment. The test passes with the fix and fails without it, with
+`LISTING_FEE_INVOICE_OPEN`, as CI did.
+
+### INV-B10: a receipt is reproducible from the invoice and the ledger
+
+The receipt reads only the invoice's stored figures and its `listing_fee_paid` posting,
+found by source. `listing-fees.spec.ts` and the e2e check:
+
+- one line, the fee, for the period;
+- the total the ledger credited to revenue;
+- no tax line, and no `tax` text anywhere in the receipt;
+- refused before payment (`409 LISTING_FEE_INVOICE_STATE_INVALID`).
+
+### Negative controls: the mutation run
+
+Both specs (31 tests at the time) ran unchanged against a disposable database, once per
+mutation. A throwaway global setup ran the normal migration rebuild, then removed one
+guard. A check inside a function was removed by rewriting that function's
+`pg_get_functiondef` with the condition made `false`. The setup printed the remaining
+listing-fee triggers and constraints for each run. The setup, its config and the
+database were deleted afterwards, and nothing of them is committed.
+
+| Removed                                                                                                | Exit | Result                  | What failed                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------ | ---- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing                                                                                                | 0    | 31 passed               |                                                                                                                                                                                                                                                                                     |
+| Every B12 guard: `settled_once`'s update check, `one_per_invoice`, `no_overlap`, `payment_events_once` | 1    | **9 failed**, 22 passed | Every INV-B12 race and layer. The same event applied eight times at once paid 8 times; six different captures of one invoice paid 6 times; four barrier payments all landed; four extra grants all landed; the overlapping invoice was paid; the forced second payment never waited |
+| `settled_once`'s update check alone                                                                    | 1    | **5 failed**, 26 passed | The void-or-pay race and its forced version, the barrier payments, the forced second payment, the paid-invoice-voided case                                                                                                                                                          |
+| `one_per_invoice` and `no_overlap`                                                                     | 1    | **2 failed**, 29 passed | The extra grants (4 landed), the overlapping invoice (accepted)                                                                                                                                                                                                                     |
+| `paid_grants_period` (the deferred trigger)                                                            | 1    | **1 failed**, 30 passed | A paid invoice with no period committed                                                                                                                                                                                                                                             |
+| `one_open`                                                                                             | 1    | **1 failed**, 30 passed | One of eight repeats of one request failed rather than returning the invoice; `one_per_period` still held the distinct-key race to one invoice                                                                                                                                      |
+| `fee_in_force`'s check and the composite FK `fee_from_schedule`                                        | 1    | **2 failed**, 29 passed | The race at one instant (3 invoices carried a fee not in force at their instant); the raw invoice citing the wrong entry was accepted                                                                                                                                               |
+| `never_reach_issued_invoice` and the advisory lock in both triggers                                    | 1    | **4 failed**, 27 passed | The increase case; the race at one instant (6 invoices carried the wrong fee); the raw early change; the forced ordering ("backend never waited on the first writer")                                                                                                               |
+| `figures_fixed`'s update check                                                                         | 1    | **1 failed**, 30 passed | A figure change was refused by `settled_once` instead, which the test, pinned to the constraint's name, caught                                                                                                                                                                      |
+
+Two results a reviewer should know:
+
+- **With `settled_once` removed, the two use-case races still pass.** A second payment
+  inserts a second period, which `one_per_invoice` refuses, and the retry reads the
+  invoice as paid. So that guard is backed up, not missing. The barrier and forced tests
+  catch its removal.
+- **With `fee_in_force` and the FK removed, the increase and decrease cases still
+  pass.** The use-case finds the right fee itself. The database guard is what the raw and
+  racing cases prove, and they fail.
+
+The forgery, out-of-order and unmatched test was added after the mutation run. It tests
+the inbox and the router, not a fee guard.
+
+### Recorded output
+
+`listing-fees.spec.ts` and `listing-fee-periods.spec.ts`, run three times in a row
+against a rebuilt database, after the forgery test was added and before the CI fix (32
+tests):
+
+```
+run 1  fee changes that took effect while racing invoices: 4 of 5
+       late payments racing a replacement: paid, paid, paid, paid, paid, paid
+       Test Files 2 passed (2)   Tests 32 passed (32)   exit 0
+run 2  the same two lines         Tests 32 passed (32)   exit 0
+run 3  the same two lines         Tests 32 passed (32)   exit 0
+```
+
+After the CI fix, three more runs (33 tests):
+
+```
+run 1  fee changes that took effect: 4 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
+run 2  fee changes that took effect: 3 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
+run 3  fee changes that took effect: 4 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
+```
+
+The free-running payment-against-replacement race went the payment's way in every round
+of every run. That is why its forced version exists. It drives both endings
+deterministically, and it is the test that caught the bug.
+
+Also run: `tenant-scoping-tables.spec.ts` (222 tests, `listing_fee_invoices` added to
+its tables), `listing-fees.e2e-spec.ts` (3), `identity-authorization.e2e-spec.ts` (23),
+`fee.policies.spec.ts` (33), `fee-rules.spec.ts` (20) and `pay-boundaries.spec.ts` (25,
+over the regenerated OpenAPI).
+
+### Decisions a reviewer might make differently
+
+Each is reversible, and the prompt was silent on each.
+
+- **The invoice's currency is the listing's price currency.** A listing has one, so the
+  organization never chooses. A listing with no price cannot be invoiced.
+- **`commercial_lease` may carry a fee.** The prompt names sale, long-term rent and short
+  stay. The schedule accepts every listing intent rather than refuse one that exists.
+- **A fee takes effect from an instant, not a date.** It may not be in the past, so no
+  fee is backdated. "From the next invoice" is then exact: the invoice's instant decides.
+- **Who is billed.** The listing organization's administrators, agents and finance
+  members issue and pay. Any member reads. So do platform administrators, finance
+  operators and support agents.
+- **Periods.** The next period follows the last paid one while that runs, otherwise it
+  starts today. Renewal is limited to the next period, invoiced once less than a month
+  remains. Months are calendar months in the property's zone, clamped at the month's end.
+- **A stale open invoice is voided and replaced** at the fee then in force, once its
+  period has begun unpaid. A late payment for it is reconciled and grants nothing.
+- **A second distinct capture of a paid invoice** is reconciled with no posting. Money
+  the provider took twice is for finance to refund outside the platform.
+- **Issuing requires `FEATURE_PAYMENTS`.** See the product-owner flag below.
+- **The posting's source is the invoice,** so the receipt finds it by source and kind.
+- **A fee is greater than zero.** A free intent is no fee scheduled, which refuses
+  invoicing with `LISTING_FEE_NOT_SCHEDULED`.
+- **A new reviewed scoping bypass:** `OrganizationScope.forSystem('fee-billing', ids)`,
+  used where a payment event or issue key must find an invoice before the organization
+  is known. ADR-0008 counts each `forSystem` task as a reviewed bypass.
+- **One handler for `payment.received`.** The bookings path used to register it. A
+  `PaymentEventRouter` in the payments module now owns it and asks claimants first, with
+  the bookings path as the fallback. The dormant guest-payment specs ran unchanged in
+  `pnpm verify`.
+
+### For the product owner
+
+When slice 5 makes a paid period a condition of publication (FEE-010), production cannot
+publish any listing while `FEATURE_PAYMENTS` is off. It stays off until a real provider
+is authorised [GATE-PSP]. Either the gate waits for [GATE-PSP], or slice 5 needs a
+decision on publishing without a paid period until then.
+
+### Not done in this slice
+
+- **FEE-010 to FEE-012 and FEE-015:** the publish gate, lapse and withdrawal (slice 5).
+  INV-D8 waits on them.
+- **FEE-013** stays `in-progress`. The custody-language scan passes over the regenerated
+  OpenAPI and contracts. The fee module's statement of its boundary waits on slice 5.
+- **PAY-020's finance queue for fee payments.** A mismatched or duplicate fee capture is
+  recorded as `reconciliation` in `listing_fee_payment_events`, but raises no finance
+  queue item yet (slice 6). An unmatched payment already does, through the bookings path.
+- **Notifications** for an invoice issued, paid or voided (MSG, slice 6).
+- **Reconciliation runs and disputes** for fees (slice 6).
+- **No finance view** lists fee invoices across organizations.
+- **INV-B1 to B4 and B6 for fee payments:** the patterns are shown here, but their rows
+  were not re-recorded.
+
+### Verification
+
+`pnpm verify` ran in a clean worktree after `pnpm bootstrap`, against its own test
+database, with its exit code read directly:
+
+- **First run (`f9ea488`): exit 1.** The phase 3 cross-organization test derives its
+  route inventory from OpenAPI by prefix. `POST` and `GET /listings/{listingId}/fee-invoices`
+  fall under `/listings/`, so its inventory had two routes with no case. They are listed
+  as a later phase's routes, as phase 6's are. `listing-fees.e2e-spec.ts` now refuses them
+  to another organization's administrator as well as to the mandated agency (`6f01cb8`).
+- **Second run (`6f01cb8`): exit 1.** One failure, in `viewings.spec.ts`, phase 5: "never
+  books an attendee into two viewings at once" received a raw `40P01` where it expected
+  `ATTENDEE_UNAVAILABLE`. This slice does not touch viewings. On `main` at `cf153b8`, in
+  the same clean worktree, that test failed **2 of 12** runs. On this branch it failed
+  **1 of 8**. It is the deadlock phase 5's evidence describes. Its retry
+  (`runWithConflictRetry`, three attempts) is sometimes exhausted when six requests race.
+  Nothing is double-booked: the losing request reports the deadlock instead of a clash.
+  The test is unchanged. The defect is recorded below for a follow-up.
+- **Third run (`6f01cb8`): exit 0.**
+
+```
+unit         Test Files 65 passed (65)   Tests 1909 passed (1909)
+integration  Test Files 45 passed (45)   Tests 880 passed (880)
+e2e          Test Files 29 passed (29)   Tests 305 passed (305)
+realtime     Test Files 2 passed (2)     Tests 6 passed (6)
+```
+
+**CI, first run (`7b59cad`): Tests failed.** One failure, the race above, now fixed. The
+later local runs and the CI run that licensed the merge are those of the fixing commit,
+recorded in the pull request.
+
+**Pre-existing defect, for a follow-up (TRK-008):** viewings' calendar writes can still
+return `40P01` to a requester when six or more requests race for one attendee, about one
+run in eight. More attempts, or ordering the writers by a lock, would close it. It belongs
+in a fix to the viewings module, not in a fees pull request.
+
+### Slice boundary handoff
+
+- **Branch:** `feat/fees-schedule`, from main at `cf153b8`. One pull request. It carries:
+  - the migration `ListingFees1796460000000`;
+  - an additive contract change (`fees.ts`, four error codes, a ledger kind, four audit
+    actions, seven routes);
+  - the new system task `fee-billing`;
+  - the payment-event router.
+
+  It changes no ADR status. It marks INV-B10, INV-B11 and INV-B12 `verified`.
+
+- **Next:** slice 5 of `phase-07-listing-fees.md`, the publish gate and lapse, which
+  needs the product owner's answer above first.
+- **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
+  `feat/payouts-approval-execution` holds slice 5b and is not pushed.

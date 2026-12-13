@@ -25,6 +25,7 @@ import { PaymentInbox1796410000000 } from './1796410000000-PaymentInbox';
 import { RefundLifecycle1796420000000 } from './1796420000000-RefundLifecycle';
 import { PayoutBeneficiaries1796430000000 } from './1796430000000-PayoutBeneficiaries';
 import { FreeReservations1796450000000 } from './1796450000000-FreeReservations';
+import { ListingFees1796460000000 } from './1796460000000-ListingFees';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -60,4 +61,5 @@ export const MIGRATIONS = [
   RefundLifecycle1796420000000,
   PayoutBeneficiaries1796430000000,
   FreeReservations1796450000000,
+  ListingFees1796460000000,
 ];

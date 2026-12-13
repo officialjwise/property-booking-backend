@@ -424,6 +424,9 @@ export const ACTION_RESOURCE_TYPES = {
   'finance_alert.acknowledge': 'platform_setting',
   'payout_beneficiary.read': 'organization',
   'payout_beneficiary.set': 'organization',
+  'listing_fee.set': 'platform_setting',
+  'listing_fee_invoice.issue': 'listing',
+  'listing_fee_invoice.read': 'listing',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

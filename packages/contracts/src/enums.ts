@@ -489,6 +489,11 @@ export const LedgerPostingKind = {
   CurrencyConversion: 'currency_conversion',
   /** Compensates an earlier posting exactly, naming it, with a reason (PAY-026). */
   Reversal: 'reversal',
+  /**
+   * FEE-007, ADR-0010: a verified payment of a listing-fee invoice. Provider
+   * clearing up, platform revenue earned, by the invoice's total, once.
+   */
+  ListingFeePaid: 'listing_fee_paid',
 } as const;
 export type LedgerPostingKind = (typeof LedgerPostingKind)[keyof typeof LedgerPostingKind];
 
@@ -652,6 +657,14 @@ export const AuditAction = {
   PayoutApproved: 'payout.approved',
   /** PAY-049: an organization's payout details changed; its payouts wait for re-verification. */
   PayoutBeneficiaryChanged: 'payout_beneficiary.changed',
+  /** FEE-001: a platform administrator scheduled a listing fee, from a date. */
+  ListingFeeScheduled: 'listing_fee.scheduled',
+  /** FEE-004: an organization was invoiced for a listing's next period. */
+  ListingFeeInvoiceIssued: 'listing_fee_invoice.issued',
+  /** An unpaid invoice whose period had already begun was replaced by a fresh one. */
+  ListingFeeInvoiceVoided: 'listing_fee_invoice.voided',
+  /** FEE-006, FEE-008: a verified provider event paid an invoice and granted its period. */
+  ListingFeeInvoicePaid: 'listing_fee_invoice.paid',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

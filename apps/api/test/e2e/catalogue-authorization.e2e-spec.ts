@@ -64,6 +64,9 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     // anyone and is policed by the no-session sweep instead.
     /^\/api\/v1\/units\/\{unitId\}\/(rate-plans|availability)\b/,
     /^\/api\/v1\/published-listings\/\{listingId\}\/availability\b/,
+    // Phase 7, listing fees: listing-fees.e2e-spec.ts refuses another
+    // organization's administrator and a mandated agency on both.
+    /^\/api\/v1\/listings\/\{listingId\}\/fee-invoices\b/,
   ];
 
   type Case = (w: World, as: string) => Test;
