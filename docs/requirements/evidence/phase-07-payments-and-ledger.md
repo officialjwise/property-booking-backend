@@ -1857,7 +1857,35 @@ decision on publishing without a paid period until then.
 
 ### Verification
 
-PLACEHOLDER_VERIFY
+`pnpm verify` ran in a clean worktree after `pnpm bootstrap`, against its own test
+database, with its exit code read directly:
+
+- **First run (`f9ea488`): exit 1.** The phase 3 cross-organization test derives its
+  route inventory from OpenAPI by prefix. `POST` and `GET /listings/{listingId}/fee-invoices`
+  fall under `/listings/`, so its inventory had two routes with no case. They are listed
+  as a later phase's routes, as phase 6's are. `listing-fees.e2e-spec.ts` now refuses them
+  to another organization's administrator as well as to the mandated agency (`6f01cb8`).
+- **Second run (`6f01cb8`): exit 1.** One failure, in `viewings.spec.ts`, phase 5: "never
+  books an attendee into two viewings at once" received a raw `40P01` where it expected
+  `ATTENDEE_UNAVAILABLE`. This slice does not touch viewings. On `main` at `cf153b8`, in
+  the same clean worktree, that test failed **2 of 12** runs. On this branch it failed
+  **1 of 8**. It is the deadlock phase 5's evidence describes. Its retry
+  (`runWithConflictRetry`, three attempts) is sometimes exhausted when six requests race.
+  Nothing is double-booked: the losing request reports the deadlock instead of a clash.
+  The test is unchanged. The defect is recorded below for a follow-up.
+- **Third run (`6f01cb8`): exit 0.**
+
+```
+unit         Test Files 65 passed (65)   Tests 1909 passed (1909)
+integration  Test Files 45 passed (45)   Tests 880 passed (880)
+e2e          Test Files 29 passed (29)   Tests 305 passed (305)
+realtime     Test Files 2 passed (2)     Tests 6 passed (6)
+```
+
+**Pre-existing defect, for a follow-up (TRK-008):** viewings' calendar writes can still
+return `40P01` to a requester when six or more requests race for one attendee, about one
+run in eight. More attempts, or ordering the writers by a lock, would close it. It belongs
+in a fix to the viewings module, not in a fees pull request.
 
 ### Slice boundary handoff
 
