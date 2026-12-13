@@ -142,10 +142,13 @@ export async function openNights(
 /**
  * The catalogue world with a short stay on sale: the owner's policy, a plan
  * and 120 open nights on the dwelling's unit, and the agency's listing of it
- * published. The unit is single (capacity 1), so INV-A's exclusion
+ * published, unless `publish` is false. The unit is single (capacity 1), so INV-A's exclusion
  * constraints apply to it.
  */
-export async function stayWorld(harness: ApplicationHarness): Promise<StayWorld> {
+export async function stayWorld(
+  harness: ApplicationHarness,
+  options: { readonly publish?: boolean } = {},
+): Promise<StayWorld> {
   const world = await catalogueWorld(harness);
   const moderator = await moderatorOf(harness);
   const owner = await world.owner.subject();
@@ -172,7 +175,10 @@ export async function stayWorld(harness: ApplicationHarness): Promise<StayWorld>
     'agency',
     shortStayListing(world.dwellingUnitId),
   );
-  await publish(harness, world.agent, listingId);
+  // Left unpublished for a journey that must pay a listing fee first.
+  if (options.publish !== false) {
+    await publish(harness, world.agent, listingId);
+  }
   const guest = await person(harness, 'guest@stay.test');
   return { ...world, moderator, guest, policyId: policy.policyId, ratePlanId: plan.id, listingId };
 }
