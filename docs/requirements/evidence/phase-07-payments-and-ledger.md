@@ -1694,7 +1694,7 @@ expected: `down()` exists for development, and the migration is forward-only.
 
 ### INV-B12: one paid invoice grants exactly one period
 
-`test/integration/listing-fee-periods.spec.ts` (15 tests). The payment use-case takes no
+`test/integration/listing-fee-periods.spec.ts` (16 tests). The payment use-case takes no
 lock of its own before deciding to pay, and updates the invoice with no status predicate,
 so whatever these tests prove, the database proves.
 
@@ -1709,6 +1709,7 @@ so whatever these tests prove, the database proves.
 | Six different captures of one invoice at once, five rounds: one paid, five reconciled `invoice_already_paid`                                                                                                                             | INV-B12                                                             |
 | A late payment racing the invoice's replacement, six rounds: never both paid and void, and a replacement after a payment follows the paid period                                                                                         | INV-B12 with the void path                                          |
 | The same race, forced: the replacement waits on the payment's row lock, then follows the paid period after commit, and voids the invoice after rollback                                                                                  | the fix below                                                       |
+| A repeat of one request, held by a lock between its lookup by key and its lookup of the open invoice, while the first request commits in between: replayed, one invoice                                                                  | FEE-005, the second fix below                                       |
 | Eight issues with distinct keys at once: one invoice, seven `LISTING_FEE_INVOICE_OPEN`. Eight with one key: one invoice for all eight                                                                                                    | FEE-005                                                             |
 | Raw SQL, four writers at a barrier: four payments of one invoice, one lands, three refused by `settled_once` (five rounds)                                                                                                               | `settled_once`                                                      |
 | Raw SQL, four more grants of a paid invoice at a barrier: none lands, each refused by `one_per_invoice`                                                                                                                                  | `one_per_invoice`                                                   |
@@ -1734,6 +1735,24 @@ committed, and nothing said so.
 It now voids by id alone, so `settled_once` refuses when the invoice was paid first. That
 refusal is retryable, and the retry reads the paid period. The forced test above was
 written for it. It passes, and fails against the old line with the same message.
+
+### Second bug, found by CI
+
+CI's first run of this pull request failed "eight repeats of one request": 4 of the 8
+were refused with `LISTING_FEE_INVOICE_OPEN` instead of being given the invoice their
+own key had created. Locally it passed ten runs in ten, and it had failed once during
+the `one_open` mutation run.
+
+Under READ COMMITTED, each statement sees what had committed when it began. A repeat
+looked for its key and found nothing, because the first request had not committed. The
+first request then committed, and the repeat found an open invoice for the same period.
+It answered as if a different request held that invoice.
+
+An open invoice that carries the request's own key is now a replay. A new test makes the
+gap deterministic. A raw transaction holds `listing_fee_periods` in `ACCESS EXCLUSIVE`
+mode, which stops the repeat between its two lookups, and the first request's invoice is
+committed in that moment. The test passes with the fix and fails without it, with
+`LISTING_FEE_INVOICE_OPEN`, as CI did.
 
 ### INV-B10: a receipt is reproducible from the invoice and the ledger
 
@@ -1782,7 +1801,8 @@ the inbox and the router, not a fee guard.
 ### Recorded output
 
 `listing-fees.spec.ts` and `listing-fee-periods.spec.ts`, run three times in a row
-against a rebuilt database, after the forgery test was added (32 tests):
+against a rebuilt database, after the forgery test was added and before the CI fix (32
+tests):
 
 ```
 run 1  fee changes that took effect while racing invoices: 4 of 5
@@ -1790,6 +1810,14 @@ run 1  fee changes that took effect while racing invoices: 4 of 5
        Test Files 2 passed (2)   Tests 32 passed (32)   exit 0
 run 2  the same two lines         Tests 32 passed (32)   exit 0
 run 3  the same two lines         Tests 32 passed (32)   exit 0
+```
+
+After the CI fix, three more runs (33 tests):
+
+```
+run 1  fee changes that took effect: 4 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
+run 2  fee changes that took effect: 3 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
+run 3  fee changes that took effect: 4 of 5   late payments: paid ×6   Tests 33 passed (33)   exit 0
 ```
 
 The free-running payment-against-replacement race went the payment's way in every round
@@ -1881,6 +1909,10 @@ integration  Test Files 45 passed (45)   Tests 880 passed (880)
 e2e          Test Files 29 passed (29)   Tests 305 passed (305)
 realtime     Test Files 2 passed (2)     Tests 6 passed (6)
 ```
+
+**CI, first run (`7b59cad`): Tests failed.** One failure, the race above, now fixed. The
+later local runs and the CI run that licensed the merge are those of the fixing commit,
+recorded in the pull request.
 
 **Pre-existing defect, for a follow-up (TRK-008):** viewings' calendar writes can still
 return `40P01` to a requester when six or more requests race for one attendee, about one

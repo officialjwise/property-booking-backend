@@ -473,6 +473,45 @@ describe('one paid invoice grants exactly one period (INV-B12, FEE-006 to FEE-00
       expect(await overlappingPeriods()).toBe(0);
     });
 
+    it('replays the invoice a repeat of the same request committed between the repeat’s lookup by key and its lookup of the open invoice', async () => {
+      const repeated = await draftListing(harness, world);
+      const key = 'issue-key-between-reads';
+      const [blocker, first] = await connections(2);
+      try {
+        // Holds the repeat after its lookup by key: it reads the listing's
+        // paid periods next, before it looks for an open invoice.
+        await blocker!.query('BEGIN');
+        await blocker!.query('LOCK TABLE listing_fee_periods IN ACCESS EXCLUSIVE MODE');
+        const repeat = issueInvoice(harness, owner, repeated, key);
+        await waitUntilSomeoneWaits();
+
+        // The first request with that key commits now, in between.
+        const firstId = randomUUID();
+        await first!.query(
+          `INSERT INTO listing_fee_invoices
+             (id, organization_id, listing_id, intent, listing_fee_id, currency, fee_amount_minor,
+              tax_treatment, tax_amount_minor, total_amount_minor, period_start, period_end, time_zone,
+              status, provider, provider_reference, issue_key, issued_by, issued_at)
+           SELECT $1::uuid, organization_id, $3::uuid, intent, listing_fee_id, currency, fee_amount_minor,
+                  tax_treatment, tax_amount_minor, total_amount_minor, period_start, period_end,
+                  time_zone, 'issued', provider, 'raw_' || $1::text, $4, issued_by, issued_at
+             FROM listing_fee_invoices WHERE id = $2`,
+          [firstId, invoice.id, repeated, key],
+        );
+        await blocker!.query('COMMIT');
+
+        const answer = await repeat;
+        expect(answer).toMatchObject({ replayed: true, invoice: { id: firstId } });
+        expect(
+          await count(`SELECT count(*)::int AS n FROM listing_fee_invoices WHERE listing_id = $1`, [
+            repeated,
+          ]),
+        ).toBe(1);
+      } finally {
+        await Promise.all([blocker!.end(), first!.end()]);
+      }
+    });
+
     it('issues one invoice for the next period when eight requests race for it, and one for eight repeats of one request', async () => {
       const other = await draftListing(harness, world);
       const distinct = await settle(

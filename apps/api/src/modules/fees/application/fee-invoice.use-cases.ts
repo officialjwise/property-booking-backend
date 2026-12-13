@@ -168,6 +168,10 @@ export class IssueListingFeeInvoiceUseCase {
       listingId,
       status: ListingFeeInvoiceStatus.Issued,
     });
+    // Each statement sees what had committed when it began, so the lookup by
+    // key above can miss an invoice that this one finds: the same request,
+    // committed in between by a concurrent repeat. That is a replay.
+    if (open && open.issueKey === issueKey) return { invoice: open, replayed: true };
     if (open && open.periodStart === period.start) {
       throw new AppError(
         ErrorCode.LISTING_FEE_INVOICE_OPEN,
