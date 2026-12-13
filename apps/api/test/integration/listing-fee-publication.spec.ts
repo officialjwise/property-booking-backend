@@ -170,8 +170,8 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
     );
   };
   /** Withdraws by raw SQL with the cause the lapse job writes. */
-  const lapseRaw = (client: Client | ApplicationHarness['dataSource'], listingId: string) =>
-    client.query(
+  const lapseRaw = (listingId: string): Promise<unknown> =>
+    query(
       `UPDATE listings
           SET status = 'withdrawn', withdrawn_at = $2, withdrawal_cause = 'fee_lapsed',
               withdrawal_reason = 'raw lapse', updated_at = $2
@@ -866,7 +866,7 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
       await publishNow(world.owner, paid);
 
       for (const listing of [windowed, paid]) {
-        await expect(lapseRaw(harness.dataSource, listing)).rejects.toMatchObject({
+        await expect(lapseRaw(listing)).rejects.toMatchObject({
           driverError: expect.objectContaining({
             code: '23514',
             constraint: 'listings_fee_lapse_only_when_unpaid',
@@ -874,8 +874,8 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
         });
       }
       at('2027-04-14');
-      await lapseRaw(harness.dataSource, windowed);
-      await lapseRaw(harness.dataSource, paid);
+      await lapseRaw(windowed);
+      await lapseRaw(paid);
       expect(await listingRow(windowed)).toMatchObject({ withdrawal_cause: 'fee_lapsed' });
       expect(await listingRow(paid)).toMatchObject({ withdrawal_cause: 'fee_lapsed' });
     });
