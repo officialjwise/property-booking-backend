@@ -318,6 +318,19 @@ listing, set by platform administrators. Build from
   payment applied by a verified event, one paid period per paid invoice, and receipts.
   INV-B10, INV-B11 and INV-B12 are verified, with a mutation run. Fee collection needs
   `FEATURE_PAYMENTS`, so production has none until [GATE-PSP].
-- Next: slice 5, the publish gate and lapse. First get the product owner's answer on
-  publishing while production cannot collect a fee; the evidence file asks it. Evidence:
+- Slice 5 is merged: the publish gate and lapse (FEE-010 to FEE-012, FEE-015).
+  - **Publication is gated on a fee being in force, not on `FEATURE_PAYMENTS`.** This is
+    the product owner's answer, recorded in ADR-0010. No fee scheduled for an intent and
+    currency means nothing is owed and the listing publishes. Production publishes
+    normally until an administrator schedules the first fee.
+  - **Scheduling the first fee never withdraws a listing.** It opens a one-month response
+    window for listings already published. The billing job invoices them, and only an
+    unpaid period that has ended is withdrawn, as `fee_lapsed`.
+  - INV-D8 is reworded to "visible only while it stands for its listing fee". Its proof
+    covers a lapse racing a renewal in both orders, with a mutation run.
+  - **Scheduling a fee in production while `FEATURE_PAYMENTS` is off would withdraw
+    every covered listing a month later, because nobody could pay.** The evidence file
+    puts this to the product owner, with the currency loophole.
+- Next: slice 6, reconciliation, disputes and notifications. Ask the product owner
+  whether a chargeback withdraws the listing; do not decide it. Evidence:
   `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
