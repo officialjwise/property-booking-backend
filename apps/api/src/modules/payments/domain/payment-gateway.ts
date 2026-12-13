@@ -53,6 +53,14 @@ export interface PaymentGateway {
   createIntent(input: { bookingId: string; amountMinor: number; currency: string }): {
     providerReference: string;
   };
+  /**
+   * ADR-0010: a payment the platform asks of an organization for a
+   * listing-fee invoice. The invoice id is the provider's idempotency key, so
+   * the same invoice always has the same reference.
+   */
+  createListingFeeIntent(input: { invoiceId: string; amountMinor: number; currency: string }): {
+    providerReference: string;
+  };
   verify(raw: Buffer, signature: string | undefined): boolean;
   decode(raw: Buffer): VerifiedPaymentEvent | null;
   missedDeliveries(limit: number): Promise<SignedDelivery[]>;

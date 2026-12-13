@@ -61,7 +61,14 @@ export type SystemTask =
    * session may still be seen: across organizations, because a delivery's
    * recipient is a person, not a member (TRK-025).
    */
-  | 'live-tracking';
+  | 'live-tracking'
+  /**
+   * Listing fees: an invoice reached by its id before the policy decides on
+   * the organization it bills, or by the provider reference a verified
+   * payment event names. The organization comes from the invoice or the
+   * listing row, never the request (ADR-0010).
+   */
+  | 'fee-billing';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

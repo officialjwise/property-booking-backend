@@ -34,3 +34,4 @@ export * from './viewings';
 export * from './tracking';
 export * from './stays';
 export * from './ledger';
+export * from './fees';

@@ -1,0 +1,149 @@
+import {
+  FeeTaxTreatment,
+  ListingFeeStanding,
+  type ListingIntent,
+} from '@officialjwise/property-booking-contracts';
+import { DateTime } from 'luxon';
+
+/** A calendar date, `YYYY-MM-DD`, in a property's own time zone. */
+export type LocalDate = string;
+
+/** What the rules need of a schedule entry. */
+export interface ScheduledFee {
+  readonly id: string;
+  readonly intent: ListingIntent;
+  readonly currency: string;
+  readonly effectiveFrom: Date;
+}
+
+/**
+ * FEE-004, INV-B11: the fee an invoice issued at `at` carries. The entry with
+ * the latest `effectiveFrom` at or before `at`, for the intent and currency;
+ * none when nothing has taken effect yet. The database checks the same rule
+ * on every invoice it stores (`listing_fee_invoices_fee_in_force`).
+ */
+export function feeInForce<T extends ScheduledFee>(
+  fees: readonly T[],
+  intent: ListingIntent,
+  currency: string,
+  at: Date,
+): T | null {
+  let found: T | null = null;
+  for (const fee of fees) {
+    if (fee.intent !== intent || fee.currency !== currency) continue;
+    if (fee.effectiveFrom.getTime() > at.getTime()) continue;
+    if (!found || fee.effectiveFrom.getTime() > found.effectiveFrom.getTime()) found = fee;
+  }
+  return found;
+}
+
+/** Whether an entry is the one in force at `at`, is still to come, or has been replaced. */
+export function standingOf<T extends ScheduledFee>(
+  fee: T,
+  fees: readonly T[],
+  at: Date,
+): ListingFeeStanding {
+  if (fee.effectiveFrom.getTime() > at.getTime()) return ListingFeeStanding.Scheduled;
+  return feeInForce(fees, fee.intent, fee.currency, at)?.id === fee.id
+    ? ListingFeeStanding.InForce
+    : ListingFeeStanding.Superseded;
+}
+
+/** The calendar date it is at `at` where the property stands. Never the server's zone. */
+export function localDateIn(at: Date, timeZone: string): LocalDate {
+  const date = DateTime.fromJSDate(at, { zone: timeZone }).toISODate();
+  if (!date) throw new Error(`Not a usable time zone: ${timeZone}`);
+  return date;
+}
+
+/**
+ * One month on, by the calendar: the 14th to the 14th. A start on a day the
+ * next month lacks ends on that month's last day, so 31 January runs to 28
+ * (or 29) February, and the following period starts there.
+ */
+export function oneMonthAfter(date: LocalDate): LocalDate {
+  return DateTime.fromISO(date, { zone: 'utc' }).plus({ months: 1 }).toISODate()!;
+}
+
+export interface FeePeriod {
+  readonly start: LocalDate;
+  /** Exclusive. */
+  readonly end: LocalDate;
+}
+
+/**
+ * The period a listing's next invoice is for (ADR-0010: one month, in
+ * advance, no part months). It follows straight on from the last paid
+ * period while that has not ended, so renewal leaves no gap (FEE-012);
+ * otherwise it starts today, in the property's zone.
+ */
+export function nextPeriod(today: LocalDate, lastPaidEnd: LocalDate | null): FeePeriod {
+  const start = lastPaidEnd !== null && lastPaidEnd > today ? lastPaidEnd : today;
+  return { start, end: oneMonthAfter(start) };
+}
+
+/**
+ * Renewal is for the next period only: a listing paid more than a month
+ * ahead is not invoiced again until less than a month remains.
+ */
+export function paidTooFarAhead(today: LocalDate, lastPaidEnd: LocalDate | null): boolean {
+  return lastPaidEnd !== null && lastPaidEnd > oneMonthAfter(today);
+}
+
+export interface InvoiceFigures {
+  readonly feeMinor: number;
+  readonly taxMinor: number;
+  readonly totalMinor: number;
+}
+
+/**
+ * FEE-014: the fee and its tax as separate figures, and their sum. Under
+ * `none` the tax is a stated zero. A treatment that charges tax would be a
+ * new case here and a new value in the database's check, never a change to
+ * how an issued invoice reads.
+ */
+export function invoiceFigures(feeMinor: number, treatment: FeeTaxTreatment): InvoiceFigures {
+  switch (treatment) {
+    case FeeTaxTreatment.None:
+      return { feeMinor, taxMinor: 0, totalMinor: feeMinor };
+  }
+}
+
+const INTENT_WORDS: Readonly<Record<ListingIntent, string>> = {
+  sale: 'sale',
+  long_term_rent: 'long-term rent',
+  commercial_lease: 'commercial lease',
+  short_stay: 'short stay',
+};
+
+export interface ReceiptLine {
+  readonly description: string;
+  readonly amountMinor: number;
+}
+
+/**
+ * FEE-009, FEE-014: a receipt's lines, from an invoice's stored figures
+ * alone. The fee, always; a tax line only when a tax was charged, which
+ * under `none` it never is.
+ */
+export function receiptLines(invoice: {
+  readonly intent: ListingIntent;
+  readonly periodStart: LocalDate;
+  readonly periodEnd: LocalDate;
+  readonly feeMinor: number;
+  readonly taxMinor: number;
+}): ReceiptLine[] {
+  const lastDay = DateTime.fromISO(invoice.periodEnd, { zone: 'utc' })
+    .minus({ days: 1 })
+    .toISODate()!;
+  const lines: ReceiptLine[] = [
+    {
+      description: `Listing fee, ${INTENT_WORDS[invoice.intent]}, ${invoice.periodStart} to ${lastDay}`,
+      amountMinor: invoice.feeMinor,
+    },
+  ];
+  if (invoice.taxMinor > 0) {
+    lines.push({ description: 'Tax', amountMinor: invoice.taxMinor });
+  }
+  return lines;
+}

@@ -1,0 +1,433 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import {
+  AuditAction,
+  ErrorCode,
+  LedgerAccountType,
+  LedgerPostingKind,
+  ListingFeeInvoiceStatus,
+  ListingStatus,
+  type CursorPage,
+  type CursorPageQuery,
+} from '@officialjwise/property-booking-contracts';
+import { DataSource, type EntityManager } from 'typeorm';
+import { CLOCK, type Clock } from '@/common/clock/clock';
+import { isRetryableConflict } from '@/common/database/transaction';
+import { AppError, notFound } from '@/common/errors/app-error';
+import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { AuditService } from '@/modules/audit/public';
+import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { LedgerQueries } from '@/modules/ledger/public';
+import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
+import { withCurrentMemberships } from '@/modules/organizations/public';
+import { PAYMENT_GATEWAY, type PaymentGateway } from '@/modules/payments/public';
+import { PropertyDirectory } from '@/modules/properties/public';
+import {
+  invoiceFigures,
+  localDateIn,
+  nextPeriod,
+  paidTooFarAhead,
+  type LocalDate,
+} from '../domain/fee-rules';
+import { FeeTables } from '../infrastructure/fee-tables';
+import type { ListingFeeInvoiceEntity } from '../infrastructure/fee.entities';
+import { FeeSchedule } from './fee-schedule.use-cases';
+import {
+  anyInvoice,
+  databaseRefusal,
+  ensureFeeCollectionEnabled,
+  invoiceSource,
+  invoicesOf,
+} from './fee-support';
+
+/** How often an issue runs again after the database refused a write a concurrent one made stale. */
+const ISSUE_ATTEMPTS = 5;
+
+/**
+ * Refusals that mean "something committed while this ran: look again".
+ * A fee change took effect, another request issued the listing's invoice,
+ * or the same key landed first. The next attempt meets the winner's row.
+ */
+const STALE_WRITE = new Set([
+  'listing_fee_invoices_fee_in_force',
+  'listing_fee_invoices_issue_once',
+  'listing_fee_invoices_one_open',
+  'listing_fee_invoices_one_per_period',
+  // The open invoice was paid while this request decided to void it: start
+  // again from the period that payment granted.
+  'listing_fee_invoices_settled_once',
+]);
+
+const NOT_INVOICEABLE: ReadonlySet<ListingStatus> = new Set([
+  ListingStatus.LetOrSold,
+  ListingStatus.Archived,
+]);
+
+export interface IssuedInvoice {
+  readonly invoice: ListingFeeInvoiceEntity;
+  /** True when the `Idempotency-Key` had issued it already: nothing new was written. */
+  readonly replayed: boolean;
+}
+
+/** The end of the last period a listing has paid for, in its property's calendar. */
+export async function lastPaidEnd(
+  manager: EntityManager,
+  listingId: string,
+): Promise<LocalDate | null> {
+  const [row] = await manager.query<Array<{ end: string | null }>>(
+    `SELECT to_char(max(upper(period)), 'YYYY-MM-DD') AS end
+       FROM listing_fee_periods WHERE listing_id = $1`,
+    [listingId],
+  );
+  return row?.end ?? null;
+}
+
+/**
+ * `POST /listings/{listingId}/fee-invoices` (FEE-004, FEE-005, FEE-014).
+ *
+ * Invoices the listing's next period: one month, in advance, in its
+ * property's calendar. The fee and its currency come from the schedule in
+ * force at this instant and are stored on the invoice; nothing in the
+ * request can name them (INV-B11). The currency is the one the listing is
+ * priced in. The fee and the tax are separate figures, the tax a stated
+ * zero.
+ *
+ * One unpaid invoice per listing. While it is for the period that would be
+ * invoiced now, another request is refused `LISTING_FEE_INVOICE_OPEN`; once
+ * that period has begun unpaid, the old invoice is voided and a fresh one
+ * issued, at the fee in force now. The same `Idempotency-Key` returns the
+ * same invoice.
+ */
+@Injectable()
+export class IssueListingFeeInvoiceUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly listings: ListingDirectory,
+    private readonly properties: PropertyDirectory,
+    private readonly schedule: FeeSchedule,
+  ) {}
+
+  async execute(subject: UserSubject, listingId: string, issueKey: string): Promise<IssuedInvoice> {
+    ensureFeeCollectionEnabled(this.config);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.dataSource.transaction('READ COMMITTED', (manager) =>
+          this.issue(manager, subject, listingId, issueKey),
+        );
+      } catch (error) {
+        const refusal = databaseRefusal(error);
+        const stale = isRetryableConflict(error) || (refusal !== null && STALE_WRITE.has(refusal));
+        if (!stale || attempt === ISSUE_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  private async issue(
+    manager: EntityManager,
+    subject: UserSubject,
+    listingId: string,
+    issueKey: string,
+  ): Promise<IssuedInvoice> {
+    const actor = await withCurrentMemberships(manager, subject);
+    const listing = await this.listings.facts(manager, listingId);
+    if (!listing) throw notFound('Listing');
+    this.authorization.ensure(actor, Action.ListingFeeInvoiceIssue, {
+      type: 'listing',
+      organizationId: listing.organizationId,
+    });
+    const scope = invoicesOf(listing.organizationId);
+    const earlier = await FeeTables.invoices.findOne(manager, scope, { listingId, issueKey });
+    if (earlier) return { invoice: earlier, replayed: true };
+
+    if (NOT_INVOICEABLE.has(listing.status)) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+        `A listing that is ${listing.status} is not invoiced.`,
+      );
+    }
+    const { timeZone, currency } = await this.billing(manager, listing);
+    const now = this.clock.now();
+    const today = localDateIn(now, timeZone);
+    const paidUntil = await lastPaidEnd(manager, listing.id);
+    if (paidTooFarAhead(today, paidUntil)) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+        `The listing is paid until ${paidUntil}. Its next period is invoiced once less than a month remains.`,
+      );
+    }
+    const period = nextPeriod(today, paidUntil);
+
+    const open = await FeeTables.invoices.findOne(manager, scope, {
+      listingId,
+      status: ListingFeeInvoiceStatus.Issued,
+    });
+    if (open && open.periodStart === period.start) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_OPEN,
+        'The listing already has an unpaid invoice for its next period.',
+        { context: { invoiceId: open.id } },
+      );
+    }
+    if (open) {
+      // Its period began unpaid: replaced, never revived. A payment that
+      // still arrives for it is recorded and reconciled, and grants nothing.
+      // No status predicate: a payment that commits first must refuse this
+      // (listing_fee_invoices_settled_once), not leave it to touch no row.
+      await FeeTables.invoices.update(
+        manager,
+        scope,
+        { id: open.id },
+        { status: ListingFeeInvoiceStatus.Void, voidedAt: now },
+      );
+      await this.audit.record(
+        {
+          action: AuditAction.ListingFeeInvoiceVoided,
+          actorType: 'user',
+          actorId: actor.userId,
+          organizationId: listing.organizationId,
+          targetType: 'listing_fee_invoice',
+          targetId: open.id,
+          metadata: { listingId, periodStart: open.periodStart, replacedOn: today },
+        },
+        manager,
+      );
+    }
+
+    const fee = await this.schedule.inForce(manager, listing.intent, currency, now);
+    if (!fee) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_NOT_SCHEDULED,
+        `No fee is in force for a ${listing.intent} listing in ${currency}.`,
+      );
+    }
+    const figures = invoiceFigures(Number(fee.amountMinor), fee.taxTreatment);
+    const id = randomUUID();
+    const { providerReference } = this.gateway.createListingFeeIntent({
+      invoiceId: id,
+      amountMinor: figures.totalMinor,
+      currency,
+    });
+    const invoice: ListingFeeInvoiceEntity = {
+      id,
+      organizationId: listing.organizationId,
+      listingId,
+      intent: listing.intent,
+      listingFeeId: fee.id,
+      currency,
+      feeAmountMinor: String(figures.feeMinor),
+      taxTreatment: fee.taxTreatment,
+      taxAmountMinor: String(figures.taxMinor),
+      totalAmountMinor: String(figures.totalMinor),
+      periodStart: period.start,
+      periodEnd: period.end,
+      timeZone,
+      status: ListingFeeInvoiceStatus.Issued,
+      provider: this.gateway.provider,
+      providerReference,
+      issueKey,
+      issuedBy: actor.userId,
+      issuedAt: now,
+      paidAt: null,
+      paidByEvent: null,
+      voidedAt: null,
+    };
+    await FeeTables.invoices.insert(manager, scope, invoice);
+    await this.audit.record(
+      {
+        action: AuditAction.ListingFeeInvoiceIssued,
+        actorType: 'user',
+        actorId: actor.userId,
+        organizationId: listing.organizationId,
+        targetType: 'listing_fee_invoice',
+        targetId: id,
+        metadata: {
+          listingId,
+          listingFeeId: fee.id,
+          currency,
+          feeAmountMinor: figures.feeMinor,
+          taxAmountMinor: figures.taxMinor,
+          totalAmountMinor: figures.totalMinor,
+          periodStart: period.start,
+          periodEnd: period.end,
+        },
+      },
+      manager,
+    );
+    return { invoice, replayed: false };
+  }
+
+  private async billing(
+    manager: EntityManager,
+    listing: ListingFacts,
+  ): Promise<{ timeZone: string; currency: string }> {
+    const property = await this.properties.describe(manager, listing.propertyId);
+    if (!property?.timeZone) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+        'The listing’s property has no time zone, so its periods cannot be dated. Describe the property first.',
+      );
+    }
+    if (!listing.priceCurrency) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+        'A listing is invoiced in the currency it is priced in. Price the listing first.',
+      );
+    }
+    return { timeZone: property.timeZone, currency: listing.priceCurrency };
+  }
+}
+
+/** Reads a listing's invoices, for its organization and invoice staff. */
+@Injectable()
+export class ListingFeeInvoiceReader {
+  constructor(
+    private readonly authorization: AuthorizationService,
+    private readonly listings: ListingDirectory,
+  ) {}
+
+  /** The invoice, if the subject may read it; otherwise reported as absent. */
+  async readable(
+    manager: EntityManager,
+    subject: UserSubject,
+    invoiceId: string,
+  ): Promise<ListingFeeInvoiceEntity> {
+    const invoice = await FeeTables.invoices.findOne(
+      manager,
+      // Found first, then judged: whether the subject may read it is decided
+      // by the listing's organization, and nothing is returned unless allowed.
+      anyInvoice(),
+      { id: invoiceId },
+    );
+    if (!invoice) throw notFound('Listing fee invoice');
+    const actor = await withCurrentMemberships(manager, subject);
+    this.authorization.ensure(actor, Action.ListingFeeInvoiceRead, {
+      type: 'listing',
+      organizationId: invoice.organizationId,
+    });
+    return invoice;
+  }
+
+  async listingOf(
+    manager: EntityManager,
+    subject: UserSubject,
+    listingId: string,
+  ): Promise<ListingFacts> {
+    const listing = await this.listings.facts(manager, listingId);
+    if (!listing) throw notFound('Listing');
+    const actor = await withCurrentMemberships(manager, subject);
+    this.authorization.ensure(actor, Action.ListingFeeInvoiceRead, {
+      type: 'listing',
+      organizationId: listing.organizationId,
+    });
+    return listing;
+  }
+}
+
+/** `GET /listing-fee-invoices/{invoiceId}`. */
+@Injectable()
+export class GetListingFeeInvoiceUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly reader: ListingFeeInvoiceReader,
+  ) {}
+
+  execute(subject: UserSubject, invoiceId: string): Promise<ListingFeeInvoiceEntity> {
+    return this.dataSource.transaction((manager) =>
+      this.reader.readable(manager, subject, invoiceId),
+    );
+  }
+}
+
+/** `GET /listings/{listingId}/fee-invoices`: newest first. */
+@Injectable()
+export class ListListingFeeInvoicesUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly reader: ListingFeeInvoiceReader,
+  ) {}
+
+  execute(
+    subject: UserSubject,
+    listingId: string,
+    query: CursorPageQuery,
+  ): Promise<CursorPage<ListingFeeInvoiceEntity>> {
+    return this.dataSource.transaction(async (manager) => {
+      const listing = await this.reader.listingOf(manager, subject, listingId);
+      const builder = FeeTables.invoices
+        .createQueryBuilder(manager, invoicesOf(listing.organizationId), 'invoice')
+        .andWhere('invoice.listingId = :listingId', { listingId });
+      const rows = await keysetPage(builder, 'invoice', 'issuedAt', query).getMany();
+      return toCursorPage(
+        rows,
+        pageLimit(query),
+        (row) => ({ at: row.issuedAt, id: row.id }),
+        (row) => row,
+      );
+    });
+  }
+}
+
+export interface FeeReceipt {
+  readonly invoice: ListingFeeInvoiceEntity;
+  readonly postingId: string;
+  /** When the provider said the money moved: the posting's effective instant. */
+  readonly paidAt: Date;
+  /** What the ledger recorded as earned for this invoice. */
+  readonly revenueMinor: number;
+}
+
+/**
+ * `GET /listing-fee-invoices/{invoiceId}/receipt` (FEE-009, INV-B10). Built
+ * on every read from the invoice's stored figures and the `listing_fee_paid`
+ * posting its payment made, and from nothing else: no schedule, no price,
+ * no client figure. If the two ever disagree, there is no receipt.
+ */
+@Injectable()
+export class GetListingFeeReceiptUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly reader: ListingFeeInvoiceReader,
+    private readonly ledger: LedgerQueries,
+  ) {}
+
+  execute(subject: UserSubject, invoiceId: string): Promise<FeeReceipt> {
+    return this.dataSource.transaction(async (manager) => {
+      const invoice = await this.reader.readable(manager, subject, invoiceId);
+      if (invoice.status !== ListingFeeInvoiceStatus.Paid) {
+        throw new AppError(
+          ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+          'There is a receipt only for a paid invoice.',
+        );
+      }
+      const posting = await this.ledger.bySource(
+        invoiceSource(invoice.id),
+        LedgerPostingKind.ListingFeePaid,
+        manager,
+      );
+      const revenue = posting?.lines.find(
+        (line) => line.accountType === LedgerAccountType.PlatformRevenue,
+      );
+      if (
+        !posting ||
+        !revenue ||
+        posting.posting.currency !== invoice.currency ||
+        -revenue.amountMinor !== Number(invoice.totalAmountMinor)
+      ) {
+        throw new Error(`The ledger does not bear out paid invoice ${invoice.id}.`);
+      }
+      return {
+        invoice,
+        postingId: posting.posting.id,
+        paidAt: posting.posting.effectiveAt,
+        revenueMinor: -revenue.amountMinor,
+      };
+    });
+  }
+}

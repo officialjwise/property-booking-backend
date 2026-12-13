@@ -86,6 +86,10 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // WEBHOOK_SIGNATURE_INVALID and changes nothing (BOOK-019, BOOK-020).
     // stays-journey.e2e-spec.ts.
     'POST /api/v1/payment-webhooks/sandbox',
+    // The listing fees an owner or agency will be invoiced, the same for
+    // everyone: amounts and the instants they apply from, never who set them
+    // or why (FEE-003). listing-fees.e2e-spec.ts.
+    'GET /api/v1/listing-fees',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

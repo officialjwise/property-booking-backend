@@ -183,6 +183,12 @@ export const Action = {
 
   PayoutBeneficiaryRead: 'payout_beneficiary.read',
   PayoutBeneficiarySet: 'payout_beneficiary.set',
+
+  /** FEE-001: schedule a listing fee. Platform administrators, in person, freshly re-authenticated. */
+  ListingFeeSet: 'listing_fee.set',
+  /** FEE-004: invoice a listing's next period, and pay it. */
+  ListingFeeInvoiceIssue: 'listing_fee_invoice.issue',
+  ListingFeeInvoiceRead: 'listing_fee_invoice.read',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

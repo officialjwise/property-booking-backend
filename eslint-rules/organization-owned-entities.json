@@ -270,6 +270,11 @@
       "entity": "PayoutBeneficiaryEntity",
       "table": "payout_beneficiaries",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "ListingFeeInvoiceEntity",
+      "table": "listing_fee_invoices",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

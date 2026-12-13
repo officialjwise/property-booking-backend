@@ -16,6 +16,7 @@ import { RATES_ENTITIES } from '@/modules/rates/public';
 import { BOOKINGS_ENTITIES } from '@/modules/bookings/public';
 import { LEDGER_ENTITIES } from '@/modules/ledger/public';
 import { PAYOUT_ENTITIES } from '@/modules/payouts/public';
+import { FEE_ENTITIES } from '@/modules/fees/public';
 import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
 
 /**
@@ -46,4 +47,5 @@ export const ENTITIES = [
   ...BOOKINGS_ENTITIES,
   ...LEDGER_ENTITIES,
   ...PAYOUT_ENTITIES,
+  ...FEE_ENTITIES,
 ];

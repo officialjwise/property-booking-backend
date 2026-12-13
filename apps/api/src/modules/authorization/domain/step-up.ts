@@ -18,7 +18,8 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * the same weight; closing the account is the most final change of all.
  * Phase 7 adds a person's own entry in the ledger, a reversal or a
  * conversion (PAY-026, PAY-029), and changing where payouts go (PAY-049);
- * approving a payout joins with payouts.
+ * approving a payout joins with payouts. Listing fees add setting a fee
+ * (FEE-001): it decides what every organization is invoiced.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -33,6 +34,7 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'account.close',
   'ledger.adjust',
   'payout_beneficiary.set',
+  'listing_fee.set',
 ]);
 
 function lastProofMs(subject: UserSubject): number {

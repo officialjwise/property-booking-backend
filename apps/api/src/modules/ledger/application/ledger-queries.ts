@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type {
   LedgerAccountType,
   LedgerDetailValue,
+  LedgerPostingKind,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { LedgerPostingEntity } from '../infrastructure/ledger.entities';
@@ -253,6 +254,23 @@ export class LedgerQueries {
       lines: linesOf.get(posting.id) ?? [],
       reversedByPostingId: reversedBy.get(posting.id) ?? null,
     }));
+  }
+
+  /** The posting of `kind` that `source` caused, if it posted: at most one, by the ledger's key. */
+  async bySource(
+    source: { readonly type: string; readonly id: string },
+    kind: LedgerPostingKind,
+    manager?: EntityManager,
+  ): Promise<PostingDetail | null> {
+    const runner = manager ?? this.dataSource.manager;
+    const posting = await runner
+      .getRepository(LedgerPostingEntity)
+      .findOne({ where: { sourceType: source.type, sourceId: source.id, kind } });
+    if (!posting) {
+      return null;
+    }
+    const [detail] = await this.details([posting], runner);
+    return detail ?? null;
   }
 
   async detail(postingId: string, manager?: EntityManager): Promise<PostingDetail | null> {

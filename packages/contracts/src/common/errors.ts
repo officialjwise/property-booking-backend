@@ -129,6 +129,20 @@ export const ErrorCode = {
   /** PAY-026: a posting is reversed once; a mistaken reversal is itself reversed. */
   POSTING_ALREADY_REVERSED: 'POSTING_ALREADY_REVERSED',
 
+  /* -------------------------------------------------------- listing fees */
+  /** FEE-004: no fee is in force for the listing's intent in its currency, so it cannot be invoiced. */
+  LISTING_FEE_NOT_SCHEDULED: 'LISTING_FEE_NOT_SCHEDULED',
+  /**
+   * FEE-016, INV-B11: a fee change may not take effect at or before an
+   * invoice already issued under the fee it would replace. Choose a later
+   * `effectiveFrom`.
+   */
+  LISTING_FEE_CHANGE_TOO_EARLY: 'LISTING_FEE_CHANGE_TOO_EARLY',
+  /** The listing already has an unpaid invoice for its next period: pay that one. */
+  LISTING_FEE_INVOICE_OPEN: 'LISTING_FEE_INVOICE_OPEN',
+  /** The listing cannot be invoiced in its present state, or the invoice cannot be paid in its own. */
+  LISTING_FEE_INVOICE_STATE_INVALID: 'LISTING_FEE_INVOICE_STATE_INVALID',
+
   /* ---------------------------------------------- enquiries, leads, offers */
   /**
    * A viewing or an offer is arranged inside the conversation an enquiry

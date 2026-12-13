@@ -1,5 +1,6 @@
 export { PaymentsModule } from './payments.module';
 export { PaymentInbox, PAYMENT_RECEIVED } from './application/payment-inbox';
+export { PaymentEventRouter, type PaymentEventClaimant } from './application/payment-event-router';
 export {
   PAYMENT_GATEWAY,
   type PaymentGateway,

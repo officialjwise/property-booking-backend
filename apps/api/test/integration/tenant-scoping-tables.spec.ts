@@ -17,6 +17,8 @@ import {
   VerificationOutcome,
   VerificationSubjectType,
   asIsoDate,
+  FeeTaxTreatment,
+  ListingFeeInvoiceStatus,
 } from '@officialjwise/property-booking-contracts';
 import type { ObjectLiteral } from 'typeorm';
 import { OrganizationScope } from '../../src/modules/authorization/domain/organization-scope';
@@ -48,6 +50,7 @@ import { TrackingTables } from '../../src/modules/tracking/infrastructure/tracki
 import { RateTables } from '../../src/modules/rates/infrastructure/rate-tables';
 import { BookingTables } from '../../src/modules/bookings/infrastructure/booking-tables';
 import { PayoutTables } from '../../src/modules/payouts/infrastructure/payout-tables';
+import { FeeTables } from '../../src/modules/fees/infrastructure/fee-tables';
 import {
   StayHoldEntity,
   StayQuoteEntity,
@@ -433,6 +436,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: PayoutTables.beneficiaries,
       ownersOf: byOrganization,
       touch: { status: 'superseded', supersededAt: new Date(0) },
+    },
+    {
+      table: 'listing_fee_invoices',
+      repository: FeeTables.invoices,
+      ownersOf: byOrganization,
+      touch: { status: 'void', voidedAt: new Date(0) },
     },
   ];
 
@@ -1124,6 +1133,45 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           createdBy: actorId,
           createdAt: harness.clock.now(),
           supersededAt: null,
+        },
+      );
+      // A fee invoice for the listing, citing the sale fee in force.
+      await harness.dataSource.query(
+        `INSERT INTO listing_fees
+           (id, intent, currency, amount_minor, tax_treatment, effective_from, reason, created_by, created_at)
+         SELECT $1, 'sale', 'GHS', 15000, 'none', '2000-01-01', 'Scoping fixture', $2, '2000-01-01'
+          WHERE NOT EXISTS (SELECT 1 FROM listing_fees WHERE intent = 'sale' AND currency = 'GHS')`,
+        [crypto.randomUUID(), actorId],
+      );
+      const [saleFee] = await harness.dataSource.query<Array<{ id: string }>>(
+        `SELECT id FROM listing_fees WHERE intent = 'sale' AND currency = 'GHS'`,
+      );
+      await FeeTables.invoices.insert(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('fee-billing', [organizationId]),
+        {
+          id: crypto.randomUUID(),
+          organizationId,
+          listingId,
+          intent: ListingIntent.Sale,
+          listingFeeId: saleFee!.id,
+          currency: 'GHS',
+          feeAmountMinor: '15000',
+          taxTreatment: FeeTaxTreatment.None,
+          taxAmountMinor: '0',
+          totalAmountMinor: '15000',
+          periodStart: '2026-01-01',
+          periodEnd: '2026-02-01',
+          timeZone: 'Africa/Accra',
+          status: ListingFeeInvoiceStatus.Issued,
+          provider: 'sandbox',
+          providerReference: `sbx_fee_${organizationId}`,
+          issueKey: `scoping-${organizationId}`,
+          issuedBy: actorId,
+          issuedAt: harness.clock.now(),
+          paidAt: null,
+          paidByEvent: null,
+          voidedAt: null,
         },
       );
       await stayFixture({
