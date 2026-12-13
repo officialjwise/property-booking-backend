@@ -73,6 +73,11 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
   const use = <T>(type: new (...args: never[]) => T): T => harness.moduleRef.get(type);
   const query = <T>(sql: string, parameters: unknown[] = []): Promise<T> =>
     harness.dataSource.query<T>(sql, parameters);
+  const onlyRow = async <T>(sql: string, parameters: unknown[] = []): Promise<T> => {
+    const [row] = await query<T[]>(sql, parameters);
+    if (row === undefined) throw new Error(`no row for: ${sql}`);
+    return row;
+  };
   const settle = <T>(work: Array<() => Promise<T>>) => Promise.allSettled(work.map((run) => run()));
 
   const standing = async (listingId: string, at = harness.clock.now()): Promise<string> =>
@@ -761,7 +766,7 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
 
     it('forced, the fee holds its lock: a publication that read no fee waits, then is refused at commit and accepted after rollback', async () => {
       const administrator = await feeAdministrator(harness);
-      const [{ id: adminId }] = await query<Array<{ id: string }>>(
+      const { id: adminId } = await onlyRow<{ id: string }>(
         `SELECT id FROM users WHERE email = $1`,
         [administrator.email],
       );
@@ -883,7 +888,7 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
     it('refuses a first fee taking effect at or before a publication already made', async () => {
       const listing = await readyListing(harness, world, moderator, 'owner');
       await publishNow(world.owner, listing);
-      const [{ created_by: adminish }] = await query<Array<{ created_by: string }>>(
+      const { created_by: adminish } = await onlyRow<{ created_by: string }>(
         `SELECT created_by FROM listings WHERE id = $1`,
         [listing],
       );
@@ -907,11 +912,11 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
       harness.clock.advanceSeconds(60);
       await firstFee();
       await bill();
-      const [{ id }] = await query<Array<{ id: string }>>(
+      const { id } = await onlyRow<{ id: string }>(
         `SELECT id FROM listing_fee_invoices WHERE listing_id = $1 AND issued_by IS NULL`,
         [listing],
       );
-      const [{ created_by: someone }] = await query<Array<{ created_by: string }>>(
+      const { created_by: someone } = await onlyRow<{ created_by: string }>(
         `SELECT created_by FROM listings WHERE id = $1`,
         [listing],
       );
