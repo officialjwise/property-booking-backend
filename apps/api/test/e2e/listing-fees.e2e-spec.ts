@@ -14,6 +14,7 @@ import { catalogueWorld, type CatalogueWorld } from '../support/catalogue-flows'
 import { draftListing, feeAdministrator, scheduleFee } from '../support/fee-flows';
 import { api } from '../support/http-harness';
 import { bootHttpApplication, type HttpApplicationHarness } from '../support/identity-harness';
+import { createOrganization, person } from '../support/organization-flows';
 
 const FEE_START = '2027-03-14T09:00:00.000Z';
 
@@ -231,26 +232,40 @@ describe('listing fees, from schedule to receipt (phase 7 slice 3, e2e)', () => 
         .expect(201)
     ).body as ListingFeeInvoiceView;
 
-    // The agency holds a mandate over the property, not membership of its owner.
+    // The agency holds a mandate over the property, not membership of its owner;
+    // the rival is another organization's administrator.
+    const founder = await person(harness, 'admin@rival-fees.test');
+    await createOrganization(harness, founder, {
+      legalName: 'Rival Fees Ltd',
+      displayName: 'Rival Fees',
+    });
+    const rival = `Bearer ${founder.accessToken}`;
     for (const path of [
       `/listing-fee-invoices/${issued.id}`,
       `/listing-fee-invoices/${issued.id}/receipt`,
       `/listings/${listingId}/fee-invoices`,
     ]) {
-      const hidden = await http().get(api(path)).set('Authorization', agent).expect(404);
-      expect(hidden.body.error.code).toBe(ErrorCode.NOT_FOUND);
+      for (const outsider of [agent, rival]) {
+        const hidden = await http().get(api(path)).set('Authorization', outsider).expect(404);
+        expect(hidden.body.error.code).toBe(ErrorCode.NOT_FOUND);
+      }
       await http().get(api(path)).expect(401);
     }
     for (const path of [
       `/listings/${listingId}/fee-invoices`,
       `/listing-fee-invoices/${issued.id}/sandbox-payments`,
     ]) {
-      await http()
-        .post(api(path))
-        .set('Authorization', agent)
-        .set('Idempotency-Key', `invoice-e2e-agent-${path.length}`)
-        .send(path.endsWith('payments') ? { outcome: 'succeeded' } : {})
-        .expect(404);
+      for (const [name, outsider] of [
+        ['agent', agent],
+        ['rival', rival],
+      ] as const) {
+        await http()
+          .post(api(path))
+          .set('Authorization', outsider)
+          .set('Idempotency-Key', `invoice-e2e-${name}-${path.length}`)
+          .send(path.endsWith('payments') ? { outcome: 'succeeded' } : {})
+          .expect(404);
+      }
     }
     const [paid] = await harness.dataSource.query<Array<{ count: number }>>(
       "SELECT count(*)::int AS count FROM listing_fee_invoices WHERE status <> 'issued'",
