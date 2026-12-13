@@ -4,7 +4,8 @@
 - **Date:** 2026-12-10
 - **Decided by:** the product owner
 - **Amended:** 2026-12-11. Its three open questions settled, and its relation to
-  subscriptions; see "Settled after acceptance"
+  subscriptions; see "Settled after acceptance". 2026-12-13: what gates publication
+  while production cannot collect a fee
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
@@ -191,3 +192,31 @@ and now gates listing-fee collection.
     - If a later product decision moves listing revenue to plan allowances, that
       supersedes the revenue half of this record and needs its own decision record. It
       is never a quota added to the per-listing system.
+  - **Publication is gated on a fee being in force, not on `FEATURE_PAYMENTS`.**
+    Decided by the product owner on 2026-12-13, answering the question phase 7 slice 3's
+    evidence raised: with `FEATURE_PAYMENTS` off in production until [GATE-PSP], a gate
+    on a paid period would have let production publish nothing.
+    - **What gates publication:** whether a fee is in force for the listing's intent
+      and currency.
+      - No fee scheduled means nothing is owed, and the listing publishes. That is the
+        `LISTING_FEE_NOT_SCHEDULED` path slice 3 already has.
+      - Once a fee is in force, publication needs a paid period covering the present.
+    - **Production** publishes normally until a platform administrator schedules the
+      first fee. It enforces that fee from the moment it takes effect, with no deploy and
+      no code change.
+    - **Scheduling a fee never withdraws a listing that has never been invoiced.**
+      - The first fee for an intent starts the invoicing, and the response window, for
+        the listings it covers.
+      - A listing is withdrawn only after an unpaid period has ended, through the publish
+        gate's withdrawal path.
+      - A catalogue already published when the first fee takes effect is invoiced, not
+        withdrawn.
+    - **INV-D8** reads accordingly. A listing is visible only while one of these holds:
+      - no fee is owed for it;
+      - a paid period covers the present;
+      - it was already published when the first fee for its intent and currency took
+        effect, and that fee's first period has not yet ended.
+    - **FEE-015 is unchanged.** A listing withdrawn mid-period by moderation or a lost
+      mandate gets no fee back, no extension and no invoice while withdrawn, and its
+      publication stops at once.
+    - Requirements FEE-010, FEE-011, FEE-012 and INV-D8.

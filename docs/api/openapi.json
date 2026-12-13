@@ -23441,7 +23441,8 @@
               "owner",
               "gate_failure",
               "moderation",
-              "property_archived"
+              "property_archived",
+              "fee_lapsed"
             ]
           },
           "reason": {

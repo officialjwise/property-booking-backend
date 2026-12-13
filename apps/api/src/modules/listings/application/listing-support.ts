@@ -205,6 +205,33 @@ export class ListingLifecycle {
     return true;
   }
 
+  /**
+   * Withdraws a published listing known only by id, for a module that holds
+   * no listing of its own: the fee module's lapse job (FEE-011). Locks the
+   * row, asks `stillDue` under that lock, and withdraws only if it says so.
+   * The lock is `FOR NO KEY UPDATE`: it shuts out every other change to the
+   * listing, but not a renewal payment's insert of a period that cites it,
+   * so the database's own check at the write decides a lapse that races a
+   * renewal (`listings_fee_lapse_only_when_unpaid`).
+   */
+  async withdrawPublished(
+    manager: EntityManager,
+    listingId: string,
+    input: WithdrawalInput,
+    stillDue: (manager: EntityManager) => Promise<boolean>,
+  ): Promise<boolean> {
+    const listing = await ListingTables.listings.findOne(
+      manager,
+      OrganizationScope.forSystem('scheduled-sweep'),
+      { id: listingId, status: ListingStatus.Published },
+      { lock: 'for_no_key_update' },
+    );
+    if (!listing || !(await stillDue(manager))) {
+      return false;
+    }
+    return this.withdraw(manager, listing, input);
+  }
+
   /** Tells search and feeds a listing is no longer public. */
   async unpublished(
     manager: EntityManager,

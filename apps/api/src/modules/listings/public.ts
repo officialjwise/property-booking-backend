@@ -1,6 +1,7 @@
 export { ListingsModule } from './listings.module';
 export { ListingDirectory, type ListingFacts } from './application/listing-directory';
 export { PublishedListingReader } from './application/public-listings';
+export { ListingPublicationConditions } from './application/publish-gate';
 export { approximateArea, DEFAULT_GRID_DEGREES } from './domain/public-location';
 export {
   AddressReleaseGrounds,
@@ -9,6 +10,7 @@ export {
   type PublicMediaSource,
   type ApprovedMediaCounter,
   type ShortStayBookability,
+  type FeeStandingCheck,
 } from './application/publication-conditions';
 export {
   ListingLifecycle,

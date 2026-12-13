@@ -145,7 +145,10 @@ protection impact assessment is signed off.
 **Property.** A publicly visible listing always has, at that moment, an active
 organization, in-date required verification, a valid licence where the market requires
 one, either ownership or a live mandate covering that property and that intent, and,
-since ADR-0010, a paid listing fee period covering the present.
+since ADR-0010, standing for its listing fee. Standing, as the product owner settled it on
+2026-12-13: no fee in force for its intent and currency, so nothing is owed; or a paid
+period covering the present; or, for a listing already published when the first fee for
+its intent and currency took effect, that fee's first period.
 
 **Harm prevented.** A property marketed by someone with no right to market it, including
 after the owner revoked their mandate.
@@ -168,7 +171,7 @@ direct write. A stale mandate left in force because a scheduled job failed quiet
 | INV-D5 | A direct state write bypassing the gate is impossible through any endpoint           |
 | INV-D6 | No interface describes an accepted offer as a completed transfer of title            |
 | INV-D7 | Identity evidence and title documents never reach a public, partner or index surface |
-| INV-D8 | A listing is visible only while a paid fee period covers the present (ADR-0010)      |
+| INV-D8 | A listing is visible only while it stands for its listing fee (ADR-0010)             |
 
 ---
 

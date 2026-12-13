@@ -147,6 +147,12 @@ export class ScheduleListingFeeUseCase {
       });
     } catch (error) {
       const refusal = databaseRefusal(error);
+      if (refusal === 'listing_fees_never_reach_publication') {
+        throw new AppError(
+          ErrorCode.LISTING_FEE_CHANGE_TOO_EARLY,
+          'A listing of that intent and currency was published at or after that instant, before any fee applied to it. Choose a later effectiveFrom.',
+        );
+      }
       if (refusal === 'listing_fees_never_reach_issued_invoice') {
         throw new AppError(
           ErrorCode.LISTING_FEE_CHANGE_TOO_EARLY,

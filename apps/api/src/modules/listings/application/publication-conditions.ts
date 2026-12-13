@@ -11,6 +11,12 @@ export type ShortStayBookability = (
   manager: EntityManager,
   listing: Readonly<ListingEntity>,
 ) => Promise<boolean>;
+/** Which of `listingIds` are in standing for their listing fee at `at` (FEE-010, INV-D8). */
+export type FeeStandingCheck = (
+  manager: EntityManager,
+  listingIds: readonly string[],
+  at: Date,
+) => Promise<ReadonlySet<string>>;
 
 /**
  * Publish-gate conditions that other modules answer, registered rather than
@@ -21,11 +27,16 @@ export type ShortStayBookability = (
  * - Short-stay bookability, an active rate plan and bookable availability
  *   (PROP-018): phase 6. Until it registers, no short stay publishes, which
  *   the phase 3 prompt names as correct.
+ * - Fee standing (FEE-010, INV-D8): the fees module. Nothing owed, or a paid
+ *   period covering the present, or, for a listing already published when
+ *   the first fee took effect, that fee's first period. Asked by the gate and
+ *   by every public read; with nothing registered, no listing is in standing.
  */
 @Injectable()
 export class ListingConditionProviders {
   private mediaCounter: ApprovedMediaCounter | null = null;
   private shortStay: ShortStayBookability | null = null;
+  private feeStanding: FeeStandingCheck | null = null;
 
   provideApprovedMediaCount(counter: ApprovedMediaCounter): void {
     if (this.mediaCounter) {
@@ -39,6 +50,24 @@ export class ListingConditionProviders {
       throw new Error('Short-stay bookability is already answered by another provider');
     }
     this.shortStay = check;
+  }
+
+  provideFeeStanding(check: FeeStandingCheck): void {
+    if (this.feeStanding) {
+      throw new Error('Fee standing is already answered by another provider');
+    }
+    this.feeStanding = check;
+  }
+
+  inFeeStanding(
+    manager: EntityManager,
+    listingIds: readonly string[],
+    at: Date,
+  ): Promise<ReadonlySet<string>> {
+    if (listingIds.length === 0) return Promise.resolve(new Set());
+    return this.feeStanding
+      ? this.feeStanding(manager, listingIds, at)
+      : Promise.resolve(new Set());
   }
 
   approvedMediaCount(manager: EntityManager, listingId: string): Promise<number> {

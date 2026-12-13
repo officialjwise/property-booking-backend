@@ -1934,3 +1934,329 @@ in a fix to the viewings module, not in a fees pull request.
   needs the product owner's answer above first.
 - **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
   `feat/payouts-approval-execution` holds slice 5b and is not pushed.
+
+## Listing-fees slice 5 evidence: the publish gate and lapse, 2026-12-13
+
+Prompt: [`phase-07-listing-fees.md`](../../prompts/phase-07-listing-fees.md), slice 5.
+Requirements: FEE-010, FEE-011, FEE-012 and FEE-015 (`verified`). Invariant: INV-D8
+(`verified`).
+
+### The product owner's answer
+
+Slice 3 asked: with `FEATURE_PAYMENTS` off in production until [GATE-PSP], a gate on a
+paid period would let production publish nothing. The product owner answered on
+2026-12-13. The answer is recorded in ADR-0010 under "Settled after acceptance", in its
+own commit, before any code:
+
+- **What gates publication:** whether a fee is in force for the listing's intent and
+  currency, not `FEATURE_PAYMENTS`. No fee scheduled means nothing is owed, and the
+  listing publishes.
+- **Production** publishes normally until an administrator schedules the first fee, and
+  enforces it from that moment with no deploy and no code change.
+- **Scheduling a fee never withdraws a listing that was never invoiced.** The first fee
+  starts the invoicing and a response window. Withdrawal follows only an unpaid period
+  that has ended.
+
+INV-D8 is reworded to match, in `invariants.md` and the matrix. A listing is visible
+only while it stands for its listing fee.
+
+### What a listing's fee standing is now
+
+One database function, `pmtp_listing_fee_standing(listing, instant)`, answers for:
+
+- the publish gate;
+- the public read and search's filter;
+- both jobs;
+- the triggers below.
+
+None of them can disagree with another. It gives one of four answers:
+
+| Standing          | When                                                                                                                                               | Publishable | Visible if published |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
+| `not_owed`        | No fee is in force for the listing's intent and the currency it is priced in                                                                       | yes         | yes                  |
+| `paid`            | A paid period covers the present, dated in the property's own zone                                                                                 | yes         | yes                  |
+| `response_window` | The listing is published, it was published before the first fee for its intent and currency took effect, and that fee's first period has not ended | no          | yes                  |
+| `unpaid`          | None of these                                                                                                                                      | no          | no                   |
+
+- **The gate (FEE-010).** `fee_paid` joins the gate's conditions, with every other unmet
+  condition still listed. The fees module answers it through `ListingConditionProviders`,
+  as media and short-stay bookability do, so listings never imports fees. A listing being
+  published is never in its window. A published listing being re-evaluated can be.
+- **Visibility (INV-D8).** `ListingDirectory.isPublic` and `publicAmong` ask the same
+  question at the moment of reading. So the direct read, search, enquiries, viewings and
+  quotes stop showing a listing the instant its period ends, before any job runs.
+- **The response window.** It is one calendar month from the first fee's start, in the
+  property's zone, clamped at a month's end as invoice periods are. The fee fixes it, not
+  an invoice, so voiding and reissuing an invoice cannot stretch it. A test proves that.
+- **The billing job.** `ListingFeeBillingJob` issues each listing in its window that has
+  no unpaid invoice the invoice for its next period. It issues as the system, so
+  `issued_by` is null and the audit actor is `system`. Its key is derived from the listing
+  and the fee's start, so a rerun replays it. It never withdraws anything. Invoicing needs
+  `FEATURE_PAYMENTS`: with it off and a listing to bill, the run fails and is recorded as
+  failed, rather than skipping in silence.
+- **Lapse (FEE-011).** `ListingFeeLapseJob` finds published listings in `unpaid` standing.
+  It withdraws each through `ListingLifecycle`, the gate's withdrawal path, as the new
+  cause `fee_lapsed`, in its own transaction:
+  - the organization is told;
+  - `listing.unpublished` reaches search;
+  - each run is recorded in `job_runs`.
+
+  The eligibility sweep and the gate's reactions leave a failure that is only `fee_paid`
+  to it, so a lapse is always recorded as `fee_lapsed`.
+
+- **Renewal (FEE-012).** The next period follows the paid one, so a renewal paid before
+  the end is `paid` from the new period's first day. The listing is public at 23:59:59
+  and at 00:00, and the lapse job finds nothing.
+- **Withdrawn mid-period (FEE-015).** Moderation or a lost condition withdraws a listing
+  as before, and it is hidden at once. Then:
+  - nothing is refunded or extended: periods are immutable and the ledger append-only;
+  - while any gate condition except the fee still fails, the invoice use-case refuses it
+    with `LISTING_FEE_INVOICE_STATE_INVALID`, naming those conditions;
+  - once they hold again, it is invoiced from where its paid period ends;
+  - a listing withdrawn as `fee_lapsed` meets this at once, so it can return.
+
+### Contract change for the frontend
+
+- `PublishCondition.FeePaid` (`fee_paid`): a new value in a refused publication's
+  `unmetConditions`.
+- `ListingWithdrawalCause.FeeLapsed` (`fee_lapsed`): a new value in a listing's
+  `withdrawal.cause`, and in OpenAPI.
+- `LISTING_FEE_INVOICE_STATE_INVALID` now also answers an invoice for a listing whose
+  withdrawal still holds, with `unmetConditions`.
+- `LISTING_FEE_CHANGE_TOO_EARLY` now also answers a first fee that would take effect at
+  or before a publication already made.
+
+No route is added or changed. The two values are additive, but a client that switches
+exhaustively over either enum has a new case to handle. OpenAPI is regenerated; the
+Postman collection did not change.
+
+### The migration: `ListingFeePublication1796470000000`
+
+Hand-written and forward-only. It adds:
+
+- `fee_lapsed` to `listings_withdrawal_cause_valid`.
+- **The standing function** `pmtp_listing_fee_standing`, and two batch readers for the
+  jobs: `pmtp_listings_fee_lapsed` and `pmtp_listings_fee_uninvoiced`. With them, the
+  fees module never reads the listings table itself.
+- **`listings_published_with_fee_paid`** (trigger). A listing becomes published only in
+  `not_owed` or `paid` standing at its publication instant. It takes
+  `pmtp_listing_fee_lock` first, so a first fee and a publication at one instant are
+  ordered.
+- **`listings_fee_lapse_only_when_unpaid`** (trigger). A withdrawal as `fee_lapsed` is
+  refused unless the listing is `unpaid` at that write, read afresh by the statement.
+- **`listing_fees_never_reach_publication`.** The slice 3 fee guard is replaced to refuse
+  a first fee that would take effect at or before a publication already made. Without
+  it, a publication that saw no fee could find one in force at its own instant
+  afterwards.
+- **System-issued invoices.** `listing_fee_invoices.issued_by` becomes nullable, for an
+  invoice the system issues. A new trigger, `listing_fee_invoices_issuer_fixed`, keeps it
+  fixed once set. The slice 3 guard compares with `<>`, which a null slips past when the
+  same write also settles the invoice.
+
+**Fresh database:** the integration and e2e global setup rebuild the schema from every
+migration on each run.
+
+**Populated database:** a temporary spec, deleted after the run and not committed:
+
+1. built a catalogue world, with one listing published before a fee and one invoiced,
+   paid and published after it;
+2. reverted this migration and counted the rows;
+3. applied it again and counted them again;
+4. ran both jobs.
+
+```
+BEFORE {"listings":2,"published":2,"fees":1,"invoices":1,"periods":1,"postings":1,"audit":96}
+DOWN: slice 5 functions left 0 {"listings":2,"published":2,"fees":1,"invoices":1,"periods":1,"postings":1,"audit":96}
+UP: applied ["ListingFeePublication1796470000000"] {...the same counts}
+AFTER: standing early response_window paid paid
+AFTER: billing 1 1 lapse 0 0
+✓ reverts and applies again over existing rows, and then bills the catalogue it finds
+```
+
+`down()` refuses while a system-issued invoice exists, because the slice 3 schema cannot
+hold one. It exists for development only.
+
+No release carries slice 3, since `v0.5.0` was cut from `cf153b8`, so no deployed
+database holds a fee. A listing published after a fee took effect but before this
+migration would read `unpaid` on upgrade. Only a development database can be in that
+state.
+
+### INV-D8: a listing is visible only while it stands for its listing fee
+
+`test/integration/listing-fee-publication.spec.ts` (22 tests), and
+`test/e2e/fee-publication-journey.e2e-spec.ts`.
+
+| Case                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Proves                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| No fee scheduled: publishes, `not_owed`, and invoicing answers `LISTING_FEE_NOT_SCHEDULED`                                                                                                                                                                                                                                                                                                                                                                                                                 | The product owner's answer                       |
+| A fee in force: refused with `fee_paid` alone, and with `fee_paid` among every unmet condition; published once paid                                                                                                                                                                                                                                                                                                                                                                                        | FEE-010, INV-D1                                  |
+| A fee for another intent, or another currency, is not owed; a fee scheduled ahead is owed only from its instant                                                                                                                                                                                                                                                                                                                                                                                            | FEE-010                                          |
+| A catalogue of four rents and a sale published before the first fee: all stay public, the sweep and the lapse job touch nothing, and the billing job invoices each rent once, as the system, for the window. One renews. At the window's last second all four are up. At 00:00 the three unpaid ones are hidden before any job runs. The sweep leaves them, and the lapse job withdraws exactly those three, with notices and outbox events. One then pays, is invoiced from the window's end, and returns | The product owner's answer, FEE-011, INV-D8      |
+| A listing published after the fee was scheduled but before it took effect gets the same window, from the fee's day                                                                                                                                                                                                                                                                                                                                                                                         | The window is fixed by the fee                   |
+| Voiding and reissuing the window's invoice on its last day does not stretch the window                                                                                                                                                                                                                                                                                                                                                                                                                     | The window is fixed by the fee                   |
+| A renewal paid before the end: public at 23:59:59 and 00:00, and the lapse job finds nothing                                                                                                                                                                                                                                                                                                                                                                                                               | FEE-012                                          |
+| No renewal: hidden at 00:00 before the job, withdrawn as `fee_lapsed` by it, refused publication with `fee_paid`                                                                                                                                                                                                                                                                                                                                                                                           | FEE-011                                          |
+| The same period read in Tokyo: paid at 14:59:59 UTC on the last day, unpaid at 15:00:00                                                                                                                                                                                                                                                                                                                                                                                                                    | Dated in the property's zone, never the server's |
+| Five rounds of the lapse job racing four renewals at the instant a period ends: every renewal pays, and each listing is either still published or withdrawn as `fee_lapsed` with its new period, then published again through the gate                                                                                                                                                                                                                                                                     | INV-D8, FEE-012 under concurrency                |
+| Forced, the renewal commits first. The lapse is held at its write by a `SHARE` lock on `listings`, seen waiting in `pg_stat_activity`. The renewal commits; the lapse's write is refused and the listing stays published: 4 examined, 3 withdrawn                                                                                                                                                                                                                                                          | `listings_fee_lapse_only_when_unpaid`            |
+| Forced, the lapse commits first. The renewal is held before its period by a `SHARE` lock on `listing_fee_periods`. The lapse withdraws all four; the renewal then pays, and the listing returns through the gate                                                                                                                                                                                                                                                                                           | Both orders end consistently                     |
+| Five rounds of three publications and the first fee for a new currency at one instant, the fee started later each round: nothing published is ever `unpaid`. A refused fee answers `LISTING_FEE_CHANGE_TOO_EARLY`; a refused publication answers `PUBLISH_GATE_FAILED` with `fee_paid`                                                                                                                                                                                                                     | INV-D8 at the first fee                          |
+| Forced, the fee holds its lock uncommitted. A publication that read no fee waits in its trigger; it is refused with `fee_paid` at the fee's commit and published after its rollback                                                                                                                                                                                                                                                                                                                        | `listings_published_with_fee_paid` and the lock  |
+| Forced, a raw publication holds the lock. The first fee waits, then is refused for reaching back over it; a second later it is accepted, and the listing has its window                                                                                                                                                                                                                                                                                                                                    | `listing_fees_never_reach_publication`           |
+| Raw SQL: a publication with a fee owed and no paid period is refused, and accepted once paid; a `fee_lapsed` withdrawal of a paid listing or one in its window is refused, and accepted once unpaid; a first fee over a publication is refused; a system invoice's issuer cannot be set while it is voided                                                                                                                                                                                                 | Each guard, with no application code in front    |
+| HTTP: refused 422 with `fee_paid`; invoiced, paid in the sandbox, published; a guest reserves for free and the agency accepts; at the period's end `GET /published-listings/{id}` answers 404 at once; the lapse job withdraws it as `fee_lapsed`; the guest's stay stays confirmed                                                                                                                                                                                                                        | The phase prompt's journey                       |
+
+### FEE-015: withdrawn mid-period
+
+| Case                                                                                                                                                                                                                                                                                                                | Proves                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The agency's paid listing loses its mandate. It is hidden; its period and the whole ledger are unchanged. A renewal within a month of the end is refused with `authority_held`, and the billing job skips it. After a new mandate it is invoiced from the end of its paid period, not extended, and published again | FEE-015                |
+| A paid listing taken down by a moderator is hidden before the reaction runs, then withdrawn as `moderation`. Its period is unchanged, and an invoice is refused with `not_taken_down`                                                                                                                               | FEE-015                |
+| A listing withdrawn as `fee_lapsed` is invoiced and published again (in the catalogue case above)                                                                                                                                                                                                                   | The prompt's exception |
+
+### Negative controls: the mutation run
+
+The new spec ran unchanged against a disposable database, once per mutation. A
+throwaway global setup ran the normal migration rebuild and then removed one guard, and
+printed the remaining slice 5 triggers. A check inside a function was removed by
+rewriting that function's `pg_get_functiondef` with the check made false. The setup, its
+config and the database were deleted afterwards. Nothing of them is committed.
+
+| Removed                                                                                                                                                              | Exit | Result                  | What failed                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing                                                                                                                                                              | 0    | 22 passed               |                                                                                                                                                                                                         |
+| Every INV-D8 guard: `listings_fee_lapse_only_when_unpaid`, `listings_published_with_fee_paid` with its lock, and the check of `listing_fees_never_reach_publication` | 1    | **6 failed**, 16 passed | The free race of the first fee and publications published a listing `unpaid`; both forced first-fee orderings never waited; the raw publication, the raw lapses and the raw first fee were all accepted |
+| `listings_fee_lapse_only_when_unpaid` alone                                                                                                                          | 1    | **2 failed**, 20 passed | Forced renewal-first: the lapse withdrew the listing its renewal had just paid for (`affected` 4, not 3); the raw lapse of a paid listing was accepted                                                  |
+| `listings_published_with_fee_paid` (the trigger and its lock)                                                                                                        | 1    | **3 failed**, 19 passed | Both forced first-fee orderings ("no backend ever waited"); the raw publication with a fee owed was accepted                                                                                            |
+| The lock alone, the trigger's check kept                                                                                                                             | 1    | **3 failed**, 19 passed | The free race published a listing `unpaid`; both forced orderings never waited                                                                                                                          |
+| The check of `listing_fees_never_reach_publication`                                                                                                                  | 1    | **3 failed**, 19 passed | The free race published a listing `unpaid`; the forced first fee over a held publication was scheduled; the raw first fee was accepted                                                                  |
+| `listing_fee_invoices_issuer_fixed`                                                                                                                                  | 1    | **1 failed**, 21 passed | A system invoice's issuer was set in the write that voided it                                                                                                                                           |
+
+Two results a reviewer should know:
+
+- **With the lapse guard removed, the free-running lapse race still passes.** Its window
+  is a few statements wide: in every run the renewals and the lapse fell on one side of
+  it or the other. That is why the forced test exists. It holds the lapse between its
+  decision and its write, and it fails without the guard.
+- **With the publish trigger removed entirely, the free first-fee race still passed in
+  that run,** because the fee won all five rounds. With the lock removed but the check
+  kept, and with the fee guard's check removed, the same free race published a listing
+  `unpaid`. The forced tests catch all three.
+
+### Recorded output
+
+`listing-fee-publication.spec.ts` was run three times in a row against a freshly built
+test database on 2026-12-13, after the last code change. Each run passed 22 of 22. The
+free races print their own tallies:
+
+| Run | Lapse against renewal, 20 races | First fee against publications, 5 rounds               |
+| --- | ------------------------------- | ------------------------------------------------------ |
+| 1   | renewal first 11, lapse first 9 | fee scheduled 5, refused 0; publications 0, refused 15 |
+| 2   | renewal first 12, lapse first 8 | fee scheduled 4, refused 1; publications 3, refused 12 |
+| 3   | renewal first 12, lapse first 8 | fee scheduled 4, refused 1; publications 3, refused 12 |
+
+Every free race ends consistently. When renewal wins, the listing stays published and
+paid. When lapse wins, the listing is withdrawn as `fee_lapsed`, the payment still
+records its period, and the organization publishes again through the gate on that period. Neither outcome leaves a published listing without a paid period.
+
+The free first-fee race is not guaranteed to land both ways: run 1 resolved every round
+in the fee's favour. The forced tests are what prove both orders. They hold one
+transaction on a lock, observe the other waiting in `pg_stat_activity`, and then release
+it, once in each order, for both the lapse-against-renewal race and the
+first-fee-against-publication race.
+
+### Decisions a reviewer might make differently
+
+Each is reversible.
+
+- **The response window is one calendar month from the first fee's start, fixed by the
+  fee.** The product owner said "the response window"; its length is this slice's
+  reading. It matches the first invoice's period when the billing job runs the same day.
+  If the job runs later, the window still ends a month after the fee's day.
+- **The window holds only while the listing stays published.** A listing paused, expired
+  or withdrawn during it must pay before it publishes again.
+- **A withdrawn listing is invoiced once every gate condition but the fee holds.** The
+  settled rule, "no invoice while withdrawn", read literally would lock a listing out
+  for good once its period ended: it could not publish without a paid period, and could
+  not be invoiced for one. So the refusal lasts as long as the cause of the withdrawal.
+- **The system issues the first invoice; the organization issues renewals.** The billing
+  job bills listings in their window only. A paid listing's renewal is still the
+  organization's request, as in slice 3. Reminders before a period ends belong to slice 6.
+- **The lapse lock is `FOR NO KEY UPDATE`.** It shuts out every other writer of the
+  listing, but not a renewal's period insert, which only checks the listing as a foreign
+  key. The database's check at the write then decides a lapse that races a renewal. That
+  is what the mutation run removes. A `FOR UPDATE` lock would also serialise the two, but
+  in the application.
+- **The eligibility sweep leaves a fee lapse alone.** Only the lapse job withdraws for
+  the fee, so the cause is always `fee_lapsed` and the listing stays invoiceable. If the
+  job stops, a lapsed listing stays `published` in its row, but every read already hides
+  it, and `job_runs` shows the gap.
+- **`ScopedLock` gains `for_no_key_update`.** That is the authorization module's scoped
+  repository; nothing else changes there.
+
+### For the product owner
+
+- **Scheduling a fee while `FEATURE_PAYMENTS` is off.** Nothing stops it, as the answer
+  asks. In production today it would stop new publication of that intent at once. A month
+  later it would withdraw every listing of it, because nobody can pay. The billing job
+  records each run as failed while it cannot invoice, so this shows in `job_runs`. Should
+  the admin endpoint refuse a fee while collection is off?
+- **A fee is per intent and currency.** A listing priced in a currency with no fee owes
+  nothing, so an organization could reprice to avoid a fee. Schedule the fee in every
+  currency listings use, or decide whether a fee should apply across currencies.
+
+### Not done in this slice
+
+- **Reminders and notices** before a period ends, and for an invoice issued by the
+  system (MSG-012 to MSG-020, slice 6). The lapse itself is told through the existing
+  `listing_withdrawn` notice.
+- **FEE-013** stays `in-progress`, unchanged by this slice.
+- **Slice 6:** reconciliation runs, disputes, and the finance queue for fee payments.
+- **A read of a listing's fee standing for the frontend.** A refused publication names
+  `fee_paid`, and the invoices list shows what is paid. There is no route that says
+  "in your window until …".
+
+**Observed, not fixed (PROP-022, INV-D3):** `ListingEligibilitySweep` reads the oldest
+200 published listings by `published_at` on every run. A listing that stays eligible
+stays in that batch, so with more than 200 published, the sweep never reaches the rest.
+Events still withdraw them, and the fee lapse job is not affected, since its batch only
+holds lapsed listings and moves on. It belongs in a catalogue fix.
+
+### Verification
+
+`pnpm verify` on 2026-12-13, its exit code read from the shell: **0**.
+
+| Suite       | Files | Tests |
+| ----------- | ----- | ----- |
+| unit        | 65    | 1909  |
+| integration | 46    | 903   |
+| e2e         | 30    | 306   |
+| realtime    | 2     | 6     |
+
+Two earlier full runs on this branch failed, and neither failure was in a test:
+
+- **The first exited 1, in lint.** `no-unsafe-return` flagged a test helper that
+  returned from a client whose type was a union. It was narrowed to the query client.
+- **The second exited 2, in typecheck.** Four destructurings in the new spec took the
+  first row of a result that might be empty. A helper that throws when no row comes back
+  replaced them.
+
+vitest does not typecheck, so both errors had passed in the targeted runs.
+
+### Slice boundary handoff
+
+- **Branch:** `feat/fees-publish-gate`, from main at `9240e05`. One pull request. It
+  carries:
+  - the migration `ListingFeePublication1796470000000`;
+  - an additive contract change (`fee_paid`, `fee_lapsed`);
+  - two scheduled jobs, `listing-fee-lapse` and `listing-fee-billing`.
+
+  The ADR-0010 amendment records the product owner's answer. It changes no ADR status.
+  It marks INV-D8 and FEE-010, FEE-011, FEE-012 and FEE-015 `verified`, and rewords
+  INV-D8 as the answer settled it.
+
+- **Next:** slice 6 of `phase-07-listing-fees.md`: reconciliation, disputes and
+  notifications. Its question on chargebacks is for the product owner.
+- **Left alone:** the viewings `40P01` under TRK-008, as instructed.
+- **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
+  `feat/payouts-approval-execution` holds slice 5b and is not pushed.

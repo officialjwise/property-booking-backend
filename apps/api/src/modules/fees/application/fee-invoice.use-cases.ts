@@ -8,6 +8,7 @@ import {
   LedgerPostingKind,
   ListingFeeInvoiceStatus,
   ListingStatus,
+  PublishCondition,
   type CursorPage,
   type CursorPageQuery,
 } from '@officialjwise/property-booking-contracts';
@@ -20,7 +21,11 @@ import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { LedgerQueries } from '@/modules/ledger/public';
-import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
+import {
+  ListingDirectory,
+  ListingPublicationConditions,
+  type ListingFacts,
+} from '@/modules/listings/public';
 import { withCurrentMemberships } from '@/modules/organizations/public';
 import { PAYMENT_GATEWAY, type PaymentGateway } from '@/modules/payments/public';
 import { PropertyDirectory } from '@/modules/properties/public';
@@ -64,6 +69,14 @@ const NOT_INVOICEABLE: ReadonlySet<ListingStatus> = new Set([
   ListingStatus.LetOrSold,
   ListingStatus.Archived,
 ]);
+
+/**
+ * Who issues an invoice: a member of the listing organization, authorized
+ * on it, or the system, billing a listing in its response window, which
+ * no person asked for and so no person is recorded as issuing.
+ */
+type Issuer =
+  { readonly kind: 'user'; readonly subject: UserSubject } | { readonly kind: 'system' };
 
 export interface IssuedInvoice {
   readonly invoice: ListingFeeInvoiceEntity;
@@ -112,14 +125,28 @@ export class IssueListingFeeInvoiceUseCase {
     private readonly listings: ListingDirectory,
     private readonly properties: PropertyDirectory,
     private readonly schedule: FeeSchedule,
+    private readonly publication: ListingPublicationConditions,
   ) {}
 
-  async execute(subject: UserSubject, listingId: string, issueKey: string): Promise<IssuedInvoice> {
+  execute(subject: UserSubject, listingId: string, issueKey: string): Promise<IssuedInvoice> {
+    return this.run({ kind: 'user', subject }, listingId, issueKey);
+  }
+
+  /**
+   * The system's invoice for a listing in its response window (ADR-0010,
+   * settled 2026-12-13): issued by the billing job, under a key derived from
+   * the listing and the fee's start, so a rerun replays it.
+   */
+  issueForSystem(listingId: string, issueKey: string): Promise<IssuedInvoice> {
+    return this.run({ kind: 'system' }, listingId, issueKey);
+  }
+
+  private async run(issuer: Issuer, listingId: string, issueKey: string): Promise<IssuedInvoice> {
     ensureFeeCollectionEnabled(this.config);
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.dataSource.transaction('READ COMMITTED', (manager) =>
-          this.issue(manager, subject, listingId, issueKey),
+          this.issue(manager, issuer, listingId, issueKey),
         );
       } catch (error) {
         const refusal = databaseRefusal(error);
@@ -131,17 +158,21 @@ export class IssueListingFeeInvoiceUseCase {
 
   private async issue(
     manager: EntityManager,
-    subject: UserSubject,
+    issuer: Issuer,
     listingId: string,
     issueKey: string,
   ): Promise<IssuedInvoice> {
-    const actor = await withCurrentMemberships(manager, subject);
     const listing = await this.listings.facts(manager, listingId);
     if (!listing) throw notFound('Listing');
-    this.authorization.ensure(actor, Action.ListingFeeInvoiceIssue, {
-      type: 'listing',
-      organizationId: listing.organizationId,
-    });
+    let actorId: string | null = null;
+    if (issuer.kind === 'user') {
+      const actor = await withCurrentMemberships(manager, issuer.subject);
+      this.authorization.ensure(actor, Action.ListingFeeInvoiceIssue, {
+        type: 'listing',
+        organizationId: listing.organizationId,
+      });
+      actorId = actor.userId;
+    }
     const scope = invoicesOf(listing.organizationId);
     const earlier = await FeeTables.invoices.findOne(manager, scope, { listingId, issueKey });
     if (earlier) return { invoice: earlier, replayed: true };
@@ -152,8 +183,9 @@ export class IssueListingFeeInvoiceUseCase {
         `A listing that is ${listing.status} is not invoiced.`,
       );
     }
-    const { timeZone, currency } = await this.billing(manager, listing);
     const now = this.clock.now();
+    await this.ensureNotHeldBack(manager, listing, now);
+    const { timeZone, currency } = await this.billing(manager, listing);
     const today = localDateIn(now, timeZone);
     const paidUntil = await lastPaidEnd(manager, listing.id);
     if (paidTooFarAhead(today, paidUntil)) {
@@ -193,8 +225,8 @@ export class IssueListingFeeInvoiceUseCase {
       await this.audit.record(
         {
           action: AuditAction.ListingFeeInvoiceVoided,
-          actorType: 'user',
-          actorId: actor.userId,
+          actorType: actorId === null ? 'system' : 'user',
+          actorId,
           organizationId: listing.organizationId,
           targetType: 'listing_fee_invoice',
           targetId: open.id,
@@ -236,7 +268,7 @@ export class IssueListingFeeInvoiceUseCase {
       provider: this.gateway.provider,
       providerReference,
       issueKey,
-      issuedBy: actor.userId,
+      issuedBy: actorId,
       issuedAt: now,
       paidAt: null,
       paidByEvent: null,
@@ -246,8 +278,8 @@ export class IssueListingFeeInvoiceUseCase {
     await this.audit.record(
       {
         action: AuditAction.ListingFeeInvoiceIssued,
-        actorType: 'user',
-        actorId: actor.userId,
+        actorType: actorId === null ? 'system' : 'user',
+        actorId,
         organizationId: listing.organizationId,
         targetType: 'listing_fee_invoice',
         targetId: id,
@@ -265,6 +297,31 @@ export class IssueListingFeeInvoiceUseCase {
       manager,
     );
     return { invoice, replayed: false };
+  }
+
+  /**
+   * FEE-015: a listing withdrawn by moderation or a lost condition of
+   * publication is not invoiced for another period while that cause holds.
+   * Paying would buy a period it cannot be published in. Once every
+   * condition of the gate but the fee holds again, it is invoiced like any
+   * other, so it can return. A listing withdrawn for a lapsed fee meets
+   * that at once, unless something else has failed since.
+   */
+  private async ensureNotHeldBack(
+    manager: EntityManager,
+    listing: ListingFacts,
+    now: Date,
+  ): Promise<void> {
+    if (listing.status !== ListingStatus.Withdrawn) return;
+    const unmet = (await this.publication.unmet(manager, listing.id, now)) ?? [];
+    const holding = unmet.filter((condition) => condition !== PublishCondition.FeePaid);
+    if (holding.length > 0) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+        `The listing was withdrawn and is not invoiced while it could not be published. Unmet: ${holding.join(', ')}.`,
+        { unmetConditions: holding },
+      );
+    }
   }
 
   private async billing(

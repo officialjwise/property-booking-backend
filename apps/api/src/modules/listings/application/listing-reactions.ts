@@ -25,7 +25,7 @@ import type { ListingEntity } from '../infrastructure/listing.entities';
 import { ListingTables } from '../infrastructure/listing-tables';
 import { derivedId } from './derived-id';
 import { ListingLifecycle } from './listing-support';
-import { PublishGate } from './publish-gate';
+import { PublishGate, lostConditions } from './publish-gate';
 
 /**
  * PROP-022, INV-D2, INV-D3: when a condition of publication is lost, the
@@ -163,7 +163,7 @@ export class ListingGateReactions implements OnModuleInit {
           listing.agentUserId ?? listing.createdBy,
           now,
         );
-        if (!evaluation.eligible) {
+        if (!evaluation.eligible && lostConditions(evaluation.unmet).length > 0) {
           await this.lifecycle.withdraw(manager, listing, {
             cause: ListingWithdrawalCause.GateFailure,
             reason: `${reason} Unmet: ${evaluation.unmet.join(', ')}.`,
