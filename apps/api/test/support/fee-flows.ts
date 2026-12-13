@@ -26,6 +26,7 @@ import { CreateListingUseCase } from '../../src/modules/listings/application/lis
 import type { VerifiedPaymentEvent } from '../../src/modules/payments/domain/payment-gateway';
 import { DESCRIPTION, MONTHLY_RENT, type CatalogueWorld } from './catalogue-flows';
 import type { ApplicationHarness } from './identity-harness';
+import { signIn, subjectOf } from './identity-flows';
 import { staffPerson, type Person } from './organization-flows';
 
 let administrators = 0;
@@ -41,6 +42,16 @@ export function feeAdministrator(harness: ApplicationHarness): Promise<Person> {
   return staffPerson(harness, `fees-admin-${administrators}@platform.test`, [
     PlatformRole.Administrator,
   ]);
+}
+
+/**
+ * The same person, signed in afresh at the harness clock's present: for a
+ * step after the clock has moved past an access token's life. People with
+ * a password only; staff sign in with a second factor.
+ */
+export async function signedInAgain(harness: ApplicationHarness, who: Person): Promise<Person> {
+  const { accessToken } = await signIn(harness, who.email);
+  return { ...who, accessToken, subject: () => subjectOf(harness, accessToken) };
 }
 
 export async function scheduleFee(

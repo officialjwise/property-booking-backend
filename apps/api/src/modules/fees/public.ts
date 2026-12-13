@@ -1,7 +1,8 @@
 /**
  * The fees module's public surface: the fee schedule. Invoices, payments
- * and periods are its own; the publish gate will read the periods through
- * here in phase 7 slice 5.
+ * and periods are its own. The publish gate and the public reads learn a
+ * listing's fee standing through `ListingConditionProviders`, which this
+ * module answers, so the listings module never imports this one.
  */
 export { FeesModule } from './fees.module';
 export { FeeSchedule } from './application/fee-schedule.use-cases';

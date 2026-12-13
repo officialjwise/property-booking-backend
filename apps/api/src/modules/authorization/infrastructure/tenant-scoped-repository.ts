@@ -11,8 +11,13 @@ import {
 } from 'typeorm';
 import type { OrganizationScope } from '../domain/organization-scope';
 
-/** Row locks a read may take, for a decision that must hold until commit. */
-export type ScopedLock = 'pessimistic_write' | 'pessimistic_read';
+/**
+ * Row locks a read may take, for a decision that must hold until commit.
+ * `for_no_key_update` excludes other writers of the row but not a foreign
+ * key's check against it, so a row another table references can be locked
+ * without holding up an insert that cites it.
+ */
+export type ScopedLock = 'pessimistic_write' | 'pessimistic_read' | 'for_no_key_update';
 
 export interface ScopedFindOptions<T extends ObjectLiteral> {
   readonly where?: FindOptionsWhere<T> | readonly FindOptionsWhere<T>[];

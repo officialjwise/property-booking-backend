@@ -13,7 +13,11 @@ import { PublishedListingsController } from './api/published-listings.controller
 import { ListingDirectory } from './application/listing-directory';
 import { ListingEligibilitySweep, ListingExpiryJob } from './application/listing-jobs';
 import { ListingGateReactions } from './application/listing-reactions';
-import { PublishGate, PublishListingUseCase } from './application/publish-gate';
+import {
+  ListingPublicationConditions,
+  PublishGate,
+  PublishListingUseCase,
+} from './application/publish-gate';
 import {
   ClaimListingReviewUseCase,
   DecideListingReviewUseCase,
@@ -72,6 +76,7 @@ import {
     ListingModerationBridge,
     ListingPropertyReactions,
     PublishGate,
+    ListingPublicationConditions,
     PublishListingUseCase,
     ListingGateReactions,
     ListingExpiryJob,
@@ -97,6 +102,7 @@ import {
     ListingConditionProviders,
     AddressReleaseGrounds,
     PublishedListingReader,
+    ListingPublicationConditions,
   ],
 })
 export class ListingsModule {}

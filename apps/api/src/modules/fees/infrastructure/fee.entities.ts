@@ -100,8 +100,9 @@ export class ListingFeeInvoiceEntity {
   @Column({ name: 'issue_key', type: 'text' })
   issueKey!: string;
 
-  @Column({ name: 'issued_by', type: 'uuid' })
-  issuedBy!: string;
+  /** The member who issued it; null when the system billed a listing in its response window. */
+  @Column({ name: 'issued_by', type: 'uuid', nullable: true })
+  issuedBy!: string | null;
 
   @Column({ name: 'issued_at', type: 'timestamptz' })
   issuedAt!: Date;

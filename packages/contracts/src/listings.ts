@@ -43,6 +43,11 @@ export const ListingWithdrawalCause = {
   Moderation: 'moderation',
   /** Its property or unit was archived. */
   PropertyArchived: 'property_archived',
+  /**
+   * A listing fee is owed and its paid period ended unpaid (FEE-011). Unlike
+   * the other causes, it can be invoiced while withdrawn, so it can return.
+   */
+  FeeLapsed: 'fee_lapsed',
 } as const;
 export type ListingWithdrawalCause =
   (typeof ListingWithdrawalCause)[keyof typeof ListingWithdrawalCause];
@@ -67,6 +72,12 @@ export const PublishCondition = {
    * provides those; until then this condition fails closed (PROP-018).
    */
   ShortStayBookable: 'short_stay_bookable',
+  /**
+   * Its listing fee (FEE-010, ADR-0010): either no fee is in force for its
+   * intent and the currency it is priced in, so nothing is owed, or a paid
+   * period covers the present.
+   */
+  FeePaid: 'fee_paid',
 } as const;
 export type PublishCondition = (typeof PublishCondition)[keyof typeof PublishCondition];
 

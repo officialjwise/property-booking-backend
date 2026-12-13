@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ListingStatus,
   ModeratedContentType,
@@ -6,11 +6,13 @@ import {
   type ListingIntent,
 } from '@officialjwise/property-booking-contracts';
 import { In, LessThanOrEqual, type EntityManager } from 'typeorm';
+import { CLOCK, type Clock } from '@/common/clock/clock';
 import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
 import { ModerationQueries } from '@/modules/moderation/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
 import type { ListingEntity } from '../infrastructure/listing.entities';
 import { ListingTables } from '../infrastructure/listing-tables';
+import { ListingConditionProviders } from './publication-conditions';
 
 /** What another module may know of a listing. */
 export interface ListingFacts {
@@ -51,8 +53,10 @@ function factsOf(listing: ListingEntity): ListingFacts {
 @Injectable()
 export class ListingDirectory {
   constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
     private readonly organizations: OrganizationQueries,
     private readonly moderation: ModerationQueries,
+    private readonly conditions: ListingConditionProviders,
   ) {}
 
   /** A listing the subject's memberships reach, locked for the caller's transaction. */
@@ -120,9 +124,10 @@ export class ListingDirectory {
 
   /**
    * Whether anyone may see the listing right now: published, its
-   * organization active, and not taken down. Read at the moment of asking,
-   * so a suspension or a takedown hides it at once, before any reaction to
-   * it has run (INV-D4, TRU-029).
+   * organization active, not taken down, and in standing for its listing
+   * fee. Read at the moment of asking, so a suspension, a takedown or a
+   * period ending unpaid hides it at once, before any reaction or job has
+   * run (INV-D4, TRU-029, INV-D8).
    */
   async isPublic(manager: EntityManager, listingId: string): Promise<boolean> {
     const listing = await this.facts(manager, listingId);
@@ -133,12 +138,17 @@ export class ListingDirectory {
     if (standing?.status !== OrganizationStatus.Active) {
       return false;
     }
-    return !(await this.moderation.isTakenDown(manager, ModeratedContentType.Listing, listing.id));
+    if (await this.moderation.isTakenDown(manager, ModeratedContentType.Listing, listing.id)) {
+      return false;
+    }
+    return (await this.conditions.inFeeStanding(manager, [listing.id], this.clock.now())).has(
+      listing.id,
+    );
   }
 
   /**
    * Which of `listingIds` anyone may see right now, by the same test as
-   * `isPublic`, in three queries however many are asked about: for a
+   * `isPublic`, in four queries however many are asked about: for a
    * surface serving a page of listings from a copy that may trail by the
    * outbox's delivery time (search, SEA-025).
    */
@@ -164,11 +174,10 @@ export class ListingDirectory {
       ModeratedContentType.Listing,
       published.map((listing) => listing.id),
     );
-    return new Set(
-      published
-        .filter((listing) => standing.get(listing.organizationId) === true)
-        .filter((listing) => !takenDown.has(listing.id))
-        .map((listing) => listing.id),
-    );
+    const visible = published
+      .filter((listing) => standing.get(listing.organizationId) === true)
+      .filter((listing) => !takenDown.has(listing.id))
+      .map((listing) => listing.id);
+    return this.conditions.inFeeStanding(manager, visible, this.clock.now());
   }
 }

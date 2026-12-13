@@ -17,7 +17,7 @@ import { OrganizationNoticeWriter } from '@/modules/organizations/public';
 import { ListingTables } from '../infrastructure/listing-tables';
 import { derivedId } from './derived-id';
 import { ListingLifecycle } from './listing-support';
-import { PublishGate } from './publish-gate';
+import { PublishGate, lostConditions } from './publish-gate';
 
 /** How often the jobs look; each decides for itself whether it is due. */
 export const LISTING_JOB_TICK_MS = 60_000;
@@ -186,7 +186,7 @@ export class ListingEligibilitySweep {
             listing.agentUserId ?? listing.createdBy,
             now,
           );
-          if (evaluation.eligible) {
+          if (evaluation.eligible || lostConditions(evaluation.unmet).length === 0) {
             continue;
           }
           const withdrawn = await this.lifecycle.withdraw(manager, listing, {
