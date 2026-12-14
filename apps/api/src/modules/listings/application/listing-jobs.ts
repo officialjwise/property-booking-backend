@@ -166,39 +166,66 @@ export class ListingEligibilitySweep {
     }
   }
 
+  /**
+   * Walks every published listing, a page at a time, oldest publication
+   * first, with a keyset cursor on (published_at, id). Each page is its own
+   * transaction, so a run's locks are held one page at a time. One run
+   * reaches the whole catalogue: before slice 6 it re-read the same oldest
+   * page every time, and past one page the rest were never swept.
+   */
   run(): Promise<JobRunRecord> {
-    return this.runs.record('listing-eligibility', (runId) =>
-      this.dataSource.transaction(async (manager) => {
-        const now = this.clock.now();
-        const published = await ListingTables.listings
-          .createQueryBuilder(manager, OrganizationScope.forSystem('scheduled-sweep'), 'listing')
-          .andWhere('listing.status = :published', { published: ListingStatus.Published })
-          .orderBy('listing.publishedAt', 'ASC')
-          .limit(BATCH)
-          .setLock('pessimistic_write')
-          .setOnLocked('skip_locked')
-          .getMany();
-        let affected = 0;
-        for (const listing of published) {
-          const evaluation = await this.gate.evaluate(
-            manager,
-            listing,
-            listing.agentUserId ?? listing.createdBy,
-            now,
-          );
-          if (evaluation.eligible || lostConditions(evaluation.unmet).length === 0) {
-            continue;
+    return this.runs.record('listing-eligibility', async (runId) => {
+      const now = this.clock.now();
+      const pageSize = this.config.catalogue.eligibilitySweepBatch;
+      let after: { publishedAt: Date; id: string } | null = null;
+      let examined = 0;
+      let affected = 0;
+      for (;;) {
+        const page = await this.dataSource.transaction(async (manager) => {
+          const query = ListingTables.listings
+            .createQueryBuilder(manager, OrganizationScope.forSystem('scheduled-sweep'), 'listing')
+            .andWhere('listing.status = :published', { published: ListingStatus.Published });
+          if (after) {
+            query.andWhere('(listing.publishedAt, listing.id) > (:afterAt, :afterId)', {
+              afterAt: after.publishedAt,
+              afterId: after.id,
+            });
           }
-          const withdrawn = await this.lifecycle.withdraw(manager, listing, {
-            cause: ListingWithdrawalCause.GateFailure,
-            reason: `A condition of publication no longer holds. Unmet: ${evaluation.unmet.join(', ')}.`,
-            actorId: null,
-            sourceEventId: derivedId('listing-eligibility', runId, listing.id),
-          });
-          affected += withdrawn ? 1 : 0;
-        }
-        return { examined: published.length, affected };
-      }),
-    );
+          const published = await query
+            .orderBy('listing.publishedAt', 'ASC')
+            .addOrderBy('listing.id', 'ASC')
+            .limit(pageSize)
+            .setLock('pessimistic_write')
+            .setOnLocked('skip_locked')
+            .getMany();
+          let withdrawnHere = 0;
+          for (const listing of published) {
+            const evaluation = await this.gate.evaluate(
+              manager,
+              listing,
+              listing.agentUserId ?? listing.createdBy,
+              now,
+            );
+            if (evaluation.eligible || lostConditions(evaluation.unmet).length === 0) {
+              continue;
+            }
+            const withdrawn = await this.lifecycle.withdraw(manager, listing, {
+              cause: ListingWithdrawalCause.GateFailure,
+              reason: `A condition of publication no longer holds. Unmet: ${evaluation.unmet.join(', ')}.`,
+              actorId: null,
+              sourceEventId: derivedId('listing-eligibility', runId, listing.id),
+            });
+            withdrawnHere += withdrawn ? 1 : 0;
+          }
+          return { published, withdrawnHere };
+        });
+        examined += page.published.length;
+        affected += page.withdrawnHere;
+        const last = page.published[page.published.length - 1];
+        if (page.published.length < pageSize || !last) break;
+        after = { publishedAt: last.publishedAt!, id: last.id };
+      }
+      return { examined, affected };
+    });
   }
 }

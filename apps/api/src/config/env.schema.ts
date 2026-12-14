@@ -135,6 +135,16 @@ export const envSchema = z
        decision. Until then there is nothing else to name. */
     PAYMENT_PROVIDER: z.enum(['sandbox']).default('sandbox'),
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('sandbox-webhook-secret-placeholder'),
+    // ADR-0010, FEE-018: listing fees are scheduled, quoted and invoiced in
+    // this one currency, whatever a listing is priced in.
+    LISTING_FEE_CURRENCY: z
+      .string()
+      .regex(/^[A-Z]{3}$/, 'LISTING_FEE_CURRENCY is an ISO 4217 code')
+      .default('GHS'),
+    // How many days before a paid period ends its organization is reminded.
+    LISTING_FEE_REMINDER_DAYS: positiveInt.max(28).default(7),
+    // PAY-052: an unresolved reconciliation item older than this alerts finance.
+    FEE_RECONCILIATION_ALERT_DAYS: positiveInt.max(90).default(3),
 
     /* ------------------------------------------------------------ storage */
     /* `memory` keeps evidence in process, for the test suites only. */
@@ -179,6 +189,8 @@ export const envSchema = z
        authority conditions, which bounds how long a lapse that emits no
        event, such as a licence passing its expiry date, stays public. PROP-022. */
     LISTING_ELIGIBILITY_SWEEP_MINUTES: positiveInt.max(1440).default(15),
+    // Listings the sweep re-checks per transaction. Each run walks every page.
+    LISTING_ELIGIBILITY_SWEEP_BATCH: positiveInt.max(5000).default(200),
 
     /* --------------------------------------------------------------- media */
     /* The largest photo accepted, in bytes. PROP-026. */

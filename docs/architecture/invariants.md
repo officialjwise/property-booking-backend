@@ -146,9 +146,11 @@ protection impact assessment is signed off.
 organization, in-date required verification, a valid licence where the market requires
 one, either ownership or a live mandate covering that property and that intent, and,
 since ADR-0010, standing for its listing fee. Standing, as the product owner settled it on
-2026-12-13: no fee in force for its intent and currency, so nothing is owed; or a paid
-period covering the present; or, for a listing already published when the first fee for
-its intent and currency took effect, that fee's first period.
+2026-12-13: no fee in force for its intent, so nothing is owed; or a paid period covering
+the present, as far as no chargeback has ended it; or, for a listing already published
+when the first fee for its intent took effect, that fee's first period, unless a payment
+for the listing was charged back. A fee is owed in the platform's billing currency, so
+the currency a listing is priced in changes none of this (amended 2026-12-13, ADR-0010).
 
 **Harm prevented.** A property marketed by someone with no right to market it, including
 after the owner revoked their mandate.

@@ -32,9 +32,10 @@ export const ListingFeeStanding = {
 export type ListingFeeStanding = (typeof ListingFeeStanding)[keyof typeof ListingFeeStanding];
 
 /**
- * One entry of the fee schedule: the monthly fee for one listing intent in
- * one currency, from an instant on. Never changed once recorded; a new fee
- * is a new entry (FEE-002).
+ * One entry of the fee schedule: the monthly fee for one listing intent,
+ * from an instant on, in the platform's billing currency (ADR-0010, settled
+ * 2026-12-13, FEE-018). A listing's price currency plays no part in it.
+ * Never changed once recorded; a new fee is a new entry (FEE-002).
  */
 export interface ListingFeeView {
   readonly id: Uuid;
@@ -51,10 +52,17 @@ export interface ListingFeeView {
 /**
  * `POST /admin/listing-fees` (FEE-001, FEE-002). A platform administrator,
  * in person and freshly re-authenticated, under an `Idempotency-Key`.
+ *
+ * Refused `LISTING_FEE_COLLECTION_OFF` while fee collection is switched off
+ * (FEE-017): the schedule is append-only, so a fee scheduled then could not
+ * be taken back, and nobody could pay it.
  */
 export interface ScheduleListingFeeRequest {
   readonly intent: ListingIntent;
-  /** For one month of one listing. More than zero. */
+  /**
+   * For one month of one listing. More than zero, and in the platform's
+   * billing currency (FEE-018); any other currency is refused with 422.
+   */
   readonly fee: Money;
   /** Stated, not assumed: `none` is the only treatment today. */
   readonly taxTreatment: FeeTaxTreatment;
@@ -126,7 +134,9 @@ export interface ListingFeeInvoiceView {
 /**
  * `POST /listings/{listingId}/fee-invoices`, under an `Idempotency-Key`. The
  * body is empty, and a field in it is refused: the period, the fee and the
- * currency are the server's to decide (FEE-004, INV-B11).
+ * currency are the server's to decide (FEE-004, INV-B11). The currency is
+ * the fee's, the platform's billing currency, whatever the listing is
+ * priced in (FEE-018).
  */
 export type IssueListingFeeInvoiceRequest = Record<string, never>;
 
@@ -166,4 +176,283 @@ export interface ListingFeeReceiptView {
  */
 export interface SandboxListingFeePaymentRequest {
   readonly outcome: 'processing' | 'succeeded' | 'failed';
+}
+
+/* -------------------------------------------------------- fee standing */
+
+/**
+ * Where a listing stands for its listing fee at the moment it is read
+ * (FEE-010, INV-D8). The publish gate, the public read and the fee jobs all
+ * ask the database's one answer to this question.
+ */
+export const ListingFeeStandingState = {
+  /** No fee is in force for the listing's intent: nothing is owed, and it may publish. */
+  NotOwed: 'not_owed',
+  /** A paid period covers today, in the property's calendar. */
+  Paid: 'paid',
+  /**
+   * Already published when the first fee for its intent took effect, and
+   * that fee's first month has not ended: it stays published while it pays.
+   * It may not publish again from here without paying.
+   */
+  ResponseWindow: 'response_window',
+  /** A fee is owed and nothing covers today: it may not publish, and lapses if published. */
+  Unpaid: 'unpaid',
+} as const;
+export type ListingFeeStandingState =
+  (typeof ListingFeeStandingState)[keyof typeof ListingFeeStandingState];
+
+/** The paid period covering today, with the invoice that bought it. */
+export interface ListingFeeCurrentPeriodView extends ListingFeePeriodView {
+  readonly invoiceId: Uuid;
+}
+
+/** How long a listing published before the first fee has to pay it. */
+export interface ListingFeeResponseWindowView {
+  /** The first date it is no longer in its window, in the property's calendar. */
+  readonly endsOn: IsoDate;
+  /** The instant that date begins where the property stands. */
+  readonly endsAt: IsoDateTime;
+  /** Whole seconds left, never negative. */
+  readonly secondsLeft: number;
+  readonly timeZone: string;
+}
+
+/**
+ * `GET /listings/{listingId}/fee-standing` (FEE-020): what the listing's
+ * organization needs for its billing screen. Read by any member of the
+ * listing organization and by invoice staff; anyone else is told it does
+ * not exist.
+ */
+export interface ListingFeeStandingView {
+  readonly listingId: Uuid;
+  /** When this was read. Every figure below is as of this instant. */
+  readonly asOf: IsoDateTime;
+  readonly standing: ListingFeeStandingState;
+  /** Whether a fee is owed for the listing at all: false exactly when `standing` is `not_owed`. */
+  readonly owed: boolean;
+  /** The fee in force for the listing's intent, which its next invoice would carry; null when none is. */
+  readonly fee: Money | null;
+  /** The paid period covering today; null when none does. */
+  readonly currentPeriod: ListingFeeCurrentPeriodView | null;
+  /**
+   * The first date no paid period covers, counting from today; null when
+   * no paid period covers today. A renewal already paid extends it.
+   */
+  readonly paidUntil: IsoDate | null;
+  /** Set only while `standing` is `response_window`. */
+  readonly responseWindow: ListingFeeResponseWindowView | null;
+  /** The unpaid invoice awaiting payment, if there is one. */
+  readonly openInvoice: {
+    readonly id: Uuid;
+    readonly total: Money;
+    readonly period: ListingFeePeriodView;
+  } | null;
+}
+
+/* ------------------------------------------------------------- disputes */
+
+/**
+ * A dispute the payer's bank raised against a fee payment (PAY-053). The
+ * money is taken back only when the dispute is lost: that is the chargeback
+ * (FEE-019).
+ */
+export const ListingFeeDisputeStatus = {
+  /** Raised; evidence not yet submitted. */
+  Open: 'open',
+  /** Evidence from the stored snapshots and the ledger went to the provider (PAY-054). */
+  EvidenceSubmitted: 'evidence_submitted',
+  /** Decided for the platform: the payment stands. Final. */
+  Won: 'won',
+  /**
+   * Decided against the platform: the payment is charged back. A reversal is
+   * posted, the period it bought is ended, and the listing lapses. Final.
+   */
+  Lost: 'lost',
+} as const;
+export type ListingFeeDisputeStatus =
+  (typeof ListingFeeDisputeStatus)[keyof typeof ListingFeeDisputeStatus];
+
+/** What the platform holds on the disputed payment, assembled from stored records only (PAY-054). */
+export interface ListingFeeDisputeEvidenceView {
+  /** The invoice as it was issued: its figures were fixed then and never changed. */
+  readonly invoice: ListingFeeInvoiceView;
+  /** The schedule entry the fee came from. */
+  readonly scheduledFee: {
+    readonly id: Uuid;
+    readonly fee: Money;
+    readonly effectiveFrom: IsoDateTime;
+  };
+  /** Every provider event recorded for the invoice's payment, oldest first. */
+  readonly providerEvents: ReadonlyArray<{
+    readonly providerEventId: string;
+    readonly type: string;
+    readonly amount: Money;
+    readonly occurredAt: IsoDateTime;
+    readonly outcome: string;
+  }>;
+  /** The ledger postings sourced to the invoice, and any reversal of them. */
+  readonly ledgerPostings: ReadonlyArray<{
+    readonly id: Uuid;
+    readonly kind: string;
+    readonly amount: Money;
+    readonly effectiveAt: IsoDateTime;
+    readonly reversesPostingId: Uuid | null;
+  }>;
+  /** The period the payment bought, if it bought one. */
+  readonly period: ListingFeePeriodView | null;
+  /** A SHA-256 over the canonical form of everything above: what was submitted, exactly. */
+  readonly digest: string;
+}
+
+export interface ListingFeeDisputeView {
+  readonly id: Uuid;
+  readonly invoiceId: Uuid;
+  readonly listingId: Uuid;
+  readonly organizationId: Uuid;
+  readonly status: ListingFeeDisputeStatus;
+  readonly amount: Money;
+  readonly payment: { readonly provider: string; readonly providerReference: string };
+  readonly openedAt: IsoDateTime;
+  readonly evidenceSubmittedAt: IsoDateTime | null;
+  readonly decidedAt: IsoDateTime | null;
+  /** Set once the dispute is lost: the reversal and the date the period stopped covering. */
+  readonly chargeback: {
+    readonly reversalPostingId: Uuid | null;
+    readonly periodEndedOn: IsoDate;
+    readonly chargedBackAt: IsoDateTime;
+  } | null;
+}
+
+/**
+ * `GET /admin/listing-fee-disputes/{disputeId}`, and the answer to submitting
+ * its evidence: the dispute with what was submitted, exactly, once it was.
+ */
+export interface ListingFeeDisputeDetailView extends ListingFeeDisputeView {
+  readonly evidence: ListingFeeDisputeEvidenceView | null;
+}
+
+/** `GET /admin/listing-fee-disputes`, newest first. */
+export interface ListingFeeDisputeListQuery extends CursorPageQuery {
+  readonly status?: ListingFeeDisputeStatus;
+}
+
+/**
+ * `POST /admin/listing-fee-disputes/{disputeId}/evidence` (PAY-054). The
+ * evidence is assembled by the server from what it stored; the body only
+ * says why it is being sent. Finance staff, in person.
+ */
+export interface SubmitListingFeeDisputeEvidenceRequest {
+  readonly note: string;
+}
+
+/**
+ * `POST /listing-fee-invoices/{invoiceId}/sandbox-disputes`: what the
+ * sandbox's provider would report about a dispute on the invoice's payment.
+ * It reaches the platform only as a signed provider event. Sandbox only.
+ */
+export interface SandboxListingFeeDisputeRequest {
+  readonly outcome: 'opened' | 'won' | 'lost';
+}
+
+/* -------------------------------------------------------- reconciliation */
+
+/** What one line of a reconciliation, or one provider event, came to (PAY-020, PAY-050). */
+export const FeeReconciliationOutcome = {
+  /** In the platform's records and the provider's settlement report alike. */
+  Matched: 'matched',
+  /** In both, with a different amount or currency. */
+  Mismatched: 'mismatched',
+  /** In the platform's records and not in the provider's report. */
+  Missing: 'missing',
+  /** In the provider's report and not in the platform's records. */
+  Unexpected: 'unexpected',
+  /** A verified payment for an amount other than the invoice's total: it paid nothing. */
+  AmountMismatch: 'amount_mismatch',
+  /** A second payment of an invoice already paid. */
+  InvoiceAlreadyPaid: 'invoice_already_paid',
+  /** A payment of an invoice replaced after its period began unpaid. */
+  InvoiceVoid: 'invoice_void',
+  /** A verified dispute event for a payment the platform has no invoice for. */
+  UnmatchedDispute: 'unmatched_dispute',
+  /** A chargeback of a payment that paid no invoice: nothing to reverse, money to account for. */
+  DisputeOnUnpaidInvoice: 'dispute_on_unpaid_invoice',
+} as const;
+export type FeeReconciliationOutcome =
+  (typeof FeeReconciliationOutcome)[keyof typeof FeeReconciliationOutcome];
+
+/** Which way the money went. */
+export const FeeReconciliationKind = {
+  Payment: 'payment',
+  Chargeback: 'chargeback',
+} as const;
+export type FeeReconciliationKind =
+  (typeof FeeReconciliationKind)[keyof typeof FeeReconciliationKind];
+
+/**
+ * `POST /admin/fee-reconciliation-runs` (PAY-050, PAY-051). Compares the
+ * platform's fee payments and chargebacks on one settlement date with the
+ * provider's settlement report for it. Running it again with the same report
+ * gives the same result and writes nothing.
+ */
+export interface StartFeeReconciliationRunRequest {
+  /** The provider's settlement date, UTC. Not in the future. */
+  readonly settlementDate: IsoDate;
+}
+
+export interface FeeReconciliationRunView {
+  readonly id: Uuid;
+  readonly provider: string;
+  readonly settlementDate: IsoDate;
+  readonly matched: number;
+  readonly mismatched: number;
+  readonly missing: number;
+  readonly unexpected: number;
+  /** A SHA-256 over the run's items: equal digests, equal results. */
+  readonly resultDigest: string;
+  readonly ranAt: IsoDateTime;
+  /** True when an identical run was already recorded: this one wrote nothing. */
+  readonly replayed: boolean;
+}
+
+export interface FeeReconciliationResolutionView {
+  readonly resolvedAt: IsoDateTime;
+  readonly resolvedBy: Uuid;
+  readonly note: string;
+}
+
+/** One item of the finance queue (PAY-052). Never edited: a resolution is recorded beside it. */
+export interface FeeReconciliationItemView {
+  readonly id: Uuid;
+  readonly origin: 'provider_event' | 'settlement';
+  readonly outcome: FeeReconciliationOutcome;
+  readonly kind: FeeReconciliationKind;
+  readonly provider: string;
+  /** The provider's event or transaction this is about. */
+  readonly providerEventId: string | null;
+  readonly providerReference: string | null;
+  readonly invoiceId: Uuid | null;
+  readonly settlementDate: IsoDate | null;
+  /** What the platform recorded; null when it recorded nothing. */
+  readonly platformAmount: Money | null;
+  /** What the provider reported; null when it reported nothing. */
+  readonly providerAmount: Money | null;
+  readonly note: string;
+  readonly foundAt: IsoDateTime;
+  /** Whole days since it was found: how long it has waited. */
+  readonly ageDays: number;
+  /** Null while it is open. A matched item needs none. */
+  readonly resolution: FeeReconciliationResolutionView | null;
+}
+
+/** `GET /admin/fee-reconciliation-items`: the open queue by default, oldest first. */
+export interface FeeReconciliationItemListQuery extends CursorPageQuery {
+  /** `false` lists every item, matched and resolved ones included. Defaults to the open queue. */
+  readonly open?: boolean;
+}
+
+/** `POST /admin/fee-reconciliation-items/{itemId}/resolutions`. Finance staff, in person. */
+export interface ResolveFeeReconciliationItemRequest {
+  /** What finance found and did. */
+  readonly note: string;
 }

@@ -204,6 +204,17 @@ describe('listing fees: the schedule, invoices and INV-B11 (FEE-001 to FEE-005, 
       expect(await query<unknown[]>('SELECT 1 FROM listing_fees')).toHaveLength(0);
     });
 
+    it('is scheduled in the platform’s billing currency and no other (FEE-018)', async () => {
+      for (const currency of ['USD', 'EUR', 'NGN']) {
+        expect(await codeOf(scheduleFee(harness, admin, 150_00, { currency }))).toBe(
+          ErrorCode.VALIDATION_FAILED,
+        );
+      }
+      expect(await query<unknown[]>('SELECT 1 FROM listing_fees')).toHaveLength(0);
+      await scheduleFee(harness, admin, 150_00, { currency: 'GHS' });
+      expect(await query<unknown[]>('SELECT 1 FROM listing_fees')).toHaveLength(1);
+    });
+
     it('never rewrites a fee: no backdating, no second fee at one instant, no change to a row', async () => {
       const fee = await scheduleFee(harness, admin, 150_00);
 
@@ -250,10 +261,12 @@ describe('listing fees: the schedule, invoices and INV-B11 (FEE-001 to FEE-005, 
   /* ================================================================ invoices */
 
   describe('an invoice (FEE-004, FEE-005, FEE-014)', () => {
-    it('carries the fee in force, in the listing’s currency, for the next month in the property’s calendar', async () => {
+    // Changed in slice 6 (FEE-018): this case also scheduled a USD fee for the
+    // same intent, which did not apply. A fee in any currency but the billing
+    // one is now refused when scheduled; that refusal has its own case.
+    it('carries the fee in force for its intent, in the billing currency, for the next month in the property’s calendar', async () => {
       const fee = await scheduleFee(harness, admin, 150_00);
-      // A fee in another currency and one for another intent: neither applies.
-      await scheduleFee(harness, admin, 40_00, { currency: 'USD' });
+      // A fee for another intent does not apply.
       await scheduleFee(harness, admin, 900_00, { intent: ListingIntent.Sale });
 
       const { invoice, replayed } = await issueInvoice(harness, world.owner, listingId);

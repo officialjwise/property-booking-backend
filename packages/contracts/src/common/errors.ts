@@ -142,6 +142,16 @@ export const ErrorCode = {
   LISTING_FEE_INVOICE_OPEN: 'LISTING_FEE_INVOICE_OPEN',
   /** The listing cannot be invoiced in its present state, or the invoice cannot be paid in its own. */
   LISTING_FEE_INVOICE_STATE_INVALID: 'LISTING_FEE_INVOICE_STATE_INVALID',
+  /**
+   * FEE-017: a listing fee cannot be scheduled while fee collection is switched
+   * off. The schedule is append-only, so a fee scheduled then could not be
+   * withdrawn, and nobody could pay it.
+   */
+  LISTING_FEE_COLLECTION_OFF: 'LISTING_FEE_COLLECTION_OFF',
+  /** The dispute is not in a state that allows this, such as evidence for one already decided. */
+  LISTING_FEE_DISPUTE_STATE_INVALID: 'LISTING_FEE_DISPUTE_STATE_INVALID',
+  /** PAY-052: the reconciliation item is matched or already resolved. */
+  RECONCILIATION_ITEM_NOT_OPEN: 'RECONCILIATION_ITEM_NOT_OPEN',
 
   /* ---------------------------------------------- enquiries, leads, offers */
   /**

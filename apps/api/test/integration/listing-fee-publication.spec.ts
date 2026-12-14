@@ -56,7 +56,8 @@ const DAY_S = 86_400;
  * FEE-015) and INV-D8, a listing is visible only while it is in standing for
  * its listing fee. ADR-0010, settled 2026-12-13, defines standing:
  *
- * - nothing owed, because no fee is in force for its intent and currency;
+ * - nothing owed, because no fee is in force for its intent (FEE-018: the
+ *   currency it is priced in plays no part);
  * - a paid period covering the present, in its property's calendar;
  * - or, for a listing already published when the first fee took effect,
  *   that fee's first period: its response window, while it is invoiced.
@@ -238,12 +239,12 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
       expect(await isPublic(ready)).toBe(true);
     });
 
-    it('owes only the fee for its own intent and the currency it is priced in', async () => {
+    // Changed in slice 6 for the product owner's answer of 2026-12-13 (FEE-018):
+    // this case read "owes only the fee for its own intent and the currency it
+    // is priced in", with a rent priced in USD owing nothing under a GHS fee.
+    // A fee is now owed per intent alone, so that rent owes the rent fee.
+    it('owes the fee for its own intent whatever currency it is priced in, and none for another intent', async () => {
       await firstFee(150_00, 'GHS');
-      await scheduleFee(harness, await feeAdministrator(harness), 900_00, {
-        intent: ListingIntent.Sale,
-        currency: 'USD',
-      });
       const rentInUsd = await readyListing(harness, world, moderator, 'owner', {
         price: {
           amount: { amountMinor: 1_200_00, currency: asCurrencyCode('USD') },
@@ -258,11 +259,21 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
         },
       });
 
-      await publishNow(world.owner, rentInUsd);
+      expect(await publishRefusal(world.owner, rentInUsd)).toMatchObject({
+        code: ErrorCode.PUBLISH_GATE_FAILED,
+        unmetConditions: [PublishCondition.FeePaid],
+      });
       await publishNow(world.owner, saleInGhs);
 
-      expect(await standing(rentInUsd)).toBe('not_owed');
+      expect(await standing(rentInUsd)).toBe('unpaid');
       expect(await standing(saleInGhs)).toBe('not_owed');
+
+      // Paid in the billing currency, the rent priced in USD publishes.
+      const { invoice } = await invoiceNow(world.owner, rentInUsd);
+      expect(invoice).toMatchObject({ currency: 'GHS', totalAmountMinor: '15000' });
+      await applyFeeEvent(harness, feeEvent(harness, invoice));
+      await publishNow(world.owner, rentInUsd);
+      expect(await standing(rentInUsd)).toBe('paid');
     });
 
     it('treats a fee scheduled ahead as owed only from its instant', async () => {
@@ -704,8 +715,15 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
   });
 
   describe('the first fee racing publications (INV-D8)', () => {
-    const CURRENCIES = ['USD', 'EUR', 'GBP', 'NGN', 'KES'];
-
+    /*
+     * Changed in slice 6 (FEE-018): each round used to schedule the first fee
+     * for a new currency, with listings priced in it. A fee is now per intent
+     * alone, so each round starts from an empty schedule instead: the table
+     * is emptied between rounds by TRUNCATE, which the append-only guard does
+     * not see, standing for a fresh deployment's first fee. The race itself,
+     * three publications against the first fee at one instant, is unchanged.
+     */
+    const ROUNDS = 5;
     const readyIn = (currency: string) =>
       readyListing(harness, world, moderator, 'owner', {
         price: {
@@ -713,18 +731,20 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
           basis: PriceBasis.PerMonth,
         },
       });
+    const emptySchedule = () => query(`TRUNCATE TABLE listing_fees CASCADE`);
 
     it('five rounds of three publications and the first fee at one instant: no listing is ever published owing a fee it was not given a window for', async () => {
       const tally = { feeScheduled: 0, feeRefused: 0, published: 0, refused: 0 };
-      for (const currency of CURRENCIES) {
-        const ready = [await readyIn(currency), await readyIn(currency), await readyIn(currency)];
+      for (let round = 0; round < ROUNDS; round += 1) {
+        await emptySchedule();
+        const ready = [await readyIn('GHS'), await readyIn('USD'), await readyIn('GHS')];
         const administrator = await feeAdministrator(harness);
         // The fee starts a little later each round, so the two orders both come up.
-        const delay = CURRENCIES.indexOf(currency) * 15;
+        const delay = round * 15;
         const [fee, ...publications] = await settle<unknown>([
           async () => {
             await new Promise((resolve) => setTimeout(resolve, delay));
-            return scheduleFee(harness, administrator, 100_00, { currency });
+            return scheduleFee(harness, administrator, 100_00);
           },
           ...ready.map((listing) => () => publishNow(world.owner, listing)),
         ]);
@@ -770,17 +790,19 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
         `SELECT id FROM users WHERE email = $1`,
         [administrator.email],
       );
-      for (const ending of ['COMMIT', 'ROLLBACK'] as const) {
-        const currency = ending === 'COMMIT' ? 'USD' : 'EUR';
-        const listing = await readyIn(currency);
+      // Changed in slice 6 (FEE-018): the two endings used a fee in USD and one
+      // in EUR, each a first fee. A fee is per intent now, so the rollback
+      // comes first and leaves the schedule empty for the commit.
+      for (const ending of ['ROLLBACK', 'COMMIT'] as const) {
+        const listing = await readyIn(ending === 'COMMIT' ? 'USD' : 'EUR');
         const fee = await connection();
         try {
           await fee.query('BEGIN');
           await fee.query(
             `INSERT INTO listing_fees (id, intent, currency, amount_minor, tax_treatment,
                                        effective_from, reason, created_by, created_at)
-             VALUES ($1, 'long_term_rent', $2, 100, 'none', $3, 'forced', $4, $3)`,
-            [randomUUID(), currency, harness.clock.now(), adminId],
+             VALUES ($1, 'long_term_rent', 'GHS', 100, 'none', $2, 'forced', $3, $2)`,
+            [randomUUID(), harness.clock.now(), adminId],
           );
           const publishing = publishNow(world.owner, listing).then(
             () => 'published',
@@ -802,6 +824,8 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
         } finally {
           await fee.end();
         }
+        // The commit round's fee must not reach back over the rollback round's publication.
+        harness.clock.advanceSeconds(1);
       }
     });
 
@@ -813,7 +837,7 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
       try {
         await publisher.query('BEGIN');
         await publishRaw(publisher, listing, harness.clock.now());
-        const scheduling = scheduleFee(harness, administrator, 100_00, { currency: 'USD' }).then(
+        const scheduling = scheduleFee(harness, administrator, 100_00).then(
           () => 'scheduled',
           (error: Refusal) => error,
         );
@@ -827,7 +851,7 @@ describe('the listing fee in the publish gate, and lapse (FEE-010 to FEE-012, FE
 
       // A moment later, the same fee is accepted, and the listing has its window.
       harness.clock.advanceSeconds(1);
-      await firstFee(100_00, 'USD');
+      await firstFee(100_00);
       expect(await standing(listing)).toBe('response_window');
     });
   });

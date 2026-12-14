@@ -213,6 +213,14 @@ export const OrganizationNoticeKind = {
   ListingReviewDecided: 'listing_review_decided',
   /** LEAD-012: a lead passed its first-response target unanswered, for the administrators. */
   LeadFirstResponseOverdue: 'lead_first_response_overdue',
+  /** A listing was invoiced for its next period, by a member or by the system (MSG, fees). */
+  ListingFeeInvoiceIssued: 'listing_fee_invoice_issued',
+  /** A verified payment paid a listing's invoice; its receipt is ready (MSG, fees). */
+  ListingFeeInvoicePaid: 'listing_fee_invoice_paid',
+  /** A listing's paid period ends soon and nothing is paid after it (MSG, fees). */
+  ListingFeePeriodEnding: 'listing_fee_period_ending',
+  /** A listing's fee payment was charged back: its period ended, and it lapses (FEE-019). */
+  ListingFeeChargedBack: 'listing_fee_charged_back',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -510,6 +518,10 @@ export const FinanceAlertKind = {
   RefundRetrying: 'refund_retrying',
   /** A refund the platform will no longer retry or cannot fund: finance settles it by hand. */
   RefundManualSettlement: 'refund_manual_settlement',
+  /** PAY-052: a reconciliation item has waited past its threshold unresolved. */
+  ReconciliationItemAged: 'reconciliation_item_aged',
+  /** PAY-053: a payer disputed a fee payment; evidence is due. */
+  ListingFeeDisputeOpened: 'listing_fee_dispute_opened',
 } as const;
 export type FinanceAlertKind = (typeof FinanceAlertKind)[keyof typeof FinanceAlertKind];
 
@@ -665,6 +677,14 @@ export const AuditAction = {
   ListingFeeInvoiceVoided: 'listing_fee_invoice.voided',
   /** FEE-006, FEE-008: a verified provider event paid an invoice and granted its period. */
   ListingFeeInvoicePaid: 'listing_fee_invoice.paid',
+  /** PAY-054: finance sent a dispute's evidence, assembled from stored records, to the provider. */
+  ListingFeeDisputeEvidenceSubmitted: 'listing_fee_dispute.evidence_submitted',
+  /** FEE-019: a lost dispute charged a fee payment back: reversed, its period ended. */
+  ListingFeeChargedBack: 'listing_fee.charged_back',
+  /** PAY-050: a reconciliation run recorded its result. */
+  FeeReconciliationRun: 'fee_reconciliation.run',
+  /** PAY-052: finance resolved a reconciliation item, with what it found. */
+  FeeReconciliationItemResolved: 'fee_reconciliation_item.resolved',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

@@ -2260,3 +2260,467 @@ vitest does not typecheck, so both errors had passed in the targeted runs.
 - **Left alone:** the viewings `40P01` under TRK-008, as instructed.
 - **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
   `feat/payouts-approval-execution` holds slice 5b and is not pushed.
+
+## Listing-fees slice 6 evidence: reconciliation, disputes and notifications, 2026-12-14
+
+Prompt: [`phase-07-listing-fees.md`](../../prompts/phase-07-listing-fees.md), slice 6.
+
+- **Requirements `verified`:**
+  - FEE-017 to FEE-020, new and `[DERIVED]`;
+  - PAY-050 to PAY-054 (†, reread for fee payments).
+- **Invariants:**
+  - INV-B6 is `verified` for fee payments;
+  - INV-D8 is re-proven for a chargeback, and reworded "for its intent".
+- **`in-progress`:** MSG-012 to MSG-020, as one row (see below).
+- **Also in this slice:**
+  - the eligibility sweep's starvation fixed (PROP-022);
+  - `GET /listings/{listingId}/fee-standing` for the billing screens (FEE-020).
+
+### The product owner's three answers
+
+Recorded in ADR-0010 under "Settled after acceptance", dated 2026-12-13, in their own
+commit (`1127ab3`) before any code. No ADR status changed.
+
+1. **Scheduling a fee is refused while fee collection is off (FEE-017).**
+   - `ScheduleListingFeeUseCase` refuses with `LISTING_FEE_COLLECTION_OFF` (409) after
+     authorization and before any write, so the refusal is not only on the route. Someone
+     who may not set a fee is still told `FORBIDDEN` first.
+   - Production, where `FEATURE_PAYMENTS` is off until [GATE-PSP], can no longer schedule
+     the fee that slice 5 warned would withdraw every covered listing a month later.
+2. **A fee is per intent, in the platform's billing currency (FEE-018).**
+   - `LISTING_FEE_CURRENCY` (default `GHS`) is the one currency a fee is scheduled, quoted
+     and invoiced in. A fee in any other currency is refused with 422, rule
+     `billing_currency`.
+   - The schedule, the advisory lock, the fee in force, the fee guards, standing and the
+     jobs' batch readers are all keyed by intent alone.
+   - An invoice carries its fee's own currency through slice 3's composite foreign key.
+     No conversion and no exchange rate appears anywhere.
+   - **Proof:** a listing repriced from GHS into USD owes exactly what it owed before:
+     - the same standing view, field for field;
+     - the same next invoice: fee, total and currency, compared with a control listing
+       left in GHS.
+3. **A charged-back fee payment withdraws the listing (FEE-019).**
+   - In the transaction that applies the lost dispute, it:
+     - writes a `listing_fee_chargebacks` row ending the period on the day of the
+       chargeback, in the property's calendar;
+     - posts a `reversal` of the `listing_fee_paid` posting through `Ledger.reverse`;
+     - writes an audit row and an outbox event.
+   - The period row is never edited or deleted. What it still covers is computed by
+     `pmtp_listing_fee_period_live(period, ends_on)`.
+   - The listing fails the gate at once: standing reads live coverage. The lapse job
+     withdraws it as `fee_lapsed` through slice 5's path. It stays invoiceable from that
+     day, and returns once paid.
+
+### Contract change for the frontend
+
+Additive except for one change in meaning. `@contracts` gains:
+
+- **Standing:** `ListingFeeStandingView`, with its current-period and response-window
+  views.
+- **Disputes:**
+  - `ListingFeeDisputeView`, `ListingFeeDisputeDetailView`, `ListingFeeDisputeStatus`;
+  - the evidence view;
+  - the list query, and the request bodies.
+- **Reconciliation:**
+  - `FeeReconciliationRunView`, `FeeReconciliationItemView` and the resolution view;
+  - the outcome and kind unions;
+  - the list query, and the request bodies.
+- **Error codes:** `LISTING_FEE_COLLECTION_OFF`, `LISTING_FEE_DISPUTE_STATE_INVALID` and
+  `RECONCILIATION_ITEM_NOT_OPEN`, each 409.
+- **Notice kinds:** `listing_fee_invoice_issued`, `listing_fee_invoice_paid`,
+  `listing_fee_period_ending`, `listing_fee_charged_back`.
+- **Finance alert kinds:** `reconciliation_item_aged` and `listing_fee_dispute_opened`.
+- **Audit actions:** four.
+
+New routes:
+
+| Route                                                       | For                                     |
+| ----------------------------------------------------------- | --------------------------------------- |
+| `GET /listings/{listingId}/fee-standing`                    | The listing organization; invoice staff |
+| `POST /listing-fee-invoices/{invoiceId}/sandbox-disputes`   | Finance staff in person; sandbox only   |
+| `GET /admin/listing-fee-disputes`                           | Finance staff                           |
+| `GET /admin/listing-fee-disputes/{disputeId}`               | Finance staff                           |
+| `POST /admin/listing-fee-disputes/{disputeId}/evidence`     | Finance staff in person                 |
+| `POST /admin/fee-reconciliation-runs`                       | Finance staff in person                 |
+| `GET /admin/fee-reconciliation-items`                       | Finance staff                           |
+| `POST /admin/fee-reconciliation-items/{itemId}/resolutions` | Finance staff in person                 |
+
+**The change in meaning:**
+
+- `ListingFeeView.fee.currency` and every invoice's currency are now always the billing
+  currency, never the listing's.
+- `POST /admin/listing-fees` refuses another currency.
+- The fee list holds one fee per intent per instant, no longer one per intent and
+  currency.
+
+No release carries a scheduled fee, so no client has relied on the old meaning.
+
+### The migrations
+
+Both hand-written and forward-only.
+
+**`ListingFeeBillingCurrency1796480000000`:**
+
+- **Refuses a database holding two fees for one intent at one instant,** rather than
+  choose between them.
+- **Re-keys by intent alone:**
+  - `listing_fees_one_per_instant`;
+  - the invoice schedule index;
+  - `pmtp_listing_fee_lock(intent)`.
+- **Rewrites, by intent:**
+  - the fee guard;
+  - `fee_in_force`;
+  - the standing function;
+  - the two batch readers;
+  - the publish trigger's lock.
+- Full `down()`.
+
+**`ListingFeeDisputes1796490000000`:**
+
+- **`listing_fee_disputes`.** `listing_fee_disputes_guarded` allows only these moves:
+  - `open` → `open`, `evidence_submitted`, `won` or `lost`;
+  - `evidence_submitted` → `won` or `lost`.
+
+  It is final once decided, and is never deleted.
+
+- **`listing_fee_chargebacks`.**
+  - One per dispute, and one per invoice (unique constraints).
+  - `listing_fee_chargebacks_guarded`: only from a lost dispute, and immutable.
+  - `ends_on` is the application's: the day of the chargeback, never before the period's
+    start. `pmtp_listing_fee_period_live` clamps it into the period in any case.
+- **The deferred constraint triggers `listing_fee_chargebacks_reversed`** on chargebacks
+  and on invoices. A paid invoice with a chargeback must have its `listing_fee_paid`
+  posting reversed by commit. The check locks the invoice `FOR NO KEY UPDATE`: two
+  transactions each blind to the other's write are ordered on the invoice row, and the
+  second sees the first.
+- **`listing_fee_periods_no_overlap` moved.** It was an exclusion constraint on the full
+  `daterange`. It is now a check in `pmtp_listing_fee_periods_guard` over the ranges each
+  period still covers, so a chargeback frees the dates it took back. It keeps the same
+  constraint name and SQLSTATE 23P01, so the slice 3 tests that name it still apply.
+  - **Why the change:** with the exclusion constraint, a listing charged back mid-period
+    could never be invoiced for the rest of that month.
+  - **What still prevents overlap under concurrency:** `listing_fee_invoices_one_open`
+    (one open invoice per listing), as before.
+- **Standing.**
+  - It reads live coverage.
+  - Any chargeback for the listing forfeits a response window.
+- **`listing_fee_payment_events`** accepts `dispute.*` types, the outcomes
+  `disputed` and `charged_back`, and the new reconciliation reasons.
+- **`fee_reconciliation_runs`, `fee_reconciliation_items` and
+  `fee_reconciliation_resolutions`.**
+  - Each is append-only, 0A000.
+  - A run is unique by its result digest (`fee_reconciliation_runs_once_per_result`).
+  - An item takes one resolution (`fee_reconciliation_resolutions_once`), and never a
+    matched one (`fee_reconciliation_resolutions_open_item`).
+- **`listing_fee_reminders`** (append-only, one per period),
+  `pmtp_listing_fee_periods_ending`, and the four notice kinds.
+- **`down()`** refuses while any fee notice or dispute event exists, rather than lose
+  records.
+
+**Fresh database:** the integration and e2e global setups rebuild from every migration on
+each run, and `migrations.spec.ts` passes.
+
+**Populated database:** a temporary spec, deleted after the run and not committed:
+
+1. built slice 5 rows: one fee, one listing invoiced, paid and published, and one with an
+   unpaid invoice;
+2. reverted both migrations and counted;
+3. applied them again and counted;
+4. charged back the paid listing and ran the lapse job.
+
+Slice 6's own code wrote two fee notices while building the world. Slice 5 rows would not
+hold them, so the spec removed them first, with triggers off for that one statement.
+
+```
+BEFORE {"listings":2,"published":1,"fees":1,"invoices":2,"periods":1,"events":1,"postings":1,"audit":99} paid unpaid
+DOWN [] {...the same counts}
+DOWN standing paid unpaid
+UP ["ListingFeeBillingCurrency1796480000000","ListingFeeDisputes1796490000000"] {...the same counts}
+AFTER chargeback unpaid {"job":"listing-fee-lapse","outcome":"succeeded","examined":1,"affected":1}
+DOWN with a chargeback: check constraint "listing_fee_payment_events_type_valid" ... is violated by some row
+```
+
+### FEE-019 and INV-D8: concurrency
+
+| Case                                                                                                                                                                                                                                                                       | Proves           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Payment commits first, forced.** The chargeback is held after reading the invoice unpaid. It is refused at its commit by `listing_fee_chargebacks_reversed`, runs again, and reverses the payment                                                                        | FEE-019, INV-B6  |
+| **Chargeback commits first, forced.** The payment is held before it reads. It finds the chargeback, then pays and reverses in one transaction                                                                                                                              | FEE-019, INV-B6  |
+| **Forced at commit, each blind to the other.** Raw transactions write a payment, and a chargeback with no reversal. The second to commit waits on the invoice row in the deferred check, then is refused                                                                   | The check's lock |
+| **Ten rounds, free-running and staggered.** Every invoice ends paid, charged back once and reversed once, with its money at zero                                                                                                                                           | FEE-019, INV-B6  |
+| **Publication commits first, forced.** The listing is published, hidden the moment the chargeback commits, then lapsed as `fee_lapsed`                                                                                                                                     | INV-D8           |
+| **Chargeback written first, forced.** The chargeback is held after its insert, and the publication waits on the listing row (the chargeback's foreign key). It is then refused `PUBLISH_GATE_FAILED` with `fee_paid`                                                       | INV-D8           |
+| **The database on its own refuses:** a charged-back paid invoice with no reversal; a chargeback of a dispute not lost; a decided dispute decided again; any edit or deletion; a period overlapping what another still covers. It accepts one over dates a chargeback freed | The guards       |
+
+Locks considered and not kept, because no test could show they changed an outcome:
+
+- **A per-listing advisory lock** in the chargeback guard and the publish trigger:
+  - a publication that commits before a chargeback is the normal lapse path, whichever
+    order;
+  - the chargeback's foreign key to `listings` already orders it against a publication
+    holding the row.
+- **A per-listing period lock:** overlap under concurrency rests on
+  `listing_fee_invoices_one_open`, so two grants for one listing never run at once.
+
+### Negative controls: the mutation run
+
+The specs ran unchanged against a disposable database, once per mutation:
+
+- the chargebacks spec;
+- with it, the standing, periods or reconciliation spec, wherever the guard touches them.
+
+A throwaway global setup ran the normal migration rebuild, then removed one guard, and
+printed the remaining triggers. A check inside a function was removed by rewriting the
+function's `pg_get_functiondef`. The setup, its config and the database were deleted
+afterwards; none of them is committed.
+
+| Removed                                                                                           | Specs                 | Exit | Result                   | What failed                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | --------------------- | ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing                                                                                           | all four              | 0    | 50 passed                |                                                                                                                                                                            |
+| Both `listing_fee_chargebacks_reversed` triggers                                                  | chargebacks           | 1    | **3 failed**, 15 passed  | Payment-first forced: the payment was left unreversed (`listing_fee_paid` with no `reversal`). Forced at commit: nobody waited. The raw unreversed chargeback was accepted |
+| The check's `FOR NO KEY UPDATE` alone                                                             | chargebacks           | 1    | **1 failed**, 17 passed  | Forced at commit: "no backend ever waited on the held lock", so both blind transactions committed                                                                          |
+| Live coverage and forfeiture in standing (a chargeback ignored)                                   | chargebacks, standing | 1    | **10 failed**, 15 passed | Every case that expects a charged-back listing hidden, lapsed, refused or `unpaid`                                                                                         |
+| Forfeiture of the response window alone                                                           | chargebacks, standing | 1    | **1 failed**, 24 passed  | A charged-back listing in its window stayed `response_window`                                                                                                              |
+| The overlap check made to compare full periods, not live ones                                     | chargebacks, periods  | 1    | **2 failed**, 32 passed  | A charged-back listing could not be paid again ("two periods of one listing never cover the same date"); the raw period over freed dates was refused                       |
+| The overlap check removed                                                                         | chargebacks, periods  | 1    | **2 failed**, 32 passed  | Slice 3's "a later invoice for an overlapping period cannot be paid", and the raw overlapping period, were both accepted                                                   |
+| `listing_fee_chargebacks_guarded`                                                                 | chargebacks           | 1    | **2 failed**, 16 passed  | A chargeback of an open dispute, and edits and deletions, were accepted                                                                                                    |
+| `listing_fee_disputes_guarded`                                                                    | chargebacks           | 1    | **2 failed**, 16 passed  | A decided dispute was decided again, and edits and deletions were accepted                                                                                                 |
+| Every reconciliation append-only trigger and `fee_reconciliation_resolutions_open_item`, together | reconciliation        | 1    | **1 failed**, 8 passed   | An `UPDATE` of a run was accepted                                                                                                                                          |
+| `fee_reconciliation_runs_append_only` alone                                                       | reconciliation        | 1    | **1 failed**, 8 passed   | The same                                                                                                                                                                   |
+| `fee_reconciliation_items_append_only` alone                                                      | reconciliation        | 1    | **1 failed**, 8 passed   | An `UPDATE` of an item was accepted                                                                                                                                        |
+| `fee_reconciliation_resolutions_append_only` alone                                                | reconciliation        | 1    | **1 failed**, 8 passed   | An `UPDATE` of a resolution was accepted                                                                                                                                   |
+| `fee_reconciliation_resolutions_open_item` alone                                                  | reconciliation        | 1    | **1 failed**, 8 passed   | A raw resolution of a matched item was accepted                                                                                                                            |
+| `fee_reconciliation_runs_once_per_result`                                                         | reconciliation        | 1    | **1 failed**, 8 passed   | Two runs at once recorded two runs for one result                                                                                                                          |
+
+Results a reviewer should know:
+
+- **The mutation run found a guard no test proved.** With
+  `fee_reconciliation_resolutions_open_item` removed alone, all 9 reconciliation tests
+  passed at first, because the use case refuses a matched item before the database sees
+  it. A raw resolution of a matched item was added to the database-alone test. After
+  that, the mutation fails it and the unmutated run passes (9 of 9).
+- **With the reversal check removed, the free-running ten rounds still pass.** Their
+  window is a few statements wide. The forced tests are what fail without it.
+- **The billing-currency migration's per-intent lock was not mutated separately.**
+  Slice 5's forced first-fee tests exercise it, now keyed by intent, and pass. Slice 5's
+  mutation run removed the same lock under its per-currency key.
+- **The sweep fix has its own negative control.** The old sweep, with its batch set to 3,
+  fails the new test: 3 examined, 0 affected, against 11 and 4.
+
+### INV-B6: the zero-sum run, for fee payments
+
+The test sums the whole ledger after:
+
+- four fee payments;
+- a payment of the wrong amount and a second payment of a paid invoice, both queued for
+  finance and posting nothing;
+- a chargeback and its reversal;
+- a dispute opened and then won.
+
+The results:
+
+- the ledger is ten GHS lines summing to 0;
+- no posting is unbalanced;
+- revenue is three fees;
+- the trial balance job runs as it is scheduled and raises nothing: 5 postings examined,
+  0 affected.
+
+**The prompt's "a conversion" is not in the run.** The product owner settled on
+2026-12-13 that "no conversion and no FX rate enters an invoice or the ledger". A
+conversion therefore has no place in a fee's ledger. The prompt was written before that
+answer, and the answer is followed.
+
+### PAY-050 to PAY-054: reconciliation and disputes
+
+- **Reconciliation (PAY-050, PAY-051).** A run compares two sides for one UTC date: the
+  verified `payment.succeeded` and `dispute.lost` events the platform recorded, and the
+  provider's `settlementReport`.
+  - Each line becomes an item: matched, mismatched, missing or unexpected, with both
+    amounts.
+  - The run's digest covers provider, date and lines. A rerun with an identical result
+    returns the first run with `replayed` true and writes nothing.
+  - Two runs at once record one.
+  - Nothing in a run moves money.
+- **The finance queue (PAY-052).** It lists open items, oldest first, with the days each
+  has waited.
+  - An item waiting `FEE_RECONCILIATION_ALERT_DAYS` (3) raises one finance alert.
+  - A resolution is recorded once, beside the item.
+  - Money that paid nothing (PAY-020) joins the queue as it arrives.
+- **Disputes (PAY-053, PAY-054).** Every `dispute.*` event is claimed:
+  - `opened` alerts finance;
+  - `won` closes the dispute and moves nothing;
+  - `lost` is FEE-019's chargeback;
+  - a dispute of an unknown, voided or mismatched payment is queued for finance.
+
+  Evidence is assembled by the server from stored records only, and the request carries
+  only a note. The record is:
+  - the invoice as issued;
+  - its schedule entry;
+  - the provider events;
+  - the ledger postings;
+  - the period.
+
+  It is canonically digested, stored once and handed to the gateway's
+  `submitDisputeEvidence`. The sandbox records the submission and decides nothing.
+
+### MSG-012 to MSG-020: notices
+
+Organization notices go through the outbox for four events:
+
+- an invoice issued;
+- an invoice paid;
+- a period ending within `LISTING_FEE_REMINDER_DAYS` (7) with nothing following it, sent
+  once per period;
+- a chargeback.
+
+A lapse is told by phase 3's `listing_withdrawn` notice, as in slice 5.
+
+The nine requirement statements are not in this repository. Mapping them onto four
+notices would be a guess, so the range is one matrix row, `in-progress` until
+`SRS-PMTP-001` supplies the text.
+
+### The eligibility sweep (PROP-022, INV-D3)
+
+**The bug.** `ListingEligibilitySweep` read the oldest 200 published listings on every
+run. A listing that stays eligible stays in that batch, so past 200 the rest were never
+swept.
+
+**The fix.** It now walks the whole published catalogue by a keyset cursor on
+(`published_at`, `id`), in pages of `LISTING_ELIGIBILITY_SWEEP_BATCH` (200), each page in
+its own transaction.
+
+**The test** uses a page of three:
+
+- seven of the owner's listings, which stay eligible, are published first;
+- then four of the agency's, listed under a licence approval that runs out by date, with
+  no event announcing it;
+- one run examines 11 and withdraws 4;
+- the next examines 7 and withdraws 0.
+
+### Existing tests changed
+
+Each change follows the product owner's FEE-018 answer. None loosens an assertion about
+what is refused.
+
+- **`listing-fee-publication.spec.ts`:**
+  - **"owes only the fee for its own intent and the currency it is priced in"** is now
+    "owes the fee for its own intent whatever currency it is priced in, and none for
+    another intent". Before, a rent priced in USD owed nothing under a GHS fee. Now it is
+    refused publication with `fee_paid`, invoiced in GHS, paid and published.
+  - **The first-fee race.** It used a new currency each round to get a fresh first fee;
+    each round now empties the schedule with `TRUNCATE` instead. The race is unchanged.
+  - **The forced fee-lock test.**
+    - Its two endings used first fees in USD and EUR. It now runs the rollback first,
+      leaving the schedule empty for the commit, with the clock advanced a second
+      between them.
+    - Both endings are still asserted.
+  - **The third forced test** schedules in the billing currency.
+- **`listing-fees.spec.ts`:** the invoice case's second fee in USD is removed, since it
+  would now be refused. A case was added: "is scheduled in the platform's billing
+  currency and no other".
+- **`fee-rules.spec.ts`:** the per-currency lookup case is now "is chosen by intent
+  alone, in the entry's own currency".
+- **`fee-reconciliation.spec.ts`:** strengthened during the mutation run (see above).
+
+### Recorded output
+
+The new specs were run three times in a row against a freshly built test database on
+2026-12-14, after the last code change:
+
+The nine fee specs: chargebacks, standing, reconciliation, notices, collection-off, the
+sweep, publication, the schedule and periods. Each run passed 96 of 96. The free races
+print their own tallies:
+
+| Run | Payment against chargeback, 10 rounds  | Lapse against renewal, 20 races | First fee against publications, 5 rounds              |
+| --- | -------------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| 1   | reversed by chargeback 5, by payment 5 | renewal first 12, lapse first 8 | fee scheduled 3, refused 2; publications 6, refused 9 |
+| 2   | reversed by chargeback 5, by payment 5 | renewal first 11, lapse first 9 | fee scheduled 2, refused 3; publications 9, refused 6 |
+| 3   | reversed by chargeback 5, by payment 5 | renewal first 12, lapse first 8 | fee scheduled 2, refused 3; publications 9, refused 6 |
+
+**The payment-against-chargeback rounds alternate which side starts 40 ms ahead,** so the
+5 and 5 is by construction. With no stagger, every round fell the same way. Both orders
+are proven by the forced tests, which hold one transaction and observe the other waiting
+in `pg_stat_activity`.
+
+### Decisions a reviewer might make differently
+
+Each is reversible.
+
+- **A chargeback ends the period on the day it arrives,** in the property's calendar, and
+  never before the period's start. A chargeback of a period already over takes nothing
+  current back.
+- **Any chargeback forfeits a response window.** A listing whose payment was taken back
+  stands as any unpaid listing does.
+- **A chargeback that arrives before its payment.** It is recorded against the issued
+  invoice. The payment, when it arrives, pays the invoice and is reversed in the same
+  transaction.
+- **A dispute lost after one won** is recorded, alerted, and moves nothing.
+- **Reconciliation compares by UTC date,** because the provider settles by UTC date. It
+  is not idempotency-keyed: it is re-runnable by design, and a rerun returns the first
+  run.
+- **The sandbox dispute route is finance's,** not the organization's. In production the
+  provider reports disputes. In the sandbox someone must, and it moves money back.
+
+### For the product owner
+
+- **A period charged back while a renewal is already paid.**
+  - The dates from the chargeback to the renewal's start are unpaid, and the listing
+    lapses.
+  - Those dates cannot be invoiced: the next invoice follows the last paid period, which
+    is the renewal, and is refused as too far ahead. The listing returns when the renewal
+    starts.
+  - Should those dates be invoiceable?
+
+### Not done in this slice
+
+- **Starvation like the sweep's, not asked for and not fixed:**
+  - `ListingExpiryJob` re-reads warned listings in batches of 200;
+  - the lapse and billing jobs take batches of 200; a billing job's refused listings
+    could stay at the head of its batch.
+
+  Each wants the same cursor.
+
+- **MSG-012 to MSG-020** stay `in-progress` until their text exists.
+- **FEE-013, PAY-055 and PAY-056** are untouched.
+
+### Verification
+
+`pnpm verify` on 2026-12-14, its exit code read from the shell: **0**.
+
+| Suite       | Files | Tests |
+| ----------- | ----- | ----- |
+| unit        | 65    | 1965  |
+| integration | 52    | 944   |
+| e2e         | 31    | 309   |
+| realtime    | 2     | 6     |
+
+Two earlier full runs on this branch failed:
+
+- **The first exited 1, in the format check:** `identity-harness.ts`. Fixed with
+  Prettier.
+- **The second exited 1, in one integration test outside this slice.**
+  - The test: `stay-postings.spec.ts` "settles under the terms in force at the capture",
+    on the dormant guest-payment path.
+  - What failed: two `commission_accrued` postings came back in the opposite order.
+  - Why: the test orders them by `recorded_at`. That value comes from the injected
+    clock, which nothing advances between the two postings, so the order of a tie is
+    undefined.
+  - It passed alone three times in a row, and in the next full run.
+  - Nothing in this slice touches the ledger, bookings or that spec. It is recorded here
+    and not changed, since changing it is outside the slice. Advancing the clock before
+    the second stay would remove the tie.
+
+### Slice boundary handoff
+
+- **Branch:** `feat/fees-reconciliation-disputes`, from main at `cecba68`. One pull
+  request. It carries:
+  - **two migrations:** `ListingFeeBillingCurrency1796480000000` and
+    `ListingFeeDisputes1796490000000`;
+  - **a contract change**, described above, including the change in what a fee's currency
+    means;
+  - **the ADR-0010 amendment,** with no status change.
+- **Next:** phase 7 has left:
+  - MSG-012 to MSG-020 (waiting on text);
+  - FEE-013;
+  - PAY-055 and PAY-056.
+- **Left alone:** the viewings `40P01` under TRK-008, as instructed.

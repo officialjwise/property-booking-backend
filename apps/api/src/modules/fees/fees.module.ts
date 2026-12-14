@@ -4,9 +4,31 @@ import { JobsModule } from '@/common/jobs/jobs.module';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { LedgerModule } from '@/modules/ledger/public';
 import { ListingsModule } from '@/modules/listings/public';
+import { OrganizationsModule } from '@/modules/organizations/public';
+import { OutboxModule } from '@/modules/outbox/public';
 import { PaymentsModule } from '@/modules/payments/public';
 import { PropertiesModule } from '@/modules/properties/public';
-import { ListingFeeInvoicesController, ListingFeesController } from './api/fees.controller';
+import {
+  ListingFeeFinanceController,
+  ListingFeeInvoicesController,
+  ListingFeesController,
+} from './api/fees.controller';
+import {
+  ApplyListingFeeDisputeUseCase,
+  GetListingFeeDisputeUseCase,
+  ListListingFeeDisputesUseCase,
+  ReportListingFeeDisputeInSandboxUseCase,
+  SubmitListingFeeDisputeEvidenceUseCase,
+} from './application/fee-disputes.use-cases';
+import { ListingFeeNoticeHandler, ListingFeeReminderJob } from './application/fee-notices';
+import {
+  FeeReconciliationJob,
+  FeeReconciliationQueue,
+  ListFeeReconciliationItemsUseCase,
+  ResolveFeeReconciliationItemUseCase,
+  RunFeeReconciliationUseCase,
+} from './application/fee-reconciliation.use-cases';
+import { GetListingFeeStandingUseCase } from './application/fee-standing.use-cases';
 import {
   GetListingFeeInvoiceUseCase,
   GetListingFeeReceiptUseCase,
@@ -32,8 +54,10 @@ import {
 /**
  * Listing fees (ADR-0010): the schedule platform administrators set, the
  * invoices, payments and periods of each listing, and the fee's part in the
- * publish gate: standing, the first invoices of a new fee, and lapse. The platform's
- * revenue; it collects listing fees and nothing else (FEE-013).
+ * publish gate: standing, the first invoices of a new fee, and lapse; and,
+ * for finance, disputes, chargebacks and reconciliation with the provider,
+ * and the fee notices. The platform's revenue; it collects listing fees and
+ * nothing else (FEE-013).
  */
 @Module({
   imports: [
@@ -42,10 +66,12 @@ import {
     JobsModule,
     LedgerModule,
     ListingsModule,
+    OrganizationsModule,
+    OutboxModule,
     PaymentsModule,
     PropertiesModule,
   ],
-  controllers: [ListingFeesController, ListingFeeInvoicesController],
+  controllers: [ListingFeesController, ListingFeeInvoicesController, ListingFeeFinanceController],
   providers: [
     FeeSchedule,
     ScheduleListingFeeUseCase,
@@ -60,6 +86,19 @@ import {
     ListingFeeStanding,
     ListingFeeLapseJob,
     ListingFeeBillingJob,
+    GetListingFeeStandingUseCase,
+    FeeReconciliationQueue,
+    ApplyListingFeeDisputeUseCase,
+    ListListingFeeDisputesUseCase,
+    GetListingFeeDisputeUseCase,
+    SubmitListingFeeDisputeEvidenceUseCase,
+    ReportListingFeeDisputeInSandboxUseCase,
+    RunFeeReconciliationUseCase,
+    ListFeeReconciliationItemsUseCase,
+    ResolveFeeReconciliationItemUseCase,
+    FeeReconciliationJob,
+    ListingFeeNoticeHandler,
+    ListingFeeReminderJob,
   ],
   exports: [FeeSchedule],
 })

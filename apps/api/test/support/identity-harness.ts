@@ -40,13 +40,30 @@ export interface BootOptions {
    * it on for itself alone, here, and never through the environment.
    */
   readonly guestPayments?: boolean;
+  /**
+   * `FEATURE_PAYMENTS`, which is on in tests. A suite that proves what
+   * happens with fee collection switched off, as in production until
+   * [GATE-PSP], turns it off here.
+   */
+  readonly payments?: boolean;
+  /** Listings the eligibility sweep re-checks per page, so a suite can cover several pages cheaply. */
+  readonly eligibilitySweepBatch?: number;
 }
 
 function configFor(options: BootOptions): AppConfig {
   const config = buildAppConfig();
   return {
     ...config,
-    features: { ...config.features, guestPayments: options.guestPayments ?? false },
+    features: {
+      ...config.features,
+      guestPayments: options.guestPayments ?? false,
+      payments: options.payments ?? config.features.payments,
+    },
+    catalogue: {
+      ...config.catalogue,
+      eligibilitySweepBatch:
+        options.eligibilitySweepBatch ?? config.catalogue.eligibilitySweepBatch,
+    },
   };
 }
 

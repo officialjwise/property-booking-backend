@@ -15,7 +15,8 @@ import { notFound } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
-import { Ledger, credit, debit, platformAccount } from '@/modules/ledger/public';
+import { Ledger, LedgerQueries, credit, debit, platformAccount } from '@/modules/ledger/public';
+import { OutboxService } from '@/modules/outbox/public';
 import { withCurrentMemberships } from '@/modules/organizations/public';
 import {
   PaymentEventRouter,
@@ -36,6 +37,9 @@ import {
   invoiceSource,
   invoicesOf,
 } from './fee-support';
+import { reverseChargedBackPayment } from './fee-disputes.use-cases';
+import { FeeEvent, type FeeEventPayload } from './fee-events';
+import { FeeReconciliationQueue } from './fee-reconciliation.use-cases';
 
 export type FeePaymentOutcome = ListingFeePaymentEventEntity['outcome'];
 
@@ -56,6 +60,9 @@ const LOST_TO_A_CONCURRENT_PAYMENT = new Set([
   'listing_fee_invoices_settled_once',
   'listing_fee_periods_one_per_invoice',
   'listing_fee_periods_no_overlap',
+  // A chargeback of this invoice committed while this payment ran, unseen:
+  // apply again, find it, and reverse the payment with the period it buys.
+  'listing_fee_chargebacks_reversed',
 ]);
 const APPLY_ATTEMPTS = 5;
 
@@ -70,7 +77,12 @@ const APPLY_ATTEMPTS = 5;
  *   - posts `listing_fee_paid`, provider clearing to platform revenue, by
  *     the invoice's total (FEE-007, PAY-028).
  * Anything else changes no invoice: `processing` and `failed` are recorded,
- * and money that cannot pay the invoice goes to reconciliation (PAY-020).
+ * and money that cannot pay the invoice goes to reconciliation (PAY-020),
+ * and to the finance queue as an item of its own.
+ *
+ * A payment whose chargeback arrived first (FEE-019) still pays the invoice,
+ * so the money and the ledger agree, and in the same transaction its posting
+ * is reversed: the period it grants ends where the chargeback ended it.
  *
  * Exactly one period per paid invoice is the database's to guarantee, not
  * this class's. Nothing here locks the invoice before deciding. Two
@@ -85,7 +97,10 @@ export class ApplyListingFeePaymentUseCase implements OnModuleInit {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly router: PaymentEventRouter,
     private readonly ledger: Ledger,
+    private readonly postings: LedgerQueries,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+    private readonly queue: FeeReconciliationQueue,
   ) {}
 
   onModuleInit(): void {
@@ -147,6 +162,17 @@ export class ApplyListingFeePaymentUseCase implements OnModuleInit {
     const decision = decide(invoice, event);
     if (decision.outcome === 'paid') {
       await this.pay(manager, invoice, event, now);
+    }
+    if (decision.reason !== null) {
+      await this.queue.fromEvent(manager, {
+        outcome: decision.reason,
+        kind: 'payment',
+        event,
+        invoiceId: invoice.id,
+        platformAmountMinor:
+          event.currency === invoice.currency ? Number(invoice.totalAmountMinor) : null,
+        note: decision.note,
+      });
     }
     await events.insert({
       id: randomUUID(),
@@ -212,6 +238,31 @@ export class ApplyListingFeePaymentUseCase implements OnModuleInit {
         credit(platformAccount(LedgerAccountType.PlatformRevenue), total),
       ],
     });
+    const [chargedBack] = await manager.query<unknown[]>(
+      `SELECT 1 FROM listing_fee_chargebacks WHERE invoice_id = $1`,
+      [invoice.id],
+    );
+    if (chargedBack !== undefined) {
+      await reverseChargedBackPayment(manager, this.ledger, this.postings, invoice.id);
+    }
+    const payload: FeeEventPayload = {
+      organizationId: invoice.organizationId,
+      listingId: invoice.listingId,
+      invoiceId: invoice.id,
+      totalAmountMinor: total,
+      currency: invoice.currency,
+      periodStart: invoice.periodStart,
+      periodEnd: invoice.periodEnd,
+    };
+    await this.outbox.publish(
+      {
+        aggregateType: 'listing_fee_invoice',
+        aggregateId: invoice.id,
+        eventType: FeeEvent.InvoicePaid,
+        payload: { ...payload },
+      },
+      manager,
+    );
     await this.audit.record(
       {
         action: AuditAction.ListingFeeInvoicePaid,

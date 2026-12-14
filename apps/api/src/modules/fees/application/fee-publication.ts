@@ -28,11 +28,14 @@ const BATCH = 200;
  * (`pmtp_listing_fee_standing`), so the gate, the public read, the jobs and
  * the triggers cannot disagree:
  *
- * - `not_owed`: no fee is in force for its intent and currency;
+ * - `not_owed`: no fee is in force for its intent (FEE-018: the listing's
+ *   price currency plays no part);
  * - `paid`: a paid period covers the present, in its property's calendar;
- * - `response_window`: published before the first fee for its intent and
- *   currency took effect, and within that fee's first period;
- * - `unpaid`: none of these.
+ * - `response_window`: published before the first fee for its intent took
+ *   effect, and within that fee's first period, unless a fee payment of its
+ *   was charged back (FEE-019);
+ * - `unpaid`: none of these. A charged-back period covers nothing from the
+ *   day it was charged back.
  */
 export type FeeStandingValue = 'not_owed' | 'paid' | 'response_window' | 'unpaid';
 
@@ -168,7 +171,7 @@ export class ListingFeeLapseJob {
 }
 
 /**
- * ADR-0010, settled 2026-12-13: the first fee for an intent and currency
+ * ADR-0010, settled 2026-12-13: the first fee for an intent
  * starts the invoicing of the listings already published under it. This
  * issues each one, in its response window and with no unpaid invoice, the
  * invoice for its next period, as the system. It never withdraws anything:

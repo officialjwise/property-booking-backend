@@ -67,6 +67,9 @@ describe('cross-organization denial on every phase 3 identifier route (NFR-026, 
     // Phase 7, listing fees: listing-fees.e2e-spec.ts refuses another
     // organization's administrator and a mandated agency on both.
     /^\/api\/v1\/listings\/\{listingId\}\/fee-invoices\b/,
+    // Phase 7 slice 6: listing-fee-operations.e2e-spec.ts hides a listing's
+    // fee standing from a mandated agency and another organization's administrator.
+    /^\/api\/v1\/listings\/\{listingId\}\/fee-standing\b/,
   ];
 
   type Case = (w: World, as: string) => Test;
