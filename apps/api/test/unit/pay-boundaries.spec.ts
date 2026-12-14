@@ -1,30 +1,18 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { SENSITIVE_KEY_LIST } from '../../src/common/logging/redaction';
+import {
+  filesUnder,
+  openApi,
+  postmanCollection,
+  sourceStrings,
+  stringsOf,
+  type Text,
+} from '../support/published-text';
 
 /**
  * PAY-001 and PAY-002, the boundaries every payment feature sits inside.
  * Inspections, recorded: every word and every field the API, its contracts
  * and its schema publish is read here.
  */
-const ROOT = resolve(__dirname, '../../../..');
-
-function filesUnder(directory: string, suffix: string): Array<{ where: string; text: string }> {
-  const base = resolve(ROOT, directory);
-  return readdirSync(base, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith(suffix))
-    .map((file) => ({
-      where: `${directory}/${file}`,
-      text: readFileSync(resolve(base, file), 'utf8'),
-    }));
-}
-
-function openApi(): { where: string; text: string } {
-  return {
-    where: 'docs/api/openapi.json',
-    text: readFileSync(resolve(ROOT, 'docs/api/openapi.json'), 'utf8'),
-  };
-}
 
 /**
  * Words that would describe the platform as holding client money, taking
@@ -80,11 +68,51 @@ describe('PAY-001: nothing describes the platform as holding client money', () =
     expect(CUSTODY.test(sentence)).toBe(matches);
   });
 
-  it('finds none in the OpenAPI document or the contracts package', () => {
-    const offending = [openApi(), ...filesUnder('packages/contracts/src', '.ts')]
+  const offendingIn = (surfaces: readonly Text[]): string[] =>
+    surfaces
       .filter(({ text }) => CUSTODY.test(text))
       .map(({ where, text }) => `${where}: ${CUSTODY.exec(text)?.[0] ?? ''}`);
-    expect(offending).toEqual([]);
+
+  it('finds none in the OpenAPI document or the contracts package', () => {
+    expect(offendingIn([openApi(), ...filesUnder('packages/contracts/src', '.ts')])).toEqual([]);
+  });
+
+  /**
+   * FEE-013: "no interface implies otherwise". Everything a user can read,
+   * as built: the OpenAPI document's descriptions and examples, the Postman
+   * collection's, and every string the API's source holds, which is the
+   * text of every notice, email and error it sends, and of every notice
+   * version a migration or the seed writes. Comments are not read.
+   *
+   * Not read: this repository's own design documents (`docs/`, ADRs, the
+   * specification, the prompts, the evidence files). They discuss custody
+   * wording in order to rule it out, and no user reads them. The product
+   * owner's decision, recorded in the phase 8 evidence file.
+   */
+  it('finds none in anything a user can read: Postman, and every notice, email and message the API can send (FEE-013)', () => {
+    const strings = sourceStrings();
+    expect(offendingIn([postmanCollection(), ...strings])).toEqual([]);
+
+    // The scan reads what it claims to: an email, a migrated notice and a seeded one.
+    const texts = strings.map(({ text }) => text);
+    expect(texts).toContain('Confirm your email address');
+    expect(texts.some((text) => text.includes('Accepting this offer begins a process.'))).toBe(
+      true,
+    );
+    expect(strings.some(({ where }) => where.includes('/database/seeds/'))).toBe(true);
+    expect(postmanCollection().text).toContain('"item"');
+  });
+
+  it('reads a string, never a comment, so a note on why a word is avoided is not the word used', () => {
+    const found = stringsOf(
+      'notice.ts',
+      [
+        '// Not "escrow": the platform holds no client money (FEE-013).',
+        "export const NOTICE = 'Funds are held in escrow until check-in';",
+        'export const EMAIL = `Your wallet balance is ${0}`;',
+      ].join('\n'),
+    );
+    expect(offendingIn(found)).toEqual(['notice.ts:2: escrow', 'notice.ts:3: wallet balance']);
   });
 });
 

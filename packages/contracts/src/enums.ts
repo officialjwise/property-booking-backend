@@ -465,6 +465,11 @@ export const LedgerAccountType = {
   PayoutsInTransit: 'payouts_in_transit',
   /** The other side of a conversion: one posting in each currency passes through it (PAY-029). */
   CurrencyConversion: 'currency_conversion',
+  /**
+   * ADS-017: what one organization owes the platform for advertising billed
+   * after delivery and not yet paid. Never money the platform holds.
+   */
+  OrganizationReceivable: 'organization_receivable',
 } as const;
 export type LedgerAccountType = (typeof LedgerAccountType)[keyof typeof LedgerAccountType];
 
@@ -502,6 +507,11 @@ export const LedgerPostingKind = {
    * clearing up, platform revenue earned, by the invoice's total, once.
    */
   ListingFeePaid: 'listing_fee_paid',
+  /**
+   * ADS-017: delivered advertising billed. The organization's receivable up,
+   * platform revenue earned, by the bill's amount: exactly its deliveries.
+   */
+  AdvertisingBilled: 'advertising_billed',
 } as const;
 export type LedgerPostingKind = (typeof LedgerPostingKind)[keyof typeof LedgerPostingKind];
 
@@ -644,6 +654,14 @@ export const AuditAction = {
   StorefrontRevisionDecided: 'storefront_revision.decided',
   /** ADS-006: a platform administrator added a content standard version. */
   StorefrontContentStandardAdded: 'storefront_content_standard.added',
+  /** ADS-010: a platform administrator added a price to the advertising rate card. */
+  AdPlacementRateAdded: 'ad_placement_rate.added',
+  /** ADS-008: an organization created an advertising campaign. */
+  AdCampaignCreated: 'ad_campaign.created',
+  /** ADS-008: a campaign was paused, resumed, ended, renamed or its budget changed. */
+  AdCampaignChanged: 'ad_campaign.changed',
+  /** ADS-017: delivered advertising was billed and posted to the ledger. */
+  AdCampaignBilled: 'ad_campaign.billed',
   PropertyImageAdded: 'property.image_added',
   PropertyImageRemoved: 'property.image_removed',
   MediaAddedFromGallery: 'media.added_from_gallery',

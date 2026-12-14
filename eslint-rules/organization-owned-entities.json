@@ -295,10 +295,30 @@
       "entity": "ListingFeeInvoiceEntity",
       "table": "listing_fee_invoices",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AdCampaignEntity",
+      "table": "ad_campaigns",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AdCampaignPlacementEntity",
+      "table": "ad_campaign_placements",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AdDeliveryEntity",
+      "table": "ad_deliveries",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AdCampaignBillEntity",
+      "table": "ad_campaign_bills",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {
     "audit_events": "The platform audit trail. Written by AuditService for every module and read only by staff tooling; its organization_id records context, not ownership.",
-    "ledger_accounts": "The platform's own books (ADR-0004). A supplier_liability account's organization_id names whom the platform owes, not who owns the row: the ledger module alone writes it, inside the transaction that moves the money, and only finance staff read the ledger. An organization reads what it is owed through its statement, which is scoped."
+    "ledger_accounts": "The platform's own books (ADR-0004). A supplier_liability account's organization_id names whom the platform owes, and an organization_receivable account's whom the platform has billed (ADS-017), not who owns the row: the ledger module alone writes it, inside the transaction that moves the money, and only finance staff read the ledger. An organization reads what it is owed through its statement, and what it was billed through its bills, which are scoped."
   }
 }

@@ -293,6 +293,9 @@ export const envSchema = z
     FEATURE_GUEST_PAYMENTS: booleanish.default(false),
     FEATURE_PARTNER_FEED: booleanish.default(false),
     FEATURE_CHANNEL_SYNC: booleanish.default(false),
+    /* ADS-019, [GATE-DPIA]: the switch any third-party advertising network,
+       tracker or pixel would sit behind. Nothing is built behind it. */
+    FEATURE_THIRD_PARTY_AD_TRACKING: booleanish.default(false),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_IDLE_TIMEOUT > env.JWT_REFRESH_TTL) {
@@ -391,6 +394,17 @@ export const envSchema = z
         path: ['FEATURE_LIVE_TRACKING'],
         message:
           'FEATURE_LIVE_TRACKING must never be enabled in production before the data protection impact assessment is signed off',
+      });
+    }
+    // ADS-019: no third-party advertising network, tracker or pixel without
+    // a completed privacy assessment and a lawful basis. None is built, and
+    // production refuses the switch one would need until [GATE-DPIA] clears.
+    if (env.FEATURE_THIRD_PARTY_AD_TRACKING) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_THIRD_PARTY_AD_TRACKING'],
+        message:
+          'FEATURE_THIRD_PARTY_AD_TRACKING must never be enabled in production before a privacy assessment is completed and a lawful basis recorded (ADS-019)',
       });
     }
     // The placeholder acceptance wording was never reviewed by counsel and

@@ -17,13 +17,13 @@ import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor'
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { parseRate } from '../domain/conversion';
-import { supplierAccount, type AccountRef } from '../domain/posting';
+import type { AccountRef } from '../domain/posting';
 import {
   FinanceAlertEntity,
   LedgerConversionEntity,
   LedgerPostingEntity,
 } from '../infrastructure/ledger.entities';
-import { Ledger, unknownCurrency } from './ledger';
+import { Ledger, toAccountRef, unknownCurrency } from './ledger';
 import { LedgerQueries, type PostingDetail, type TrialBalance } from './ledger-queries';
 
 const SETTING = { type: 'platform_setting' } as const;
@@ -200,10 +200,7 @@ export class ConvertCurrencyUseCase {
         details: problems,
       });
     }
-    const account: AccountRef =
-      input.accountType === LedgerAccountType.SupplierLiability
-        ? supplierAccount(input.organizationId!)
-        : { type: input.accountType };
+    const account: AccountRef = toAccountRef(input.accountType, input.organizationId ?? null);
     const conversionId = await runSerializableWithRetry(this.dataSource, async (manager) => {
       for (const currency of [input.fromCurrency, input.toCurrency]) {
         const known = await manager.query<unknown[]>(`SELECT 1 FROM currencies WHERE code = $1`, [
@@ -260,13 +257,15 @@ function conversionProblems(
   now: Date,
 ): Array<{ field: string; rule: string; message: string }> {
   const problems: Array<{ field: string; rule: string; message: string }> = [];
-  const supplier = input.accountType === LedgerAccountType.SupplierLiability;
-  if (supplier !== (input.organizationId !== undefined)) {
+  const owned =
+    input.accountType === LedgerAccountType.SupplierLiability ||
+    input.accountType === LedgerAccountType.OrganizationReceivable;
+  if (owned !== (input.organizationId !== undefined)) {
     problems.push({
       field: 'organizationId',
       rule: 'supplierOnly',
       message:
-        'organizationId names the organization of a supplier_liability account, and only one',
+        'organizationId names the organization of a supplier_liability or organization_receivable account, and only one',
     });
   }
   if (input.fromCurrency === input.toCurrency) {

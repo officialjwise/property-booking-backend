@@ -15,6 +15,7 @@ import {
   debit,
   platformAccount,
   supplierAccount,
+  toAccountRef,
   type AccountRef,
   type PostingResult,
 } from '@/modules/ledger/public';
@@ -234,9 +235,7 @@ export class StayPostings {
       held.map((row) => BigInt(row.held)),
     );
     const accounts: AccountRef[] = held.map((row) =>
-      row.type === LedgerAccountType.SupplierLiability
-        ? supplierAccount(row.organization_id!)
-        : platformAccount(row.type as Exclude<LedgerAccountType, 'supplier_liability'>),
+      toAccountRef(row.type as LedgerAccountType, row.organization_id ?? null),
     );
     return this.ledger.post(manager, {
       kind: LedgerPostingKind.RefundOwed,

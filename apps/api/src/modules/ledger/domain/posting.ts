@@ -16,9 +16,13 @@ import {
  * mistake is reported as a mistake rather than as a refused commit.
  */
 
+/** The account types that belong to one organization, and name it. */
+type OrganizationAccountType =
+  typeof LedgerAccountType.SupplierLiability | typeof LedgerAccountType.OrganizationReceivable;
+
 /** A platform account: one per type and currency. */
 export interface PlatformAccount {
-  readonly type: Exclude<LedgerAccountType, typeof LedgerAccountType.SupplierLiability>;
+  readonly type: Exclude<LedgerAccountType, OrganizationAccountType>;
 }
 
 /** What the platform owes one organization: one per organization and currency. */
@@ -27,7 +31,16 @@ export interface SupplierAccount {
   readonly organizationId: string;
 }
 
-export type AccountRef = PlatformAccount | SupplierAccount;
+/**
+ * What one organization owes the platform for services billed and not yet
+ * paid (ADS-017): one per organization and currency. Never money held.
+ */
+export interface ReceivableAccount {
+  readonly type: typeof LedgerAccountType.OrganizationReceivable;
+  readonly organizationId: string;
+}
+
+export type AccountRef = PlatformAccount | SupplierAccount | ReceivableAccount;
 
 export function platformAccount(type: PlatformAccount['type']): PlatformAccount {
   return { type };
@@ -37,10 +50,12 @@ export function supplierAccount(organizationId: string): SupplierAccount {
   return { type: LedgerAccountType.SupplierLiability, organizationId };
 }
 
+export function receivableAccount(organizationId: string): ReceivableAccount {
+  return { type: LedgerAccountType.OrganizationReceivable, organizationId };
+}
+
 export function accountKey(account: AccountRef): string {
-  return account.type === LedgerAccountType.SupplierLiability
-    ? `${account.type}:${account.organizationId}`
-    : account.type;
+  return 'organizationId' in account ? `${account.type}:${account.organizationId}` : account.type;
 }
 
 export interface LineDraft {

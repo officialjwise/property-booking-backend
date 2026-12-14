@@ -432,16 +432,37 @@ listing, set by platform administrators. Build from
   with the CR-001 follow-up at its end. Each row's judgement against its statement, and
   what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
-**Phase 8 in progress.** Slice 1 is merged: storefronts (ADS-001 to ADS-006). Build the
-rest from `docs/prompts/phase-08-distribution-and-analytics.md`.
+**Phase 8 in progress.** Slices 1 and 2 are merged. Build the rest from
+`docs/prompts/phase-08-distribution-and-analytics.md`, but judge every row against the
+specification. The prompt predates it, and leaves out ADS-007, ADS-010, ADS-011, ADS-025,
+ADS-026 and ADS-027 to ADS-030.
 
-- **A storefront is public only while the publish gate's organization conditions hold.**
-  Both call `EligibilityQueries.organizationConditions`; do not write a second set.
-- **ADS-006 is behind `[GATE-LEGAL]`.** The storefront content standard is a marked
-  placeholder; production refuses it at boot (`STOREFRONT_CONTENT_STANDARD_VERSION`).
-  Counsel's wording goes in as a new version, with no code change.
-- **The reconciliation sent ADS-001 and ADS-004 back to `in-progress`.** The storefront
-  has no branches, coverage areas or contact route, and displaying the licence is the
-  frontend's half.
+- **Slice 1, storefronts (ADS-001 to ADS-006).**
+  - **A storefront is public only while the publish gate's organization conditions
+    hold.** Both call `EligibilityQueries.organizationConditions`; do not write a second
+    set.
+  - **ADS-006 is behind `[GATE-LEGAL]`.** The storefront content standard is a marked
+    placeholder; production refuses it at boot (`STOREFRONT_CONTENT_STANDARD_VERSION`).
+    Counsel's wording goes in as a new version, with no code change.
+  - **The reconciliation sent ADS-001 and ADS-004 back to `in-progress`.** The
+    storefront has no branches, coverage areas or contact route, and displaying the
+    licence is the frontend's half.
+- **Slice 2, advertising (ADS-008 to ADS-019), and FEE-013.**
+  - **The budget cap (ADS-014) is the database's.** A delivery is a row. Its trigger
+    prices it under the campaign's row lock and adds the charge in place, and a CHECK
+    keeps the spend within the budget. Read the trigger's lock order (organization,
+    listing, campaign) before changing it: the first order deadlocked against a budget
+    change.
+  - **No campaign starts while fee collection is off** (`ADVERTISING_BILLING_OFF`),
+    mirroring FEE-017, so production has no advertising until [GATE-PSP]. Bills are
+    receivables in phase 7's ledger (`advertising_billed`); collecting them is not
+    built.
+  - **Campaigns share search's promoted slot, cap and label.** There is one label, and
+    no parameter removes it.
+  - **ADS-019 is behind `[GATE-DPIA]`.** `FEATURE_THIRD_PARTY_AD_TRACKING` is refused in
+    production at boot, and nothing reads it.
+  - **The custody scan (FEE-013) reads every string a user can read,** and never this
+    repository's design documents: the product owner's decision.
+  - ADS-007 and ADS-027 to ADS-030 are in no slice of the prompt, and are not built.
 - **ADR-0008 (row-level security) is owed a revisit before slice 4 adds partners.**
 - Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.

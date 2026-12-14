@@ -206,6 +206,11 @@ export interface AppConfig {
     readonly guestPayments: boolean;
     readonly partnerFeed: boolean;
     readonly channelSync: boolean;
+    /**
+     * ADS-019: a third-party advertising network, tracker or pixel. None is
+     * built; production refuses the switch until [GATE-DPIA] clears.
+     */
+    readonly thirdPartyAdTracking: boolean;
   };
 }
 
@@ -355,6 +360,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       guestPayments: env.FEATURE_GUEST_PAYMENTS,
       partnerFeed: env.FEATURE_PARTNER_FEED,
       channelSync: env.FEATURE_CHANNEL_SYNC,
+      thirdPartyAdTracking: env.FEATURE_THIRD_PARTY_AD_TRACKING,
     },
   };
 }

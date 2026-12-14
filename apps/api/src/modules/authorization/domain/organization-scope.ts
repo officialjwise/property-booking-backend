@@ -68,7 +68,14 @@ export type SystemTask =
    * payment event names. The organization comes from the invoice or the
    * listing row, never the request (ADR-0010).
    */
-  | 'fee-billing';
+  | 'fee-billing'
+  /**
+   * Advertising: serving a campaign's listing on a public surface, counting
+   * its impressions and clicks, and billing what it delivered. The
+   * organization comes from the campaign row, never the request (ADS-013 to
+   * ADS-017).
+   */
+  | 'ad-delivery';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

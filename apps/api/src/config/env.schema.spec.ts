@@ -18,6 +18,8 @@ describe('environment schema', () => {
     // ADR-0010: guests reserve for free, and have 24 hours of the host's attention.
     expect(env.FEATURE_GUEST_PAYMENTS).toBe(false);
     expect(env.RESERVATION_RESPONSE_HOURS).toBe(24);
+    // ADS-019 [GATE-DPIA]: no third-party ad network, tracker or pixel unless switched on.
+    expect(env.FEATURE_THIRD_PARTY_AD_TRACKING).toBe(false);
   });
 
   it('bounds the time a host has to answer a request to a week (BOOK-045)', () => {
@@ -173,6 +175,13 @@ describe('environment schema', () => {
       );
     });
 
+    it('refuses third-party ad tracking in production until a privacy assessment clears it (ADS-019)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_THIRD_PARTY_AD_TRACKING: 'true' })).toThrow(
+        /FEATURE_THIRD_PARTY_AD_TRACKING must never be enabled in production/,
+      );
+      expect(parseEnv(production).FEATURE_THIRD_PARTY_AD_TRACKING).toBe(false);
+    });
+
     it('refuses placeholder offer wording in production (LEAD-018)', () => {
       expect(() =>
         parseEnv({ ...production, OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12' }),
@@ -205,6 +214,7 @@ describe('environment schema', () => {
           SWAGGER_ENABLED: 'true',
           FEATURE_LIVE_TRACKING: 'true',
           FEATURE_GUEST_PAYMENTS: 'true',
+          FEATURE_THIRD_PARTY_AD_TRACKING: 'true',
           MALWARE_SCANNER: 'signature_fake',
           OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
           STOREFRONT_CONTENT_STANDARD_VERSION: 'placeholder-2026-12',

@@ -436,9 +436,12 @@ export class Ledger {
 }
 
 export function toAccountRef(type: LedgerAccountType, organizationId: string | null): AccountRef {
-  if (type === LedgerAccountType.SupplierLiability) {
+  if (
+    type === LedgerAccountType.SupplierLiability ||
+    type === LedgerAccountType.OrganizationReceivable
+  ) {
     if (organizationId === null) {
-      throw new Error('A supplier account names its organization');
+      throw new Error(`A ${type} account names its organization`);
     }
     return { type, organizationId };
   }

@@ -116,6 +116,26 @@ export const ErrorCode = {
   /** The revision has already been decided or superseded. */
   STOREFRONT_REVISION_STATE_INVALID: 'STOREFRONT_REVISION_STATE_INVALID',
 
+  /* --------------------------------------------------------- advertising */
+  /** ADS-010: no rate on the card for that placement, charge unit and currency. */
+  AD_PLACEMENT_NOT_PRICED: 'AD_PLACEMENT_NOT_PRICED',
+  /** ADS-010, ADS-011: only a fixed price is offered. There is no auction. */
+  AD_PRICING_MODEL_UNAVAILABLE: 'AD_PRICING_MODEL_UNAVAILABLE',
+  /**
+   * ADS-018: targeting named a protected attribute, an inferred sensitive
+   * characteristic, or a person's location. `details` names each field.
+   */
+  AD_TARGETING_PROHIBITED: 'AD_TARGETING_PROHIBITED',
+  /** The campaign has ended, and an ended campaign never changes. */
+  AD_CAMPAIGN_STATE_INVALID: 'AD_CAMPAIGN_STATE_INVALID',
+  /** ADS-014: a budget cannot be set below what the campaign has spent. */
+  AD_BUDGET_BELOW_SPEND: 'AD_BUDGET_BELOW_SPEND',
+  /**
+   * ADS-017: advertising is billed through the platform's payment provider,
+   * which is switched off here, so no campaign can be created.
+   */
+  ADVERTISING_BILLING_OFF: 'ADVERTISING_BILLING_OFF',
+
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',
   CAPACITY_EXCEEDED: 'CAPACITY_EXCEEDED',
