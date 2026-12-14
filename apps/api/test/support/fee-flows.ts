@@ -13,6 +13,10 @@ import {
   type IssuedInvoice,
 } from '../../src/modules/fees/application/fee-invoice.use-cases';
 import {
+  ApplyListingFeeDisputeUseCase,
+  type DisputeReceipt,
+} from '../../src/modules/fees/application/fee-disputes.use-cases';
+import {
   ApplyListingFeePaymentUseCase,
   PayListingFeeInSandboxUseCase,
   type FeePaymentReceipt,
@@ -142,6 +146,26 @@ export function applyFeeEvent(
   event: VerifiedPaymentEvent,
 ): Promise<FeePaymentReceipt> {
   return harness.moduleRef.get(ApplyListingFeePaymentUseCase).apply(event);
+}
+
+/**
+ * A verified provider dispute of an invoice's payment: opened, won, or lost,
+ * which is the chargeback. For the invoice's total unless overridden.
+ */
+export function disputeEvent(
+  harness: ApplicationHarness,
+  invoice: ListingFeeInvoiceEntity,
+  outcome: 'opened' | 'won' | 'lost',
+  overrides: Partial<VerifiedPaymentEvent> = {},
+): VerifiedPaymentEvent {
+  return feeEvent(harness, invoice, { type: `dispute.${outcome}`, ...overrides });
+}
+
+export function applyDispute(
+  harness: ApplicationHarness,
+  event: VerifiedPaymentEvent,
+): Promise<DisputeReceipt> {
+  return harness.moduleRef.get(ApplyListingFeeDisputeUseCase).apply(event);
 }
 
 /** An invoice's row exactly as stored: every column, for comparing before and after. */

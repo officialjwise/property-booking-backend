@@ -18,19 +18,20 @@ export interface ScheduledFee {
 
 /**
  * FEE-004, INV-B11: the fee an invoice issued at `at` carries. The entry with
- * the latest `effectiveFrom` at or before `at`, for the intent and currency;
- * none when nothing has taken effect yet. The database checks the same rule
- * on every invoice it stores (`listing_fee_invoices_fee_in_force`).
+ * the latest `effectiveFrom` at or before `at`, for the intent; none when
+ * nothing has taken effect yet. The currency is the entry's own, the
+ * platform's billing currency, never the listing's (FEE-018). The database
+ * checks the same rule on every invoice it stores
+ * (`listing_fee_invoices_fee_in_force`).
  */
 export function feeInForce<T extends ScheduledFee>(
   fees: readonly T[],
   intent: ListingIntent,
-  currency: string,
   at: Date,
 ): T | null {
   let found: T | null = null;
   for (const fee of fees) {
-    if (fee.intent !== intent || fee.currency !== currency) continue;
+    if (fee.intent !== intent) continue;
     if (fee.effectiveFrom.getTime() > at.getTime()) continue;
     if (!found || fee.effectiveFrom.getTime() > found.effectiveFrom.getTime()) found = fee;
   }
@@ -44,7 +45,7 @@ export function standingOf<T extends ScheduledFee>(
   at: Date,
 ): ListingFeeStanding {
   if (fee.effectiveFrom.getTime() > at.getTime()) return ListingFeeStanding.Scheduled;
-  return feeInForce(fees, fee.intent, fee.currency, at)?.id === fee.id
+  return feeInForce(fees, fee.intent, at)?.id === fee.id
     ? ListingFeeStanding.InForce
     : ListingFeeStanding.Superseded;
 }
@@ -88,6 +89,33 @@ export function nextPeriod(today: LocalDate, lastPaidEnd: LocalDate | null): Fee
  */
 export function paidTooFarAhead(today: LocalDate, lastPaidEnd: LocalDate | null): boolean {
   return lastPaidEnd !== null && lastPaidEnd > oneMonthAfter(today);
+}
+
+/**
+ * FEE-020: the first date no paid period covers, walking on from today
+ * through periods that follow one another without a gap. Null when nothing
+ * covers today. Each range is what a period still covers, after any
+ * chargeback (FEE-019); an empty one covers nothing.
+ */
+export function paidUntil(today: LocalDate, covered: readonly FeePeriod[]): LocalDate | null {
+  let day = today;
+  let found = false;
+  for (;;) {
+    const next = covered.find((range) => range.start <= day && day < range.end);
+    if (!next) return found ? day : null;
+    found = true;
+    day = next.end;
+  }
+}
+
+/** The first date after a response window, for a fee that began at `firstFeeAt` (ADR-0010). */
+export function responseWindowEndsOn(firstFeeAt: Date, timeZone: string): LocalDate {
+  return oneMonthAfter(localDateIn(firstFeeAt, timeZone));
+}
+
+/** The instant a local date begins where the property stands. */
+export function startOfLocalDate(date: LocalDate, timeZone: string): Date {
+  return DateTime.fromISO(date, { zone: timeZone }).startOf('day').toJSDate();
 }
 
 export interface InvoiceFigures {

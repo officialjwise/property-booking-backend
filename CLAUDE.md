@@ -331,6 +331,23 @@ listing, set by platform administrators. Build from
   - **Scheduling a fee in production while `FEATURE_PAYMENTS` is off would withdraw
     every covered listing a month later, because nobody could pay.** The evidence file
     puts this to the product owner, with the currency loophole.
-- Next: slice 6, reconciliation, disputes and notifications. Ask the product owner
-  whether a chargeback withdraws the listing; do not decide it. Evidence:
-  `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
+- Slice 6 is merged: reconciliation, disputes and notifications, with three product-owner
+  answers of 2026-12-13 recorded in ADR-0010.
+  - **Scheduling a fee is refused while fee collection is off** (FEE-017,
+    `LISTING_FEE_COLLECTION_OFF`).
+  - **A fee is per intent, in the billing currency `LISTING_FEE_CURRENCY`** (FEE-018).
+    A listing's price currency changes nothing it owes. No conversion enters an invoice
+    or the ledger.
+  - **A lost dispute is a chargeback** (FEE-019): the payment is reversed and its period
+    ended by a record beside it, never edited. The listing lapses as `fee_lapsed`, and
+    stays invoiceable. `listing_fee_periods_no_overlap` is now a trigger check over live
+    ranges, with the same name.
+  - Reconciliation runs, the finance queue and dispute evidence (PAY-050 to PAY-054).
+    INV-B6 is verified for fees, without the prompt's "conversion".
+  - `GET /listings/{listingId}/fee-standing` serves the billing screens (FEE-020).
+  - The eligibility sweep walks the catalogue by cursor.
+- **Left open in phase 7:**
+  - MSG-012 to MSG-020: their text is not in the repository; one `in-progress` row;
+  - FEE-013;
+  - PAY-055 and PAY-056.
+- Evidence: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.

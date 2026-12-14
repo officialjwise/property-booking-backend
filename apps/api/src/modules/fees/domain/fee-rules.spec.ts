@@ -10,7 +10,10 @@ import {
   nextPeriod,
   oneMonthAfter,
   paidTooFarAhead,
+  paidUntil,
   receiptLines,
+  responseWindowEndsOn,
+  startOfLocalDate,
   standingOf,
   type ScheduledFee,
 } from './fee-rules';
@@ -27,8 +30,9 @@ const SCHEDULE = [
   fee('rent-1', ListingIntent.LongTermRent, 'GHS', '2027-01-01T00:00:00.000Z'),
   fee('rent-2', ListingIntent.LongTermRent, 'GHS', '2027-03-01T09:00:00.000Z'),
   fee('rent-3', ListingIntent.LongTermRent, 'GHS', '2027-06-01T00:00:00.000Z'),
-  fee('rent-usd', ListingIntent.LongTermRent, 'USD', '2027-01-01T00:00:00.000Z'),
   fee('sale-1', ListingIntent.Sale, 'GHS', '2027-02-01T00:00:00.000Z'),
+  // The billing currency changed: from here the rent fee is in USD.
+  fee('rent-usd', ListingIntent.LongTermRent, 'USD', '2027-08-01T00:00:00.000Z'),
 ];
 
 describe('the fee in force (FEE-004, INV-B11)', () => {
@@ -39,23 +43,27 @@ describe('the fee in force (FEE-004, INV-B11)', () => {
     ['2027-03-01T09:00:00.000Z', 'rent-2'],
     ['2027-05-31T23:59:59.999Z', 'rent-2'],
     ['2027-06-01T00:00:00.000Z', 'rent-3'],
-  ])('at %s, for a long-term rent in GHS, is %s', (instant, expected) => {
-    expect(feeInForce(SCHEDULE, ListingIntent.LongTermRent, 'GHS', at(instant))?.id ?? null).toBe(
+    ['2027-08-01T00:00:00.000Z', 'rent-usd'],
+  ])('at %s, for a long-term rent, is %s', (instant, expected) => {
+    expect(feeInForce(SCHEDULE, ListingIntent.LongTermRent, at(instant))?.id ?? null).toBe(
       expected,
     );
   });
 
-  it('is chosen by intent and by currency, never across them', () => {
+  it('is chosen by intent alone, in the entry’s own currency (FEE-018)', () => {
     const when = at('2027-04-01T00:00:00.000Z');
-    expect(feeInForce(SCHEDULE, ListingIntent.LongTermRent, 'USD', when)?.id).toBe('rent-usd');
-    expect(feeInForce(SCHEDULE, ListingIntent.Sale, 'GHS', when)?.id).toBe('sale-1');
-    expect(feeInForce(SCHEDULE, ListingIntent.Sale, 'USD', when)).toBeNull();
-    expect(feeInForce(SCHEDULE, ListingIntent.ShortStay, 'GHS', when)).toBeNull();
+    expect(feeInForce(SCHEDULE, ListingIntent.LongTermRent, when)?.id).toBe('rent-2');
+    expect(feeInForce(SCHEDULE, ListingIntent.Sale, when)?.id).toBe('sale-1');
+    expect(feeInForce(SCHEDULE, ListingIntent.ShortStay, when)).toBeNull();
+    // A later entry in another currency supersedes the earlier one: the
+    // schedule has one fee per intent, whatever currency it is quoted in.
+    const later = feeInForce(SCHEDULE, ListingIntent.LongTermRent, at('2027-09-01T00:00:00.000Z'));
+    expect(later).toMatchObject({ id: 'rent-usd', currency: 'USD' });
   });
 
   it('does not depend on the order the schedule is read in', () => {
     const when = at('2027-04-01T00:00:00.000Z');
-    expect(feeInForce([...SCHEDULE].reverse(), ListingIntent.LongTermRent, 'GHS', when)?.id).toBe(
+    expect(feeInForce([...SCHEDULE].reverse(), ListingIntent.LongTermRent, when)?.id).toBe(
       'rent-2',
     );
   });
@@ -66,8 +74,8 @@ describe('the fee in force (FEE-004, INV-B11)', () => {
       ['rent-1', ListingFeeStanding.Superseded],
       ['rent-2', ListingFeeStanding.InForce],
       ['rent-3', ListingFeeStanding.Scheduled],
-      ['rent-usd', ListingFeeStanding.InForce],
       ['sale-1', ListingFeeStanding.InForce],
+      ['rent-usd', ListingFeeStanding.Scheduled],
     ]);
   });
 });
@@ -114,6 +122,47 @@ describe('periods, in the property’s zone (ADR-0010)', () => {
     expect(paidTooFarAhead('2027-03-14', null)).toBe(false);
     expect(paidTooFarAhead('2027-03-14', '2027-04-14')).toBe(false);
     expect(paidTooFarAhead('2027-03-14', '2027-04-15')).toBe(true);
+  });
+});
+
+describe('a listing’s fee standing, as its billing screen reads it (FEE-020)', () => {
+  const periods = [
+    { start: '2027-03-14', end: '2027-04-14' },
+    { start: '2027-04-14', end: '2027-05-14' },
+    { start: '2027-06-01', end: '2027-07-01' },
+  ];
+
+  it('is paid until the first uncovered date, through renewals that follow on without a gap', () => {
+    expect(paidUntil('2027-03-20', periods)).toBe('2027-05-14');
+    expect(paidUntil('2027-04-14', periods)).toBe('2027-05-14');
+    expect(paidUntil('2027-06-15', periods)).toBe('2027-07-01');
+  });
+
+  it('is paid until nothing when nothing covers today, in a gap or before the first period', () => {
+    expect(paidUntil('2027-05-14', periods)).toBeNull();
+    expect(paidUntil('2027-03-13', periods)).toBeNull();
+    expect(paidUntil('2027-03-20', [])).toBeNull();
+  });
+
+  it('counts a charged-back period only as far as it still covers, and an emptied one not at all (FEE-019)', () => {
+    const chargedBack = [
+      { start: '2027-03-14', end: '2027-03-20' },
+      { start: '2027-04-14', end: '2027-04-14' },
+    ];
+    expect(paidUntil('2027-03-18', chargedBack)).toBe('2027-03-20');
+    expect(paidUntil('2027-03-20', chargedBack)).toBeNull();
+    expect(paidUntil('2027-04-14', chargedBack)).toBeNull();
+  });
+
+  it('ends a response window one calendar month after the first fee’s day, at that day’s start in the property’s zone', () => {
+    expect(responseWindowEndsOn(at('2027-01-31T23:30:00.000Z'), 'Africa/Accra')).toBe('2027-02-28');
+    // 23:30 UTC on the 31st is already 1 February in Nairobi.
+    expect(responseWindowEndsOn(at('2027-01-31T23:30:00.000Z'), 'Africa/Nairobi')).toBe(
+      '2027-03-01',
+    );
+    expect(startOfLocalDate('2027-03-01', 'Africa/Nairobi').toISOString()).toBe(
+      '2027-02-28T21:00:00.000Z',
+    );
   });
 });
 

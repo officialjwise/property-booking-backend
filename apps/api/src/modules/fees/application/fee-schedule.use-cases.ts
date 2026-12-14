@@ -13,6 +13,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, validationFailed } from '@/common/errors/app-error';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { feeInForce } from '../domain/fee-rules';
@@ -31,32 +32,33 @@ export interface ScheduledFeeRecord {
 /** Reads the fee schedule. */
 @Injectable()
 export class FeeSchedule {
-  /** Every entry for an intent and currency: the schedule is short, one row per change. */
-  entries(
-    manager: EntityManager,
-    intent: ListingIntent,
-    currency: string,
-  ): Promise<ListingFeeEntity[]> {
-    return manager.getRepository(ListingFeeEntity).find({ where: { intent, currency } });
+  /** Every entry for an intent: the schedule is short, one row per change (FEE-018). */
+  entries(manager: EntityManager, intent: ListingIntent): Promise<ListingFeeEntity[]> {
+    return manager.getRepository(ListingFeeEntity).find({ where: { intent } });
   }
 
   /** FEE-004, INV-B11: the entry an invoice issued at `at` carries, if any has taken effect. */
   async inForce(
     manager: EntityManager,
     intent: ListingIntent,
-    currency: string,
     at: Date,
   ): Promise<ListingFeeEntity | null> {
-    return feeInForce(await this.entries(manager, intent, currency), intent, currency, at);
+    return feeInForce(await this.entries(manager, intent), intent, at);
   }
 }
 
 /**
- * `POST /admin/listing-fees` (FEE-001, FEE-002, FEE-014, FEE-016). A
- * platform administrator, in person and freshly re-authenticated, sets the
- * monthly fee for one listing intent in one currency, from an instant that
- * is not in the past. The schedule only grows: the fee it replaces stays,
- * with every invoice that carries it.
+ * `POST /admin/listing-fees` (FEE-001, FEE-002, FEE-014, FEE-016, FEE-017,
+ * FEE-018). A platform administrator, in person and freshly re-authenticated,
+ * sets the monthly fee for one listing intent, in the platform's billing
+ * currency, from an instant that is not in the past. The schedule only
+ * grows: the fee it replaces stays, with every invoice that carries it.
+ *
+ * Refused while fee collection is switched off (ADR-0010, settled
+ * 2026-12-13): a fee cannot be taken back once scheduled, and with nobody
+ * able to pay it, it would stop publication of its intent at once and
+ * withdraw every listing it covers a month later. The refusal is here, in
+ * the use case, so no caller of it can schedule one.
  *
  * A change applies to invoices issued from `effectiveFrom` on, never to one
  * already issued, whichever way it goes. The database refuses a change that
@@ -69,6 +71,7 @@ export class ScheduleListingFeeUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly schedule: FeeSchedule,
@@ -79,6 +82,12 @@ export class ScheduleListingFeeUseCase {
     input: ScheduleListingFeeRequest,
   ): Promise<ScheduledFeeRecord> {
     this.authorization.ensure(subject, Action.ListingFeeSet, PLATFORM_SETTING);
+    if (!this.config.features.payments) {
+      throw new AppError(
+        ErrorCode.LISTING_FEE_COLLECTION_OFF,
+        'Listing fee collection is switched off, so a fee cannot be scheduled: nobody could pay it, and a scheduled fee cannot be withdrawn.',
+      );
+    }
     const now = this.clock.now();
     const effectiveFrom = input.effectiveFrom === undefined ? now : new Date(input.effectiveFrom);
     if (effectiveFrom.getTime() < now.getTime()) {
@@ -91,6 +100,15 @@ export class ScheduleListingFeeUseCase {
       ]);
     }
     const currency = input.fee.currency;
+    if (currency !== this.config.fees.currency) {
+      throw validationFailed([
+        {
+          field: 'fee.currency',
+          rule: 'billing_currency',
+          message: `Listing fees are scheduled in the platform's billing currency, ${this.config.fees.currency}.`,
+        },
+      ]);
+    }
     try {
       return await this.dataSource.transaction(async (manager) => {
         const known = await manager.query<unknown[]>('SELECT 1 FROM currencies WHERE code = $1', [
@@ -105,12 +123,7 @@ export class ScheduleListingFeeUseCase {
             },
           ]);
         }
-        const replaced = await this.schedule.inForce(
-          manager,
-          input.intent,
-          currency,
-          effectiveFrom,
-        );
+        const replaced = await this.schedule.inForce(manager, input.intent, effectiveFrom);
         const fee: ListingFeeEntity = {
           id: randomUUID(),
           intent: input.intent,
@@ -142,7 +155,7 @@ export class ScheduleListingFeeUseCase {
           },
           manager,
         );
-        const peers = await this.schedule.entries(manager, fee.intent, currency);
+        const peers = await this.schedule.entries(manager, fee.intent);
         return { fee, at: now, peers };
       });
     } catch (error) {
@@ -150,7 +163,7 @@ export class ScheduleListingFeeUseCase {
       if (refusal === 'listing_fees_never_reach_publication') {
         throw new AppError(
           ErrorCode.LISTING_FEE_CHANGE_TOO_EARLY,
-          'A listing of that intent and currency was published at or after that instant, before any fee applied to it. Choose a later effectiveFrom.',
+          'A listing of that intent was published at or after that instant, before any fee applied to it. Choose a later effectiveFrom.',
         );
       }
       if (refusal === 'listing_fees_never_reach_issued_invoice') {
@@ -162,7 +175,7 @@ export class ScheduleListingFeeUseCase {
       if (refusal === 'listing_fees_one_per_instant') {
         throw new AppError(
           ErrorCode.CONFLICT,
-          'A fee for that intent and currency already takes effect at that instant.',
+          'A fee for that intent already takes effect at that instant.',
         );
       }
       throw error;
@@ -188,31 +201,26 @@ export class ListListingFeesUseCase {
     const repository = manager.getRepository(ListingFeeEntity);
     const builder = repository.createQueryBuilder('fee');
     if (query.history !== true) {
-      // Scheduled, or the latest at or before now for its intent and currency.
+      // Scheduled, or the latest at or before now for its intent.
       builder.andWhere(
         `(fee.effectiveFrom > :at OR fee.effectiveFrom = (
            SELECT max(other.effective_from) FROM listing_fees other
-            WHERE other.intent = fee.intent AND other.currency = fee.currency
-              AND other.effective_from <= :at))`,
+            WHERE other.intent = fee.intent AND other.effective_from <= :at))`,
         { at },
       );
     }
     const rows = await keysetPage(builder, 'fee', 'effectiveFrom', query).getMany();
     const peersOf = new Map<string, ListingFeeEntity[]>();
     for (const row of rows) {
-      const key = `${row.intent}:${row.currency}`;
-      if (!peersOf.has(key)) {
-        peersOf.set(
-          key,
-          await repository.find({ where: { intent: row.intent, currency: row.currency } }),
-        );
+      if (!peersOf.has(row.intent)) {
+        peersOf.set(row.intent, await repository.find({ where: { intent: row.intent } }));
       }
     }
     return toCursorPage(
       rows,
       pageLimit(query),
       (row) => ({ at: row.effectiveFrom, id: row.id }),
-      (row) => ({ fee: row, at, peers: peersOf.get(`${row.intent}:${row.currency}`) ?? [row] }),
+      (row) => ({ fee: row, at, peers: peersOf.get(row.intent) ?? [row] }),
     );
   }
 }

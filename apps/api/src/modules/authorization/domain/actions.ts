@@ -189,6 +189,16 @@ export const Action = {
   /** FEE-004: invoice a listing's next period, and pay it. */
   ListingFeeInvoiceIssue: 'listing_fee_invoice.issue',
   ListingFeeInvoiceRead: 'listing_fee_invoice.read',
+  /** PAY-053: read disputes of fee payments. Finance staff. */
+  ListingFeeDisputeRead: 'listing_fee_dispute.read',
+  /** PAY-054: submit a dispute's evidence; in the sandbox, report a dispute. Finance staff, in person. */
+  ListingFeeDisputeRespond: 'listing_fee_dispute.respond',
+  /** PAY-050, PAY-051: compare fee payments with the provider's settlement report. Finance staff, in person. */
+  FeeReconciliationRun: 'fee_reconciliation.run',
+  /** PAY-052: read the reconciliation queue. Finance staff. */
+  FeeReconciliationRead: 'fee_reconciliation.read',
+  /** PAY-052: record what finance found about an item. Finance staff, in person. */
+  FeeReconciliationResolve: 'fee_reconciliation.resolve',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

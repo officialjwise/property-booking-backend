@@ -8,6 +8,8 @@ export {
   type BeneficiaryRegistration,
   type RefundSubmission,
   type VerifiedPaymentEvent,
+  type SettlementLine,
+  type DisputeEvidenceSubmission,
 } from './domain/payment-gateway';
 export {
   SandboxPaymentGateway,

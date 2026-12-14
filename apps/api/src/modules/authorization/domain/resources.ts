@@ -427,6 +427,11 @@ export const ACTION_RESOURCE_TYPES = {
   'listing_fee.set': 'platform_setting',
   'listing_fee_invoice.issue': 'listing',
   'listing_fee_invoice.read': 'listing',
+  'listing_fee_dispute.read': 'platform_setting',
+  'listing_fee_dispute.respond': 'platform_setting',
+  'fee_reconciliation.run': 'platform_setting',
+  'fee_reconciliation.read': 'platform_setting',
+  'fee_reconciliation.resolve': 'platform_setting',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

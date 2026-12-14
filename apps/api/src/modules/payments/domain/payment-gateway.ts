@@ -6,8 +6,14 @@ export interface VerifiedPaymentEvent {
     | 'payment.succeeded'
     | 'payment.failed'
     | 'refund.succeeded'
-    | 'refund.failed';
-  /** For a payment, the intent's reference; for a refund, the refund's. */
+    | 'refund.failed'
+    | 'dispute.opened'
+    | 'dispute.won'
+    | 'dispute.lost';
+  /**
+   * For a payment, the intent's reference; for a refund, the refund's; for a
+   * dispute, the reference of the payment disputed.
+   */
   readonly providerReference: string;
   readonly amountMinor: number;
   readonly currency: string;
@@ -48,6 +54,26 @@ export interface BeneficiaryRegistration {
   readonly accountNumber: string;
 }
 
+/** One line of a provider's settlement report: money it moved on a settlement date (PAY-050). */
+export interface SettlementLine {
+  /** The provider's id for the movement: for the sandbox, the event that reported it. */
+  readonly transactionId: string;
+  readonly kind: 'payment' | 'chargeback';
+  /** The reference of the payment it concerns. */
+  readonly providerReference: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+}
+
+/** PAY-054: what the platform sends a provider to contest a dispute. */
+export interface DisputeEvidenceSubmission {
+  /** The disputed payment's reference. */
+  readonly paymentReference: string;
+  /** SHA-256 of the canonical evidence: what the provider is sent, exactly. */
+  readonly digest: string;
+  readonly evidence: Readonly<Record<string, unknown>>;
+}
+
 export interface PaymentGateway {
   readonly provider: string;
   createIntent(input: { bookingId: string; amountMinor: number; currency: string }): {
@@ -65,6 +91,13 @@ export interface PaymentGateway {
   decode(raw: Buffer): VerifiedPaymentEvent | null;
   missedDeliveries(limit: number): Promise<SignedDelivery[]>;
   requestRefund(request: RefundRequest): Promise<RefundSubmission>;
+  /**
+   * PAY-050: the provider's own record of what it settled on a date, UTC.
+   * The same date always yields the same lines.
+   */
+  settlementReport(settlementDate: string): Promise<SettlementLine[]>;
+  /** PAY-054: hands a dispute's evidence to the provider. Its decision arrives later as an event. */
+  submitDisputeEvidence(submission: DisputeEvidenceSubmission): Promise<{ accepted: boolean }>;
   /** Returns the provider's reference for the beneficiary; the same one for the same id. */
   registerBeneficiary(
     registration: BeneficiaryRegistration,

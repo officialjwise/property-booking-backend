@@ -152,10 +152,15 @@ export class ListingFeePaymentEventEntity {
   invoiceId!: string;
 
   @Column({ type: 'text' })
-  outcome!: 'paid' | 'recorded' | 'reconciliation';
+  outcome!: 'paid' | 'recorded' | 'reconciliation' | 'disputed' | 'charged_back';
 
   @Column({ name: 'reconciliation_reason', type: 'text', nullable: true })
-  reconciliationReason!: 'amount_mismatch' | 'invoice_already_paid' | 'invoice_void' | null;
+  reconciliationReason!:
+    | 'amount_mismatch'
+    | 'invoice_already_paid'
+    | 'invoice_void'
+    | 'dispute_on_unpaid_invoice'
+    | null;
 
   @Column({ type: 'text' })
   note!: string;

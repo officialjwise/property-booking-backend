@@ -424,6 +424,11 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'listing_fee.set': { type: 'platform_setting' },
     'listing_fee_invoice.issue': { type: 'listing', organizationId: ORG_A },
     'listing_fee_invoice.read': { type: 'listing', organizationId: ORG_A },
+    'listing_fee_dispute.read': { type: 'platform_setting' },
+    'listing_fee_dispute.respond': { type: 'platform_setting' },
+    'fee_reconciliation.run': { type: 'platform_setting' },
+    'fee_reconciliation.read': { type: 'platform_setting' },
+    'fee_reconciliation.resolve': { type: 'platform_setting' },
   };
   return resources[action];
 }

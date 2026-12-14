@@ -21,6 +21,7 @@ import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { LedgerQueries } from '@/modules/ledger/public';
+import { OutboxService } from '@/modules/outbox/public';
 import {
   ListingDirectory,
   ListingPublicationConditions,
@@ -46,6 +47,7 @@ import {
   invoiceSource,
   invoicesOf,
 } from './fee-support';
+import { FeeEvent, type FeeEventPayload } from './fee-events';
 
 /** How often an issue runs again after the database refused a write a concurrent one made stale. */
 const ISSUE_ATTEMPTS = 5;
@@ -84,14 +86,23 @@ export interface IssuedInvoice {
   readonly replayed: boolean;
 }
 
-/** The end of the last period a listing has paid for, in its property's calendar. */
+/**
+ * The end of the last period a listing has paid for, in its property's
+ * calendar, counting each period only as far as it still covers: a
+ * chargeback ends a period where it was charged back (FEE-019), and a
+ * period it ended before it began covers nothing.
+ */
 export async function lastPaidEnd(
   manager: EntityManager,
   listingId: string,
 ): Promise<LocalDate | null> {
   const [row] = await manager.query<Array<{ end: string | null }>>(
-    `SELECT to_char(max(upper(period)), 'YYYY-MM-DD') AS end
-       FROM listing_fee_periods WHERE listing_id = $1`,
+    `SELECT to_char(max(upper(live)), 'YYYY-MM-DD') AS end
+       FROM (SELECT pmtp_listing_fee_period_live(p.period, c.ends_on) AS live
+               FROM listing_fee_periods p
+               LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
+              WHERE p.listing_id = $1) covered
+      WHERE NOT isempty(live)`,
     [listingId],
   );
   return row?.end ?? null;
@@ -103,8 +114,9 @@ export async function lastPaidEnd(
  * Invoices the listing's next period: one month, in advance, in its
  * property's calendar. The fee and its currency come from the schedule in
  * force at this instant and are stored on the invoice; nothing in the
- * request can name them (INV-B11). The currency is the one the listing is
- * priced in. The fee and the tax are separate figures, the tax a stated
+ * request can name them (INV-B11). The currency is the fee's, the
+ * platform's billing currency, whatever the listing is priced in
+ * (FEE-018). The fee and the tax are separate figures, the tax a stated
  * zero.
  *
  * One unpaid invoice per listing. While it is for the period that would be
@@ -126,6 +138,7 @@ export class IssueListingFeeInvoiceUseCase {
     private readonly properties: PropertyDirectory,
     private readonly schedule: FeeSchedule,
     private readonly publication: ListingPublicationConditions,
+    private readonly outbox: OutboxService,
   ) {}
 
   execute(subject: UserSubject, listingId: string, issueKey: string): Promise<IssuedInvoice> {
@@ -185,7 +198,7 @@ export class IssueListingFeeInvoiceUseCase {
     }
     const now = this.clock.now();
     await this.ensureNotHeldBack(manager, listing, now);
-    const { timeZone, currency } = await this.billing(manager, listing);
+    const timeZone = await this.timeZoneOf(manager, listing);
     const today = localDateIn(now, timeZone);
     const paidUntil = await lastPaidEnd(manager, listing.id);
     if (paidTooFarAhead(today, paidUntil)) {
@@ -236,13 +249,14 @@ export class IssueListingFeeInvoiceUseCase {
       );
     }
 
-    const fee = await this.schedule.inForce(manager, listing.intent, currency, now);
+    const fee = await this.schedule.inForce(manager, listing.intent, now);
     if (!fee) {
       throw new AppError(
         ErrorCode.LISTING_FEE_NOT_SCHEDULED,
-        `No fee is in force for a ${listing.intent} listing in ${currency}.`,
+        `No fee is in force for a ${listing.intent} listing.`,
       );
     }
+    const currency = fee.currency;
     const figures = invoiceFigures(Number(fee.amountMinor), fee.taxTreatment);
     const id = randomUUID();
     const { providerReference } = this.gateway.createListingFeeIntent({
@@ -296,6 +310,24 @@ export class IssueListingFeeInvoiceUseCase {
       },
       manager,
     );
+    const payload: FeeEventPayload = {
+      organizationId: listing.organizationId,
+      listingId,
+      invoiceId: id,
+      totalAmountMinor: figures.totalMinor,
+      currency,
+      periodStart: period.start,
+      periodEnd: period.end,
+    };
+    await this.outbox.publish(
+      {
+        aggregateType: 'listing_fee_invoice',
+        aggregateId: id,
+        eventType: FeeEvent.InvoiceIssued,
+        payload: { ...payload },
+      },
+      manager,
+    );
     return { invoice, replayed: false };
   }
 
@@ -324,10 +356,7 @@ export class IssueListingFeeInvoiceUseCase {
     }
   }
 
-  private async billing(
-    manager: EntityManager,
-    listing: ListingFacts,
-  ): Promise<{ timeZone: string; currency: string }> {
+  private async timeZoneOf(manager: EntityManager, listing: ListingFacts): Promise<string> {
     const property = await this.properties.describe(manager, listing.propertyId);
     if (!property?.timeZone) {
       throw new AppError(
@@ -335,13 +364,7 @@ export class IssueListingFeeInvoiceUseCase {
         'The listing’s property has no time zone, so its periods cannot be dated. Describe the property first.',
       );
     }
-    if (!listing.priceCurrency) {
-      throw new AppError(
-        ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
-        'A listing is invoiced in the currency it is priced in. Price the listing first.',
-      );
-    }
-    return { timeZone: property.timeZone, currency: listing.priceCurrency };
+    return property.timeZone;
   }
 }
 

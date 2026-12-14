@@ -88,6 +88,16 @@ export interface AppConfig {
     readonly webhookSecret: string;
   };
 
+  /** Listing fees (ADR-0010). */
+  readonly fees: {
+    /** FEE-018: the one currency fees are scheduled, quoted and invoiced in. */
+    readonly currency: string;
+    /** Days before a paid period ends that its organization is reminded. */
+    readonly reminderDays: number;
+    /** PAY-052: days an unresolved reconciliation item waits before finance is alerted. */
+    readonly reconciliationAlertDays: number;
+  };
+
   readonly storage: {
     readonly driver: Env['STORAGE_DRIVER'];
     readonly localPath: string;
@@ -116,6 +126,8 @@ export interface AppConfig {
     readonly materialPriceChangePercent: number;
     readonly reviewRequiredIntents: readonly Env['LISTING_REVIEW_REQUIRED_INTENTS'][number][];
     readonly eligibilitySweepMinutes: number;
+    /** Listings re-checked per transaction; a run walks every page. */
+    readonly eligibilitySweepBatch: number;
   };
 
   /** A listing's media. PROP-025 to PROP-033. */
@@ -247,6 +259,11 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       provider: env.PAYMENT_PROVIDER,
       webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
     },
+    fees: {
+      currency: env.LISTING_FEE_CURRENCY,
+      reminderDays: env.LISTING_FEE_REMINDER_DAYS,
+      reconciliationAlertDays: env.FEE_RECONCILIATION_ALERT_DAYS,
+    },
     storage: {
       driver: env.STORAGE_DRIVER,
       localPath: env.STORAGE_LOCAL_PATH,
@@ -270,6 +287,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       materialPriceChangePercent: env.LISTING_MATERIAL_PRICE_CHANGE_PERCENT,
       reviewRequiredIntents: env.LISTING_REVIEW_REQUIRED_INTENTS,
       eligibilitySweepMinutes: env.LISTING_ELIGIBILITY_SWEEP_MINUTES,
+      eligibilitySweepBatch: env.LISTING_ELIGIBILITY_SWEEP_BATCH,
     },
     media: {
       maxBytes: env.MEDIA_MAX_BYTES,

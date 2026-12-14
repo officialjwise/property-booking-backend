@@ -80,13 +80,24 @@ const MATRIX: { [K in FeeAction]: readonly Outcome[] } = {
   'listing_fee.set':            [D, D, D, D, D, D, D, D, D, A],
   'listing_fee_invoice.issue':  [D, D, A, A, A, D, D, D, D, D],
   'listing_fee_invoice.read':   [D, A, A, A, A, D, D, A, A, A],
+  'listing_fee_dispute.read':   [D, D, D, D, D, D, D, D, A, A],
+  'listing_fee_dispute.respond':[D, D, D, D, D, D, D, D, A, A],
+  'fee_reconciliation.run':     [D, D, D, D, D, D, D, D, A, A],
+  'fee_reconciliation.read':    [D, D, D, D, D, D, D, D, A, A],
+  'fee_reconciliation.resolve': [D, D, D, D, D, D, D, D, A, A],
 };
 
 const SCHEDULE = { type: 'platform_setting' } as const;
 const THE_LISTING = { type: 'listing', organizationId: ORGANIZATION } as const;
-const resourceOf = (action: FeeAction) => (action === 'listing_fee.set' ? SCHEDULE : THE_LISTING);
+const PLATFORM_BOOKS = { type: 'platform_setting' } as const;
+const resourceOf = (action: FeeAction) =>
+  action === 'listing_fee.set'
+    ? SCHEDULE
+    : action.startsWith('listing_fee_invoice.')
+      ? THE_LISTING
+      : PLATFORM_BOOKS;
 
-describe('listing fee policies (ADR-0010, FEE-001 to FEE-004)', () => {
+describe('listing fee policies (ADR-0010, FEE-001 to FEE-004, PAY-050 to PAY-054)', () => {
   const names = Object.keys(CALLERS) as (keyof typeof CALLERS)[];
   const cells = (Object.keys(MATRIX) as FeeAction[]).flatMap((action) =>
     MATRIX[action].map((expected, index) => [action, names[index]!, expected] as const),
@@ -136,5 +147,25 @@ describe('listing fee policies (ADR-0010, FEE-001 to FEE-004)', () => {
     expect(
       evaluate(impersonatedMember, 'listing_fee_invoice.issue', THE_LISTING, NOW),
     ).toMatchObject({ allowed: false, reason: DenialReason.ImpersonationForbidden });
+  });
+
+  it('never works a dispute or the reconciliation queue through someone else’s session, but lets finance read them', () => {
+    const impersonatedFinance = caller(STAFF, {
+      platformRoles: [PlatformRole.FinanceOperator],
+      impersonatorId: PERSON,
+    });
+    for (const action of [
+      'listing_fee_dispute.respond',
+      'fee_reconciliation.run',
+      'fee_reconciliation.resolve',
+    ] as const) {
+      expect(evaluate(impersonatedFinance, action, PLATFORM_BOOKS, NOW)).toMatchObject({
+        allowed: false,
+        reason: DenialReason.ImpersonationForbidden,
+      });
+    }
+    for (const action of ['listing_fee_dispute.read', 'fee_reconciliation.read'] as const) {
+      expect(evaluate(impersonatedFinance, action, PLATFORM_BOOKS, NOW)).toEqual({ allowed: true });
+    }
   });
 });

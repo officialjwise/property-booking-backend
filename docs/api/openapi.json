@@ -18729,7 +18729,7 @@
     },
     "/api/v1/listing-fees": {
       "get": {
-        "description": "FEE-003: public, so an organization knows what a listing costs before it lists. One monthly fee per listing intent and currency, newest first. With `history=true`, superseded fees too. A fee applies to invoices issued while it is in force; an invoice keeps the fee it was issued with.",
+        "description": "FEE-003: public, so an organization knows what a listing costs before it lists. One monthly fee per listing intent, in the platform’s billing currency, newest first. With `history=true`, superseded fees too. A fee applies to invoices issued while it is in force; an invoice keeps the fee it was issued with.",
         "operationId": "ListingFees_list",
         "parameters": [
           {
@@ -18794,7 +18794,7 @@
     },
     "/api/v1/admin/listing-fees": {
       "post": {
-        "description": "FEE-001, FEE-002, FEE-014, FEE-016: the monthly fee for one listing intent in one currency, from `effectiveFrom` (now if omitted, never in the past). The fee it replaces is kept, and so is every invoice issued under it: a change, up or down, applies from the next invoice only. The tax treatment is stated; `none` is the only one. Audited.",
+        "description": "FEE-001, FEE-002, FEE-014, FEE-016, FEE-017, FEE-018: the monthly fee for one listing intent, in the platform’s billing currency and no other, from `effectiveFrom` (now if omitted, never in the past). The fee it replaces is kept, and so is every invoice issued under it: a change, up or down, applies from the next invoice only. The tax treatment is stated; `none` is the only one. Refused while fee collection is switched off, because a scheduled fee cannot be withdrawn and nobody could pay it. Audited.",
         "operationId": "ListingFees_schedule",
         "parameters": [
           {
@@ -18859,7 +18859,7 @@
             }
           },
           "409": {
-            "description": "LISTING_FEE_CHANGE_TOO_EARLY when an invoice was issued at or after effectiveFrom; CONFLICT when a fee already takes effect at that instant\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "description": "LISTING_FEE_COLLECTION_OFF while fee collection is switched off; LISTING_FEE_CHANGE_TOO_EARLY when an invoice was issued at or after effectiveFrom; CONFLICT when a fee already takes effect at that instant\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
             "content": {
               "application/json": {
                 "schema": {
@@ -18890,9 +18890,66 @@
         ]
       }
     },
+    "/api/v1/listings/{listingId}/fee-standing": {
+      "get": {
+        "description": "FEE-020: for the billing screen. Whether anything is owed, the fee in force for its intent, the paid period covering today, the first date nothing covers, how long a response window has left, and the unpaid invoice if there is one; all as of `asOf`. The standing is the one the publish gate and every public read use. Any member of the listing organization, and invoice staff.",
+        "operationId": "ListingFeeInvoices_standing",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeStandingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such listing, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where a listing stands for its listing fee",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
     "/api/v1/listings/{listingId}/fee-invoices": {
       "post": {
-        "description": "FEE-004, FEE-005, FEE-014: one month, in advance, in the property’s calendar, following on from the last paid period while it runs. The fee comes from the schedule in force now, in the currency the listing is priced in, and is stored on the invoice with its tax (zero) and total; the body is empty and any field in it is refused. A repeat with the same key returns the same invoice. An administrator, agent or finance member of the listing organization.",
+        "description": "FEE-004, FEE-005, FEE-014: one month, in advance, in the property’s calendar, following on from the last paid period while it runs. The fee comes from the schedule in force now for the listing’s intent, in the platform’s billing currency whatever the listing is priced in (FEE-018), and is stored on the invoice with its tax (zero) and total; the body is empty and any field in it is refused. A repeat with the same key returns the same invoice. An administrator, agent or finance member of the listing organization.",
         "operationId": "ListingFeeInvoices_issue",
         "parameters": [
           {
@@ -18975,7 +19032,7 @@
             }
           },
           "409": {
-            "description": "LISTING_FEE_INVOICE_OPEN when an unpaid invoice for the next period exists; LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent and currency; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "description": "LISTING_FEE_INVOICE_OPEN when an unpaid invoice for the next period exists; LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
             "content": {
               "application/json": {
                 "schema": {
@@ -19330,6 +19387,633 @@
         ]
       }
     },
+    "/api/v1/listing-fee-invoices/{invoiceId}/sandbox-disputes": {
+      "post": {
+        "description": "What the sandbox provider would report about the payer’s bank disputing the payment: opened, won or lost. It signs a provider event and delivers it to the webhook inbox; only that event changes anything. A lost dispute is the chargeback: the payment is reversed, its period ends today, and the listing lapses (FEE-019). Finance staff, in person. Sandbox only.",
+        "operationId": "ListingFeeInvoices_dispute",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxListingFeeDisputeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeDisputeDetailViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff in person\n\nFEATURE_DISABLED while fee collection is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such invoice, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_FEE_DISPUTE_STATE_INVALID when the payment paid nothing that could move\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dispute an invoice’s payment in the sandbox",
+        "tags": [
+          "Listing fees"
+        ]
+      }
+    },
+    "/api/v1/admin/listing-fee-disputes": {
+      "get": {
+        "operationId": "ListingFeeFinance_disputes",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "evidence_submitted",
+                "won",
+                "lost"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeDisputePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disputes of fee payments, newest first (PAY-053)",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
+    "/api/v1/admin/listing-fee-disputes/{disputeId}": {
+      "get": {
+        "operationId": "ListingFeeFinance_disputeById",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeDisputeDetailViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One dispute, with the evidence submitted for it",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
+    "/api/v1/admin/listing-fee-disputes/{disputeId}/evidence": {
+      "post": {
+        "description": "PAY-054: assembled by the server from what it stored, and nothing else: the invoice as issued, the schedule entry its fee came from, the provider’s events, the ledger postings and the period. Its SHA-256 is recorded with it and is what the provider is handed. Once, while the dispute is open; fixed after. The body says why. Audited.",
+        "operationId": "ListingFeeFinance_evidence",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitListingFeeDisputeEvidenceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingFeeDisputeDetailViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff, acting as themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_FEE_DISPUTE_STATE_INVALID unless the dispute is open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a dispute’s evidence to the provider",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
+    "/api/v1/admin/fee-reconciliation-runs": {
+      "post": {
+        "description": "PAY-050, PAY-051: compares the captures and chargebacks the platform recorded on a UTC date with the provider’s report for it. Each line is matched, mismatched, missing or unexpected. Running it again with the same report gives the same result and writes nothing: the earlier run is returned with `replayed` true. Nothing here moves money. Audited.",
+        "operationId": "ListingFeeFinance_run",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartFeeReconciliationRunRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeReconciliationRunViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff, acting as themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reconcile fee payments with the provider’s settlement report",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
+    "/api/v1/admin/fee-reconciliation-items": {
+      "get": {
+        "description": "Open items by default: neither matched nor resolved, each with how many days it has waited. `open=false` lists every item.",
+        "operationId": "ListingFeeFinance_items",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "open",
+            "required": false,
+            "in": "query",
+            "description": "The open queue by default. `false` lists matched and resolved items too.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeReconciliationItemPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The reconciliation queue, oldest first (PAY-052)",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
+    "/api/v1/admin/fee-reconciliation-items/{itemId}/resolutions": {
+      "post": {
+        "description": "PAY-052: once per item, beside it; the item itself is never edited. Not for a matched item. Audited.",
+        "operationId": "ListingFeeFinance_resolve",
+        "parameters": [
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveFeeReconciliationItemRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeReconciliationItemViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN to anyone but finance staff, acting as themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECONCILIATION_ITEM_NOT_OPEN when it is matched or already resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record what finance found about an item",
+        "tags": [
+          "Listing fee finance"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -19625,6 +20309,9 @@
               "LISTING_FEE_CHANGE_TOO_EARLY",
               "LISTING_FEE_INVOICE_OPEN",
               "LISTING_FEE_INVOICE_STATE_INVALID",
+              "LISTING_FEE_COLLECTION_OFF",
+              "LISTING_FEE_DISPUTE_STATE_INVALID",
+              "RECONCILIATION_ITEM_NOT_OPEN",
               "ENQUIRY_REQUIRED",
               "LEAD_STATE_INVALID",
               "OFFER_STATE_INVALID",
@@ -20892,7 +21579,11 @@
               "listing_expiring",
               "listing_expired",
               "listing_review_decided",
-              "lead_first_response_overdue"
+              "lead_first_response_overdue",
+              "listing_fee_invoice_issued",
+              "listing_fee_invoice_paid",
+              "listing_fee_period_ending",
+              "listing_fee_charged_back"
             ]
           },
           "reason": {
@@ -29828,7 +30519,9 @@
               "ledger_imbalance",
               "commission_unresolved",
               "refund_retrying",
-              "refund_manual_settlement"
+              "refund_manual_settlement",
+              "reconciliation_item_aged",
+              "listing_fee_dispute_opened"
             ]
           },
           "subjectType": {
@@ -30207,9 +30900,67 @@
           "reason"
         ]
       },
-      "IssueListingFeeInvoiceRequestDto": {
+      "ListingFeeCurrentPeriodViewDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-03-14"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-04-14",
+            "description": "Exclusive: the first date after the period."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra",
+            "description": "The property’s time zone."
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The invoice that bought it."
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "timeZone",
+          "invoiceId"
+        ]
+      },
+      "ListingFeeResponseWindowViewDto": {
+        "type": "object",
+        "properties": {
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "The first date it is no longer in its window, in the property’s calendar."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When that date begins where the property is."
+          },
+          "secondsLeft": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Whole seconds left, never negative."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          }
+        },
+        "required": [
+          "endsOn",
+          "endsAt",
+          "secondsLeft",
+          "timeZone"
+        ]
       },
       "ListingFeePeriodViewDto": {
         "type": "object",
@@ -30236,6 +30987,112 @@
           "end",
           "timeZone"
         ]
+      },
+      "ListingFeeOpenInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ListingFeePeriodViewDto"
+          }
+        },
+        "required": [
+          "id",
+          "total",
+          "period"
+        ]
+      },
+      "ListingFeeStandingViewDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Every figure is as of this instant."
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "not_owed",
+              "paid",
+              "response_window",
+              "unpaid"
+            ],
+            "description": "`not_owed`: no fee for its intent. `paid`: a paid period covers today. `response_window`: published before the first fee and still within that fee’s first month. `unpaid`: none of these; it may not publish, and lapses if published."
+          },
+          "owed": {
+            "type": "boolean",
+            "description": "False exactly when `standing` is `not_owed`."
+          },
+          "fee": {
+            "nullable": true,
+            "description": "The fee in force for its intent, in the billing currency; its next invoice’s fee.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "currentPeriod": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeeCurrentPeriodViewDto"
+              }
+            ]
+          },
+          "paidUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first date no paid period covers, from today; null when nothing covers today."
+          },
+          "responseWindow": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeeResponseWindowViewDto"
+              }
+            ]
+          },
+          "openInvoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeeOpenInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "listingId",
+          "asOf",
+          "standing",
+          "owed",
+          "fee",
+          "currentPeriod",
+          "paidUntil",
+          "responseWindow",
+          "openInvoice"
+        ]
+      },
+      "IssueListingFeeInvoiceRequestDto": {
+        "type": "object",
+        "properties": {}
       },
       "ListingFeePaymentReferenceDto": {
         "type": "object",
@@ -30455,6 +31312,605 @@
         },
         "required": [
           "outcome"
+        ]
+      },
+      "SandboxListingFeeDisputeRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "won",
+              "lost"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "DisputePaymentDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "example": "sandbox"
+          },
+          "providerReference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "providerReference"
+        ]
+      },
+      "DisputeChargebackDto": {
+        "type": "object",
+        "properties": {
+          "reversalPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "periodEndedOn": {
+            "type": "string",
+            "format": "date",
+            "description": "The date the period stopped covering."
+          },
+          "chargedBackAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reversalPostingId",
+          "periodEndedOn",
+          "chargedBackAt"
+        ]
+      },
+      "EvidenceFeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fee": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "fee",
+          "effectiveFrom"
+        ]
+      },
+      "EvidenceEventDto": {
+        "type": "object",
+        "properties": {
+          "providerEventId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerEventId",
+          "type",
+          "amount",
+          "occurredAt",
+          "outcome"
+        ]
+      },
+      "EvidencePostingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reversesPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "effectiveAt",
+          "reversesPostingId"
+        ]
+      },
+      "ListingFeeDisputeEvidenceViewDto": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "$ref": "#/components/schemas/ListingFeeInvoiceViewDto"
+          },
+          "scheduledFee": {
+            "$ref": "#/components/schemas/EvidenceFeeDto"
+          },
+          "providerEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceEventDto"
+            }
+          },
+          "ledgerPostings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidencePostingDto"
+            }
+          },
+          "period": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeePeriodViewDto"
+              }
+            ]
+          },
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 over the canonical form of the evidence."
+          }
+        },
+        "required": [
+          "invoice",
+          "scheduledFee",
+          "providerEvents",
+          "ledgerPostings",
+          "period",
+          "digest"
+        ]
+      },
+      "ListingFeeDisputeDetailViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "evidence_submitted",
+              "won",
+              "lost"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DisputePaymentDto"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidenceSubmittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "chargeback": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeChargebackDto"
+              }
+            ]
+          },
+          "evidence": {
+            "nullable": true,
+            "description": "What was submitted, exactly; null until it is.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeeDisputeEvidenceViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "listingId",
+          "organizationId",
+          "status",
+          "amount",
+          "payment",
+          "openedAt",
+          "evidenceSubmittedAt",
+          "decidedAt",
+          "chargeback",
+          "evidence"
+        ]
+      },
+      "ListingFeeDisputeViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "evidence_submitted",
+              "won",
+              "lost"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DisputePaymentDto"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidenceSubmittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "chargeback": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeChargebackDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "listingId",
+          "organizationId",
+          "status",
+          "amount",
+          "payment",
+          "openedAt",
+          "evidenceSubmittedAt",
+          "decidedAt",
+          "chargeback"
+        ]
+      },
+      "ListingFeeDisputePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingFeeDisputeViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "SubmitListingFeeDisputeEvidenceRequestDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Contesting: the period was delivered."
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "StartFeeReconciliationRunRequestDto": {
+        "type": "object",
+        "properties": {
+          "settlementDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-03-14",
+            "description": "UTC. Not in the future."
+          }
+        },
+        "required": [
+          "settlementDate"
+        ]
+      },
+      "FeeReconciliationRunViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string",
+            "example": "sandbox"
+          },
+          "settlementDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "matched": {
+            "type": "number"
+          },
+          "mismatched": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "number"
+          },
+          "unexpected": {
+            "type": "number"
+          },
+          "resultDigest": {
+            "type": "string",
+            "description": "SHA-256 over the run’s lines: equal digests, equal results."
+          },
+          "ranAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when an identical run was already recorded; nothing was written."
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "settlementDate",
+          "matched",
+          "mismatched",
+          "missing",
+          "unexpected",
+          "resultDigest",
+          "ranAt",
+          "replayed"
+        ]
+      },
+      "FeeReconciliationResolutionViewDto": {
+        "type": "object",
+        "properties": {
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolvedAt",
+          "resolvedBy",
+          "note"
+        ]
+      },
+      "FeeReconciliationItemViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "provider_event",
+              "settlement"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "mismatched",
+              "missing",
+              "unexpected",
+              "amount_mismatch",
+              "invoice_already_paid",
+              "invoice_void",
+              "unmatched_dispute",
+              "dispute_on_unpaid_invoice"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "payment",
+              "chargeback"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerEventId": {
+            "type": "string",
+            "nullable": true
+          },
+          "providerReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "settlementDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "platformAmount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "providerAmount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "foundAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ageDays": {
+            "type": "number",
+            "description": "Whole days since it was found."
+          },
+          "resolution": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeReconciliationResolutionViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "outcome",
+          "kind",
+          "provider",
+          "providerEventId",
+          "providerReference",
+          "invoiceId",
+          "settlementDate",
+          "platformAmount",
+          "providerAmount",
+          "note",
+          "foundAt",
+          "ageDays",
+          "resolution"
+        ]
+      },
+      "FeeReconciliationItemPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeeReconciliationItemViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ResolveFeeReconciliationItemRequestDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "note"
         ]
       },
       "LivenessResponseDto": {
