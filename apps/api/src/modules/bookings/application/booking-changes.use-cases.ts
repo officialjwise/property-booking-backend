@@ -24,6 +24,7 @@ import { AppError, notFound, validationFailed } from '@/common/errors/app-error'
 import { AuditService } from '@/modules/audit/public';
 import { bookingFigures } from '@/modules/ledger/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { ListingDirectory } from '@/modules/listings/public';
 import { withCurrentMemberships } from '@/modules/organizations/public';
 import {
   StayCheck,
@@ -33,6 +34,7 @@ import {
   localDateAt,
   refundOutcome,
 } from '@/modules/rates/public';
+import { isAmendable } from '../domain/amendment';
 import {
   cancellationTerms,
   type CancellationTerms,
@@ -45,10 +47,12 @@ import {
   HoldEndings,
   Reconciliation,
   bookingResource,
+  unitUnavailable,
 } from './booking-support';
 import { withIntent, type BookingRecord } from './booking.use-cases';
-import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
+import { STAY_RETRY_ATTEMPTS, bookableListing } from './quote-hold.use-cases';
 import { Refunds } from './refunds';
+import { LapsedClaims, ReservationEndings, ReservationNotices } from './reservation-support';
 
 const CANCELLED_STATUS: Record<CancellingSide, BookingStatus> = {
   guest: BookingStatus.CancelledByGuest,
@@ -283,13 +287,34 @@ export class CancelBookingUseCase {
 }
 
 /**
- * `POST /bookings/{bookingId}/amendments`: new dates for a confirmed stay
- * (BOOK-030). The database takes the new nights before it gives back the
- * old, and if any cannot be had nothing changes (INV-A6). The new dates are
- * priced as a new stay; the captured cancellation policy stays the
- * booking's. A stay that now costs more than was paid waits for the
- * payments phase; one that costs less refunds the difference as the
- * captured policy would refund those nights today.
+ * `POST /bookings/{bookingId}/amendments`: new dates for a stay that has
+ * not begun (BOOK-029 to BOOK-031), by the guest.
+ *
+ * One transaction under the serialisation a new hold takes (BOOK-030): a
+ * hold or request that has lapsed on the new nights stops holding them
+ * first (INV-A5), the restrictions and the horizon are checked as they
+ * stand, and then the booking's allocation is moved in one write. The
+ * database takes the new nights before it gives back the old, and if any
+ * cannot be had nothing changes (INV-A6). The old nights are never free
+ * while the amendment is undecided: they go back when it commits, and not
+ * at all if it fails. This is not a cancellation followed by a request.
+ *
+ * The new dates are priced as a new stay, under the cancellation policy the
+ * booking captured. The new snapshot replaces the booking's, and the event
+ * keeps both, so every snapshot the booking has had survives in its
+ * append-only history with the difference between them (BOOK-031).
+ *
+ * A free reservation (ADR-0010, CR-001) may be amended while requested or
+ * confirmed. It owes nothing either way, so a dearer stay is not refused:
+ * the difference is recorded, not collected. A request keeps its deadline,
+ * and the listing organization is told its dates changed. A request whose
+ * deadline has passed has expired, as an answer would find it (BOOK-045).
+ *
+ * The dormant guest-payment path is unchanged, and exists only for a
+ * booking made while `FEATURE_GUEST_PAYMENTS` was on: a confirmed stay
+ * that now costs more than was paid is refused, and one that costs less
+ * refunds the difference as the captured policy would refund those nights
+ * today.
  */
 @Injectable()
 export class AmendBookingUseCase {
@@ -300,9 +325,13 @@ export class AmendBookingUseCase {
     private readonly audit: AuditService,
     private readonly transitions: BookingTransitions,
     private readonly allocations: Allocations,
+    private readonly listings: ListingDirectory,
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly pricer: StayPricer,
+    private readonly claims: LapsedClaims,
+    private readonly endings: ReservationEndings,
+    private readonly notices: ReservationNotices,
     private readonly refunds: Refunds,
   ) {}
 
@@ -311,118 +340,156 @@ export class AmendBookingUseCase {
     bookingId: string,
     input: CreateAmendmentRequest,
   ): Promise<BookingRecord> {
-    return runSerializableWithRetry(
+    const outcome = await runSerializableWithRetry(
       this.dataSource,
-      async (manager) => {
-        const booking = await lockedBooking(manager, this.transitions, bookingId);
-        const actor = await withCurrentMemberships(manager, subject);
-        this.authorization.ensure(actor, Action.BookingAmend, bookingResource(booking));
-        staleUnless(booking, input.expectedVersion);
-        const now = this.clock.now();
-        // ADR-0010: the listing organization accepted these dates and no
-        // others. Moving them is a new request it can answer, not a change
-        // the guest makes alone.
-        if (booking.collection === PaymentCollection.OffPlatform) {
-          throw new AppError(
-            ErrorCode.BOOKING_STATE_INVALID,
-            'A free reservation’s dates are not changed here: cancel it and request the new dates, ' +
-              'so the listing organization can answer them.',
-          );
-        }
-        // Once the arrival date has come at the property, the stay has begun
-        // or been missed: the front desk records which, and nobody moves it.
-        if (
-          booking.status !== BookingStatus.Confirmed ||
-          localDateAt(now, booking.timeZone) >= booking.arrivalDate
-        ) {
-          throw new AppError(
-            ErrorCode.BOOKING_STATE_INVALID,
-            'Only a confirmed stay that has not begun can have its dates changed.',
-          );
-        }
-        if (input.arrival === booking.arrivalDate && input.departure === booking.departureDate) {
-          throw validationFailed([
-            { field: 'departure', rule: 'changed', message: 'Those are the dates already booked.' },
-          ]);
-        }
-        const unit = this.units.sellable(await this.units.get(manager, booking.unitId));
-        checkStayDates(input, this.units.today(unit, now));
-        const stay = { arrival: input.arrival, departure: input.departure };
-        await this.check.ensure(manager, unit, stay, now, false);
-        const { snapshot } = await this.pricer.price(manager, unit, {
-          ...stay,
-          guests: booking.guests,
-        });
-        if (snapshot.currency !== booking.currency) {
-          throw new AppError(ErrorCode.CONFLICT, 'Those dates are priced in another currency.');
-        }
-        // PAY-056: what the guest has paid and not been owed back, from the ledger.
-        const figures = await bookingFigures(manager, booking.id, booking.currency);
-        const paidNet = figures.paidMinor - figures.refundOwedMinor;
-        const total = snapshot.total.amountMinor;
-        if (total > paidNet) {
-          throw new AppError(
-            ErrorCode.AMENDMENT_REQUIRES_PAYMENT,
-            'Those dates cost more than was paid. Taking the difference is not available yet.',
-          );
-        }
-        const refund =
-          total < paidNet
-            ? refundOutcome({
-                tiers: booking.priceSnapshot.cancellationPolicy.tiers,
-                arrival: booking.arrivalDate,
-                timeZone: booking.timeZone,
-                at: now,
-                paidMinor: paidNet - total,
-              }).refundableMinor
-            : 0;
-        // INV-A6: the allocation moves first. A refusal here leaves everything as it was.
-        await this.allocations.move(manager, booking.id, stay);
-        const eventId = randomUUID();
-        const amended = await this.transitions.apply(manager, booking, {
-          fields: {
-            arrivalDate: stay.arrival,
-            departureDate: stay.departure,
-            totalMinor: String(total),
-            priceSnapshot: {
-              ...snapshot,
-              cancellationPolicy: booking.priceSnapshot.cancellationPolicy,
-            },
-            refundedMinor: String(Number(booking.refundedMinor) + refund),
-          },
-          event: {
-            id: eventId,
-            type: BookingEventType.Amended,
-            actor: BookingActor.Guest,
-            actorUserId: actor.userId,
-            reason: 'The guest changed the dates.',
-            details: {
-              from: { arrival: booking.arrivalDate, departure: booking.departureDate },
-              to: stay,
-              previousTotalMinor: Number(booking.totalMinor),
-              totalMinor: total,
-              refundableMinor: refund,
-            },
-          },
-          at: now,
-        });
-        await this.refunds.request(manager, booking, eventId, refund, now);
-        await this.audit.record(
-          {
-            action: AuditAction.BookingStateChanged,
-            actorType: 'user',
-            actorId: actor.userId,
-            organizationId: booking.organizationId,
-            targetType: 'booking',
-            targetId: booking.id,
-            metadata: { amended: true, refundableMinor: refund },
-          },
-          manager,
-        );
-        return withIntent(manager, amended);
-      },
+      async (manager) => this.amend(manager, subject, bookingId, input),
       STAY_RETRY_ATTEMPTS,
     );
+    if (outcome.kind === 'expired') {
+      throw new AppError(
+        ErrorCode.RESERVATION_EXPIRED,
+        'The request was not answered before its deadline: it has expired and its nights were released.',
+      );
+    }
+    return outcome.record;
+  }
+
+  private async amend(
+    manager: EntityManager,
+    subject: UserSubject,
+    bookingId: string,
+    input: CreateAmendmentRequest,
+  ): Promise<{ kind: 'amended'; record: BookingRecord } | { kind: 'expired' }> {
+    const booking = await lockedBooking(manager, this.transitions, bookingId);
+    const actor = await withCurrentMemberships(manager, subject);
+    this.authorization.ensure(actor, Action.BookingAmend, bookingResource(booking));
+    staleUnless(booking, input.expectedVersion);
+    const now = this.clock.now();
+    // BOOK-045: a request past its deadline has expired, whoever finds it.
+    if (await this.endings.expire(manager, booking, now)) {
+      return { kind: 'expired' };
+    }
+    const free = booking.collection === PaymentCollection.OffPlatform;
+    if (!isAmendable(booking, localDateAt(now, booking.timeZone))) {
+      throw new AppError(
+        ErrorCode.BOOKING_STATE_INVALID,
+        free
+          ? 'Only a requested or confirmed stay that has not begun can have its dates changed.'
+          : 'Only a confirmed stay that has not begun can have its dates changed.',
+      );
+    }
+    if (input.arrival === booking.arrivalDate && input.departure === booking.departureDate) {
+      throw validationFailed([
+        { field: 'departure', rule: 'changed', message: 'Those are the dates already booked.' },
+      ]);
+    }
+    // New nights are had only as a new hold would have them: from a short
+    // stay still on sale, on a unit still in use.
+    if (!(await bookableListing(manager, this.listings, booking.listingId))) {
+      throw unitUnavailable();
+    }
+    const unit = this.units.sellable(await this.units.get(manager, booking.unitId));
+    if (unit.archived) {
+      throw unitUnavailable();
+    }
+    checkStayDates(input, this.units.today(unit, now));
+    const stay = { arrival: input.arrival, departure: input.departure };
+    await this.claims.releaseLapsed(manager, { now, unitId: unit.id, stay });
+    await this.check.ensure(manager, unit, stay, now, false);
+    const { snapshot } = await this.pricer.price(manager, unit, {
+      ...stay,
+      guests: booking.guests,
+    });
+    if (snapshot.currency !== booking.currency) {
+      throw new AppError(ErrorCode.CONFLICT, 'Those dates are priced in another currency.');
+    }
+    const total = snapshot.total.amountMinor;
+    const previousTotal = Number(booking.totalMinor);
+    const refund = free ? 0 : await this.dormantRefund(manager, booking, total, now);
+    // INV-A6: the allocation moves first. A refusal here leaves everything as it was.
+    await this.allocations.move(manager, booking.id, stay);
+    const priceSnapshot = {
+      ...snapshot,
+      cancellationPolicy: booking.priceSnapshot.cancellationPolicy,
+    };
+    const eventId = randomUUID();
+    const amended = await this.transitions.apply(manager, booking, {
+      fields: {
+        arrivalDate: stay.arrival,
+        departureDate: stay.departure,
+        totalMinor: String(total),
+        priceSnapshot,
+        refundedMinor: String(Number(booking.refundedMinor) + refund),
+      },
+      event: {
+        id: eventId,
+        type: BookingEventType.Amended,
+        actor: BookingActor.Guest,
+        actorUserId: actor.userId,
+        reason: 'The guest changed the dates.',
+        // BOOK-029, BOOK-031: the change, the difference, what it led to, and
+        // both snapshots, in a record that is never updated or deleted.
+        details: {
+          from: { arrival: booking.arrivalDate, departure: booking.departureDate },
+          to: stay,
+          previousTotalMinor: previousTotal,
+          totalMinor: total,
+          differenceMinor: total - previousTotal,
+          resultingAction: refund > 0 ? 'refund' : 'none',
+          refundableMinor: refund,
+          previousSnapshot: booking.priceSnapshot,
+          snapshot: priceSnapshot,
+        },
+      },
+      at: now,
+    });
+    await this.refunds.request(manager, booking, eventId, refund, now);
+    await this.audit.record(
+      {
+        action: AuditAction.BookingStateChanged,
+        actorType: 'user',
+        actorId: actor.userId,
+        organizationId: booking.organizationId,
+        targetType: 'booking',
+        targetId: booking.id,
+        metadata: { amended: true, refundableMinor: refund },
+      },
+      manager,
+    );
+    if (free) {
+      await this.notices.amended(manager, amended);
+    }
+    return { kind: 'amended', record: await withIntent(manager, amended) };
+  }
+
+  /**
+   * The dormant path's money (ADR-0010). PAY-056: what the guest has paid
+   * and not been owed back, from the ledger. A dearer stay waits for a way
+   * to take the difference; a cheaper one refunds it by the captured policy.
+   */
+  private async dormantRefund(
+    manager: EntityManager,
+    booking: BookingEntity,
+    total: number,
+    now: Date,
+  ): Promise<number> {
+    const figures = await bookingFigures(manager, booking.id, booking.currency);
+    const paidNet = figures.paidMinor - figures.refundOwedMinor;
+    if (total > paidNet) {
+      throw new AppError(
+        ErrorCode.AMENDMENT_REQUIRES_PAYMENT,
+        'Those dates cost more than was paid. Taking the difference is not available yet.',
+      );
+    }
+    return total < paidNet
+      ? refundOutcome({
+          tiers: booking.priceSnapshot.cancellationPolicy.tiers,
+          arrival: booking.arrivalDate,
+          timeZone: booking.timeZone,
+          at: now,
+          paidMinor: paidNet - total,
+        }).refundableMinor
+      : 0;
   }
 }
 

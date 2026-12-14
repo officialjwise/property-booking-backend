@@ -426,6 +426,9 @@ await the product owner's confirmation. Their code is kept, switched off behind
 
 ### Open: 13 in progress, 3 implemented
 
+As at the close. BOOK-031 has closed since, and BOOK-029's blocker is narrower: see
+"Since the close" below.
+
 | ID       | Status        | What blocks it now                                                                                                                                                                                   |
 | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PAY-001  | `in-progress` | A test and the frontend. The custody-language scan reads the OpenAPI document and the contracts, not the Postman collection or the text of notices and emails. "Any interface" includes the screens. |
@@ -454,6 +457,27 @@ holds the 20 rows still open is one or more of these:
 - a product owner decision: PAY-056, BOOK-029 and BOOK-031;
 - a provider or gate that is not configured: PAY-005, PAY-012, PAY-055, MSG-012 and MSG-019;
 - the frontend's half: PAY-001, PAY-011 and PAY-056.
+
+## Since the close: the work CR-001 created, 2026-12-14
+
+CR-001 took the baseline to 1.1 and settled two findings above. The work it created is
+done, and the evidence is in the phase 7 evidence file, "CR-001 follow-up". This record's
+findings stand as written; these rows have moved since.
+
+| ID       | Was           | Now           | Why                                                                                                                                            |
+| -------- | ------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| BOOK-029 | `in-progress` | `in-progress` | A free reservation may now be amended, and the `amended` record carries the change, the difference and the action. Still no approval state     |
+| BOOK-030 | `verified`    | `verified`    | Proven on free reservations, not only on the dormant path                                                                                      |
+| BOOK-031 | `implemented` | `verified`    | The test this table asked for: the original snapshot, and each one after it, read back after two amendments                                    |
+| INV-A6   | `verified`    | `verified`    | A live proof on free reservations, with a mutation run                                                                                         |
+| INV-B10  | `verified`    | `withdrawn`   | CR-001 withdrew it, settling the finding under "Invariants". CR-001's merge set the status; this work restored the row's own statement         |
+| INV-B13  | none          | `verified`    | Raised by CR-001 for the fee receipt, with a new test: the existing ones read a receipt once and could not show it is rebuilt from two sources |
+
+- **The amendment finding is settled.** A free reservation may be amended, by CR-001. What
+  remains for the product owner is narrower: must the host approve an amendment? BOOK-029
+  asks for an approval state, and today an amendment applies at once or is refused.
+- **BOOK-031 leaves both lists above:** the test it waited on exists, and the decision was
+  made.
 
 ## Family by family
 

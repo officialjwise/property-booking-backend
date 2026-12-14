@@ -47,6 +47,10 @@ with no database constraint behind it.
 | INV-A6 | An amendment acquires new dates before releasing old ones, and fails with no side effect |
 | INV-A7 | An inbound external channel booking passes through the same serialization                |
 
+INV-A6 holds for free reservations since CR-001 let a guest amend one. The move is one
+transaction, and the allocation's guard takes the new nights before it gives back the old,
+so a night the amendment gives up is free to nobody until the amendment commits.
+
 ---
 
 ## INV-B: payment accounting is auditable and never client-determined
@@ -76,23 +80,30 @@ invoice or booking records rather than from the ledger.
 
 **Evidence required.**
 
-| ID      | Demonstration                                                                       |
-| ------- | ----------------------------------------------------------------------------------- |
-| INV-B1  | A client-supplied amount differing from the server total is rejected and logged     |
-| INV-B2  | A webhook with a forged or absent signature changes no state and raises an event    |
-| INV-B3  | A duplicate webhook delivery produces exactly one effect                            |
-| INV-B4  | An out-of-order event never overwrites newer known state                            |
-| INV-B5  | Withdrawn (ADR-0010): a guest payment after hold expiry. Proven before withdrawal   |
-| INV-B6  | Every posting balances, and a trial balance for any date reconciles                 |
-| INV-B7  | Withdrawn (ADR-0010): a guest refund issued once. Proven before withdrawal          |
-| INV-B8  | Withdrawn (ADR-0010): commission accrual. Proven before withdrawal                  |
-| INV-B9  | Withdrawn (ADR-0010): payout separation. The platform pays nobody out               |
-| INV-B10 | A receipt for any past fee payment is reproducible from its invoice and the ledger  |
-| INV-B11 | A fee comes from the schedule in force at invoicing, never from the client          |
-| INV-B12 | One paid invoice grants exactly one period, under duplicate and concurrent delivery |
+| ID      | Demonstration                                                                         |
+| ------- | ------------------------------------------------------------------------------------- |
+| INV-B1  | A client-supplied amount differing from the server total is rejected and logged       |
+| INV-B2  | A webhook with a forged or absent signature changes no state and raises an event      |
+| INV-B3  | A duplicate webhook delivery produces exactly one effect                              |
+| INV-B4  | An out-of-order event never overwrites newer known state                              |
+| INV-B5  | Withdrawn (ADR-0010): a guest payment after hold expiry. Proven before withdrawal     |
+| INV-B6  | Every posting balances, and a trial balance for any date reconciles                   |
+| INV-B7  | Withdrawn (ADR-0010): a guest refund issued once. Proven before withdrawal            |
+| INV-B8  | Withdrawn (ADR-0010): commission accrual. Proven before withdrawal                    |
+| INV-B9  | Withdrawn (ADR-0010): payout separation. The platform pays nobody out                 |
+| INV-B10 | Withdrawn (CR-001): a receipt for any past booking. A guest pays nothing: see INV-B13 |
+| INV-B11 | A fee comes from the schedule in force at invoicing, never from the client            |
+| INV-B12 | One paid invoice grants exactly one period, under duplicate and concurrent delivery   |
+| INV-B13 | A fee receipt is reproducible from the invoice's stored snapshot and the ledger alone |
 
 INV-B1 to INV-B4 were proven for guest payments in phases 6 and 7, and are proven again
 for fee payments: the mechanism is the same port, inbox and ledger.
+
+INV-B13 is CR-001's. The specification's INV-B10 asks that a receipt for any past booking
+be reproducible from stored snapshots and ledger entries alone. A free reservation takes no
+payment and has no receipt, so CR-001 withdrew INV-B10 and raised the same property for
+the money the platform does take: a fee receipt is rebuilt on every read from the
+invoice's stored figures and its ledger posting, and refused when the two disagree.
 
 **A coupling to read before changing `listing_fee_invoices_one_open`.** INV-B12 and
 FEE-021 rest on two checks that take no lock. Each is safe only because

@@ -322,10 +322,12 @@ listing, set by platform administrators. Build from
   refused in production; the dormant specs boot with `{ guestPayments: true }`. INV-A is
   re-proven on this lifecycle in `reservation-inventory.spec.ts`. INV-A6, INV-A4 and the
   confirmation races of INV-A2 in `stay-inventory.spec.ts` now run on the dormant path
-  only; the evidence file says which test proves what.
+  only; the evidence file says which test proves what. Since CR-001, INV-A6 is proven on
+  free reservations too, in `reservation-inventory.spec.ts`.
 - Slice 3 is merged with the core of slice 4: the fee schedule, invoices, a sandbox fee
   payment applied by a verified event, one paid period per paid invoice, and receipts.
-  INV-B10, INV-B11 and INV-B12 are verified, with a mutation run. Fee collection needs
+  INV-B10 (INV-B13 since CR-001), INV-B11 and INV-B12 are verified, with a mutation
+  run. Fee collection needs
   `FEATURE_PAYMENTS`, so production has none until [GATE-PSP].
 - Slice 5 is merged: the publish gate and lapse (FEE-010 to FEE-012, FEE-015).
   - **Publication is gated on a fee being in force, not on `FEATURE_PAYMENTS`.** This is
@@ -403,16 +405,32 @@ listing, set by platform administrators. Build from
   - **INV-B10 no longer proves its statement.** It is verified as ADR-0010 reworded it,
     for a fee receipt. The specification's INV-B10 is a receipt for any past booking,
     which a free reservation does not have. The product owner chooses whether to
-    withdraw it or prove it for bookings. No invariant evidence changed.
+    withdraw it or prove it for bookings. No invariant evidence changed. CR-001 settled
+    this: see below.
   - **The specification has no listing fee.** The FEE rows, BOOK-043 to BOOK-046,
     INV-B11, INV-B12 and INV-D8 are ADR-0010's own IDs. CHG-001 and CHG-005 ask for a
     change request before such code merges. None was raised, and `SRS-PMTP-001` is still
-    version 1.0.
+    version 1.0. CR-001 has since been raised, taking it to 1.1.
   - The slice 6 currency change is breaking in meaning. The next release must carry
     the release note in the close-out.
-- Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
-  Each row's judgement against its statement, and what blocks it:
-  `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
+- **Since the close: CR-001, baseline 1.1** (`docs/specs/SRS-PMTP-001-CR-001.md`). It
+  settled two findings, and the work it created is merged:
+  - **A free reservation may be amended,** by the guest, while requested or accepted
+    and before arrival. It owes nothing, so a dearer stay is accepted. A request keeps
+    its deadline. One transaction takes the new nights before it gives back the old.
+    - INV-A6 is proven on it, with a mutation run.
+    - BOOK-031 is `verified`.
+    - BOOK-029 stays `in-progress`: an amendment has no approval state. Whether the
+      host must approve one is the product owner's question.
+    - A guest-payment booking still refuses a dearer amendment
+      (`AMENDMENT_REQUIRES_PAYMENT`).
+  - **INV-B10 is withdrawn, and the fee receipt is INV-B13,** `verified` by a new test.
+  - Of the 20 phase 7 rows open at the close, 19 remain.
+  - CR-001's impact table still calls INV-B10 "Pending". That is for the product owner
+    to correct.
+- Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`,
+  with the CR-001 follow-up at its end. Each row's judgement against its statement, and
+  what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
 **Phase 8 in progress.** Slice 1 is merged: storefronts (ADS-001 to ADS-006). Build the
 rest from `docs/prompts/phase-08-distribution-and-analytics.md`.

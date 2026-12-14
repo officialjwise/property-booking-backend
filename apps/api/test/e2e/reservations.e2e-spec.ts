@@ -30,7 +30,8 @@ const DAY_SECONDS = 24 * 60 * 60;
  * front desk answers through `POST /bookings/{bookingId}/decisions`, and an
  * answer after the deadline is refused as expired. Then the route's
  * guarantees: its Idempotency-Key, its validation, and who it refuses, on a
- * request that is live.
+ * request that is live. The guest may move the stay's dates, requested or
+ * accepted, through `POST /bookings/{bookingId}/amendments` (CR-001).
  *
  * Guest payments are off, as everywhere outside the dormant specs, so the
  * sandbox checkout and the payout details answer FEATURE_DISABLED.
@@ -47,6 +48,8 @@ describe('a free reservation over HTTP, from request to answer (phase 7 slice 2,
   const day = (days: number) => localDay(harness, days);
   const key = () => `key-${randomUUID()}`;
   const threeNights = 3 * NIGHTLY + CLEANING;
+  const fourNights = 4 * NIGHTLY + CLEANING;
+  const twoNights = 2 * NIGHTLY + CLEANING;
 
   /** Quote, hold and book over HTTP, as the guest: a request. */
   const requestStay = async (arrival: number, departure: number): Promise<BookingView> => {
@@ -93,6 +96,31 @@ describe('a free reservation over HTTP, from request to answer (phase 7 slice 2,
     }
     return request.send(body);
   };
+
+  /** `POST /bookings/{bookingId}/amendments`, as the given session (CR-001). */
+  const amend = (
+    bookingId: string,
+    as: string,
+    body: object,
+    idempotencyKey: string | null = key(),
+  ) => {
+    const request = http()
+      .post(api(`/bookings/${bookingId}/amendments`))
+      .set('Authorization', as);
+    if (idempotencyKey !== null) {
+      request.set('Idempotency-Key', idempotencyKey);
+    }
+    return request.send(body);
+  };
+  const eventTypes = async (bookingId: string, as: string) =>
+    (
+      (
+        await http()
+          .get(api(`/bookings/${bookingId}/events`))
+          .set('Authorization', as)
+          .expect(200)
+      ).body.items as Array<{ type: string }>
+    ).map((event) => event.type);
 
   beforeAll(async () => {
     harness = await bootHttpApplication(STAY_START);
@@ -271,6 +299,117 @@ describe('a free reservation over HTTP, from request to answer (phase 7 slice 2,
       .set('Authorization', guest)
       .expect(200);
     expect(unchanged.body).toMatchObject({ status: BookingStatus.Requested, version: 1 });
+  });
+
+  it('moves a requested stay to dearer dates for nothing, once whatever is resent, and the listing organization answers the new dates (CR-001)', async () => {
+    const requested = await requestStay(10, 13);
+    const move = key();
+    const body = { expectedVersion: 1, arrival: day(11), departure: day(15) };
+
+    const moved = await amend(requested.id, guest, body, move).expect(201);
+    expect(moved.body).toMatchObject({
+      status: BookingStatus.Requested,
+      arrival: day(11),
+      departure: day(15),
+      version: 2,
+      payment: {
+        collection: PaymentCollection.OffPlatform,
+        state: PaymentState.NotTaken,
+        amountDue: { amountMinor: fourNights, currency: 'GHS' },
+      },
+      // The deadline the request always had.
+      reservation: { respondBy: requested.reservation!.respondBy, decidedAt: null },
+    });
+    expect(moved.body.price.total).toEqual({ amountMinor: fourNights, currency: 'GHS' });
+    // The same amendment sent again is the same amendment, not a second one.
+    const replayed = await amend(requested.id, guest, body, move).expect(201);
+    expect(replayed.body).toEqual(moved.body);
+    // A new one against the old version is stale.
+    const stale = await amend(requested.id, guest, { ...body, arrival: day(12) }).expect(409);
+    expect(stale.body.error.code).toBe(ErrorCode.STALE_VERSION);
+
+    const accepted = await decide(requested.id, agent, {
+      expectedVersion: 2,
+      decision: 'accept',
+    }).expect(201);
+    expect(accepted.body).toMatchObject({
+      status: BookingStatus.Confirmed,
+      arrival: day(11),
+      departure: day(15),
+      version: 3,
+    });
+    // Accepted, it moves again, to cheaper dates, and nothing is refunded through the platform.
+    const shorter = await amend(requested.id, guest, {
+      expectedVersion: 3,
+      arrival: day(11),
+      departure: day(13),
+    }).expect(201);
+    expect(shorter.body).toMatchObject({
+      status: BookingStatus.Confirmed,
+      version: 4,
+      payment: {
+        state: PaymentState.NotTaken,
+        amountDue: { amountMinor: twoNights, currency: 'GHS' },
+      },
+    });
+    expect(await eventTypes(requested.id, guest)).toEqual([
+      'created',
+      'amended',
+      'accepted',
+      'amended',
+    ]);
+  });
+
+  it('takes an amendment only from the guest, validates it at the edge, and refuses one after the deadline as expired', async () => {
+    const requested = await requestStay(10, 13);
+    const body = { expectedVersion: 1, arrival: day(11), departure: day(14) };
+
+    // The host and the listing organization may read the booking: refused openly.
+    for (const as of [host, agent]) {
+      const refused = await amend(requested.id, as, body).expect(403);
+      expect(refused.body.error.code).toBe(ErrorCode.FORBIDDEN);
+    }
+    const concealed = await amend(requested.id, rival, body).expect(404);
+    expect(concealed.body.error.code).toBe(ErrorCode.NOT_FOUND);
+    expect(JSON.stringify(concealed.body)).not.toContain(requested.reference);
+    await http()
+      .post(api(`/bookings/${requested.id}/amendments`))
+      .set('Idempotency-Key', key())
+      .send(body)
+      .expect(401);
+    const unkeyed = await amend(requested.id, guest, body, null).expect(400);
+    expect(unkeyed.body.error.code).toBe(ErrorCode.IDEMPOTENCY_KEY_REQUIRED);
+    for (const invalid of [
+      { ...body, departure: day(11) },
+      { ...body, arrival: '11/03/2027' },
+      { ...body, guests: 3 },
+      { arrival: day(11), departure: day(14) },
+      { expectedVersion: 1, arrival: day(10), departure: day(13) },
+    ]) {
+      const response = await amend(requested.id, guest, invalid).expect(422);
+      expect(response.body.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+    }
+    const unchanged = await http()
+      .get(api(`/bookings/${requested.id}`))
+      .set('Authorization', guest)
+      .expect(200);
+    expect(unchanged.body).toMatchObject({
+      status: BookingStatus.Requested,
+      arrival: day(10),
+      departure: day(13),
+      version: 1,
+    });
+
+    harness.clock.advanceSeconds(DAY_SECONDS);
+    // A day on, the morning's access token has lapsed: the guest signs in again.
+    const guestNow = `Bearer ${(await signIn(harness, world.guest.email)).accessToken}`;
+    const expired = await amend(requested.id, guestNow, body).expect(410);
+    expect(expired.body.error.code).toBe(ErrorCode.RESERVATION_EXPIRED);
+    const ended = await http()
+      .get(api(`/bookings/${requested.id}`))
+      .set('Authorization', guestNow)
+      .expect(200);
+    expect(ended.body).toMatchObject({ status: BookingStatus.Expired, version: 2 });
   });
 
   it('takes no guest payment and pays nobody out while guest payments are off (FEATURE_GUEST_PAYMENTS)', async () => {

@@ -1421,7 +1421,8 @@ that path. They no longer prove anything about a free reservation:
   when the hold is ended.
 - **INV-A6, all three tests.** A free reservation is never amended (BOOK-030 refuses it),
   so INV-A6 is proven on the dormant path only, the only path that amends. Should
-  amendment of free reservations be built, INV-A6 must be proven again on it.
+  amendment of free reservations be built, INV-A6 must be proven again on it. CR-001
+  allowed it, and the CR-001 follow-up at the end of this file proves INV-A6 on it.
 - **INV-B1 and INV-B5.** These are money. INV-B5 is already withdrawn.
 
 ### Existing tests changed
@@ -1514,6 +1515,7 @@ realtime     Test Files 2 passed (2)     Tests 6 passed (6)
 - **Next:** slice 3 of `phase-07-listing-fees.md`, the fee schedule.
 - **Watch for:** a free reservation is never amended, so INV-A6 has no proof on the
   live lifecycle. If amendment of reservations is ever built, prove INV-A6 again on it.
+  Done: see the CR-001 follow-up at the end of this file.
 - **Uncommitted:** nothing. The untracked `docs/testing/` is not ours. The local branch
   `feat/payouts-approval-execution` holds slice 5b and is not pushed.
 
@@ -1755,6 +1757,9 @@ committed in that moment. The test passes with the fix and fails without it, wit
 `LISTING_FEE_INVOICE_OPEN`, as CI did.
 
 ### INV-B10: a receipt is reproducible from the invoice and the ledger
+
+CR-001 has since withdrawn INV-B10 and raised this property as INV-B13, with a test of its
+own: see the CR-001 follow-up at the end of this file.
 
 The receipt reads only the invoice's stored figures and its `listing_fee_paid` posting,
 found by source. `listing-fees.spec.ts` and the e2e check:
@@ -3336,3 +3341,312 @@ dates is voided and replaced when a chargeback uncovers earlier ones.
   - publication is gated only once a fee is in force (ADR-0010).
 - **Left alone, as instructed:** the viewings `40P01` under TRK-008, and
   `feat/payouts-approval-execution`, which must never be merged.
+
+## CR-001 follow-up: free amendments, INV-A6 on the live lifecycle, INV-B13, 2026-12-14
+
+This is not a phase 8 slice. CR-001 took the baseline to 1.1 and named two pieces of
+work it created, and this is both, in one pull request:
+
+- **A free reservation may be amended** (BOOK-029 to BOOK-031). This gives INV-A6 the
+  live proof that slice 2's notes above say it lacked.
+- **INV-B13 is raised:** a fee receipt is reproducible from the invoice's stored snapshot
+  and the ledger alone. INV-B10 stays withdrawn.
+
+Each requirement is judged below against its statement in `docs/specs/SRS-PMTP-001.pdf`,
+not against the phase 6 or phase 7 notes, which predate the reconciliation.
+
+### What an amendment does now
+
+`POST /bookings/{bookingId}/amendments`, by the guest alone (`BookingAmend`, checked in
+the use-case):
+
+- **When.**
+  - A free reservation while `requested` or `confirmed`.
+  - A guest-payment booking while `confirmed`, as before.
+  - Either only before its arrival date on the property's calendar (`isAmendable`).
+  - Anything else is `BOOKING_STATE_INVALID`.
+- **One transaction,** serializable and retried on `40001` and `40P01`, as every
+  inventory write is. In order, it:
+  1. locks the booking and checks its version;
+  2. expires a request whose deadline has passed;
+  3. checks the state;
+  4. requires the listing to be on sale and the unit not archived, as a hold does;
+  5. releases lapsed holds and requests on the new nights (INV-A5);
+  6. prices the new nights;
+  7. moves the allocation with one `UPDATE` of its `stay`, whose guard takes the new
+     nights before it gives back the old;
+  8. writes the booking at version + 1, and appends its `amended` event;
+  9. audits it, and tells the front desk.
+- **No money for a free reservation.** A dearer stay is accepted, and a cheaper one
+  refunds nothing. The booking's `totalMinor` is what the guest settles with the host.
+- **A request keeps its deadline.** `respond_by` never moves, and the database refuses
+  any change to it. The listing organization answers the new dates by the old deadline.
+  - Each front-desk member gets `booking.reservation_amended` and the
+    `reservation_amended` email.
+  - The email says whether an answer is still due.
+- **A request past its deadline is not moved.** It is expired, the expiry is committed,
+  and the call answers `410 RESERVATION_EXPIRED`, as the answer route does (BOOK-045).
+
+### The requirements, against their statements
+
+**BOOK-029, `in-progress`.** "A booking amendment shall be a distinct record carrying the
+requested change, the price difference, its approval state and the resulting payment or
+refund action."
+
+- **The record** is the `amended` event: one append-only `booking_events` row per
+  amendment.
+- **It carries:**
+  - the change, as `from` and `to`;
+  - the difference: both totals, `differenceMinor`, and both snapshots;
+  - the action: `resultingAction`, `none` for a free reservation and `refund` when the
+    dormant path owes one, with `refundableMinor`.
+- **Four of those fields are new:** `differenceMinor`, `resultingAction`,
+  `previousSnapshot` and `snapshot`. No route returns an event's details, so the API is
+  unchanged.
+- **It has no approval state.** CR-001 lets the guest amend and says nothing of
+  approval. An amendment applies at once or is refused. Recording a constant "not
+  required" would promote the row on a vacuous clause. The question is put to the
+  product owner below.
+
+**BOOK-030, `verified`.** "A date amendment shall acquire the new dates under the same
+serialization as a new hold before releasing the old dates, and shall fail without side
+effects if the new dates are unavailable."
+
+- Proven on free reservations by INV-A6 below.
+- Also by `reservations.spec.ts` "fails with no side effect when a new night is taken,
+  and leaves the old nights held (BOOK-030)".
+- "The same serialization" is literal: the same trigger, constraints, isolation and
+  release of lapsed claims that a hold uses.
+
+**BOOK-031, `implemented` → `verified`.** "An amendment shall produce a new price
+snapshot and shall preserve the original, so that the difference is evidenced."
+
+- The close-out's gap was "no test reads the original snapshot after an amendment". It is
+  closed by `reservations.spec.ts` "keeps every snapshot the reservation has had, with
+  the change and the difference between each (BOOK-029, BOOK-031)". The test:
+  - amends twice, with the cancellation policy changed in between;
+  - reads back the original, the one between and the current snapshot, each exactly;
+  - finds each one pricing its own nights under the policy first captured;
+  - has the record refuse `UPDATE` and `DELETE`.
+- Before this work, a second amendment overwrote the first one's snapshot, which then
+  survived only as its total.
+
+**BOOK-032 stays withdrawn, and the dormant path keeps what it did.**
+
+- On a guest-payment booking, a dearer amendment is refused with
+  `AMENDMENT_REQUIRES_PAYMENT`, and a cheaper one refunds under the captured policy.
+- BOOK-032 would hold the new nights until the difference is paid. Refusing keeps an
+  unpaid amendment from taking effect, which is as near as the dormant path came.
+- The rule is chosen by the booking's `collection`, fixed when the booking was made. A
+  `platform` booking exists only if it was requested while `FEATURE_GUEST_PAYMENTS` was
+  on.
+
+### INV-A6: what changed
+
+**Before.** INV-A6 was `verified` on the dormant path only: `stay-inventory.spec.ts`
+"INV-A6", three tests. Slice 2 records why: a free reservation could not be amended.
+
+**Now.** `reservation-inventory.spec.ts` "INV-A6" proves it on free reservations, with
+twenty tests on PostgreSQL. The three dormant tests still run, unchanged, and pass.
+
+- **Four races, in rounds,** with the calendar's counts checked against the allocations
+  after every round:
+  - an amendment, a second amendment and four guests race for a night both moves want,
+    and exactly one gets it (four rounds);
+  - five guests race for the nights an amendment gives up. All are refused when it
+    fails, and at most one is served when it commits (six rounds, alternating);
+  - an overlapping move and six guests: the night it wants goes to it or to one guest,
+    never both, and the night it gives up only if it lands (four rounds);
+  - a doubled amendment and the host's answer to the same request: one lands, and the
+    nights move once (three rounds).
+- **The whole request path, against a move held open** on its own connection (four
+  tests):
+  - a request for the night the move gives up is refused at once. After `COMMIT` it is
+    taken, and after `ROLLBACK` refused;
+  - a request for the night the move wants waits. It is refused at `COMMIT`, and served
+    at `ROLLBACK`.
+- **Each guard alone, against raw writers** (twelve tests): the counted decrement,
+  `inventory_allocations_no_overlap` with the unit given fifty to sell, and
+  `bookings_no_overlap_excl` with the allocation layer bypassed.
+
+**What the interleavings showed.**
+
+- A request for the night an open amendment gives up does not wait. That night's
+  committed count is still nought, so the conditional decrement matches no row and waits
+  on nothing.
+- A request for the night it wants waits on the row the amendment has locked.
+- So no night an amendment gives up is free to anyone before the amendment has
+  committed.
+
+### Mutation run
+
+The INV-A6 tests ran against a copy of the spec whose setup dropped guards after the
+migration rebuild, and printed the guards left. The copy was deleted afterwards, and
+nothing of it is committed. The next run rebuilds the schema from the migrations.
+
+| Dropped                                    | Exit | Result                  | What failed                                                                                                                                                                                                                 |
+| ------------------------------------------ | ---- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing                                    | 0    | 20 passed               |                                                                                                                                                                                                                             |
+| The trigger and both exclusion constraints | 1    | **20 failed**           | Every test. All six contenders got the night two moves wanted; five guests got a night given up, against at most one; four got the night an overlapping move wanted; the forced writers never waited, or were never refused |
+| `inventory_allocations_guarded` alone      | 1    | **16 failed**, 4 passed | Every race and the whole path: refusals came back as a raw `23P01`, the counts stopped matching the allocations, and the open move made nobody wait. The four `bookings_no_overlap_excl` cases passed                       |
+| `inventory_allocations_no_overlap` alone   | 1    | **2 failed**, 18 passed | The two outcomes that constraint decides: the night given up, refused after `ROLLBACK`, and the night wanted, refused at `COMMIT`                                                                                           |
+| `bookings_no_overlap_excl` alone           | 1    | **4 failed**, 16 passed | Its four cases, the accepting ones too: with the allocation layer bypassed, nothing else makes the second writer wait                                                                                                       |
+
+Three results a reviewer should know:
+
+- **With the trigger in place, either constraint can go and every race through the
+  use-cases still passes.** The counted decrement alone serialises them. The per-layer
+  tests are what show each constraint doing its own work.
+- **Dropping the trigger also turns off `inventory_allocations_no_overlap` for new
+  rows.** The application writes `exclusive = false`, and only the trigger sets it from
+  the unit's capacity. That is why the trigger alone fails sixteen.
+- **A refusal can surface as a raw `23P01`, but only once the guards are gone.**
+  - `CreateBookingUseCase` inserts the booking outside `claimingInventory`.
+  - So with the trigger dropped, a request meeting `bookings_no_overlap_excl` got the
+    raw error, not `UNIT_UNAVAILABLE`.
+  - It cannot happen while the allocation guards stand, so this work records it and
+    leaves it alone.
+
+### INV-B13: a new test, and why
+
+CR-001 says the phase 7 evidence already proves the property. It does not.
+
+- **Why the existing tests fall short.** The receipt test in `listing-fees.spec.ts`, and
+  the e2e journey, each read a receipt once, straight after payment. A receipt built from
+  whatever is true now, such as the fee in force, passes both.
+- **So a test was written:** `listing-fees.spec.ts` "INV-B13: a fee receipt is
+  reproducible from the invoice and the ledger alone (FEE-009)". In order, it:
+  1. pays an invoice at 150.00 and keeps its receipt;
+  2. moves everything a receipt must not be built from: the fee rises to 175.00, the
+     listing's next invoice is issued and paid at it, and ninety days pass. The receipt
+     is unchanged, and the second one reads 175.00;
+  3. rewrites the ledger posting to 140.00, past its append-only guards and still
+     balanced. There is no receipt (`does not bear out`), not one from the invoice
+     alone;
+  4. puts the ledger back. The same receipt returns;
+  5. moves the invoice's stored dates a week, past their guards. The receipt follows
+     them, while the period the payment granted does not move.
+- **The fee cannot be moved the same way, and need not be.** The composite foreign key
+  `listing_fee_invoices_fee_from_schedule` binds an invoice's fee to the schedule entry
+  it cites. A trigger cannot switch it off, and the entry never changes, so the stored
+  fee and its citation are one figure.
+
+**Negative controls.** `GetListingFeeReceiptUseCase` was mutated, the INV-B13 test run,
+and the file restored. Nothing of the mutations is committed.
+
+| Mutation                                     | Exit | Result     | Where it failed                                                              |
+| -------------------------------------------- | ---- | ---------- | ---------------------------------------------------------------------------- |
+| The fee from the schedule in force now       | 1    | **failed** | Step 2: the receipt changed when the fee did                                 |
+| No comparison with the ledger                | 1    | **failed** | Step 3: a receipt was given while the ledger disagreed                       |
+| The dates from the period granted            | 1    | **failed** | Step 5: the receipt did not follow the invoice                               |
+| The fee from the cited schedule entry, by id | 0    | passed     | Survives by construction: the foreign key makes the two one figure, as above |
+
+### Decisions a reviewer might make differently
+
+Each is reversible.
+
+- **A request past its deadline is expired and answered `410`,** and the expiry
+  commits. The alternative was a `409` that changes nothing, leaving the sweeper to
+  expire it.
+- **New nights need a listing on sale and a unit not archived,** as a hold does. This
+  also applies to the dormant path, which before checked neither.
+- **Lapsed holds and requests on the new nights are released first** (INV-A5), so a
+  stale claim does not refuse an amendment that a new request would win.
+- **The front desk is told, the guest and the host are not.** The guest made the change.
+  The host organization is told only if it is also the listing organization.
+- **The dormant rule is chosen by the booking's `collection`, not by the flag.** A
+  booking paid on the platform stays one, whatever the flag says later.
+
+### For the product owner
+
+- **BOOK-029: must the host approve an amendment?**
+  - If not, the record can carry an approval state of "not required", and the row can
+    close.
+  - If so, an amendment needs a pending state that holds both sets of nights until the
+    answer: a slice of its own.
+- **CR-001 contradicts itself on INV-B10.** Its table "Impact: requirements amended, not
+  withdrawn" still says "INV-B10: Pending; see _Open for decision_". Its settled section
+  withdraws INV-B10. This work follows the settled section and leaves the change request
+  alone, since it is yours.
+
+### Existing tests changed
+
+No assertion was loosened.
+
+- **`reservations.spec.ts`:** "refuses to amend a free reservation, requested or
+  accepted (BOOK-030)" is removed. Its behaviour is what CR-001 replaced, and the
+  instruction was to replace it, not work around it. Eight amendment tests replace it,
+  including the refusals that still apply: anyone but the guest, a stay begun, a
+  declined or withdrawn request.
+- **`reservation-inventory.spec.ts`:** `backendOf`, `blockedOnLock`, `refusalOf` and
+  `templateAndHolds` moved to the outer scope for the INV-A6 tests to share. No
+  assertion changed.
+- **`listing-fees.spec.ts` and `reservations.e2e-spec.ts`:** tests added, none changed.
+
+### Migrations, contract and API
+
+- **No migration.** The database already allowed a date change with no status change
+  (`pmtp_bookings_guard`), and the move uses the existing trigger.
+- **No contract type changed.** One doc comment in `packages/contracts/src/fees.ts` now
+  cites INV-B13.
+- **The amendment route's behaviour changed.** OpenAPI and Postman were regenerated:
+  - free reservations are accepted;
+  - `410 RESERVATION_EXPIRED` is new;
+  - the summary and the `409` text changed.
+- **The receipt route** cites INV-B13 in its description.
+- **A new outbox event**, `booking.reservation_amended`, with the email template
+  `reservation_amended`.
+
+### A setup failure seen twice, outside this change
+
+Two local runs failed while creating a test user, before any assertion. `createActiveUser`
+got "That link is invalid or has expired" from `VerifyEmailUseCase`, because `findLive`
+found no live token.
+
+- **Where:**
+  - once in a mutation run of `reservation-inventory.spec.ts`;
+  - once in `stay-inventory.spec.ts` "by bookings_no_overlap_excl alone: the same
+    confirmation is accepted when the other rolls back".
+- **Reruns of both passed.**
+- **Ruled out:**
+  - the outbox relay's background tick, since tests boot as `api`;
+  - a parallel spec, since integration runs one file at a time;
+  - another connection to the database;
+  - the resend cooldown, which is per user;
+  - a transaction left open in the pool, since neither spec opens one.
+- **Not seen in CI.** No failed run on `main` or a branch in recent history shows it.
+- **The cause is not found.** `stay-inventory.spec.ts` and the user helpers are
+  untouched by this change. It is recorded here so the next occurrence can be matched.
+
+### Verification
+
+`pnpm verify` on 2026-12-14, its exit code read from its log, not through a pipe:
+**0**. `pnpm format:check` was run again after the last edit to these documents: clean.
+
+| Suite       | Files | Tests |
+| ----------- | ----- | ----- |
+| unit        | 68    | 2061  |
+| integration | 54    | 1025  |
+| e2e         | 32    | 316   |
+| realtime    | 2     | 6     |
+
+This change adds:
+
+- **2 unit tests,** in one new file (`amendment.spec.ts`);
+- **28 integration tests:** 20 for INV-A6, 8 for amendment and 1 for INV-B13, less the
+  one removed;
+- **2 e2e tests.**
+
+### Handoff
+
+- **Branch:** `feat/bookings-amend-free-reservations`, from main at `589b703`. One pull
+  request.
+  - It carries no migration.
+  - It changes the API's behaviour and description, not its types.
+  - It changes INV rows: INV-A6's evidence, INV-B10's text (status unchanged) and a new
+    INV-B13.
+- **Left alone, as instructed:**
+  - the viewings `40P01` under TRK-008;
+  - `feat/payouts-approval-execution`;
+  - the RATE-002 constraint;
+  - the open Dependabot pull requests.

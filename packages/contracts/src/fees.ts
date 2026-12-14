@@ -156,7 +156,7 @@ export interface ListingFeeReceiptLine {
 }
 
 /**
- * `GET /listing-fee-invoices/{invoiceId}/receipt` (FEE-009, INV-B10): rebuilt
+ * `GET /listing-fee-invoices/{invoiceId}/receipt` (FEE-009, INV-B13): rebuilt
  * on every read from the invoice's stored figures and the ledger posting its
  * payment made. A tax line appears only when a tax was charged; none is
  * today.

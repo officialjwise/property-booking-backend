@@ -31,6 +31,13 @@ export const IdentityEvent = {
    * answered by `respondBy` or it expires (BOOK-045).
    */
   ReservationRequested: 'booking.reservation_requested',
+  /**
+   * `{ reference, arrival, departure, respondBy? }` on the user aggregate,
+   * one per front-desk member of the listing organization. The guest moved
+   * a free reservation's dates; a request still needs its answer by
+   * `respondBy`, which never moves (CR-001).
+   */
+  ReservationAmended: 'booking.reservation_amended',
   /** `{ reference }` on the guest. The listing organization accepted the stay (BOOK-046). */
   ReservationAccepted: 'booking.reservation_accepted',
   /** `{ reference, reason }` on the guest. The listing organization declined it (BOOK-046). */
