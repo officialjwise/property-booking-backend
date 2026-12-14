@@ -654,4 +654,101 @@ describe('listing fees: the schedule, invoices and INV-B11 (FEE-001 to FEE-005, 
       });
     });
   });
+
+  /* ================================================================= INV-B13 */
+
+  /**
+   * INV-B13 (CR-001), FEE-009's statement raised to an invariant: a fee
+   * receipt is reproducible from the invoice's stored snapshot and the
+   * ledger alone. The receipt test above reads one receipt once, at payment,
+   * which cannot tell "built from those two" from "built from whatever is
+   * true now". This one lets everything else move, then changes each of the
+   * two sources past its guards, and the receipt follows them and nothing else.
+   */
+  describe('INV-B13: a fee receipt is reproducible from the invoice and the ledger alone (FEE-009)', () => {
+    it('is the same receipt after the fee, the invoices and the months move on, none while the ledger disagrees, and follows the invoice’s stored dates', async () => {
+      const owner = await asOfNow(world.owner);
+      const read = async (invoiceId: string) =>
+        presentReceipt(
+          await use(GetListingFeeReceiptUseCase).execute(await owner.subject(), invoiceId),
+        );
+      await scheduleFee(harness, admin, 150_00);
+      const first = (await issueInvoice(harness, owner, listingId)).invoice;
+      await payInSandbox(harness, owner, first.id);
+      const original = await read(first.id);
+      expect(original.total).toEqual({ amountMinor: 150_00, currency: 'GHS' });
+
+      // Everything a receipt must not be built from moves: the fee in force, the
+      // listing's next invoice, paid at the new fee, and three months.
+      harness.clock.advanceSeconds(1);
+      await scheduleFee(harness, admin, 175_00);
+      const second = (await issueInvoice(harness, owner, listingId)).invoice;
+      await payInSandbox(harness, owner, second.id);
+      harness.clock.advanceSeconds(90 * 24 * 60 * 60);
+
+      expect(await read(first.id)).toEqual(original);
+      expect((await read(second.id)).total).toEqual({ amountMinor: 175_00, currency: 'GHS' });
+
+      // The ledger, rewritten past its append-only guards and still balanced, no
+      // longer bears the invoice out: there is no receipt, not one from the invoice
+      // alone. Put back, the same two sources give the same receipt again.
+      const [posting] = await feePostingsOf(harness, first.id);
+      const rewriteLedger = (amountMinor: number) =>
+        harness.dataSource.transaction(async (manager) => {
+          await manager.query(`ALTER TABLE ledger_lines DISABLE TRIGGER USER`);
+          await manager.query(
+            `UPDATE ledger_lines SET amount_minor = sign(amount_minor) * $2 WHERE posting_id = $1`,
+            [posting!.id, amountMinor],
+          );
+          await manager.query(`ALTER TABLE ledger_lines ENABLE TRIGGER USER`);
+        });
+      await rewriteLedger(140_00);
+      await expect(read(first.id)).rejects.toThrow(/does not bear out/);
+      await rewriteLedger(150_00);
+      expect(await read(first.id)).toEqual(original);
+
+      // The invoice's stored dates, rewritten past their guards: the receipt follows
+      // the invoice, to dates no granted period has. Its fee cannot be moved the same
+      // way, and need not be: a composite foreign key binds it to the schedule entry
+      // the invoice cites, which never changes, so the two are one stored figure.
+      const weekEarlier = (date: string) =>
+        new Date(Date.parse(`${date}T00:00:00Z`) - 7 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
+      const lastDay = (end: string) =>
+        new Date(Date.parse(`${end}T00:00:00Z`) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      await harness.dataSource.transaction(async (manager) => {
+        await manager.query(`ALTER TABLE listing_fee_invoices DISABLE TRIGGER USER`);
+        await manager.query(
+          `UPDATE listing_fee_invoices
+              SET period_start = period_start - 7, period_end = period_end - 7
+            WHERE id = $1`,
+          [first.id],
+        );
+        await manager.query(`ALTER TABLE listing_fee_invoices ENABLE TRIGGER USER`);
+      });
+      const { start, end } = original.period;
+      expect(await read(first.id)).toEqual({
+        ...original,
+        period: { ...original.period, start: weekEarlier(start), end: weekEarlier(end) },
+        lines: [
+          {
+            ...original.lines[0]!,
+            description: original.lines[0]!.description.replace(start, weekEarlier(start)).replace(
+              lastDay(end),
+              lastDay(weekEarlier(end)),
+            ),
+          },
+        ],
+      });
+      const [granted] = await harness.dataSource.query<Array<{ start: string; end: string }>>(
+        `SELECT lower(period)::text AS start, upper(period)::text AS end
+           FROM listing_fee_periods WHERE invoice_id = $1`,
+        [first.id],
+      );
+      expect(granted).toEqual({ start, end });
+      // The other receipt never moved.
+      expect((await read(second.id)).total).toEqual({ amountMinor: 175_00, currency: 'GHS' });
+    });
+  });
 });

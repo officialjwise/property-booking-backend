@@ -61,6 +61,19 @@ export class IdentityEmailNotifications implements OnModuleInit {
           'expires and the nights are released.',
       })),
     );
+    this.registry.register(IdentityEvent.ReservationAmended, (event) =>
+      this.sendToAccount(event, () => ({
+        template: 'reservation_amended',
+        subject: 'A guest changed the dates of a stay',
+        text:
+          `The guest changed stay ${stringField(event, 'reference')} to arrive on ` +
+          `${stringField(event, 'arrival')} and leave on ${stringField(event, 'departure')}. ` +
+          (typeof event.payload['respondBy'] === 'string'
+            ? `It still needs your answer on the new dates by ${stringField(event, 'respondBy')} ` +
+              '(UTC), or it expires and the nights are released.'
+            : 'It stays confirmed, on the new dates.'),
+      })),
+    );
     this.registry.register(IdentityEvent.ReservationAccepted, (event) =>
       this.sendToAccount(event, () => ({
         template: 'reservation_accepted',

@@ -3,12 +3,17 @@ import {
   BookingStatus,
   ErrorCode,
   ReservationDecision,
+  asIsoDate,
 } from '@officialjwise/property-booking-contracts';
 import { Client } from 'pg';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
-import { CancelBookingUseCase } from '../../src/modules/bookings/application/booking-changes.use-cases';
+import {
+  AmendBookingUseCase,
+  CancelBookingUseCase,
+} from '../../src/modules/bookings/application/booking-changes.use-cases';
 import type { BookingRecord } from '../../src/modules/bookings/application/booking.use-cases';
 import { ChannelInventoryEntry } from '../../src/modules/bookings/application/channel-inventory';
+import { CreateHoldUseCase } from '../../src/modules/bookings/application/quote-hold.use-cases';
 import { ReservationExpiryJob } from '../../src/modules/bookings/application/reservation-expiry.job';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
@@ -16,11 +21,13 @@ import { person } from '../support/organization-flows';
 import {
   STAY_START,
   availableByDate,
+  bookHold,
   claimedByDate,
   decideRequest,
   holdStay,
   localDay,
   poolWorld,
+  quoteStay,
   requestStay,
   stayWorld,
   type StayWorld,
@@ -199,6 +206,30 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
       }
     });
 
+  const backendOf = async (client: Client): Promise<number> => {
+    const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    return rows[0]!.pid;
+  };
+  const blockedOnLock = async (pid: number): Promise<void> => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const [row] = await query<Array<{ wait: string | null }>>(
+        `SELECT wait_event_type AS wait FROM pg_stat_activity WHERE pid = $1`,
+        [pid],
+      );
+      if (row?.wait === 'Lock') return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error(`backend ${pid} never waited on the first writer`);
+  };
+  const refusalOf = async (work: Promise<unknown>): Promise<DatabaseRefusal | null> => {
+    try {
+      await work;
+      return null;
+    } catch (error) {
+      return error as DatabaseRefusal;
+    }
+  };
+
   const constraintsOf = (results: PromiseSettledResult<unknown>[]) =>
     results
       .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
@@ -247,6 +278,16 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
        VALUES ($1, $2, $3::daterange, false, 'booked', NULL, NULL, $4, now(), NULL)`,
       [randomUUID(), unitId, stay, `raw-${randomUUID()}`],
     );
+
+  /** Two holds of their own, far from the raced nights, for raw requests to hang from. */
+  const templateAndHolds = async () => {
+    const template = await request(guest, 100, 101);
+    const holds = [
+      await holdStay(harness, guest, world.listingId, day(103), day(104)),
+      await holdStay(harness, guest, world.listingId, day(106), day(107)),
+    ];
+    return { templateId: template.booking.id, holdIds: holds.map((hold) => hold.id) };
+  };
 
   beforeAll(async () => {
     harness = await bootApplication(STAY_START);
@@ -399,16 +440,6 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
    * out of the way.
    */
   describe('INV-A1, INV-A2: each layer holds a request’s nights by itself', () => {
-    /** Two holds of their own, far from the raced nights, for raw requests to hang from. */
-    const templateAndHolds = async () => {
-      const template = await request(guest, 100, 101);
-      const holds = [
-        await holdStay(harness, guest, world.listingId, day(103), day(104)),
-        await holdStay(harness, guest, world.listingId, day(106), day(107)),
-      ];
-      return { templateId: template.booking.id, holdIds: holds.map((hold) => hold.id) };
-    };
-
     it('by the counted decrement and by inventory_allocations_no_overlap: no allocation can be written over a request', async () => {
       await request(guest, 40, 43);
       const stay = `[${day(41)},${day(42)})`;
@@ -454,30 +485,6 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
     });
 
     describe('the interleaving an application check loses', () => {
-      const backendOf = async (client: Client): Promise<number> => {
-        const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-        return rows[0]!.pid;
-      };
-      const blockedOnLock = async (pid: number): Promise<void> => {
-        for (let attempt = 0; attempt < 200; attempt += 1) {
-          const [row] = await query<Array<{ wait: string | null }>>(
-            `SELECT wait_event_type AS wait FROM pg_stat_activity WHERE pid = $1`,
-            [pid],
-          );
-          if (row?.wait === 'Lock') return;
-          await new Promise((resolve) => setTimeout(resolve, 25));
-        }
-        throw new Error(`backend ${pid} never waited on the first writer`);
-      };
-      const refusalOf = async (work: Promise<unknown>): Promise<DatabaseRefusal | null> => {
-        try {
-          await work;
-          return null;
-        } catch (error) {
-          return error as DatabaseRefusal;
-        }
-      };
-
       /**
        * The first writer requests the nights and does not commit. The second
        * asks what an application would ask, finds them free, and requests
@@ -683,6 +690,446 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
         version: 2,
       });
       await expectCountsToMatchAllocations(world.dwellingUnitId);
+    });
+  });
+
+  /**
+   * INV-A6 on the free-reservation lifecycle (CR-001). An amendment moves a
+   * reservation's nights in one transaction: the new nights are taken before
+   * the old are given back, and the old are free to anyone else only once
+   * the amendment has committed. It is never a cancellation followed by a
+   * request. These race amendments, in rounds, against other guests wanting
+   * the nights an amendment moves into and the nights it moves out of; then
+   * they hold a move open and watch the second writer wait for it, through
+   * the whole request path and at each database layer alone.
+   */
+  describe('INV-A6: an amendment takes its new nights before it gives back the old (BOOK-030, CR-001)', () => {
+    const amend = (who: UserSubject, record: BookingRecord, from: number, to: number) =>
+      use(AmendBookingUseCase).execute(who, record.booking.id, {
+        expectedVersion: record.booking.version,
+        arrival: asIsoDate(day(from)),
+        departure: asIsoDate(day(to)),
+      });
+    /** A reservation on [from, to), accepted or still requested. */
+    const reservation = async (who: UserSubject, from: number, to: number, accepted: boolean) => {
+      const record = await request(who, from, to);
+      return accepted ? accept(record) : record;
+    };
+
+    interface StayState {
+      readonly arrival: string;
+      readonly departure: string;
+      readonly version: number;
+      readonly status: string;
+      readonly allocation: string | null;
+    }
+    /** A reservation's dates, version and status, and the stay its live allocation claims. */
+    const stayOf = async (bookingId: string): Promise<StayState> => {
+      const [row] = await query<StayState[]>(
+        `SELECT b.arrival_date::text AS arrival, b.departure_date::text AS departure, b.version,
+                b.status,
+                (SELECT a.stay::text FROM inventory_allocations a
+                  WHERE a.booking_id = b.id AND a.status <> 'released') AS allocation
+           FROM bookings b WHERE b.id = $1`,
+        [bookingId],
+      );
+      return row!;
+    };
+    const unchanged = (record: BookingRecord): StayState => ({
+      arrival: record.booking.arrivalDate,
+      departure: record.booking.departureDate,
+      version: record.booking.version,
+      status: record.booking.status,
+      allocation: `[${record.booking.arrivalDate},${record.booking.departureDate})`,
+    });
+    const moved = (record: BookingRecord, from: number, to: number): StayState => ({
+      arrival: day(from),
+      departure: day(to),
+      version: record.booking.version + 1,
+      status: record.booking.status,
+      allocation: `[${day(from)},${day(to)})`,
+    });
+
+    /** Every live booking claims exactly its own dates: a move took both or neither. */
+    const expectBookingsToMatchAllocations = async (): Promise<void> => {
+      const [row] = await query<Array<{ mismatched: number }>>(
+        `SELECT count(*)::int AS mismatched FROM bookings b
+           JOIN inventory_allocations a ON a.booking_id = b.id AND a.status <> 'released'
+          WHERE a.stay <> daterange(b.arrival_date, b.departure_date, '[)')`,
+      );
+      expect(row!.mismatched).toBe(0);
+    };
+    const expectInventoryConsistent = async (): Promise<void> => {
+      expect(await overlappingAllocations(world.dwellingUnitId)).toBe(0);
+      expect(await overlappingLive(world.dwellingUnitId)).toBe(0);
+      await expectCountsToMatchAllocations(world.dwellingUnitId);
+      await expectAllocationsFollowBookings();
+      await expectBookingsToMatchAllocations();
+    };
+
+    it('gives a night an amendment moves into to exactly one of it, a second amendment and four guests, over four rounds', async () => {
+      const racers = await guests(4);
+      const [mover] = await guests(1, 'mover');
+      for (let round = 0; round < 4; round += 1) {
+        const a = 10 + round * 10;
+        // Night a + 3 is free, and every one of them wants it.
+        const moving = await reservation(guest, a, a + 3, round % 2 === 1);
+        const other = await reservation(mover!, a + 4, a + 6, round % 2 === 0);
+
+        const results = await settle<unknown>([
+          () => amend(guest, moving, a + 1, a + 4),
+          () => amend(mover!, other, a + 3, a + 5),
+          ...racers.map((racer) => () => request(racer, a + 3, a + 4)),
+        ]);
+
+        expect(fulfilled(results)).toHaveLength(1);
+        expect(refusalCodes(results)).toEqual(Array(5).fill(ErrorCode.UNIT_UNAVAILABLE));
+        const [first, second] = results;
+        expect(await stayOf(moving.booking.id)).toEqual(
+          first!.status === 'fulfilled' ? moved(moving, a + 1, a + 4) : unchanged(moving),
+        );
+        expect(await stayOf(other.booking.id)).toEqual(
+          second!.status === 'fulfilled' ? moved(other, a + 3, a + 5) : unchanged(other),
+        );
+        expect((await claimedByDate(harness, world.dwellingUnitId)).get(day(a + 3))).toBe(1);
+        await expectInventoryConsistent();
+      }
+    });
+
+    it('lets no guest take a night an amendment gives up unless the amendment commits, over six rounds', async () => {
+      const racers = await guests(5);
+      const [blocker] = await guests(1, 'blocker');
+      for (let round = 0; round < 6; round += 1) {
+        const b = 10 + round * 8;
+        // On odd rounds one new night is already someone else's, so the amendment must fail.
+        const fails = round % 2 === 1;
+        const moving = await reservation(guest, b, b + 3, round % 4 < 2);
+        if (fails) {
+          await request(blocker!, b + 5, b + 6);
+        }
+
+        const [amendment, ...wanting] = await settle<unknown>([
+          () => amend(guest, moving, b + 3, b + 6),
+          ...racers.map((racer) => () => request(racer, b, b + 2)),
+        ]);
+
+        expect(refusalCodes(wanting).every((code) => code === ErrorCode.UNIT_UNAVAILABLE)).toBe(
+          true,
+        );
+        if (fails) {
+          expect(refusalCodes([amendment!])).toEqual([ErrorCode.UNIT_UNAVAILABLE]);
+          // The old nights were never free: every guest racing for them was refused.
+          expect(fulfilled(wanting)).toHaveLength(0);
+          expect(await stayOf(moving.booking.id)).toEqual(unchanged(moving));
+        } else {
+          expect(amendment!.status).toBe('fulfilled');
+          // Free once it committed, and then to one guest at most.
+          expect(fulfilled(wanting).length).toBeLessThanOrEqual(1);
+          expect(await stayOf(moving.booking.id)).toEqual(moved(moving, b + 3, b + 6));
+        }
+        await expectInventoryConsistent();
+      }
+    });
+
+    it('decides both ends of an overlapping move at once, over four rounds: one owner for the night it wants, the night it gives up only if it lands', async () => {
+      const racers = await guests(6);
+      for (let round = 0; round < 4; round += 1) {
+        const c = 10 + round * 6;
+        const moving = await reservation(guest, c, c + 3, round % 2 === 0);
+
+        // [c, c + 3) to [c + 1, c + 4): it gives up night c and wants night c + 3.
+        const [amendment, ...others] = await settle<unknown>([
+          () => amend(guest, moving, c + 1, c + 4),
+          ...racers.map(
+            (racer, index) => () =>
+              index % 2 === 0 ? request(racer, c, c + 1) : request(racer, c + 3, c + 4),
+          ),
+        ]);
+        const forGiven = others.filter((_, index) => index % 2 === 0);
+        const forWanted = others.filter((_, index) => index % 2 === 1);
+
+        expect(fulfilled([amendment!, ...forWanted])).toHaveLength(1);
+        expect(fulfilled(forGiven).length).toBeLessThanOrEqual(
+          amendment!.status === 'fulfilled' ? 1 : 0,
+        );
+        expect(
+          refusalCodes([amendment!, ...others]).every(
+            (code) => code === ErrorCode.UNIT_UNAVAILABLE,
+          ),
+        ).toBe(true);
+        expect(await stayOf(moving.booking.id)).toEqual(
+          amendment!.status === 'fulfilled' ? moved(moving, c + 1, c + 4) : unchanged(moving),
+        );
+        await expectInventoryConsistent();
+      }
+    });
+
+    it('lands one of a doubled amendment and the host’s answer to the same request, and moves its nights once, over three rounds', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const a = 10 + round * 10;
+        const record = await request(guest, a, a + 3);
+
+        const results = await settle<unknown>([
+          () => amend(guest, record, a + 1, a + 4),
+          () => amend(guest, record, a + 1, a + 4),
+          () => accept(record),
+        ]);
+
+        expect(fulfilled(results)).toHaveLength(1);
+        expect(refusalCodes(results)).toEqual([ErrorCode.STALE_VERSION, ErrorCode.STALE_VERSION]);
+        expect(await stayOf(record.booking.id)).toEqual(
+          results[2]!.status === 'fulfilled'
+            ? { ...unchanged(record), version: 2, status: BookingStatus.Confirmed }
+            : moved(record, a + 1, a + 4),
+        );
+        await expectInventoryConsistent();
+      }
+    });
+
+    /** Some backend of this database waiting on a lock: a use-case's, whose pid the test does not hold. */
+    const someoneBlockedOnLock = async (): Promise<void> => {
+      for (let attempt = 0; attempt < 200; attempt += 1) {
+        const [row] = await query<Array<{ waiting: number }>>(
+          `SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if (row!.waiting > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error('no request ever waited on the open move');
+    };
+
+    /** As the amendment writes it: the allocation, then the booking, [60, 63) to [61, 64). */
+    const openMove = async (
+      client: Client,
+      bookingId: string,
+      layers: 'both' | 'allocation' | 'booking',
+    ) => {
+      await client.query('BEGIN');
+      if (layers !== 'booking') {
+        await client.query(
+          `UPDATE inventory_allocations SET stay = daterange($2::date, $3::date, '[)')
+            WHERE booking_id = $1 AND status = 'booked'`,
+          [bookingId, day(61), day(64)],
+        );
+      }
+      if (layers !== 'allocation') {
+        // bookings_snapshot_agrees: the snapshot carries the dates it priced.
+        await client.query(
+          `UPDATE bookings SET arrival_date = $2::date, departure_date = $3::date,
+                  price_snapshot = jsonb_set(jsonb_set(price_snapshot, '{arrival}', to_jsonb($2::text)),
+                                             '{departure}', to_jsonb($3::text)),
+                  version = version + 1
+            WHERE id = $1`,
+          [bookingId, day(61), day(64)],
+        );
+      }
+    };
+
+    /** Settles, or reports that it is still waiting after five seconds. */
+    const withinFiveSeconds = <T>(work: Promise<T>): Promise<T | 'still waiting'> =>
+      Promise.race([
+        work,
+        new Promise<'still waiting'>((resolve) => setTimeout(() => resolve('still waiting'), 5000)),
+      ]);
+
+    /**
+     * A move held open, as the amendment writes it, and a guest going through
+     * the hold and request use-cases. The guest looked while the night was
+     * free: a quote holds nothing (BOOK-003), so it is taken first.
+     */
+    describe('a move held open, against the whole request path', () => {
+      const asking = async (racer: UserSubject, quoteId: string) => {
+        const hold = await use(CreateHoldUseCase).execute(racer, quoteId);
+        return bookHold(harness, racer, hold.id);
+      };
+
+      it.each([
+        { end: 'COMMIT', after: 'takes it' },
+        { end: 'ROLLBACK', after: 'is refused' },
+      ] as const)(
+        'a guest asking for the night the move gives up is refused while it is open, and after its $end $after',
+        async ({ end, after }) => {
+          const [racer] = await guests(1);
+          const quote = await quoteStay(harness, racer!, world.listingId, day(60), day(61));
+          const moving = await request(guest, 60, 63);
+          const [first] = await connections(1);
+          try {
+            await openMove(first!, moving.booking.id, 'both');
+            // The night is not free while the move is undecided, so nobody waits for it.
+            expect(await withinFiveSeconds(refusalOf(asking(racer!, quote.id)))).toMatchObject({
+              code: ErrorCode.UNIT_UNAVAILABLE,
+            });
+            await first!.query(end);
+          } finally {
+            await first!.end();
+          }
+          const later = await refusalOf(asking(racer!, quote.id));
+          if (after === 'takes it') {
+            expect(later).toBeNull();
+          } else {
+            expect(later).toMatchObject({ code: ErrorCode.UNIT_UNAVAILABLE });
+          }
+          expect(await stayOf(moving.booking.id)).toEqual(
+            end === 'COMMIT' ? moved(moving, 61, 64) : unchanged(moving),
+          );
+          await expectInventoryConsistent();
+        },
+      );
+
+      it.each([
+        { end: 'COMMIT', outcome: 'is refused' },
+        { end: 'ROLLBACK', outcome: 'takes it' },
+      ] as const)(
+        'a guest asking for the night the move wants waits for it, and at its $end $outcome',
+        async ({ end, outcome }) => {
+          const [racer] = await guests(1);
+          const quote = await quoteStay(harness, racer!, world.listingId, day(63), day(64));
+          const moving = await request(guest, 60, 63);
+          const [first] = await connections(1);
+          try {
+            await openMove(first!, moving.booking.id, 'both');
+            const asked = refusalOf(asking(racer!, quote.id));
+            await someoneBlockedOnLock();
+            await first!.query(end);
+            const refusal = await asked;
+            if (outcome === 'takes it') {
+              expect(refusal).toBeNull();
+            } else {
+              expect(refusal).toMatchObject({ code: ErrorCode.UNIT_UNAVAILABLE });
+            }
+          } finally {
+            await first!.end();
+          }
+          expect(await stayOf(moving.booking.id)).toEqual(
+            end === 'COMMIT' ? moved(moving, 61, 64) : unchanged(moving),
+          );
+          await expectInventoryConsistent();
+        },
+      );
+    });
+
+    /**
+     * Each guard alone decides a writer that wants a night a move holds open,
+     * by the move's commit or rollback. The move and the second writer are
+     * raw, past every use-case: the allocation guards see only the
+     * allocation moving, `bookings_no_overlap_excl` only the booking. The
+     * second writer waits for the move, except where the counted decrement
+     * finds the night the move gives up still taken and refuses at once.
+     */
+    describe('a move held open, at each database layer alone', () => {
+      const LAYERS = {
+        'the counted decrement': 'inventory_allocations_within_availability',
+        inventory_allocations_no_overlap: 'inventory_allocations_no_overlap',
+        bookings_no_overlap_excl: 'bookings_no_overlap_excl',
+      } as const;
+      type Layer = keyof typeof LAYERS;
+
+      /** The move [60, 63) to [61, 64) held open on one connection, and a second ready to write. */
+      const heldOpen = async (layer: Layer) => {
+        const moving = await request(guest, 60, 63);
+        const bookingsAlone = layer === 'bookings_no_overlap_excl';
+        const { templateId, holdIds } = bookingsAlone
+          ? await templateAndHolds()
+          : { templateId: '', holdIds: [] as string[] };
+        if (layer === 'inventory_allocations_no_overlap') {
+          // Fifty to sell on a single unit: the decrement lets anything through.
+          await query(
+            `UPDATE availability_days SET capacity = 50, available_count = available_count + 49
+              WHERE unit_id = $1`,
+            [world.dwellingUnitId],
+          );
+        }
+        const [first, second] = await connections(2);
+        await openMove(first!, moving.booking.id, bookingsAlone ? 'booking' : 'allocation');
+        let raw = 0;
+        const writeFor = (date: number) =>
+          bookingsAlone
+            ? insertRequest(second!, templateId, holdIds[raw++]!, day(date), day(date + 1))
+            : insertChannelAllocation(
+                second!,
+                world.dwellingUnitId,
+                `[${day(date)},${day(date + 1)})`,
+              );
+        return { first: first!, second: second!, writeFor };
+      };
+
+      const waiting = (
+        [
+          'the counted decrement',
+          'inventory_allocations_no_overlap',
+          'bookings_no_overlap_excl',
+        ] as const
+      )
+        .flatMap(
+          (layer) =>
+            [
+              { layer, night: 'gives up', date: 60, end: 'COMMIT', outcome: 'accepted' },
+              { layer, night: 'gives up', date: 60, end: 'ROLLBACK', outcome: 'refused' },
+              { layer, night: 'wants', date: 63, end: 'COMMIT', outcome: 'refused' },
+              { layer, night: 'wants', date: 63, end: 'ROLLBACK', outcome: 'accepted' },
+            ] as const,
+        )
+        .filter(
+          (entry) => !(entry.layer === 'the counted decrement' && entry.night === 'gives up'),
+        );
+
+      it.each(waiting)(
+        'by $layer: a writer for the night the move $night waits, and is $outcome at its $end',
+        async ({ layer, date, end, outcome }) => {
+          const { first, second, writeFor } = await heldOpen(layer);
+          try {
+            await second.query('BEGIN');
+            const secondPid = await backendOf(second);
+            const write = refusalOf(writeFor(date));
+            await blockedOnLock(secondPid);
+            await first.query(end);
+            const refusal = await write;
+            await second.query(refusal ? 'ROLLBACK' : 'COMMIT');
+            if (outcome === 'accepted') {
+              expect(refusal).toBeNull();
+            } else {
+              expect(refusal).toMatchObject({ code: '23P01', constraint: LAYERS[layer] });
+            }
+          } finally {
+            await Promise.all([first.end(), second.end()]);
+          }
+          expect(await overlappingAllocations(world.dwellingUnitId)).toBe(0);
+          expect(await overlappingLive(world.dwellingUnitId)).toBe(0);
+        },
+      );
+
+      it.each([
+        { end: 'COMMIT', after: 'accepted' },
+        { end: 'ROLLBACK', after: 'refused' },
+      ] as const)(
+        'by the counted decrement: a writer for the night the move gives up is refused while it is open, and one after its $end is $after',
+        async ({ end, after }) => {
+          const { first, second, writeFor } = await heldOpen('the counted decrement');
+          try {
+            await second.query('BEGIN');
+            expect(await withinFiveSeconds(refusalOf(writeFor(60)))).toMatchObject({
+              code: '23P01',
+              constraint: 'inventory_allocations_within_availability',
+            });
+            await second.query('ROLLBACK');
+            await first.query(end);
+            const later = await refusalOf(writeFor(60));
+            if (after === 'accepted') {
+              expect(later).toBeNull();
+            } else {
+              expect(later).toMatchObject({
+                code: '23P01',
+                constraint: 'inventory_allocations_within_availability',
+              });
+            }
+          } finally {
+            await Promise.all([first.end(), second.end()]);
+          }
+          expect(await overlappingAllocations(world.dwellingUnitId)).toBe(0);
+          await expectCountsToMatchAllocations(world.dwellingUnitId);
+        },
+      );
     });
   });
 

@@ -13,6 +13,7 @@ import {
   PlatformRole,
   ReservationDecision,
   asIsoDate,
+  type StayPriceSnapshot,
 } from '@officialjwise/property-booking-contracts';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
 import { presentBooking } from '../../src/modules/bookings/api/presenters';
@@ -29,12 +30,14 @@ import {
 import { CompleteSandboxPaymentUseCase } from '../../src/modules/bookings/application/payment.use-cases';
 import { ReservationExpiryJob } from '../../src/modules/bookings/application/reservation-expiry.job';
 import { DecideReservationUseCase } from '../../src/modules/bookings/application/reservation.use-cases';
+import { WithdrawListingUseCase } from '../../src/modules/listings/application/listing.use-cases';
 import { ReleasePreciseAddressUseCase } from '../../src/modules/listings/application/public-listings';
 import {
   GetPayoutBeneficiaryUseCase,
   SetPayoutBeneficiaryUseCase,
 } from '../../src/modules/payouts/application/beneficiaries';
 import { UpdateAvailabilityUseCase } from '../../src/modules/rates/application/availability.use-cases';
+import { AddCancellationPolicyVersionUseCase } from '../../src/modules/rates/application/cancellation-policy.use-cases';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
 import { person, staffPerson } from '../support/organization-flows';
@@ -582,29 +585,440 @@ describe('free reservations (BOOK-043 to BOOK-046, ADR-0010)', () => {
         version: 2,
       });
     });
+  });
 
-    it('refuses to amend a free reservation, requested or accepted (BOOK-030)', async () => {
-      const requested = await request(10, 13);
-      const accepted = await acceptedStay(harness, guest, agent, world.listingId, day(20), day(23));
-      for (const [record, version] of [
-        [requested, 1],
-        [accepted, 2],
-      ] as const) {
-        await expect(
-          use(AmendBookingUseCase).execute(guest, record.booking.id, {
-            expectedVersion: version,
-            arrival: asIsoDate(day(40)),
-            departure: asIsoDate(day(43)),
-          }),
-        ).rejects.toMatchObject({ code: ErrorCode.BOOKING_STATE_INVALID });
-      }
-      const rows = await query<Array<{ stay: string }>>(
-        `SELECT stay::text AS stay FROM inventory_allocations WHERE status <> 'released' ORDER BY stay`,
+  /**
+   * CR-001: a free reservation may be amended, requested or accepted. It
+   * owes nothing, so a dearer stay is not refused, and the move is one
+   * transaction under INV-A, never a cancellation and a new request. The
+   * races and forced interleavings that prove INV-A6 on this lifecycle are
+   * in `reservation-inventory.spec.ts`.
+   */
+  describe('an amendment (BOOK-029 to BOOK-031, CR-001)', () => {
+    const fourNights = 4 * NIGHTLY + CLEANING;
+    const twoNights = 2 * NIGHTLY + CLEANING;
+
+    /** To dates already worked out: the clock moves in some of these, and `day` with it. */
+    const amendTo = (
+      record: BookingRecord,
+      arrival: string,
+      departure: string,
+      who: UserSubject = guest,
+      version = record.booking.version,
+    ) =>
+      use(AmendBookingUseCase).execute(who, record.booking.id, {
+        expectedVersion: version,
+        arrival: asIsoDate(arrival),
+        departure: asIsoDate(departure),
+      });
+    const amend = (
+      record: BookingRecord,
+      arrival: number,
+      departure: number,
+      who: UserSubject = guest,
+      version = record.booking.version,
+    ) => amendTo(record, day(arrival), day(departure), who, version);
+
+    const allocationRow = async (bookingId: string) => {
+      const [row] = await query<Array<{ stay: string; status: string }>>(
+        `SELECT stay::text AS stay, status FROM inventory_allocations WHERE booking_id = $1`,
+        [bookingId],
       );
-      expect(rows).toEqual([
-        { stay: `[${day(10)},${day(13)})` },
-        { stay: `[${day(20)},${day(23)})` },
+      return row;
+    };
+    const storedSnapshot = async (bookingId: string) => {
+      const [row] = await query<Array<{ price_snapshot: StayPriceSnapshot }>>(
+        `SELECT price_snapshot FROM bookings WHERE id = $1`,
+        [bookingId],
+      );
+      return row!.price_snapshot;
+    };
+    const amendments = (bookingId: string) =>
+      query<Array<{ booking_version: number; details: Record<string, unknown> }>>(
+        `SELECT booking_version, details FROM booking_events
+          WHERE booking_id = $1 AND type = 'amended' ORDER BY booking_version`,
+        [bookingId],
+      );
+    const amendedNotices = async () => {
+      const [row] = await query<Array<{ notices: number }>>(
+        `SELECT count(*)::int AS notices FROM outbox_events
+          WHERE event_type = 'booking.reservation_amended'`,
+      );
+      return row!.notices;
+    };
+    const holdStatus = async (holdId: string) => {
+      const [row] = await query<Array<{ status: string }>>(
+        `SELECT status FROM stay_holds WHERE id = $1`,
+        [holdId],
+      );
+      return row!.status;
+    };
+
+    it('moves a requested reservation to dearer dates for nothing: one version, the same deadline, the front desk told', async () => {
+      const record = await request(10, 13);
+
+      const amended = await amend(record, 11, 15);
+
+      expect(amended.intent).toBeNull();
+      expect(amended.booking).toMatchObject({
+        status: BookingStatus.Requested,
+        arrivalDate: day(11),
+        departureDate: day(15),
+        totalMinor: String(fourNights),
+        paidMinor: '0',
+        refundedMinor: '0',
+        paymentState: PaymentState.NotTaken,
+        collection: PaymentCollection.OffPlatform,
+        version: 2,
+      });
+      // The deadline never moves: the database refuses a change to it.
+      expect(amended.booking.respondBy).toEqual(record.booking.respondBy);
+      expect(await allocationRow(record.booking.id)).toEqual({
+        stay: `[${day(11)},${day(15)})`,
+        status: 'booked',
+      });
+      expect([...(await claimedByDate(harness, world.dwellingUnitId)).keys()]).toEqual([
+        day(11),
+        day(12),
+        day(13),
+        day(14),
       ]);
+      expect(await moneyRows()).toEqual({ intents: 0, postings: 0, refunds: 0 });
+      expect(await events(record.booking.id)).toEqual([
+        [1, BookingEventType.Created, BookingActor.Guest],
+        [2, BookingEventType.Amended, BookingActor.Guest],
+      ]);
+      expect(await auditOf(record.booking.id)).toEqual([
+        {
+          actor_type: 'user',
+          actor_id: world.guest.userId,
+          metadata: { amended: true, refundableMinor: 0 },
+        },
+      ]);
+
+      await harness.deliverOutbox();
+      expect(templatesTo(world.agent.email)).toEqual([
+        'reservation_requested',
+        'reservation_amended',
+      ]);
+      const [notice] = harness.mail
+        .messagesTo(world.agent.email)
+        .filter((message) => message.template === 'reservation_amended');
+      for (const fact of [
+        record.booking.reference,
+        day(11),
+        day(15),
+        record.booking.respondBy!.toISOString(),
+      ]) {
+        expect(notice!.text).toContain(fact);
+      }
+      // The host did not list the stay and the guest made the change: neither is told.
+      expect(templatesTo(world.owner.email)).toEqual([]);
+      expect(templatesTo(world.guest.email)).toEqual([]);
+
+      // The night given up is anyone's at once, and the host answers the new dates.
+      const other = await (await person(harness, 'other@stay.test')).subject();
+      expect((await request(10, 11, other)).booking.status).toBe(BookingStatus.Requested);
+      expect((await accept(amended)).booking).toMatchObject({
+        status: BookingStatus.Confirmed,
+        arrivalDate: day(11),
+        departureDate: day(15),
+        version: 3,
+      });
+    });
+
+    it('moves an accepted reservation to dearer and then cheaper dates, owing and refunding nothing', async () => {
+      const accepted = await acceptedStay(harness, guest, agent, world.listingId, day(10), day(13));
+      await harness.deliverOutbox();
+      harness.mail.clear();
+
+      const longer = await amend(accepted, 20, 24);
+      expect(longer.booking).toMatchObject({
+        status: BookingStatus.Confirmed,
+        arrivalDate: day(20),
+        departureDate: day(24),
+        totalMinor: String(fourNights),
+        paidMinor: '0',
+        refundedMinor: '0',
+        version: 3,
+      });
+      const shorter = await amend(longer, 20, 22);
+      expect(shorter.booking).toMatchObject({
+        status: BookingStatus.Confirmed,
+        totalMinor: String(twoNights),
+        paidMinor: '0',
+        refundedMinor: '0',
+        version: 4,
+      });
+
+      expect(await moneyRows()).toEqual({ intents: 0, postings: 0, refunds: 0 });
+      expect(
+        (await use(GetCancellationTermsUseCase).execute(guest, accepted.booking.id)).terms,
+      ).toMatchObject({ refundableMinor: 0 });
+      expect([...(await claimedByDate(harness, world.dwellingUnitId)).keys()]).toEqual([
+        day(20),
+        day(21),
+      ]);
+      await harness.deliverOutbox();
+      const notices = harness.mail.messagesTo(world.agent.email);
+      expect(notices.map((message) => message.template)).toEqual([
+        'reservation_amended',
+        'reservation_amended',
+      ]);
+      expect(notices[1]!.text).toContain(day(22));
+      expect(notices[1]!.text).toContain('stays confirmed');
+      expect(templatesTo(world.guest.email)).toEqual([]);
+    });
+
+    it('keeps every snapshot the reservation has had, with the change and the difference between each (BOOK-029, BOOK-031)', async () => {
+      const record = await request(10, 13);
+      const original = await storedSnapshot(record.booking.id);
+      const first = await amend(record, 10, 14);
+      const afterFirst = await storedSnapshot(record.booking.id);
+      // A new version of the policy changes nothing the booking captured.
+      await use(AddCancellationPolicyVersionUseCase).execute(owner, world.policyId, {
+        text: 'Nothing is refunded.',
+        tiers: [{ daysBeforeArrival: 0, refundPercent: 0 }],
+      });
+      await amend(first, 12, 14);
+      const current = await storedSnapshot(record.booking.id);
+
+      const recorded = await amendments(record.booking.id);
+      expect(recorded).toEqual([
+        {
+          booking_version: 2,
+          details: {
+            from: { arrival: day(10), departure: day(13) },
+            to: { arrival: day(10), departure: day(14) },
+            previousTotalMinor: threeNights,
+            totalMinor: fourNights,
+            differenceMinor: NIGHTLY,
+            resultingAction: 'none',
+            refundableMinor: 0,
+            previousSnapshot: original,
+            snapshot: afterFirst,
+          },
+        },
+        {
+          booking_version: 3,
+          details: {
+            from: { arrival: day(10), departure: day(14) },
+            to: { arrival: day(12), departure: day(14) },
+            previousTotalMinor: fourNights,
+            totalMinor: twoNights,
+            differenceMinor: twoNights - fourNights,
+            resultingAction: 'none',
+            refundableMinor: 0,
+            previousSnapshot: afterFirst,
+            snapshot: current,
+          },
+        },
+      ]);
+      // Each snapshot prices its own nights, under the policy first captured.
+      expect([original, afterFirst, current].map((snapshot) => snapshot.nights.length)).toEqual([
+        3, 4, 2,
+      ]);
+      expect([original, afterFirst, current].map((snapshot) => snapshot.total.amountMinor)).toEqual(
+        [threeNights, fourNights, twoNights],
+      );
+      for (const snapshot of [afterFirst, current]) {
+        expect(snapshot.cancellationPolicy).toEqual(original.cancellationPolicy);
+      }
+      expect(original.cancellationPolicy.version).toBe(1);
+
+      // The record is never rewritten or removed.
+      for (const sql of [
+        `UPDATE booking_events SET details = '{}'::jsonb WHERE booking_id = $1 AND type = 'amended'`,
+        `DELETE FROM booking_events WHERE booking_id = $1 AND type = 'amended'`,
+      ]) {
+        await expect(query(sql, [record.booking.id])).rejects.toThrow(/append-only/);
+      }
+      expect(await amendments(record.booking.id)).toEqual(recorded);
+    });
+
+    it('fails with no side effect when a new night is taken, and leaves the old nights held (BOOK-030)', async () => {
+      const record = await request(10, 13);
+      const other = await (await person(harness, 'other@stay.test')).subject();
+      const blocking = await request(14, 15, other);
+      const before = {
+        booking: await bookingRow(record.booking.id),
+        allocation: await allocationRow(record.booking.id),
+        claimed: await claimedByDate(harness, world.dwellingUnitId),
+        snapshot: await storedSnapshot(record.booking.id),
+      };
+
+      // The taken night alone, across one edge, and with nights on either side of it.
+      for (const [from, to] of [
+        [14, 15],
+        [12, 15],
+        [13, 17],
+      ] as const) {
+        await expect(amend(record, from, to)).rejects.toMatchObject({
+          code: ErrorCode.UNIT_UNAVAILABLE,
+        });
+      }
+
+      expect({
+        booking: await bookingRow(record.booking.id),
+        allocation: await allocationRow(record.booking.id),
+        claimed: await claimedByDate(harness, world.dwellingUnitId),
+        snapshot: await storedSnapshot(record.booking.id),
+      }).toEqual(before);
+      expect(await events(record.booking.id)).toEqual([
+        [1, BookingEventType.Created, BookingActor.Guest],
+      ]);
+      expect(await auditOf(record.booking.id)).toEqual([]);
+      expect(await amendedNotices()).toBe(0);
+      expect(await bookingRow(blocking.booking.id)).toMatchObject({
+        status: BookingStatus.Requested,
+        version: 1,
+      });
+    });
+
+    it('is the guest’s alone, on a stay still to come, and refuses anything else changing nothing', async () => {
+      const record = await request(10, 13);
+      const stranger = await (await person(harness, 'stranger@stay.test')).subject();
+
+      // The listing organization and the host can read the booking: refused openly.
+      for (const who of [agent, owner]) {
+        await expect(amend(record, 11, 14, who)).rejects.toMatchObject({
+          code: ErrorCode.FORBIDDEN,
+        });
+      }
+      // Anyone else is not told the booking exists.
+      await expect(amend(record, 11, 14, stranger)).rejects.toMatchObject({
+        code: ErrorCode.NOT_FOUND,
+      });
+      await expect(amend(record, 10, 13)).rejects.toMatchObject({
+        code: ErrorCode.VALIDATION_FAILED,
+        details: [{ field: 'departure', rule: 'changed' }],
+      });
+      await expect(amend(record, -1, 2)).rejects.toMatchObject({
+        code: ErrorCode.VALIDATION_FAILED,
+        details: [{ field: 'arrival', rule: 'not_past' }],
+      });
+      await expect(amend(record, 11, 14, guest, 2)).rejects.toMatchObject({
+        code: ErrorCode.STALE_VERSION,
+      });
+      expect(await bookingRow(record.booking.id)).toMatchObject({
+        status: BookingStatus.Requested,
+        version: 1,
+      });
+      expect(await allocationRow(record.booking.id)).toEqual({
+        stay: `[${day(10)},${day(13)})`,
+        status: 'booked',
+      });
+
+      // An ended reservation keeps the dates it ended with.
+      const declined = await decline(await request(20, 23));
+      const withdrawn = await use(CancelBookingUseCase).execute(
+        guest,
+        (await request(30, 33)).booking.id,
+        { expectedVersion: 1, reason: 'Plans changed.' },
+      );
+      for (const ended of [declined, withdrawn]) {
+        await expect(amend(ended, 40, 43)).rejects.toMatchObject({
+          code: ErrorCode.BOOKING_STATE_INVALID,
+        });
+      }
+
+      // On its arrival date a stay has begun or been missed: the front desk records which.
+      const begun = await acceptedStay(harness, guest, agent, world.listingId, day(2), day(4));
+      const later = [day(50), day(52)] as const;
+      harness.clock.advanceSeconds(2 * DAY_SECONDS);
+      await expect(amendTo(begun, ...later)).rejects.toMatchObject({
+        code: ErrorCode.BOOKING_STATE_INVALID,
+      });
+      expect(await bookingRow(begun.booking.id)).toMatchObject({
+        status: BookingStatus.Confirmed,
+        version: 2,
+      });
+      expect(await amendedNotices()).toBe(0);
+    });
+
+    it('takes no new nights through a listing no longer on sale', async () => {
+      const accepted = await acceptedStay(harness, guest, agent, world.listingId, day(10), day(13));
+      await use(WithdrawListingUseCase).execute(agent, world.listingId, {
+        reason: 'Closed for the season.',
+      });
+
+      await expect(amend(accepted, 11, 14)).rejects.toMatchObject({
+        code: ErrorCode.UNIT_UNAVAILABLE,
+      });
+      expect(await bookingRow(accepted.booking.id)).toMatchObject({
+        status: BookingStatus.Confirmed,
+        version: 2,
+      });
+      expect(await allocationRow(accepted.booking.id)).toEqual({
+        stay: `[${day(10)},${day(13)})`,
+        status: 'booked',
+      });
+    });
+
+    it('ends a request whose deadline has passed instead of moving it, and commits that (BOOK-045)', async () => {
+      const record = await request(10, 13);
+      const [first, second] = [
+        [day(11), day(14)],
+        [day(12), day(15)],
+      ] as const;
+
+      // A second before the deadline it moves, and the deadline stays where it was.
+      harness.clock.advanceSeconds(DAY_SECONDS - 1);
+      const moved = await amendTo(record, ...first);
+      expect(moved.booking).toMatchObject({ status: BookingStatus.Requested, version: 2 });
+      expect(moved.booking.respondBy).toEqual(record.booking.respondBy);
+
+      harness.clock.advanceSeconds(1);
+      await expect(amendTo(moved, ...second)).rejects.toMatchObject({
+        code: ErrorCode.RESERVATION_EXPIRED,
+      });
+
+      expect(await bookingRow(record.booking.id)).toMatchObject({
+        status: BookingStatus.Expired,
+        version: 3,
+      });
+      expect(await allocationRow(record.booking.id)).toEqual({
+        stay: `[${first[0]},${first[1]})`,
+        status: 'released',
+      });
+      expect((await claimedByDate(harness, world.dwellingUnitId)).size).toBe(0);
+      expect(await jobRuns()).toBe(0);
+      expect(await events(record.booking.id)).toEqual([
+        [1, BookingEventType.Created, BookingActor.Guest],
+        [2, BookingEventType.Amended, BookingActor.Guest],
+        [3, BookingEventType.Expired, BookingActor.System],
+      ]);
+      await harness.deliverOutbox();
+      expect(templatesTo(world.guest.email)).toEqual(['reservation_expired']);
+      expect(templatesTo(world.agent.email)).toEqual([
+        'reservation_requested',
+        'reservation_amended',
+      ]);
+    });
+
+    it('takes new nights from a hold and a request that have lapsed, their sweepers never having run (INV-A5)', async () => {
+      const accepted = await acceptedStay(harness, guest, agent, world.listingId, day(10), day(13));
+      const other = await (await person(harness, 'other@stay.test')).subject();
+      const lapsedRequest = await request(13, 15, other);
+      const lapsedHold = await holdStay(harness, other, world.listingId, day(15), day(16));
+      const wanted = [day(12), day(16)] as const;
+
+      harness.clock.advanceSeconds(DAY_SECONDS);
+      const moved = await amendTo(accepted, ...wanted);
+
+      expect(moved.booking).toMatchObject({
+        status: BookingStatus.Confirmed,
+        arrivalDate: wanted[0],
+        departureDate: wanted[1],
+        version: 3,
+      });
+      expect(await bookingRow(lapsedRequest.booking.id)).toMatchObject({
+        status: BookingStatus.Expired,
+        version: 2,
+      });
+      expect(await holdStatus(lapsedHold.id)).toBe(HoldStatus.Expired);
+      expect(await jobRuns()).toBe(0);
+      expect((await claimedByDate(harness, world.dwellingUnitId)).size).toBe(4);
     });
   });
 

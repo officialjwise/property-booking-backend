@@ -499,7 +499,7 @@ export interface FeeReceipt {
 }
 
 /**
- * `GET /listing-fee-invoices/{invoiceId}/receipt` (FEE-009, INV-B10). Built
+ * `GET /listing-fee-invoices/{invoiceId}/receipt` (FEE-009, INV-B13). Built
  * on every read from the invoice's stored figures and the `listing_fee_paid`
  * posting its payment made, and from nothing else: no schedule, no price,
  * no client figure. If the two ever disagree, there is no receipt.

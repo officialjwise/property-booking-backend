@@ -28,33 +28,37 @@ const FRONT_DESK: readonly OrganizationRole[] = [
 
 /**
  * BOOK-046: the guest is told of each outcome, and the listing
- * organization of each request it must answer, through the outbox, in the
- * transaction that made the change. Payloads carry what the email says and
- * nothing more.
+ * organization of each request it must answer and of each change of dates,
+ * through the outbox, in the transaction that made the change. Payloads
+ * carry what the email says and nothing more.
  */
 @Injectable()
 export class ReservationNotices {
   constructor(private readonly outbox: OutboxService) {}
 
   async requested(manager: EntityManager, booking: BookingEntity): Promise<void> {
-    const members = (await activeMembersOf(manager, booking.organizationId)).filter((member) =>
-      FRONT_DESK.includes(member.role),
-    );
-    for (const member of members) {
-      await this.outbox.publish(
-        {
-          aggregateType: 'user',
-          aggregateId: member.userId,
-          eventType: IdentityEvent.ReservationRequested,
-          payload: {
-            bookingId: booking.id,
-            reference: booking.reference,
-            respondBy: booking.respondBy!.toISOString(),
-          },
-        },
-        manager,
-      );
-    }
+    await this.toFrontDesk(manager, booking, IdentityEvent.ReservationRequested, {
+      bookingId: booking.id,
+      reference: booking.reference,
+      respondBy: booking.respondBy!.toISOString(),
+    });
+  }
+
+  /**
+   * The guest moved the stay. The front desk answers a request on its new
+   * dates, by the deadline it always had, and expects a confirmed guest on
+   * them.
+   */
+  async amended(manager: EntityManager, booking: BookingEntity): Promise<void> {
+    await this.toFrontDesk(manager, booking, IdentityEvent.ReservationAmended, {
+      bookingId: booking.id,
+      reference: booking.reference,
+      arrival: booking.arrivalDate,
+      departure: booking.departureDate,
+      ...(booking.status === BookingStatus.Requested
+        ? { respondBy: booking.respondBy!.toISOString() }
+        : {}),
+    });
   }
 
   async decided(manager: EntityManager, booking: BookingEntity): Promise<void> {
@@ -75,6 +79,23 @@ export class ReservationNotices {
       },
       manager,
     );
+  }
+
+  private async toFrontDesk(
+    manager: EntityManager,
+    booking: BookingEntity,
+    eventType: IdentityEvent,
+    payload: Record<string, string>,
+  ): Promise<void> {
+    const members = (await activeMembersOf(manager, booking.organizationId)).filter((member) =>
+      FRONT_DESK.includes(member.role),
+    );
+    for (const member of members) {
+      await this.outbox.publish(
+        { aggregateType: 'user', aggregateId: member.userId, eventType, payload },
+        manager,
+      );
+    }
   }
 }
 

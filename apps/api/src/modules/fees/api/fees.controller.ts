@@ -287,7 +287,7 @@ export class ListingFeeInvoicesController {
   @ApiOperation({
     summary: 'The receipt for a paid invoice',
     description:
-      'FEE-009, INV-B10: rebuilt on every read from the invoice’s stored figures and the ledger posting ' +
+      'FEE-009, INV-B13: rebuilt on every read from the invoice’s stored figures and the ledger posting ' +
       'its payment made. The fee line; a tax line only when a tax was charged, and none is.',
   })
   @ApiOkResponse({ type: ListingFeeReceiptViewDto })

@@ -8327,7 +8327,7 @@
           ]
         },
         {
-          "name": "Change a confirmed stay’s dates",
+          "name": "Change the dates of a stay that has not begun",
           "request": {
             "method": "POST",
             "header": [
@@ -8379,7 +8379,7 @@
                 }
               ]
             },
-            "description": "Guest-payment bookings only. A free reservation’s dates are what the listing organization accepted, so it is refused with `BOOKING_STATE_INVALID`: cancel it and request the new dates. Otherwise the new nights are taken before the old are given back, and if any cannot be had nothing changes (INV-A6).\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "By the guest. A free reservation may be moved while it is requested or confirmed (CR-001); it owes nothing, so a dearer stay is not refused and the new `totalMinor` is what is settled with the host. The new nights are taken before the old are given back, in one transaction, and if any cannot be had nothing changes (BOOK-030, INV-A6). The new dates are priced under the cancellation policy the booking captured. A request keeps its `reservation.respondBy`, and the listing organization is told of the new dates; after that deadline it has expired. Returns the booking.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -8435,9 +8435,22 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "409 UNIT_UNAVAILABLE; AMENDMENT_REQUIRES_PAYMENT; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-              "status": "UNIT_UNAVAILABLE; AMENDMENT_REQUIRES_PAYMENT; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "name": "409 UNIT_UNAVAILABLE, including a listing no longer on sale; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID once the stay has begun or ended; AMENDMENT_REQUIRES_PAYMENT on a guest-payment booking only\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "UNIT_UNAVAILABLE, including a listing no longer on sale; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID once the stay has begun or ended; AMENDMENT_REQUIRES_PAYMENT on a guest-payment booking only\n\nSTALE_VERSION when the booking changed since you read it\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
               "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "410 RESERVATION_EXPIRED when a request’s deadline has passed",
+              "status": "RESERVATION_EXPIRED when a request’s deadline has passed",
+              "code": 410,
               "_postman_previewlanguage": "json",
               "header": [
                 {
@@ -12809,7 +12822,7 @@
                 }
               ]
             },
-            "description": "FEE-009, INV-B10: rebuilt on every read from the invoice’s stored figures and the ledger posting its payment made. The fee line; a tax line only when a tax was charged, and none is.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "FEE-009, INV-B13: rebuilt on every read from the invoice’s stored figures and the ledger posting its payment made. The fee line; a tax line only when a tax was charged, and none is.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {

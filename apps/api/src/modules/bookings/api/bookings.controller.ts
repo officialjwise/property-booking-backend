@@ -356,21 +356,27 @@ export class BookingsController {
   @IdempotentRoute()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Change a confirmed stay’s dates',
+    summary: 'Change the dates of a stay that has not begun',
     description:
-      'Guest-payment bookings only. A free reservation’s dates are what the listing organization ' +
-      'accepted, so it is refused with `BOOKING_STATE_INVALID`: cancel it and request the new dates. ' +
-      'Otherwise the new nights are taken before the old are given back, and if any cannot be had ' +
-      'nothing changes (INV-A6).',
+      'By the guest. A free reservation may be moved while it is requested or confirmed (CR-001); ' +
+      'it owes nothing, so a dearer stay is not refused and the new `totalMinor` is what is settled ' +
+      'with the host. The new nights are taken before the old are given back, in one transaction, ' +
+      'and if any cannot be had nothing changes (BOOK-030, INV-A6). The new dates are priced under ' +
+      'the cancellation policy the booking captured. A request keeps its `reservation.respondBy`, and ' +
+      'the listing organization is told of the new dates; after that deadline it has expired. ' +
+      'Returns the booking.',
   })
   @ApiCreatedResponse({ type: BookingViewDto })
   @ApiErrors(
     BOOKING_CONCEALED,
     [
       409,
-      'UNIT_UNAVAILABLE; AMENDMENT_REQUIRES_PAYMENT; NO_ACTIVE_RATE_PLAN; BOOKING_STATE_INVALID',
+      'UNIT_UNAVAILABLE, including a listing no longer on sale; NO_ACTIVE_RATE_PLAN; ' +
+        'BOOKING_STATE_INVALID once the stay has begun or ended; AMENDMENT_REQUIRES_PAYMENT on a ' +
+        'guest-payment booking only',
     ],
     STALE,
+    [410, 'RESERVATION_EXPIRED when a request’s deadline has passed'],
     [422, 'VALIDATION_FAILED; RESTRICTION_VIOLATED; OUTSIDE_BOOKABLE_HORIZON'],
   )
   async amendBooking(
