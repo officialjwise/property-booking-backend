@@ -2978,6 +2978,40 @@ constraint "listing_fee_payment_events_type_valid" of relation
 - **The new `ListingFeeInvoiceCover1796500000000.down()`** refuses by name in the same
   way. It is asserted in the first-day chargeback case.
 
+#### Why `down()` was edited in place: an allowed exception to forward-only
+
+This was the product owner's direction of 2026-12-14. The next session should read it
+before treating this edit as precedent for anything else.
+
+**What the rule protects.** CLAUDE.md says a migration that has shipped is never edited.
+The rule exists because a shipped `up()` has already run on databases nobody here can
+reach. Editing it would leave those databases with a schema no file describes, and a
+fresh database built from the edited file would differ from them.
+
+**Why `down()` is different.** It has not run anywhere that matters. It runs only:
+
+- in the test rebuild;
+- in the populated-database check;
+- when a developer reverts their own database by hand with `pnpm db:revert`, the
+  development-only path its comment names.
+
+Editing it changes no schema that exists anywhere. A new migration could not reach it
+anyway: `down()` belongs to its own migration, and a later migration cannot change how
+an earlier one reverts.
+
+**Why this edit is safe to make.** It adds a refusal before the existing statements. It
+writes nothing, and it refuses exactly the databases the old `down()` already failed on.
+The only difference is that it says why.
+
+**The limits of the exception:**
+
+- it covers `down()` only, never `up()`;
+- it covers only changes that refuse more clearly or refuse earlier;
+- a `down()` change that alters what a successful revert does to a schema is not covered.
+
+The comment added to `ListingFees1796460000000` sits outside both methods and changes no
+SQL, so it falls under none of this.
+
 ### Existing tests changed
 
 None was loosened. No assertion was removed or weakened.
@@ -3081,7 +3115,8 @@ tests: the 3 job-page cases, 5 FEE-021 cases, and the `down()` refusal.
   pull request. It carries:
   - **two migrations:** `ListingFeeInvoiceCover1796500000000` and
     `ListingFeeJobCursors1796510000000`;
-  - **edits to two merged migrations that no release carries** (v0.5.0 predates both):
+  - **edits to two merged migrations that no release carries** (v0.5.0 predates both).
+    The `down()` edit is the allowed exception recorded under fix 4:
     - a comment in `ListingFees1796460000000`;
     - `down()` only in `ListingFeeDisputes1796490000000`.
 

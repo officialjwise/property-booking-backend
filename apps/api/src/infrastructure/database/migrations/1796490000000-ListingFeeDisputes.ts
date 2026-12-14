@@ -544,6 +544,9 @@ export class ListingFeeDisputes1796490000000 implements MigrationInterface {
     // rather than lose them. Phase 7 slice 7 made the refusal say so: before
     // it, each surfaced as a raw check violation, such as
     // listing_fee_payment_events_type_valid for a chargeback.
+    // Edited in place, as an allowed exception to forward-only: down() has
+    // run on no database beyond reach, and this only refuses more clearly.
+    // The reasoning and its limits: phase 7 evidence, slice 7, fix 4.
     await queryRunner.query(`
       DO $$
       DECLARE
