@@ -87,7 +87,7 @@ and so that a test citing `FEE-007` traces to a requirement.
 | BOOK-045 | A request unanswered after 24 hours, configurable, expires and its nights are released                                                                                                                                                                                                         |
 | BOOK-046 | The guest is told of each outcome through the outbox                                                                                                                                                                                                                                           |
 
-## Impact: requirements withdrawn (34)
+## Impact: requirements withdrawn (36)
 
 The statements quoted below are taken from the markdown rendering, which carries the
 occasional hyphenation artifact from the PDF's text layer. The PDF governs their exact
@@ -104,19 +104,21 @@ them by a further change request.
 
 | ID       | Requirement                                                                                                                                                                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BOOK-019 | A booking shall reach confirmed only on a verified payment event from the provider, or under an explicitly configured pay-later or payon-arrival policy recorded on the booking                                                                                   |
 | BOOK-020 | Client-side callbacks, redirects and success pages shall never be sufficient to confirm a booking                                                                                                                                                                 |
 | BOOK-032 | An amendment requiring additional payment shall not take effect until that payment is verified, and the inventory shall be held meanwhile under the standard hold rules                                                                                           |
 | BOOK-039 | Refund execution shall be performed through the PAY family and shall be idempotent. A refund shall never be initiated twice for one cancellation                                                                                                                  |
 | BOOK-041 | Cancellation of a booking whose payment state is uncertain shall route the booking to reconciliation rather than issuing a refund against an unverified payment                                                                                                   |
+| INV-B10  | A receipt for any past booking is reproducible from stored snapshots and ledger entries alone                                                                                                                                                                     |
 | INV-B5   | A payment arriving after hold expiry creates no confirmed booking and lands in reconciliation                                                                                                                                                                     |
 | INV-B7   | A refund is never issued twice for one cancellation, under concurrent retries                                                                                                                                                                                     |
 | INV-B8   | A commission accrual and its reversal are idempotent per transaction                                                                                                                                                                                              |
 | INV-B9   | A payout cannot be created and approved by the same person, and cannot execute twice                                                                                                                                                                              |
+| LEAD-021 | Where a reservation fee or holding deposit is taken on a sale or long lease, it shall be treated under the PAY family with an explicit refund policy and shall require legal sign-off before the feature is enabled                                               |
 | ORG-024  | A commission agreement shall be held between the platform and an organization, versioned, with effective dates, rate basis and applicable transaction types                                                                                                       |
 | ORG-025  | A commission agreement shall never be applied retroactively. Accrual shall use the version in force at the transaction timestamp                                                                                                                                  |
 | ORG-026  | An organization shall declare payout beneficiary details, which shall require step-up authentication to add or change, shall be verified, and shall enter a cooling-off period before first use                                                                   |
 | ORG-028  | Exceeding a listing quota shall block new publication with a clear message and shall not withdraw already-published listings                                                                                                                                      |
+| RATE-012 | A refundable security deposit, where used, shall be recorded as a distinct charge type and shall not be treated as platform or host revenue                                                                                                                       |
 | PAY-013  | A payment intent shall expire, and expiry shall not by itself cancel the booking. It shall release the hold under the BOOK rules and leave the intent in a terminal, auditable state                                                                              |
 | PAY-019  | A successful payment event for an expired or released hold shall not create a confirmed booking. It shall be routed to reconciliation with the payment recorded and the guest informed, and shall be resolved by either rebooking or refund by a finance operator |
 | PAY-030  | The ledger shall be queryable to produce, for any booking, the complete history of amounts charged, refunded, commissioned and paid out, and this shall be the source for every receipt and statement                                                             |
@@ -174,18 +176,59 @@ reduces the platform's exposure to money rather than extending it: it removes cu
 guest refunds, commission and payouts from scope. No gate owner's approval is carried,
 and `[GATE-PSP]` still governs whether a listing fee can be collected at all.
 
-## Open for the product owner
+## Settled by the product owner, 2026-12-14
 
-These follow from the change but are not settled by it, and the baseline does not yet
-record an answer.
+These follow from the change rather than being part of it, and were decided on the day
+this request was raised.
 
-| Item                                                     | Question                                                                                                                                                                                                           |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ORG-024 to ORG-026, ORG-028, BOOK-032, BOOK-039, PAY-030 | Listed as withdrawn above on the ADR's own rule, having not been named in its list. Confirm                                                                                                                        |
-| LEAD-021, RATE-012                                       | A holding deposit and a security deposit. Both mean holding a guest's money. Withdraw?                                                                                                                             |
-| BOOK-019                                                 | Its pay-now branch is withdrawn, but its pay-on-arrival branch is what was built, since every free reservation records `collection = off_platform`. Restore in part?                                               |
-| INV-B10                                                  | Its statement is a receipt for any past booking, which a free reservation does not have. Withdraw as guest money and raise the fee receipt as an invariant in its own right, or keep it and prove it for bookings? |
-| BOOK-029, BOOK-030, BOOK-031                             | May a free reservation be amended? It is refused today, so these are proven on the dormant path only                                                                                                               |
+**The withdrawals checked against the ADR's own rule are confirmed.** ADR-0010 withdraws
+guest money. Its list of identifiers was written against reconstructed text, so the list
+and the rule disagreed. The rule governs. Seven rows it named are not guest money and are
+back in scope: BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040, BOOK-042 and PAY-001.
+Seven it did not name are guest money and are withdrawn above: ORG-024, ORG-025, ORG-026,
+ORG-028, BOOK-032, BOOK-039 and PAY-030.
+
+**LEAD-021 and RATE-012 are withdrawn.** A reservation fee or holding deposit on a sale or
+long lease, and a security deposit, both mean holding a guest's money. That is what this
+change removed from scope, and either would need a provider and most likely an escrow
+licence.
+
+**RATE-014 stays in scope, not built.** Showing a price converted to another currency is
+display, not custody, so this change does not touch it. No conversion enters an invoice or
+the ledger, which FEE-018 already settles; what a listing's page shows a browsing guest is
+a separate matter.
+
+**BOOK-019 is restored in part.** Its first branch, confirmation on a verified payment
+event, is withdrawn with the rest of guest payment. Its second branch, an explicitly
+configured pay-later or pay-on-arrival policy recorded on the booking, is exactly what was
+built: every free reservation records `collection = off_platform`, and
+`bookings_confirmed_is_paid` admits a confirmed booking only when it is paid or
+off-platform. It is listed under amendments rather than withdrawals.
+
+**INV-B10 is withdrawn, and the fee receipt becomes an invariant in its own right.** The
+specification's INV-B10 is a receipt for any past booking. Under this change a guest pays
+nothing, so a booking has no receipt, and keeping INV-B10 would mean proving a property of
+a path that is switched off. The property itself is not abandoned: a fee receipt is
+reproducible from the invoice's stored snapshot and the ledger alone, which FEE-009
+already requires and the phase 7 evidence already proves. It is raised as **INV-B13** so
+that the invariant family still covers reproducible receipts.
+
+**A free reservation may be amended.** Amendment was refused because an amendment might
+owe money. A free reservation has no difference to collect, so the reason is gone. What
+refusal causes instead is a guest who needs to move one day cancelling and re-requesting,
+which releases the nights to somebody else in between: a worse inventory outcome for the
+guest, the host and the platform. An amendment is one transaction that releases the old
+nights and claims the new ones under INV-A. BOOK-029, BOOK-030 and BOOK-031 apply to free
+reservations, not only to the dormant guest-payment path.
+
+### Work this creates
+
+Neither item is done by this request.
+
+| Work                                                                                                              | Why                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Raise INV-B13 in `invariants.md` and the matrix, pointing at FEE-009's existing proof, and withdraw INV-B10's row | An invariant row is not created by a change request; it is created with its evidence attached     |
+| A slice allowing a free reservation to be amended                                                                 | It also gives INV-A6 a live proof, which it lacks today because a free reservation is not amended |
 
 ## Revision history
 
