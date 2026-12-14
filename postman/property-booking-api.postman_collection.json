@@ -27353,6 +27353,1806 @@
       ]
     },
     {
+      "name": "Storefronts",
+      "description": "",
+      "item": [
+        {
+          "name": "The organization’s storefront",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Members, and moderators, support and administrators. Whether it is public now, and if not, every reason.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"slug\": \"accra-homes\",\n  \"live\": false,\n  \"unmetConditions\": [\n    \"organization_active\"\n  ],\n  \"approvedRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"pendingRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"createdAt\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No storefront, or not one you may see",
+              "status": "No storefront, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 organizationId is not a UUID",
+              "status": "organizationId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create the organization’s storefront",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"accra-homes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators only. Claims the slug. The storefront is public only once a moderator approves its content, and only while the organization is active and its legal verification is in date.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"slug\": \"accra-homes\",\n  \"live\": false,\n  \"unmetConditions\": [\n    \"organization_active\"\n  ],\n  \"approvedRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"pendingRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"createdAt\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or storefront, or not one you belong to",
+              "status": "No such organization or storefront, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is closed\n\nCONFLICT: the organization already has a storefront\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is closed\n\nCONFLICT: the organization already has a storefront\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: a malformed or reserved slug",
+              "status": "VALIDATION_FAILED: a malformed or reserved slug",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the storefront’s slug",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"accra-homes-ltd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators only. The old slug is released: no other organization can take it for 90 days.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"slug\": \"accra-homes\",\n  \"live\": false,\n  \"unmetConditions\": [\n    \"organization_active\"\n  ],\n  \"approvedRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"pendingRevision\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"version\": 0,\n    \"status\": \"submitted\",\n    \"tagline\": \"\",\n    \"about\": \"\",\n    \"accentColour\": \"\",\n    \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n    \"contentStandardVersion\": \"counsel-2027-01\",\n    \"submittedAt\": \"\",\n    \"decidedAt\": \"\",\n    \"decisionReason\": \"\"\n  },\n  \"createdAt\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or storefront, or not one you belong to",
+              "status": "No such organization or storefront, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is closed\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is closed\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: a malformed or reserved slug",
+              "status": "VALIDATION_FAILED: a malformed or reserved slug",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit the storefront’s content for review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tagline\": \"\",\n  \"about\": \"\",\n  \"accentColour\": \"#1f6f5c\",\n  \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n  \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront/revisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront",
+                "revisions"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators only. The whole content of the next revision: an omitted field is empty in it. Screened for wording implying the platform’s endorsement or an affiliation, and for the claims the content standard in force names; then it waits for a moderator, superseding any revision already waiting. The public page does not change until a moderator approves it.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"version\": 0,\n  \"status\": \"submitted\",\n  \"tagline\": \"\",\n  \"about\": \"\",\n  \"accentColour\": \"\",\n  \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n  \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n  \"contentStandardVersion\": \"counsel-2027-01\",\n  \"submittedAt\": \"\",\n  \"decidedAt\": \"\",\n  \"decisionReason\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or storefront, or not one you belong to",
+              "status": "No such organization or storefront, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is closed",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is closed",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 STOREFRONT_CLAIM_REFUSED: every finding is in details, with its field, rule and phrase\n\nSTOREFRONT_ASSET_INVALID: not a scanned asset of that kind on this storefront\n\nVALIDATION_FAILED",
+              "status": "STOREFRONT_CLAIM_REFUSED: every finding is in details, with its field, rule and phrase\n\nSTOREFRONT_ASSET_INVALID: not a scanned asset of that kind on this storefront\n\nVALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "503 SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+              "status": "SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload a storefront logo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront/logos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront",
+                "logos"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators only. Multipart, one field `file`: a JPEG or PNG, checked by its content, stripped of metadata and malware-scanned before it is stored. Name it in a revision to use it.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"kind\": \"logo\",\n  \"status\": \"approved\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 0,\n  \"uploadedAt\": \"\",\n  \"url\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or storefront, or not one you belong to",
+              "status": "No such organization or storefront, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is closed",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is closed",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "413 PAYLOAD_TOO_LARGE: over the configured maximum",
+              "status": "PAYLOAD_TOO_LARGE: over the configured maximum",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "status": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload a storefront banner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront/banners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront",
+                "banners"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators only. As a logo: JPEG or PNG, checked, stripped and scanned. Name it in a revision to use it.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"kind\": \"logo\",\n  \"status\": \"approved\",\n  \"contentType\": \"image/jpeg\",\n  \"byteSize\": 0,\n  \"uploadedAt\": \"\",\n  \"url\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or storefront, or not one you belong to",
+              "status": "No such organization or storefront, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is closed",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is closed",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "413 PAYLOAD_TOO_LARGE: over the configured maximum",
+              "status": "PAYLOAD_TOO_LARGE: over the configured maximum",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "status": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A storefront asset, as its organization and moderators see it",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/storefront/assets/:assetId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "storefront",
+                "assets",
+                ":assetId"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                },
+                {
+                  "key": "assetId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Members, and moderators, support and administrators, before it is ever public.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A storefront",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefronts/:slug",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefronts",
+                ":slug"
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Public, only while the organization is active and its legal verification is in date, its content approved, its profile not taken down, and, where the market licenses agents, with a valid licence to show. Otherwise 404, from the moment any of those lapses.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"slug\": \"accra-homes\",\n  \"organization\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"displayName\": \"Accra Homes\",\n    \"type\": \"agency\",\n    \"countryCode\": \"GH\"\n  },\n  \"tagline\": \"\",\n  \"about\": \"\",\n  \"accentColour\": \"#1f6f5c\",\n  \"logoUrl\": \"\",\n  \"bannerUrl\": \"\",\n  \"trustSignals\": [\n    {\n      \"subjectType\": \"organization_legal\",\n      \"level\": \"documents_examined\",\n      \"validUntil\": \"2027-12-02T00:00:00.000Z\"\n    }\n  ],\n  \"licenceRequired\": false,\n  \"licences\": [\n    {\n      \"number\": \"REAC/GA/2026/0142\",\n      \"class\": \"Broker\",\n      \"issuingAuthority\": \"Real Estate Agency Council\",\n      \"expiresOn\": \"2027-06-30\"\n    }\n  ],\n  \"updatedAt\": \"\"\n}"
+            },
+            {
+              "name": "404 No such storefront, or not public now",
+              "status": "No such storefront, or not public now",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 slug is not a slug",
+              "status": "slug is not a slug",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A storefront’s listings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefronts/:slug/listings?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefronts",
+                ":slug",
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Public, while the storefront is. The organization’s published listings, newest first, exactly as `GET /published-listings/{listingId}` shows each. A page may hold fewer items than its limit: follow `nextCursor` until it is null.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"intent\": \"sale\",\n      \"title\": \"\",\n      \"description\": \"\",\n      \"price\": {},\n      \"propertyType\": \"residential_building\",\n      \"unit\": {},\n      \"land\": {},\n      \"location\": null,\n      \"media\": [],\n      \"publishedAt\": \"\",\n      \"expiresAt\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "404 No such storefront, or not public now",
+              "status": "No such storefront, or not public now",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 slug is not a slug, or a malformed cursor or limit",
+              "status": "slug is not a slug, or a malformed cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A storefront’s logo or banner",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefronts/:slug/assets/:assetId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefronts",
+                ":slug",
+                "assets",
+                ":assetId"
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": "",
+                  "description": "Required"
+                },
+                {
+                  "key": "assetId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Public, only while the storefront is, and only an image its approved content shows.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Storefront content waiting for review",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefront-reviews?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefront-reviews"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Moderators only. Oldest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"version\": 0,\n      \"status\": \"submitted\",\n      \"tagline\": \"\",\n      \"about\": \"\",\n      \"accentColour\": \"\",\n      \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n      \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n      \"contentStandardVersion\": \"counsel-2027-01\",\n      \"submittedAt\": \"\",\n      \"decidedAt\": \"\",\n      \"decisionReason\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 Not a moderator",
+              "status": "Not a moderator",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed cursor or limit",
+              "status": "A malformed cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve or reject storefront content",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"approved\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefront-revisions/:revisionId/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefront-revisions",
+                ":revisionId",
+                "decisions"
+              ],
+              "variable": [
+                {
+                  "key": "revisionId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Moderators only, in person, and never on content they submitted. Approving it makes it the content the public sees.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"version\": 0,\n  \"status\": \"submitted\",\n  \"tagline\": \"\",\n  \"about\": \"\",\n  \"accentColour\": \"\",\n  \"logoAssetId\": \"00000000-0000-4000-8000-000000000000\",\n  \"bannerAssetId\": \"00000000-0000-4000-8000-000000000000\",\n  \"contentStandardVersion\": \"counsel-2027-01\",\n  \"submittedAt\": \"\",\n  \"decidedAt\": \"\",\n  \"decisionReason\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 Not a moderator, impersonating, or the person who submitted it",
+              "status": "Not a moderator, impersonating, or the person who submitted it",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such revision",
+              "status": "No such revision",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 STOREFRONT_REVISION_STATE_INVALID: already decided or superseded",
+              "status": "STOREFRONT_REVISION_STATE_INVALID: already decided or superseded",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 revisionId is not a UUID, or VALIDATION_FAILED",
+              "status": "revisionId is not a UUID, or VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The storefront content standard in force",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storefront-content-standard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storefront-content-standard"
+              ]
+            },
+            "description": "Public. The rules on claims about price, yield, guaranteed return and legal status that storefront content is screened and reviewed against. Show it to anyone writing a storefront.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"version\": \"counsel-2027-01\",\n  \"text\": \"\",\n  \"screenedPhrases\": [\n    \"\"\n  ],\n  \"isPlaceholder\": false,\n  \"createdAt\": \"\"\n}"
+            },
+            {
+              "name": "503 SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+              "status": "SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a storefront content standard",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"counsel-2027-01\",\n  \"text\": \"\",\n  \"screenedPhrases\": [\n    \"guaranteed return\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/storefront-content-standards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "storefront-content-standards"
+              ]
+            },
+            "description": "A platform administrator records counsel’s wording as a new version. Versions are never edited; the deployment chooses the version in force with STOREFRONT_CONTENT_STANDARD_VERSION.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"version\": \"counsel-2027-01\",\n  \"text\": \"\",\n  \"screenedPhrases\": [\n    \"\"\n  ],\n  \"isPlaceholder\": false,\n  \"createdAt\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN: not a platform administrator, or while impersonating",
+              "status": "FORBIDDEN: not a platform administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 CONFLICT: that version exists",
+              "status": "CONFLICT: that version exists",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Two-step verification",
       "description": "",
       "item": [

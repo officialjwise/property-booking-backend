@@ -90,6 +90,16 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // everyone: amounts and the instants they apply from, never who set them
     // or why (FEE-003). listing-fees.e2e-spec.ts.
     'GET /api/v1/listing-fees',
+    // An organization's storefront, its listings and its approved images:
+    // public only while the organization is active and verified, its content
+    // approved and its licence shown where required, otherwise 404 (ADS-001
+    // to ADS-004). storefronts.spec.ts, storefronts.e2e-spec.ts.
+    'GET /api/v1/storefronts/{slug}',
+    'GET /api/v1/storefronts/{slug}/listings',
+    'GET /api/v1/storefronts/{slug}/assets/{assetId}',
+    // The rules on claims storefront text is screened against, read before
+    // anyone writes one, like the other notices (ADS-006). It names no one.
+    'GET /api/v1/storefront-content-standard',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

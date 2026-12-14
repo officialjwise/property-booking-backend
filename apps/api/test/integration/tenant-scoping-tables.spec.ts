@@ -51,6 +51,7 @@ import { RateTables } from '../../src/modules/rates/infrastructure/rate-tables';
 import { BookingTables } from '../../src/modules/bookings/infrastructure/booking-tables';
 import { PayoutTables } from '../../src/modules/payouts/infrastructure/payout-tables';
 import { FeeTables } from '../../src/modules/fees/infrastructure/fee-tables';
+import { StorefrontTables } from '../../src/modules/storefronts/infrastructure/storefront-tables';
 import {
   StayHoldEntity,
   StayQuoteEntity,
@@ -442,6 +443,31 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: FeeTables.invoices,
       ownersOf: byOrganization,
       touch: { status: 'void', voidedAt: new Date(0) },
+    },
+    {
+      table: 'storefronts',
+      repository: StorefrontTables.storefronts,
+      ownersOf: byOrganization,
+      touch: { createdAt: new Date(0) },
+      keyIsOrganization: 'organizationId',
+    },
+    {
+      table: 'storefront_slugs',
+      repository: StorefrontTables.slugs,
+      ownersOf: byOrganization,
+      touch: { slug: 'tampered' },
+    },
+    {
+      table: 'storefront_assets',
+      repository: StorefrontTables.assets,
+      ownersOf: byOrganization,
+      touch: { byteSize: 9 },
+    },
+    {
+      table: 'storefront_revisions',
+      repository: StorefrontTables.revisions,
+      ownersOf: byOrganization,
+      touch: { tagline: 'Tampered' },
     },
   ];
 
@@ -1174,6 +1200,49 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           voidedAt: null,
         },
       );
+      // A storefront with its slug, a scanned logo and a revision waiting for review.
+      const storefrontScope = OrganizationScope.forSystem('scheduled-sweep', [organizationId]);
+      const logoId = crypto.randomUUID();
+      await StorefrontTables.storefronts.insertMany(harness.dataSource.manager, storefrontScope, [
+        { organizationId, createdBy: actorId, createdAt: harness.clock.now() },
+      ]);
+      await StorefrontTables.slugs.insertMany(harness.dataSource.manager, storefrontScope, [
+        {
+          id: crypto.randomUUID(),
+          slug: `scoping-${organizationId.slice(0, 8)}`,
+          organizationId,
+          claimedBy: actorId,
+        },
+      ]);
+      await StorefrontTables.assets.insert(harness.dataSource.manager, storefrontScope, {
+        id: logoId,
+        organizationId,
+        kind: 'logo',
+        status: 'approved',
+        contentType: 'image/jpeg',
+        byteSize: 1,
+        storageKey: `storefront-assets/${organizationId}/scoping`,
+        uploadedBy: actorId,
+        uploadedAt: harness.clock.now(),
+        scannedAt: harness.clock.now(),
+      });
+      await StorefrontTables.revisions.insert(harness.dataSource.manager, storefrontScope, {
+        id: crypto.randomUUID(),
+        organizationId,
+        version: 1,
+        status: 'submitted',
+        tagline: 'Scoping fixture',
+        about: null,
+        accentColour: null,
+        logoAssetId: logoId,
+        bannerAssetId: null,
+        contentStandardVersion: 'placeholder-2026-12',
+        submittedBy: actorId,
+        submittedAt: harness.clock.now(),
+        decidedBy: null,
+        decidedAt: null,
+        decisionReason: null,
+      });
       await stayFixture({
         seller: organizationId,
         host: organizationId,

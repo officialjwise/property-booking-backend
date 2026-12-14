@@ -20,6 +20,7 @@ import {
   AgentLicences,
   OrganizationQueries,
   requiresPractisingLicence,
+  type OrganizationStanding,
 } from '@/modules/organizations/public';
 import { PropertyDirectory } from '@/modules/properties/public';
 import { VerificationQueries } from '@/modules/verification/public';
@@ -37,6 +38,12 @@ export interface Eligibility {
   readonly unmetConditions: readonly AuthorityCondition[];
   readonly authority: Authority | null;
   readonly evaluatedAt: Date;
+}
+
+/** The organization half of the publish gate, and the standing it was read from. */
+export interface OrganizationConditions {
+  readonly unmet: AuthorityCondition[];
+  readonly standing: OrganizationStanding | null;
 }
 
 export interface AuthorityQuestion {
@@ -168,24 +175,45 @@ export class EligibilityQueries {
     return this.evaluate(manager, question);
   }
 
-  private async evaluate(
+  /**
+   * The publish gate's organization conditions on their own: the
+   * organization is `active`, and its legal verification is in force at
+   * `at`. Every unmet one, read from the rows as they stand. The gate
+   * evaluates exactly these, through this method, and so does anything else
+   * that must exist only while the organization does, such as its
+   * storefront (ADS-001, ADS-002). A second copy of them could drift.
+   */
+  async organizationConditions(
     manager: EntityManager,
-    question: AuthorityQuestion & { readonly agentUserId: string },
-  ): Promise<Eligibility> {
+    organizationId: string,
+    at: Date,
+  ): Promise<OrganizationConditions> {
     const unmet: AuthorityCondition[] = [];
-    const standing = await this.organizations.standingOf(manager, question.organizationId);
+    const standing = await this.organizations.standingOf(manager, organizationId);
     if (standing?.status !== OrganizationStatus.Active) {
       unmet.push(AuthorityCondition.OrganizationActive);
     }
     const verified = await this.verifications.isVerified(
       manager,
       VerificationSubjectType.OrganizationLegal,
-      question.organizationId,
-      question.at,
+      organizationId,
+      at,
     );
     if (!verified) {
       unmet.push(AuthorityCondition.OrganizationVerified);
     }
+    return { unmet, standing };
+  }
+
+  private async evaluate(
+    manager: EntityManager,
+    question: AuthorityQuestion & { readonly agentUserId: string },
+  ): Promise<Eligibility> {
+    const { unmet, standing } = await this.organizationConditions(
+      manager,
+      question.organizationId,
+      question.at,
+    );
     if (standing === null || requiresPractisingLicence(standing)) {
       const licence = await this.licences.statusOf(
         manager,

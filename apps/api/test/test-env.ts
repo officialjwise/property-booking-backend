@@ -74,4 +74,6 @@ export function applyTestEnv(): void {
   // The placeholder acceptance wording the migration ships, whatever a
   // developer's .env names.
   process.env.OFFER_ACCEPTANCE_NOTICE_VERSION = 'placeholder-2026-12';
+  // Likewise the placeholder storefront content standard (ADS-006).
+  process.env.STOREFRONT_CONTENT_STANDARD_VERSION = 'placeholder-2026-12';
 }

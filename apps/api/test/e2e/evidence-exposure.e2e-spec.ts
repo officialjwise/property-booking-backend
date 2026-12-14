@@ -6,11 +6,14 @@ import {
   PlatformRole,
   ReportReason,
   VerificationSubjectType,
+  type AgentProfileView,
   type AppealView,
   type CursorPage,
   type EvidenceAccessGrantView,
   type ModerationDecisionView,
   type ModerationFlagView,
+  type StorefrontAssetView,
+  type StorefrontRevisionView,
 } from '@officialjwise/property-booking-contracts';
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
 import { getTestDataSource } from '../database-harness';
@@ -167,10 +170,73 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
       .expect(201);
     await harness.deliverOutbox();
 
+    // A public storefront for the same organization (ADS-001): in a market
+    // that licenses agencies it needs a verified licence to show, which adds
+    // a licence certificate to the evidence the sweep must not find.
+    const profile = (
+      await harness
+        .http()
+        .put(api(`/organizations/${organization.id}/agent-profiles/${administratorId}`))
+        .set('Authorization', administrator)
+        .send({
+          licenceNumber: 'REAC/B/2026/31',
+          licenceClass: 'broker',
+          issuingAuthority: 'Real Estate Agency Council',
+          licenceExpiresOn: '2030-12-31',
+        })
+        .expect(200)
+    ).body as AgentProfileView;
+    const licence = await submittedCaseOverHttp(
+      harness,
+      administrator,
+      organization.id,
+      VerificationSubjectType.AgencyLicence,
+      profile.id,
+      {
+        kind: 'licence_certificate',
+        file: pdf(`${marker} practising licence`),
+        contentType: 'application/pdf',
+      },
+    );
+    await approveOverHttp(harness, officer, licence.caseId);
+    await harness
+      .http()
+      .post(api(`/organizations/${organization.id}/storefront`))
+      .set('Authorization', administrator)
+      .send({ slug: 'accra-homes' })
+      .expect(201);
+    const logo = (
+      await harness
+        .http()
+        .post(api(`/organizations/${organization.id}/storefront/logos`))
+        .set('Authorization', administrator)
+        .attach('file', jpegWithLocation(), { filename: 'logo.jpg', contentType: 'image/jpeg' })
+        .expect(201)
+    ).body as StorefrontAssetView;
+    const revision = (
+      await harness
+        .http()
+        .post(api(`/organizations/${organization.id}/storefront/revisions`))
+        .set('Authorization', administrator)
+        .send({
+          tagline: 'Homes to rent and buy across Greater Accra',
+          about: 'Long-term rentals and homes for sale in Accra.',
+          logoAssetId: logo.id,
+        })
+        .expect(201)
+    ).body as StorefrontRevisionView;
+    await harness
+      .http()
+      .post(api(`/storefront-revisions/${revision.id}/decisions`))
+      .set('Authorization', moderator)
+      .send({ outcome: 'approved', reason: 'Meets the content standard.' })
+      .expect(201);
+    await harness.deliverOutbox();
+
     const evidence = await database.query<
       Array<{ id: string; storage_key: string | null; sha256: string }>
     >(`SELECT id, storage_key, sha256 FROM verification_evidence`);
-    expect(evidence).toHaveLength(3);
+    expect(evidence).toHaveLength(4);
     const grants = await database.query<Array<{ id: string }>>(
       `SELECT id FROM evidence_access_grants`,
     );
@@ -202,6 +268,9 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
       decisionId: decision.id,
       appealId: appeal.id,
       userId: administratorId,
+      slug: 'accra-homes',
+      assetId: logo.id,
+      revisionId: revision.id,
     });
     Object.assign(query, {
       organizationId: organization.id,
@@ -281,6 +350,14 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
     expect(
       answers.find((answer) => answer.key.endsWith('/verification-evidence/{evidenceId}/content')),
     ).toMatchObject({ status: 404 });
+    // The storefront, its listings and its logo are public, and were read (ADS-001).
+    for (const route of [
+      'GET /api/v1/storefronts/{slug}',
+      'GET /api/v1/storefronts/{slug}/listings',
+      'GET /api/v1/storefronts/{slug}/assets/{assetId}',
+    ]) {
+      expect(answers.find((answer) => answer.key === route)).toMatchObject({ status: 200 });
+    }
   });
 
   it('reaches no moderator read, and every verification route refuses a moderator', async () => {

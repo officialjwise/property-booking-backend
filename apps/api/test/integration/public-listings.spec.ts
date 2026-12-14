@@ -24,6 +24,11 @@ import { ListingReviewQueueUseCase } from '../../src/modules/listings/applicatio
 import { ServeMediaVariantUseCase } from '../../src/modules/media/application/media.use-cases';
 import { SuspendOrganizationUseCase } from '../../src/modules/organizations/application/organizations/organization-status-changer';
 import { CreatePropertyUseCase } from '../../src/modules/properties/application/property.use-cases';
+import { presentPublicStorefront } from '../../src/modules/storefronts/api/presenters';
+import {
+  GetPublicStorefrontUseCase,
+  ListStorefrontListingsUseCase,
+} from '../../src/modules/storefronts/application/public-storefront.use-cases';
 import { truncateAll } from '../database-harness';
 import {
   DWELLING,
@@ -35,7 +40,9 @@ import {
   type CatalogueWorld,
 } from '../support/catalogue-flows';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
+import { enquire } from '../support/lead-flows';
 import { person, staffPerson, type Person } from '../support/organization-flows';
+import { liveStorefront } from '../support/storefront-flows';
 import { approve, submittedCase } from '../support/verification-flows';
 
 /** PROP-034 to PROP-037, INV-D4, INV-D7, TRU-029: what the public sees of a listing, and when. */
@@ -163,6 +170,85 @@ describe('published listings: address privacy and visibility (PROP-034 to PROP-0
     // and tenure are what a land listing shows (phase 4, SEA-007). The land
     // block holds exactly those two fields.
     expect((await read(listing)).land).toEqual({ parcelSizeSqm: 650, tenure: 'leasehold' });
+  });
+
+  it('lets a storefront show its listings only as the listings themselves are shown, and nothing private (ADS-001, PROP-008, INV-D7)', async () => {
+    // A storefront is a public surface: the same address precision, no
+    // title reference, no evidence, no one's personal data.
+    const land = await use(CreatePropertyUseCase).execute(
+      await world.owner.subject(),
+      world.ownerOrganization,
+      {
+        ...DWELLING,
+        type: PropertyType.Land,
+        land: {
+          parcelSizeSqm: 650,
+          tenure: LandTenure.Leasehold,
+          titleReference: 'GA-T-2019/4421',
+        },
+      },
+    );
+    const ownership = await submittedCase(
+      harness,
+      world.owner,
+      world.ownerOrganization,
+      VerificationSubjectType.PropertyAuthority,
+      land.id,
+    );
+    await approve(harness, world.officer, ownership);
+    const landListing = await readyListing(harness, world, moderator, 'owner', {
+      propertyId: land.id as never,
+      intent: ListingIntent.Sale,
+      unitId: null,
+      price: {
+        amount: { amountMinor: 95_000_000_00, currency: asCurrencyCode('GHS') },
+        basis: PriceBasis.TotalSalePrice,
+      },
+      addressDisplayPolicy: AddressDisplayPolicy.ApproximateArea,
+    });
+    await publish(harness, world.owner, landListing);
+    const rent = await readyListing(harness, world, moderator, 'owner');
+    await publish(harness, world.owner, rent);
+    await liveStorefront(harness, world.owner, moderator, world.ownerOrganization, 'mensah');
+    const seeker = await person(harness, 'seeker@public.test');
+    await enquire(harness, seeker, rent, 'Could I see it on Saturday? Call me on 024 555 0199.');
+
+    const page = await use(ListStorefrontListingsUseCase).execute('mensah', {});
+    expect(page.items.map((listing) => listing.id).sort()).toEqual([landListing, rent].sort());
+    for (const listing of page.items) {
+      // Exactly what the listing's own public read gives, at its precision.
+      expect(listing).toEqual(await read(listing.id));
+      expect(listing.location.precision).toBe(AddressDisplayPolicy.ApproximateArea);
+    }
+    const evidence = await query<Array<{ id: string; storage_key: string }>>(
+      `SELECT id, storage_key FROM verification_evidence`,
+    );
+    const shown = JSON.stringify([
+      presentPublicStorefront(await use(GetPublicStorefrontUseCase).execute('mensah')),
+      page,
+    ]);
+    for (const secret of [
+      // Precise location.
+      '5.603717',
+      '0.186964',
+      'Liberation',
+      '"14"',
+      'GA-183-8164',
+      // Title documents.
+      'GA-T-2019/4421',
+      'titleReference',
+      // Identity and verification evidence.
+      'Certificate of incorporation',
+      ...evidence.flatMap((row) => [row.id, row.storage_key]),
+      // A seeker's personal data.
+      seeker.userId,
+      seeker.email,
+      '024 555 0199',
+      world.owner.email,
+    ]) {
+      expect(shown).not.toContain(secret);
+    }
+    expect(evidence.length).toBeGreaterThan(0);
   });
 
   it('hides a listing and its photos the moment its organization is suspended, before any reaction (INV-D4)', async () => {

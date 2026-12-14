@@ -143,6 +143,12 @@ be run against a future production server by accident.
   `OFFER_ACCEPTANCE_NOTICE_VERSION`. In production the schema refuses any version
   whose name begins `placeholder`. That includes the default, which applies when
   the variable is unset.
+- Counsel's storefront content standard (ADS-006, `[GATE-LEGAL]`): the rules on
+  claims about price, yield, guaranteed return and legal status, and the phrases
+  screened out of a storefront's text. Add it as a new version through
+  `POST /api/v1/admin/storefront-content-standards`, then name that version in
+  `STOREFRONT_CONTENT_STANDARD_VERSION`. In production the schema refuses any
+  version whose name begins `placeholder`, including the default.
 - `FEATURE_LIVE_TRACKING` stays off until the data protection impact assessment is
   signed off. The schema refuses it in production. Lifting that refusal is a
   deliberate code change to `apps/api/src/config/env.schema.ts`, made once the

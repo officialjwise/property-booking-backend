@@ -3,10 +3,12 @@ import {
   ListingStatus,
   ModeratedContentType,
   OrganizationStatus,
+  type CursorPageQuery,
   type ListingIntent,
 } from '@officialjwise/property-booking-contracts';
 import { In, LessThanOrEqual, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
+import { keysetPage } from '@/common/pagination/cursor';
 import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
 import { ModerationQueries } from '@/modules/moderation/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
@@ -120,6 +122,32 @@ export class ListingDirectory {
       { where: { id: In([...new Set(listingIds)]) } },
     );
     return new Map(listings.map((listing) => [listing.id, listing.title]));
+  }
+
+  /**
+   * One page of the organization's published listings, newest publication
+   * first, with one row more than the page so the caller can tell whether
+   * another follows. Whether each is public at this instant is left to
+   * `PublishedListingReader.read`, so a storefront shows a listing exactly
+   * when the public read would, at the precision its policy allows
+   * (ADS-001, PROP-035).
+   */
+  async publishedPageOf(
+    manager: EntityManager,
+    organizationId: string,
+    query: CursorPageQuery,
+  ): Promise<ReadonlyArray<{ readonly id: string; readonly publishedAt: Date }>> {
+    const builder = ListingTables.listings
+      .createQueryBuilder(
+        manager,
+        OrganizationScope.forSystem('public-read', [organizationId]),
+        'listing',
+      )
+      .andWhere('listing.status = :pmtpPublished', { pmtpPublished: ListingStatus.Published });
+    const rows = await keysetPage(builder, 'listing', 'publishedAt', query).getMany();
+    return rows.flatMap((row) =>
+      row.publishedAt ? [{ id: row.id, publishedAt: row.publishedAt }] : [],
+    );
   }
 
   /**

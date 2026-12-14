@@ -99,6 +99,23 @@ export const ErrorCode = {
   /** A gallery or a listing already holds the most images it may: 50. */
   MEDIA_LIMIT_REACHED: 'MEDIA_LIMIT_REACHED',
 
+  /* ---------------------------------------------------------- storefront */
+  /**
+   * ADS-005: the slug is held by another organization, or was released by
+   * one less than 90 days ago. The database decides, whoever asks.
+   */
+  STOREFRONT_SLUG_UNAVAILABLE: 'STOREFRONT_SLUG_UNAVAILABLE',
+  /**
+   * ADS-003, ADS-006: the content implies the platform's endorsement or an
+   * affiliation, or makes a claim the content standard in force refuses.
+   * `details` names each field, rule and phrase.
+   */
+  STOREFRONT_CLAIM_REFUSED: 'STOREFRONT_CLAIM_REFUSED',
+  /** ADS-003: the asset is not a scanned asset of that kind belonging to this storefront. */
+  STOREFRONT_ASSET_INVALID: 'STOREFRONT_ASSET_INVALID',
+  /** The revision has already been decided or superseded. */
+  STOREFRONT_REVISION_STATE_INVALID: 'STOREFRONT_REVISION_STATE_INVALID',
+
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',
   CAPACITY_EXCEEDED: 'CAPACITY_EXCEEDED',

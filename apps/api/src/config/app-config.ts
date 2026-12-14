@@ -147,6 +147,15 @@ export interface AppConfig {
     readonly maxBytes: number;
   };
 
+  /** Storefronts. ADS-001 to ADS-006. */
+  readonly storefronts: {
+    /**
+     * The content standard storefront text is screened and reviewed against
+     * (ADS-006, `[GATE-LEGAL]`). Production refuses a placeholder.
+     */
+    readonly contentStandardVersion: string;
+  };
+
   /** Enquiries, leads, offers and contact details. LEAD-001 to LEAD-026. */
   readonly leads: {
     readonly repeatWindowDays: number;
@@ -302,6 +311,9 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
     },
     profileImages: {
       maxBytes: env.PROFILE_IMAGE_MAX_BYTES,
+    },
+    storefronts: {
+      contentStandardVersion: env.STOREFRONT_CONTENT_STANDARD_VERSION,
     },
     leads: {
       repeatWindowDays: env.LEAD_REPEAT_WINDOW_DAYS,

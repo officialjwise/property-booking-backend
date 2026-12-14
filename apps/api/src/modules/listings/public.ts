@@ -29,4 +29,5 @@ export {
   PublicCoordinatesDto,
   PublicFloorAreaDto,
   PublicLandDto,
+  PublicListingDto,
 } from './api/public-listing.dto';

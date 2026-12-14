@@ -233,6 +233,13 @@ export const envSchema = z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$/)
       .default('placeholder-2026-12'),
+    /* The rules on claims a storefront's text is screened and reviewed
+       against (ADS-006, [GATE-LEGAL]). A placeholder until counsel's wording
+       is added as a new version; production refuses a placeholder. */
+    STOREFRONT_CONTENT_STANDARD_VERSION: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$/)
+      .default('placeholder-2026-12'),
     /* When a listing's contact details may be disclosed (LEAD-023), and what
        is done with contact details written into an enquiry or a message
        (LEAD-025), by default and per market. */
@@ -394,6 +401,17 @@ export const envSchema = z
         path: ['OFFER_ACCEPTANCE_NOTICE_VERSION'],
         message:
           'OFFER_ACCEPTANCE_NOTICE_VERSION names placeholder wording, which must never be shown in production',
+      });
+    }
+    // ADS-006, [GATE-LEGAL]: the placeholder content standard was never
+    // reviewed by counsel, so storefront content screened against it must
+    // not reach the public.
+    if (env.STOREFRONT_CONTENT_STANDARD_VERSION.startsWith('placeholder')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STOREFRONT_CONTENT_STANDARD_VERSION'],
+        message:
+          'STOREFRONT_CONTENT_STANDARD_VERSION names placeholder wording, which must never be used in production',
       });
     }
     // PAY-003: no payment is collected anywhere real before [GATE-PSP]

@@ -44,6 +44,18 @@ export const Action = {
   BranchList: 'branch.list',
   OrganizationLogoUpdate: 'organization_logo.update',
   OrganizationLogoRemove: 'organization_logo.remove',
+  /** ADS-001, ADS-005: create the organization's storefront, claiming a slug. */
+  StorefrontCreate: 'storefront.create',
+  /** ADS-003, ADS-005: change the slug, upload branding, submit content for review. */
+  StorefrontUpdate: 'storefront.update',
+  /** See the storefront as its organization does: whether it is live, and why not. */
+  StorefrontRead: 'storefront.read',
+  /** ADS-003: the queue of storefront content waiting for a moderator. */
+  StorefrontReviewQueueRead: 'storefront_review_queue.read',
+  /** ADS-003: approve or reject submitted storefront content. */
+  StorefrontReviewDecide: 'storefront_review.decide',
+  /** ADS-006: add a version of the storefront content standard. */
+  StorefrontContentStandardCreate: 'storefront_content_standard.create',
 
   VerificationCaseOpen: 'verification_case.open',
   VerificationCaseRead: 'verification_case.read',

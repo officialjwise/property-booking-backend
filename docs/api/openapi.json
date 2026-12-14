@@ -20014,6 +20014,1158 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/storefront": {
+      "post": {
+        "description": "Administrators only. Claims the slug. The storefront is public only once a moderator approves its content, and only while the organization is active and its legal verification is in date.",
+        "operationId": "Storefronts_createStorefront",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorefrontRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or storefront, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed\n\nCONFLICT: the organization already has a storefront\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: a malformed or reserved slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create the organization’s storefront",
+        "tags": [
+          "Storefronts"
+        ]
+      },
+      "get": {
+        "description": "Members, and moderators, support and administrators. Whether it is public now, and if not, every reason.",
+        "operationId": "Storefronts_get",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No storefront, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The organization’s storefront",
+        "tags": [
+          "Storefronts"
+        ]
+      },
+      "patch": {
+        "description": "Administrators only. The old slug is released: no other organization can take it for 90 days.",
+        "operationId": "Storefronts_update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStorefrontRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or storefront, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed\n\nSTOREFRONT_SLUG_UNAVAILABLE: held by another organization, or released by one lately",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: a malformed or reserved slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the storefront’s slug",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/storefront/revisions": {
+      "post": {
+        "description": "Administrators only. The whole content of the next revision: an omitted field is empty in it. Screened for wording implying the platform’s endorsement or an affiliation, and for the claims the content standard in force names; then it waits for a moderator, superseding any revision already waiting. The public page does not change until a moderator approves it.",
+        "operationId": "Storefronts_submitRevision",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitStorefrontRevisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontRevisionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or storefront, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "STOREFRONT_CLAIM_REFUSED: every finding is in details, with its field, rule and phrase\n\nSTOREFRONT_ASSET_INVALID: not a scanned asset of that kind on this storefront\n\nVALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit the storefront’s content for review",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/storefront/logos": {
+      "post": {
+        "description": "Administrators only. Multipart, one field `file`: a JPEG or PNG, checked by its content, stripped of metadata and malware-scanned before it is stored. Name it in a revision to use it.",
+        "operationId": "Storefronts_uploadLogo",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontAssetViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or storefront, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the configured maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload a storefront logo",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/storefront/banners": {
+      "post": {
+        "description": "Administrators only. As a logo: JPEG or PNG, checked, stripped and scanned. Name it in a revision to use it.",
+        "operationId": "Storefronts_uploadBanner",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontAssetViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or storefront, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: over the configured maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MEDIA_REJECTED (unsupported_content, corrupted or infected), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload a storefront banner",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/storefront/assets/{assetId}": {
+      "get": {
+        "description": "Members, and moderators, support and administrators, before it is ever public.",
+        "operationId": "Storefronts_asset",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scanned asset, or not one you may see",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId or assetId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A storefront asset, as its organization and moderators see it",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefronts/{slug}": {
+      "get": {
+        "description": "Public, only while the organization is active and its legal verification is in date, its content approved, its profile not taken down, and, where the market licenses agents, with a valid licence to show. Otherwise 404, from the moment any of those lapses.",
+        "operationId": "PublicStorefronts_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStorefrontDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such storefront, or not public now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "slug is not a slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A storefront",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefronts/{slug}/listings": {
+      "get": {
+        "description": "Public, while the storefront is. The organization’s published listings, newest first, exactly as `GET /published-listings/{listingId}` shows each. A page may hold fewer items than its limit: follow `nextCursor` until it is null.",
+        "operationId": "PublicStorefronts_listListings",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontListingPageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such storefront, or not public now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "slug is not a slug, or a malformed cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A storefront’s listings",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefronts/{slug}/assets/{assetId}": {
+      "get": {
+        "description": "Public, only while the storefront is, and only an image its approved content shows.",
+        "operationId": "PublicStorefronts_asset",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          },
+          "404": {
+            "description": "No such image on a public storefront",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "slug is not a slug, or assetId is not a UUID",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A storefront’s logo or banner",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefront-reviews": {
+      "get": {
+        "description": "Moderators only. Oldest first.",
+        "operationId": "StorefrontReviews_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontRevisionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a moderator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Storefront content waiting for review",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefront-revisions/{revisionId}/decisions": {
+      "post": {
+        "description": "Moderators only, in person, and never on content they submitted. Approving it makes it the content the public sees.",
+        "operationId": "StorefrontReviews_decideRevision",
+        "parameters": [
+          {
+            "name": "revisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideStorefrontRevisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontRevisionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a moderator, impersonating, or the person who submitted it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STOREFRONT_REVISION_STATE_INVALID: already decided or superseded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "revisionId is not a UUID, or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve or reject storefront content",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/storefront-content-standard": {
+      "get": {
+        "description": "Public. The rules on claims about price, yield, guaranteed return and legal status that storefront content is screened and reviewed against. Show it to anyone writing a storefront.",
+        "operationId": "StorefrontContentStandard_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontContentStandardViewDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: no reviewed content standard is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The storefront content standard in force",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
+    "/api/v1/admin/storefront-content-standards": {
+      "post": {
+        "description": "A platform administrator records counsel’s wording as a new version. Versions are never edited; the deployment chooses the version in force with STOREFRONT_CONTENT_STANDARD_VERSION.",
+        "operationId": "StorefrontContentStandard_add",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorefrontContentStandardRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontContentStandardViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not a platform administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: that version exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a storefront content standard",
+        "tags": [
+          "Storefronts"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -20284,6 +21436,10 @@
               "LISTING_STATE_INVALID",
               "MEDIA_REJECTED",
               "MEDIA_LIMIT_REACHED",
+              "STOREFRONT_SLUG_UNAVAILABLE",
+              "STOREFRONT_CLAIM_REFUSED",
+              "STOREFRONT_ASSET_INVALID",
+              "STOREFRONT_REVISION_STATE_INVALID",
               "UNIT_UNAVAILABLE",
               "CAPACITY_EXCEEDED",
               "RESTRICTION_VIOLATED",
@@ -31911,6 +33067,500 @@
         },
         "required": [
           "note"
+        ]
+      },
+      "CreateStorefrontRequestDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "accra-homes",
+            "description": "3 to 60 characters of a-z, 0-9 and single hyphens. Reserved words, and words implying the platform's endorsement, are refused."
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      },
+      "StorefrontRevisionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "tagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "about": {
+            "type": "string",
+            "nullable": true
+          },
+          "accentColour": {
+            "type": "string",
+            "nullable": true
+          },
+          "logoAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "bannerAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "contentStandardVersion": {
+            "type": "string",
+            "example": "counsel-2027-01"
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "version",
+          "status",
+          "tagline",
+          "about",
+          "accentColour",
+          "logoAssetId",
+          "bannerAssetId",
+          "contentStandardVersion",
+          "submittedAt",
+          "decidedAt",
+          "decisionReason"
+        ]
+      },
+      "StorefrontViewDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "example": "accra-homes"
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Public at this instant."
+          },
+          "unmetConditions": {
+            "type": "array",
+            "description": "Every reason it is not public now. Empty exactly when live.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "organization_active",
+                "organization_verified",
+                "licence_valid",
+                "content_approved",
+                "not_taken_down"
+              ]
+            }
+          },
+          "approvedRevision": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorefrontRevisionViewDto"
+              }
+            ]
+          },
+          "pendingRevision": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorefrontRevisionViewDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "organizationId",
+          "slug",
+          "live",
+          "unmetConditions",
+          "approvedRevision",
+          "pendingRevision",
+          "createdAt"
+        ]
+      },
+      "UpdateStorefrontRequestDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "accra-homes-ltd",
+            "description": "3 to 60 characters of a-z, 0-9 and single hyphens. Reserved words, and words implying the platform's endorsement, are refused. The old slug is released and held for 90 days against every other organization; this one may take it back."
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      },
+      "SubmitStorefrontRevisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "tagline": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "about": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "accentColour": {
+            "type": "string",
+            "nullable": true,
+            "example": "#1f6f5c"
+          },
+          "logoAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "bannerAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "StorefrontAssetViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "logo",
+              "banner"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "quarantined"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Members and moderators only."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "contentType",
+          "byteSize",
+          "uploadedAt",
+          "url"
+        ]
+      },
+      "PublicStorefrontOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Accra Homes"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agency",
+              "owner",
+              "developer",
+              "host_operator",
+              "property_manager"
+            ]
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "GH"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "type",
+          "countryCode"
+        ]
+      },
+      "StorefrontLicenceDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "REAC/GA/2026/0142"
+          },
+          "class": {
+            "type": "string",
+            "example": "Broker"
+          },
+          "issuingAuthority": {
+            "type": "string",
+            "example": "Real Estate Agency Council"
+          },
+          "expiresOn": {
+            "type": "string",
+            "example": "2027-06-30",
+            "description": "The last day it is valid."
+          }
+        },
+        "required": [
+          "number",
+          "class",
+          "issuingAuthority",
+          "expiresOn"
+        ]
+      },
+      "PublicStorefrontDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "accra-homes"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/PublicStorefrontOrganizationDto"
+          },
+          "tagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "about": {
+            "type": "string",
+            "nullable": true
+          },
+          "accentColour": {
+            "type": "string",
+            "nullable": true,
+            "example": "#1f6f5c"
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Relative to /api/v1."
+          },
+          "bannerUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Relative to /api/v1."
+          },
+          "trustSignals": {
+            "description": "Verifications in force now. The only statement the platform makes about the organization.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrustSignalDto"
+            }
+          },
+          "licenceRequired": {
+            "type": "boolean",
+            "description": "The market licenses agency practice."
+          },
+          "licences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontLicenceDto"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the content shown was approved."
+          }
+        },
+        "required": [
+          "slug",
+          "organization",
+          "tagline",
+          "about",
+          "accentColour",
+          "logoUrl",
+          "bannerUrl",
+          "trustSignals",
+          "licenceRequired",
+          "licences",
+          "updatedAt"
+        ]
+      },
+      "StorefrontListingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicListingDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "StorefrontRevisionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontRevisionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "DecideStorefrontRevisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000,
+            "description": "Shown to the organization."
+          }
+        },
+        "required": [
+          "outcome",
+          "reason"
+        ]
+      },
+      "StorefrontContentStandardViewDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "example": "counsel-2027-01"
+          },
+          "text": {
+            "type": "string"
+          },
+          "screenedPhrases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isPlaceholder": {
+            "type": "boolean",
+            "description": "Placeholder wording never reviewed by counsel."
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "text",
+          "screenedPhrases",
+          "isPlaceholder",
+          "createdAt"
+        ]
+      },
+      "CreateStorefrontContentStandardRequestDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "example": "counsel-2027-01"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 8000
+          },
+          "screenedPhrases": {
+            "minItems": 1,
+            "maxItems": 200,
+            "example": [
+              "guaranteed return"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "text",
+          "screenedPhrases"
         ]
       },
       "LivenessResponseDto": {
