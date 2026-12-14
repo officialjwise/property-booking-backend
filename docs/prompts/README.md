@@ -89,6 +89,43 @@ rule most likely to be broken under pressure and the one that protects guests an
 5. Record invariant evidence where the phase touches one.
 6. Close the phase only when the exit evidence listed in the prompt is green.
 
+## Running two sessions at once
+
+Two sessions can work different phases at the same time, and two have already damaged each
+other here by not being separated: a merge conflict, a corrupted shared test database and a
+killed dev server. The rules below are what makes it safe. A session told to work in
+parallel reads this section first and states which separation it has.
+
+**Separate working trees.** A branch is not enough. Each session gets its own
+`git worktree`, so neither can see or stage the other's files. Never two sessions in one
+checkout.
+
+**Separate databases.** Each session exports its own test database prefix, as slice 6 did
+with `pmtp_slice6_*`, and its own Redis database index. Two sessions must never run
+`pnpm verify` against one database: the realtime suite runs two processes against a shared
+Postgres and Redis, and it will see the other session's rows as its own.
+
+**A reserved migration timestamp block per phase**, assigned before either session starts,
+so two sessions never interleave migrations or collide on
+`infrastructure/database/migrations/index.ts`. Forward-only means an interleaved order
+cannot be fixed afterwards by editing.
+
+**Named ownership of the shared documents.** `docs/requirements/traceability-matrix.md` is
+the file two sessions will always collide on. Each session is told which requirement
+prefixes it owns and touches no other rows. No session reflows or re-wraps the table:
+changing column widths rewrites every line and turns a two-row change into a conflict
+across the whole file. The same applies to `docs/architecture/invariants.md`, where each
+session edits only its own invariant's section.
+
+**Merge one at a time, never on a stale base.** Whoever is green first merges. The second
+then rebases onto the new `main`, re-runs `pnpm verify` on the rebased branch, and waits
+for its own CI to pass on that result before merging. A branch that was green before the
+other merge proves nothing about the tree after it. Do not merge two pull requests inside
+one CI window.
+
+**Nothing changes about the rest.** Never merge red, never push a tag, never weaken a test
+or an evidence row, and `main` stays releasable.
+
 ## If a prompt is wrong
 
 The prompts were written before the code. Where one is wrong, impossible or more

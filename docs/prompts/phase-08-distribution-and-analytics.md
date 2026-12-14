@@ -26,6 +26,27 @@ Partnership comes in three tiers that must not be confused:
 **ADS-001 to ADS-030**, **PRT-001 to PRT-031**, **ANL-001 to ANL-025**, and the remaining
 **ADM-012 to ADM-033** (risk, enforcement, support, configuration).
 
+## How to slice this
+
+This phase is too large for one session: about 108 requirements, three new modules and all
+six INV-E items. Work it as five slices, each its own pull request, in this order.
+
+| Slice | What                                                      | Why here                                                                          |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1     | Storefronts (section 1)                                   | Self-contained, depends only on phase 2's verification and phase 3's publish gate |
+| 2     | Advertising (section 2)                                   | Needs the storefront surfaces to place against, and the ledger for ADS-017        |
+| 3     | Subscriptions (section 3)                                 | Entitlements gate what slices 2, 4 and 5 expose, so settle them before the feed   |
+| 4     | Partners, the feed and no channel sync (sections 4 and 6) | The highest-risk slice. INV-E1 to INV-E5, and INV-D4 closes here                  |
+| 5     | Referrals and analytics (sections 5 and 7)                | Analytics reads everything above, so it goes last                                 |
+
+Slice 4 gets a session of its own and is never combined with another slice. It carries
+INV-E1, the serialisation allowlist, which is the single most important line in the
+phase, and INV-E5, the check that no built output claims an integration with a named
+marketplace.
+
+Each slice ends with its own invariant evidence. Do not defer every INV-E item to slice 4
+or 5 and build three slices of surface area first.
+
 ## Build
 
 ### 1. Storefronts (`src/modules/storefronts`)
@@ -83,15 +104,23 @@ Partnership comes in three tiers that must not be confused:
 > Do not reconcile subscriptions with per-listing fees. There is no quota, allowance or
 > overage anywhere.
 
-- A subscription grants named entitlements: listing quota, storefront tier, advertising
-  access, feed access, staff seats (ADS-020).
-- Entitlement checks in the use-case layer, taking effect on the next request rather than
-  the next cache refresh (ADS-021).
-- **A downgrade never silently deletes content.** Supply above the new quota is paused
-  with an explanation and a route to restore (ADS-022).
-- Recurring billing idempotent per period, posting to the ledger, producing an invoice
-  (ADS-023). A failed charge enters a documented dunning sequence, and entitlement is
-  lost only after it completes (ADS-024).
+These four bullets are rewritten under ADR-0010. Mark each `[DERIVED]` in the
+traceability matrix, and list every row touched.
+
+- `[DERIVED]` A subscription grants named entitlements: storefront tier, promoted
+  placement access, analytics depth, advertising credits, feed access, staff seats
+  (ADS-020). Never a listing count, allowance, quota or overage.
+- `[DERIVED]` Entitlement checks in the use-case layer, taking effect on the next request
+  rather than the next cache refresh (ADS-021).
+- `[DERIVED]` **A downgrade never silently deletes content, and never touches supply.**
+  Capability lost at the lower tier is switched off with an explanation and a route to
+  restore. No listing is paused, hidden or withdrawn by a subscription change: a
+  listing's visibility is decided by the publish gate and its listing fee alone
+  (ADS-022).
+- `[DERIVED]` Recurring billing idempotent per period, posting to the ledger, producing
+  an invoice (ADS-023). A failed charge enters a documented dunning sequence, and
+  entitlement is lost only after it completes. Listing fees, listing invoices and listing
+  visibility are unaffected by a subscription lapsing (ADS-024).
 
 ### 4. Partners (`src/modules/partners`)
 
