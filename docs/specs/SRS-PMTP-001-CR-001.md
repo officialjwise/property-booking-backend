@@ -147,7 +147,7 @@ them by a further change request.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | ORG-027            | A subscription grants capability: storefront tier, promoted placement, analytics depth, advertising credits, feed access, staff seats. It never grants, limits or meters a number of listings. The clause giving it "listing quotas" is withdrawn, and ORG-028, exceeding a quota, falls with it |
 | ADS-020 to ADS-024 | Subscription billing stands, and is orthogonal to the listing fee. A tier never includes an allowance of listings, and no overage exists. An organization pays its subscription for capability and its listing fees per listing, and neither reduces the other                                   |
-| INV-B10            | Pending; see _Open for decision_                                                                                                                                                                                                                                                                 |
+| INV-B10            | Withdrawn, not amended. Its statement is a receipt for any past booking, which a free reservation does not have. The property is kept as INV-B13, a fee receipt reproducible from the invoice's stored snapshot and the ledger alone. See _Settled by the product owner_ below                   |
 
 ## Impact on tests
 
