@@ -3,9 +3,10 @@
 Phase 7 close-out, 2026-12-14. Written for whoever next works from the matrix: the frontend
 engineer, the product owner and the next build session.
 
-Until this pass, 152 rows of [`../traceability-matrix.md`](../traceability-matrix.md) carried
+Until this pass, 158 rows of [`../traceability-matrix.md`](../traceability-matrix.md) carried
 requirement text reconstructed from the phase prompts (marked †), because the specification
-was not in the repository. It now is: `docs/specs/SRS-PMTP-001.pdf`, with a markdown rendering
+was not in the repository: the 152 counted when the pass was planned, and the six storefront
+rows phase 8 has merged since. It now is: `docs/specs/SRS-PMTP-001.pdf`, with a markdown rendering
 beside it. This document records what changed when each row was set against the real
 statement, and why. It changes no application code, test, migration or invariant evidence.
 
@@ -37,6 +38,8 @@ below, so the matrix quotes the PDF wherever the two differ.
   pass sent every row whose evidence no longer matched to `in-progress`. The matrix defines
   that status as "partially implemented", and for these rows nothing is, so the matrix's own
   definition was followed. Each one is listed, so the choice can be reversed.
+- A latency or availability target that nothing measures is `not-started`, even where the
+  path it times exists. One measured in part is `implemented`.
 - No row was kept `verified` by reading its new text loosely. Where the statement is broader
   than the evidence, the row went down.
 
@@ -61,8 +64,13 @@ behaviour both lifecycles share: quotes, holds, pricing, snapshots and receipts.
 two lifecycles behave differently, the row cites a test of free reservations, or says it
 has none.
 
-**Not only † rows were wrong.** Some rows without the mark carried another ID's text. They
-were judged the same way, and the tables list them.
+**Not only † rows were wrong.** Some rows without the mark carried another ID's text, and
+the NFR and PLT tables paraphrased their statements, several of them short of what the
+statement asks. They were judged the same way, and the tables list them.
+
+**The invariant rows are left as they are.** The INV table is the invariants' evidence,
+which this pass does not change. Where an INV row's text differs from its statement, or its
+evidence no longer proves the statement, that is recorded below as a finding.
 
 **Evidence that traces to no requirement.** Some reconstructed rows described features
 that are built and tested but are not the subject of any SRS-PMTP-001 statement, such as
@@ -98,6 +106,354 @@ every case, the matrix quotes the PDF.
 Every ID that appears in either file appears in both, except RSK-13. No ID in the
 traceability matrix's requirement families is missing from the PDF, other than the ones
 the matrix invented, which are listed under the family counts below.
+
+## What changed, in numbers
+
+The pass judged 514 rows against their statements. That is every row of ACC, ORG, TRU,
+PROP, SEA, LEAD, TRK, MSG, RATE, BOOK, PAY, NFR and PLT, plus ADM-001 to ADM-011,
+ADS-001 to ADS-006, LEG-002 and DAT-002. The INV rows were compared but not changed (see the
+findings). The FEE, PROFILE and GALLERY rows trace to no statement, so they were not judged.
+
+| Status                         | † rows | Other rows | All |
+| ------------------------------ | ------ | ---------- | --- |
+| Went down                      | 90     | 50         | 140 |
+| Went up                        | 2      | 1          | 3   |
+| Newly withdrawn under ADR-0010 | 7      | 0          | 7   |
+| Back in scope from `withdrawn` | 6      | 1          | 7   |
+| Given their first row          | —      | 74         | 74  |
+| Unchanged                      | 61     | 222        | 283 |
+| Total                          | 166    | 348        | 514 |
+
+- **† rows.** There were 158 † rows, standing for 166 IDs, because one of them stood for
+  MSG-012 to MSG-020.
+- **Down.** Status fell on 140 rows:
+  - 99 went from `verified` to `in-progress`;
+  - 26 from `verified` to `not-started`;
+  - 14 from `verified` to `implemented`;
+  - 1 from `in-progress` to `not-started` (MSG-017).
+- **From `verified` straight to `not-started`.** Nothing is built for the real statement of
+  these 26 rows: ACC-005, ACC-024, ACC-030, ACC-035, ORG-022, ORG-027, TRU-031, TRU-032,
+  ADM-006, ADM-010, ADM-011, PROP-019, PROP-031, SEA-006, SEA-016, LEAD-020, LEAD-021,
+  TRK-006, TRK-035, MSG-006, MSG-009, MSG-011, RATE-002, RATE-003, RATE-012 and RATE-014.
+  - In almost every case, the reconstruction had described another requirement, and its
+    tests now stand as evidence for that one.
+  - The prompt for this pass sent such rows to `in-progress`. The intro explains why they
+    are `not-started` instead.
+- **Up.** Three rows went up, on evidence already in the repository:
+  - ORG-019, from `in-progress` to `verified`;
+  - MSG-016, from `in-progress` to `verified`;
+  - MSG-018, from `in-progress` to `implemented`.
+- **Re-traced.** 48 rows now carry evidence moved from another row, where the
+  reconstruction had put the right test against the wrong ID. Their status rests on
+  evidence that is new to them, so they are the rows to check first:
+  - ACC-001 to ACC-004, ACC-008, ACC-011, ACC-013, ACC-021 and ACC-023;
+  - ORG-003, ORG-008, ORG-009 and ORG-018;
+  - TRU-017, TRU-021 and TRU-033;
+  - ADM-002 and ADM-007 to ADM-009;
+  - SEA-012, SEA-019 and SEA-024;
+  - LEAD-008, LEAD-011 and LEAD-014;
+  - TRK-003, TRK-011, TRK-019, TRK-023, TRK-029 and TRK-041;
+  - MSG-002;
+  - RATE-005, RATE-008, RATE-026, RATE-027 and RATE-032;
+  - BOOK-002, BOOK-004, BOOK-006 to BOOK-008, BOOK-010, BOOK-011, BOOK-015, BOOK-026 and
+    BOOK-033.
+- **First rows.** 74 IDs got their first row: 39 NFR, 14 PAY, 13 PLT and 8 MSG. Of these, 5
+  are `verified`, 7 `implemented`, 23 `in-progress`, 31 `not-started` and 8 `withdrawn`.
+
+After the pass, the matrix holds 591 rows:
+
+| Status        | Rows |
+| ------------- | ---- |
+| `verified`    | 318  |
+| `implemented` | 23   |
+| `in-progress` | 145  |
+| `not-started` | 71   |
+| `withdrawn`   | 34   |
+
+161 of the specification's 711 IDs still have no row. The matrix's summary table gives the
+same figures family by family.
+
+## Family counts against the specification
+
+Four family counts in the matrix disagreed with the specification. For each, the IDs were
+checked against the PDF's own tables, not only the markdown. The PDF numbers every one of
+these families without a gap:
+
+- BOOK-001 to BOOK-042;
+- INV-A1 to A7, B1 to B10, C1 to C10, D1 to D7 and E1 to E6;
+- MSG-001 to MSG-028;
+- ADS-001 to ADS-030, PRT-001 to PRT-031 and ANL-001 to ANL-025.
+
+The markdown has every one of these IDs too. The only ID the markdown lacks anywhere is
+RSK-13, outside the requirement families (see the extraction defects above).
+
+| Family        | Matrix said        | PDF | Why they differ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------------------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BOOK          | 46                 | 42  | **The matrix invented IDs.** BOOK-043 to BOOK-046 are IDs ADR-0010 made for its own decision: free reservations, the front desk's answer, expiry, and the notices. They are not split from any specification ID. Their rows now say so in their text, and they stay `verified` as `[DERIVED]` requirements.                                                                                                                                                                                                            |
+| INV           | 43                 | 40  | **The matrix invented IDs.** INV-B11 (a fee comes from the schedule), INV-B12 (one paid invoice grants one period) and INV-D8 (a listing stands for its fee) are ADR-0010's. INV-B10 was not invented but reworded: the specification's is a receipt for a booking, the matrix's a receipt for a fee payment (see the findings). The count of 43 also counts INV-E1 to E6, which share one row, as six.                                                                                                                |
+| MSG           | 20                 | 28  | **The matrix stopped short.** It counted MSG-001 to MSG-011 and one row for MSG-012 to MSG-020, and never had rows for MSG-021 to MSG-028, which are the specification's reviews. Nothing was invented, split or lost in extraction. All 28 now have rows; MSG-021 to MSG-028 are `not-started`.                                                                                                                                                                                                                       |
+| ADS, PRT, ANL | "Others", about 58 | 86  | **The figure was an estimate, not a count.** It was written before the specification was in the repository, and it covered more than these three families. "Others" stood for every family without a row of its own in the summary: ADS, PRT, ANL, LEG, DAT, CHG, EXT and VER, which hold 147 IDs in the PDF. Only eight had rows: ADS-001 to ADS-006 (phase 8 slice 1), LEG-002 and DAT-002. Nothing was invented or split. The summary table now gives each of the eight families its own row, counted from the PDF. |
+
+Three families in the matrix have no IDs in the specification at all:
+
+- FEE (21 rows) is ADR-0010's. The specification has no listing fee. Its nearest
+  requirements are subscription billing (ADS-020 to ADS-024) and ORG-027.
+- PROFILE (6 rows) and GALLERY (7 rows) are the product owner's requests of 2026-12-03.
+  Each row was already marked `[DERIVED]`.
+
+## Findings
+
+Nothing below was changed in code, tests, migrations or invariant evidence. Each finding
+needs a decision or a slice of its own.
+
+### For the product owner
+
+**ADR-0010's list of withdrawals was written against reconstructed text.** ADR-0010's own
+rule withdraws "the guest-money rows". Checked against the real statements, that rule gives
+a different set from the ADR's list of IDs.
+
+- **Back in scope.** These statements are not guest money, so ADR-0010 does not withdraw
+  them:
+  - BOOK-028 and BOOK-042, now `verified`;
+  - BOOK-031, now `implemented`;
+  - BOOK-029, BOOK-037, BOOK-040 and PAY-001, now `in-progress`.
+- **Newly withdrawn, for you to confirm.** These statements are guest money, though the
+  ADR did not list them: ORG-024, ORG-025, ORG-026, ORG-028, BOOK-032, BOOK-039 and
+  PAY-030.
+- **Yours to keep or withdraw.** These are `not-started`, and ADR-0010 leaves nothing to
+  build for them:
+  - LEAD-021, a reservation fee or holding deposit on a sale or long lease;
+  - RATE-012, a security deposit;
+  - RATE-014, a price shown converted to another currency.
+- **BOOK-019 may come back.** It stays withdrawn. But its second branch, "an explicitly
+  configured pay-later or pay-on-arrival policy recorded on the booking", is what ADR-0010
+  built: every free reservation is `collection = off_platform`, and
+  `bookings_confirmed_is_paid` admits a confirmed booking only when it is paid or
+  off-platform.
+- **PAY-042 is withdrawn with commission.** It is a partner's commission. Phase 8's partner
+  slices should confirm that a referral earns none.
+
+**Statements that conflict with an accepted decision or with the design.**
+
+- **ORG-027.** It gives a subscription "listing quotas". ADR-0010 rules that nothing limits
+  how many listings an organization has, so ORG-028 (exceeding a quota) is withdrawn on the
+  same ruling.
+- **ACC-018.** It asks the access token to carry role assignments and a token version.
+  - The token deliberately carries neither: roles are read from the database on every
+    request, so a revoked role takes effect on the next request.
+  - Either the specification changes (CHG-001) or the claims are added.
+- **RATE-002.** It asks that a unit support several rate plans at once, such as a flexible
+  and a non-refundable plan, each with its own policy and price.
+  - `rate_plans_one_active_per_night` forbids that, and no ADR records the choice.
+  - Meeting the statement means relaxing the constraint and letting a quote name its plan:
+    a slice of its own, with an ADR.
+- **Amending a free reservation.**
+  - ADR-0010 lists amendment in the accepted lifecycle. Phase 7 slice 2 refuses to amend a
+    free reservation (`reservations.spec.ts`, "refuses to amend a free reservation").
+  - BOOK-029, BOOK-030 and BOOK-031 are therefore proven on the dormant guest-payment path
+    only. Whether a free reservation can be amended is yours to decide.
+- **BOOK-039.** Phase 7 slice 2 recorded it as settled against its reconstructed text. Its
+  statement is the execution of refunds, which is guest money.
+- **PAY-056.** Is an invoice shown as paid a payment figure that must come from the ledger?
+  Read strictly, it is. Its figure is the invoice's stored total, written in the transaction
+  that posts the payment.
+
+**The specification has no listing fee.** FEE-001 to FEE-021, BOOK-043 to BOOK-046,
+INV-B11, INV-B12 and INV-D8 are IDs ADR-0010 made.
+
+- CHG-001 asks for a change request naming the affected IDs and their impact.
+- CHG-003 asks that the document's version increment.
+- CHG-005 asks that a new requirement enter the document before its code merges.
+- None of this has happened: SRS-PMTP-001 is still version 1.0 of 2026-11-16. Until it
+  happens, these rows trace to ADR-0010 alone.
+- The specification's nearest requirements are subscription billing: ADS-020 to ADS-024.
+  A change request would say how the listing fee amends or replaces them.
+
+### Invariants
+
+No INV row, test or evidence file was changed. The rows were compared with their
+statements, with these results.
+
+- **INV-B10 no longer proves its statement.**
+  - The specification's INV-B10 reads: "A receipt for any past booking is reproducible
+    from stored snapshots and ledger entries alone".
+  - The matrix row is ADR-0010's restatement for fee payments, and its evidence proves
+    that.
+  - For bookings, the only proof is on the dormant guest-payment path: `bookings.spec.ts`
+    "rebuilds a receipt from the booking’s snapshot alone, whatever changes after
+    (RATE-033)". It reads the snapshot, not ledger entries.
+  - A free reservation takes no payment, and so has no receipt.
+  - Two ways out, for the product owner:
+    - treat INV-B10 as guest money, withdrawn by ADR-0010's rule, and keep the fee receipt
+      as a derived invariant of its own;
+    - or keep INV-B10 for bookings, which then need a proof.
+- **INV-D7 is not proven for payment details.**
+  - The specification keeps payment details, beside identity evidence and title documents,
+    out of public, partner, index and moderator surfaces.
+  - The row's text leaves payment details out, and no test reads those surfaces for them.
+  - Nearby evidence: PAY-002 proves no card data is received or stored, and the dormant
+    payout details are never returned whole (`payouts.e2e-spec.ts`).
+- **Proven on the dormant path only.**
+  - INV-A2's confirmation races, INV-A4 and INV-A6 are proven on the dormant
+    guest-payment path, as the phase 7 evidence file records.
+  - Free reservations re-prove INV-A1 to A3, A5 and A7 (`reservation-inventory.spec.ts`).
+    INV-A6 has no such proof, because a free reservation is not amended.
+- **INV-D6** adds "notification or document" to interfaces. No notification mentions an
+  offer, and production refuses the placeholder acceptance notice. There is nothing to
+  read until one exists.
+- **INV-B5, INV-B7, INV-B8 and INV-B9** are guest money: a late payment, refunds,
+  commission and payouts. Their withdrawals stand.
+- **INV-E1 to INV-E6** are not started. They are phase 8's partners.
+- **The rest.** Every other row's text is a fair summary of its statement, and its
+  evidence proves it.
+
+### Evidence that proves less than its row claims
+
+- **PLT-004's test cannot fail.**
+  - `audit.spec.ts` "stores metadata as references rather than contents" writes a payload
+    with no sensitive value, then checks that none comes out.
+  - `AuditService.record` redacts nothing.
+- **Log redaction is a denylist** (NFR-036, DAT-009).
+  - The layer is a list of forbidden keys, which its own comment calls the weaker approach.
+    DAT-009 asks for an allowlist of loggable fields.
+  - Names and postal addresses are not on the list.
+  - The request and response serializers do keep to an allowlist: method, redacted URL,
+    correlation id and status.
+- **Nothing blocks a red merge or a release** (NFR-047, NFR-027). CI runs every check, but
+  branch protection needs a paid plan, and the release workflow runs no audit. The rule in
+  `CLAUDE.md` is the only block.
+- **An action can skip its audit event** (PLT-003). Nothing makes a code path write one, and
+  a call without the caller's `EntityManager` writes outside its transaction.
+- **Email is not safe to replay** (PLT-007, PLT-010, MSG-015). A repeated outbox delivery
+  may send a second email, by design (`identity-email-notifications.ts`).
+- **Phases 7 and 8 have no route inventory** (NFR-026).
+  - Phases 1, 2, 3, 5 and 6 each prove that every identifier-bearing route has a negative
+    authorization test.
+  - Phase 7's fee and payment routes and phase 8's storefront routes have negative tests,
+    but no inventory.
+- **Search staleness is not measured** (SEA-026, NFR-007). It is bounded by design, by the
+  2-second relay, and the synchronous removal is proven. Nothing measures or monitors the
+  lag.
+- **One clause unproven each** (PLT-029, PLT-037, NFR-031). No test reads a log line, takes
+  a dependency away from readiness, or sees HSTS sent.
+- **Recorded in their rows:**
+  - TRU-005: the subject sees the officer's free-text note, where the statement gives the
+    subject the code only;
+  - LEAD-016: putting an offer under consideration records no actor;
+  - ADM-004: no before and after state references.
+
+### For the frontend engineer
+
+These 18 rows are `in-progress` at least partly because a clause is met by what a screen
+shows. The API serves what each needs; the rest is in the frontend:
+
+- LEAD-005, LEAD-018 and LEAD-019;
+- TRK-004, TRK-005, TRK-023, TRK-031, TRK-033, TRK-034 and TRK-036;
+- RATE-015 and BOOK-035;
+- PAY-001, PAY-011 and PAY-056;
+- ADS-004;
+- PLT-026 and PLT-035.
+
+Also for the frontend:
+
+- **Same kind of clause, no flag.** TRU-022, TRU-023, PROP-012, SEA-008 and SEA-021 carry
+  such a clause too, judged before the flag existed.
+- **TRK-041.** Its duty to keep positions out of what survives a session applies to the
+  frontend's copy of them.
+- **NFR-052 and NFR-053** (accessibility, low bandwidth) are wholly the frontend's.
+- **Search depth.** SEA-024's limit of 1,000 results per query is documented in
+  `.env.example` and the phase 4 evidence, not in the OpenAPI description.
+
+### For the next build session
+
+- **Test titles cite reconstructed IDs.** For example, `idle timeout (ACC-024)` names the
+  CSRF requirement. The family tables say which row each test now proves. Renaming them is
+  a test-only change.
+- **NFR is the next phase's input.** Of its 53 rows, 19 are not started and 22 in progress.
+  The gaps cluster in four areas:
+  - observability: NFR-041 to NFR-045;
+  - recovery: NFR-016 to NFR-018 and NFR-022;
+  - performance: NFR-003 to NFR-006 and NFR-009;
+  - privacy operations: NFR-034, NFR-037 and NFR-038.
+- **DAT and LEG have one row each.** Several NFR rows depend on their missing ones:
+  - NFR-034 needs the data inventory of DAT-001;
+  - NFR-036 needs DAT-009's allowlist.
+
+## Phase 7 at its close
+
+Phase 7 covers 114 IDs:
+
+- PAY-001 to PAY-056;
+- FEE-001 to FEE-021;
+- MSG-012 to MSG-020;
+- INV-B1 to INV-B12 and INV-D8;
+- BOOK-043 to BOOK-046;
+- the eleven BOOK rows ADR-0010 withdrew, or its rule withdraws: BOOK-019, BOOK-020,
+  BOOK-028, BOOK-029, BOOK-031, BOOK-032, BOOK-037, BOOK-039 to BOOK-042.
+
+Its prompt was done when every row reads `verified` or `withdrawn`. Against the real
+statements, 94 do and 20 do not, so phase 7 closes with those 20 open.
+
+### Built and proven: 64
+
+- **PAY (28):** PAY-002 to PAY-004, PAY-006, PAY-008 to PAY-010, PAY-014 to PAY-018,
+  PAY-020 to PAY-029, PAY-031 and PAY-050 to PAY-054. Each is proven for fee payments.
+- **FEE (20):** FEE-001 to FEE-012 and FEE-014 to FEE-021.
+- **BOOK (6):** BOOK-028 and BOOK-042, back in scope, and BOOK-043 to BOOK-046.
+- **MSG (1):** MSG-016.
+- **INV (9):** INV-B1 to INV-B4, INV-B6, INV-B10, INV-B11, INV-B12 and INV-D8. INV-B10 is
+  proven as ADR-0010 reworded it, for fee receipts, not as the specification states it (see
+  the findings).
+
+### Withdrawn under ADR-0010: 30
+
+- **PAY (21):** PAY-013, PAY-019, PAY-030 and PAY-032 to PAY-049.
+- **BOOK (5):** BOOK-019, BOOK-020, BOOK-032, BOOK-039 and BOOK-041.
+- **INV (4):** INV-B5, INV-B7, INV-B8 and INV-B9.
+
+PAY-030, BOOK-032 and BOOK-039 are withdrawn by this pass, under the ADR's own rule, and
+await the product owner's confirmation. Their code is kept, switched off behind
+`FEATURE_GUEST_PAYMENTS`, and its tests still run.
+
+### Not built: 4
+
+| ID      | What blocks it now                                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PAY-005 | `[GATE-PSP]` and `[GATE-LEGAL]`. Payment methods enabled per market need a real provider and the product owner's assessment; production collects nothing. |
+| PAY-012 | The same (P1): payment methods are not modelled until there is a provider to offer them.                                                                  |
+| PAY-055 | `[GATE-PSP]` (P1). A chargeback rate is measured against a provider's thresholds, and no provider is configured.                                          |
+| MSG-017 | A build (P1): channel preferences and quiet hours.                                                                                                        |
+
+### Open: 13 in progress, 3 implemented
+
+| ID       | Status        | What blocks it now                                                                                                                                                                                   |
+| -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PAY-001  | `in-progress` | A test and the frontend. The custody-language scan reads the OpenAPI document and the contracts, not the Postman collection or the text of notices and emails. "Any interface" includes the screens. |
+| FEE-013  | `in-progress` | The same test as PAY-001, which it restates for fees.                                                                                                                                                |
+| PAY-007  | `implemented` | A test: nothing checks that a fee invoice carries every item the statement lists.                                                                                                                    |
+| PAY-011  | `in-progress` | A build and the frontend. The admin view does not give the credential's source, and marking a non-production mode in the back office is a screen.                                                    |
+| PAY-056  | `in-progress` | A decision and the frontend. Is an invoice shown as paid a payment figure that must come from the ledger? The statement also covers what any user is shown.                                          |
+| BOOK-029 | `in-progress` | A decision. Whether a free reservation can be amended (see the findings). Today an amendment exists only on the dormant path, and has no approval state.                                             |
+| BOOK-031 | `implemented` | The same decision, then a test that reads the original snapshot after an amendment.                                                                                                                  |
+| BOOK-037 | `in-progress` | A build. A host's cancellation needs a configurable penalty or quality consequence, a notice to the guest, and rebooking assistance.                                                                 |
+| BOOK-040 | `in-progress` | A build. A no-show needs a configurable window after arrival, the policy in force applied, and a way for the guest to dispute it.                                                                    |
+| MSG-012  | `in-progress` | A provider. SMS and push have no sender, and no provider is configured for either.                                                                                                                   |
+| MSG-013  | `in-progress` | A build: no notification records its class.                                                                                                                                                          |
+| MSG-014  | `in-progress` | A build, before the first marketing notification: an unsubscribe mechanism.                                                                                                                          |
+| MSG-015  | `in-progress` | A build: email dispatch idempotent per event and recipient.                                                                                                                                          |
+| MSG-018  | `implemented` | A test: nothing checks a notice for a credential or a payment identifier.                                                                                                                            |
+| MSG-019  | `in-progress` | A provider's bounce and complaint feed, then a build to suppress an address and tell the person.                                                                                                     |
+| MSG-020  | `in-progress` | Documentation: every notification type, with its trigger, audience, channel, class and template.                                                                                                     |
+
+With the specification now in the repository, no row is blocked for want of its text. What
+holds the 20 rows still open is one or more of these:
+
+- a test: PAY-001, FEE-013, PAY-007, BOOK-031 and MSG-018;
+- a build or a document: PAY-011, BOOK-037, BOOK-040, MSG-013 to MSG-015, MSG-017 and
+  MSG-020;
+- a product owner decision: PAY-056, BOOK-029 and BOOK-031;
+- a provider or gate that is not configured: PAY-005, PAY-012, PAY-055, MSG-012 and MSG-019;
+- the frontend's half: PAY-001, PAY-011 and PAY-056.
 
 ## Family by family
 
