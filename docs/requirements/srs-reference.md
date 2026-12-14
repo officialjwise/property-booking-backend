@@ -9,6 +9,10 @@ disagree, the PDF wins. Read a requirement's statement from the markdown, and ne
 statement there to match the code. A requirement changes by a new version of the
 specification, not by an edit in this repository.
 
+The baseline is version 1.1: the PDF plus `docs/specs/SRS-PMTP-001-CR-001.md`, which
+records ADR-0010's replacement of guest payment with listing fees. A FEE identifier, and
+BOOK-043 to BOOK-046, INV-B11, INV-B12 and INV-D8, come from CR-001 and not from the PDF.
+
 ## Citing a requirement
 
 An ID looks like `BOOK-017`, `TRK-021`, `NFR-034` or `INV-A3`. Cite them in four places:

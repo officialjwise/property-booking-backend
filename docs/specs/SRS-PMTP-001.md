@@ -8,6 +8,11 @@ that a requirement ID can be grepped and its statement read without opening the 
 that `docs/requirements/traceability-matrix.md` can be reconciled against real text rather
 than against reconstructions.
 
+**The baseline is version 1.1: this specification plus `SRS-PMTP-001-CR-001.md` beside
+it.** CR-001 records ADR-0010, which replaced guest payment with listing fees. It adds 29
+requirements, withdraws 34 and amends ORG-027 and ADS-020 to ADS-024. For the identifiers
+CR-001 names, CR-001 is current and the statement below is superseded.
+
 **If this file and the PDF disagree, the PDF wins.** Do not edit a requirement statement
 here to match the code. A requirement changes by a new version of the specification, not by
 an edit in the repository.
