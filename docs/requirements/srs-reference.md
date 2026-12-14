@@ -3,9 +3,11 @@
 The specification is the contract between what was agreed and what gets built. This page
 is the index: what the ID families mean, how to cite them, and what the markers do.
 
-**The specification document itself belongs at `docs/specs/SRS-PMTP-001.pdf`.** Commit it
-there so the repository is self-contained and a reviewer does not have to go looking.
-Until it is committed, cite IDs from this index and from the phase prompts.
+**The specification is committed at `docs/specs/SRS-PMTP-001.pdf`**, with a greppable
+rendering beside it at `docs/specs/SRS-PMTP-001.md`. The PDF is authoritative: if the two
+disagree, the PDF wins. Read a requirement's statement from the markdown, and never edit a
+statement there to match the code. A requirement changes by a new version of the
+specification, not by an edit in this repository.
 
 ## Citing a requirement
 
