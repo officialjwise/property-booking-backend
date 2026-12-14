@@ -92,6 +92,8 @@ describe('environment schema', () => {
       SWAGGER_ENABLED: 'false',
       // Wording counsel has reviewed, published as its own notice version.
       OFFER_ACCEPTANCE_NOTICE_VERSION: 'counsel-2027-01',
+      // Counsel's storefront content standard, likewise its own version.
+      STOREFRONT_CONTENT_STANDARD_VERSION: 'counsel-2027-01',
     } satisfies NodeJS.ProcessEnv;
 
     it('accepts a correctly configured production environment', () => {
@@ -180,6 +182,15 @@ describe('environment schema', () => {
       expect(() => parseEnv(unset)).toThrow(/OFFER_ACCEPTANCE_NOTICE_VERSION/);
     });
 
+    it('refuses a placeholder storefront content standard in production (ADS-006)', () => {
+      expect(() =>
+        parseEnv({ ...production, STOREFRONT_CONTENT_STANDARD_VERSION: 'placeholder-2026-12' }),
+      ).toThrow(/STOREFRONT_CONTENT_STANDARD_VERSION names placeholder wording/);
+      // Left unset, production falls back to the placeholder, and is refused.
+      const { STOREFRONT_CONTENT_STANDARD_VERSION: _reviewed, ...unset } = production;
+      expect(() => parseEnv(unset)).toThrow(/STOREFRONT_CONTENT_STANDARD_VERSION/);
+    });
+
     it('refuses the signature-only malware scanner in production', () => {
       expect(() => parseEnv({ ...production, MALWARE_SCANNER: 'signature_fake' })).toThrow(
         /signature_fake/,
@@ -196,6 +207,7 @@ describe('environment schema', () => {
           FEATURE_GUEST_PAYMENTS: 'true',
           MALWARE_SCANNER: 'signature_fake',
           OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
+          STOREFRONT_CONTENT_STANDARD_VERSION: 'placeholder-2026-12',
         }),
       ).not.toThrow();
     });

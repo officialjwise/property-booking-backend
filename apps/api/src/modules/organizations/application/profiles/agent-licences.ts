@@ -4,13 +4,14 @@ import {
   VerificationSubjectType,
   type LicenceStatus,
 } from '@officialjwise/property-booking-contracts';
-import type { EntityManager } from 'typeorm';
+import { In, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { VerificationQueries } from '@/modules/verification/public';
 import { licenceLapsesAt, licenceStatus } from '../../domain/licensing';
 import type { AgentProfileEntity } from '../../infrastructure/organization.entities';
 import { OrganizationTables } from '../../infrastructure/organization-tables';
+import { activeMembersOf } from '../shared/organization-access';
 
 const NO_VERIFICATION = { isOpen: false, isApprovedNow: false, wasApproved: false };
 
@@ -76,6 +77,36 @@ export class AgentLicences {
         return [profile.id, { profile, licenceStatus: status, lapsesAt }];
       }),
     );
+  }
+
+  /**
+   * ADS-004: the licences of the organization's active members that are
+   * valid at `at`, by the same derivation as every other licence read. What
+   * a storefront shows where the market requires a licence. A removed
+   * member's licence is not the organization's, and is left out.
+   */
+  async validLicencesOf(
+    manager: EntityManager,
+    organizationId: string,
+    at: Date,
+  ): Promise<readonly AgentProfileRecord[]> {
+    const members = await activeMembersOf(manager, organizationId);
+    if (members.length === 0) {
+      return [];
+    }
+    const profiles = await OrganizationTables.agentProfiles.find(
+      manager,
+      OrganizationScope.forSystem('eligibility-evaluation', [organizationId]),
+      {
+        where: { userId: In(members.map((member) => member.userId)) },
+        order: { id: 'ASC' },
+        take: 200,
+      },
+    );
+    const described = await this.describe(manager, profiles, at);
+    return profiles
+      .map((profile) => described.get(profile.id)!)
+      .filter((record) => record.licenceStatus === LicenceStatusValues.Valid);
   }
 
   /**

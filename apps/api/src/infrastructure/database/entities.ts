@@ -18,6 +18,7 @@ import { LEDGER_ENTITIES } from '@/modules/ledger/public';
 import { PAYOUT_ENTITIES } from '@/modules/payouts/public';
 import { FEE_ENTITIES } from '@/modules/fees/public';
 import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
+import { STOREFRONTS_ENTITIES } from '@/modules/storefronts/public';
 
 /**
  * Explicit entity registration.
@@ -48,4 +49,5 @@ export const ENTITIES = [
   ...LEDGER_ENTITIES,
   ...PAYOUT_ENTITIES,
   ...FEE_ENTITIES,
+  ...STOREFRONTS_ENTITIES,
 ];

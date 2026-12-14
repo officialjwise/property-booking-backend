@@ -10,6 +10,7 @@ import { ORGANIZATION_POLICIES } from './policies/organization.policies';
 import { PAYOUT_POLICIES } from './policies/payout.policies';
 import { SEARCH_POLICIES } from './policies/search.policies';
 import { STAY_POLICIES } from './policies/stay.policies';
+import { STOREFRONT_POLICIES } from './policies/storefront.policies';
 import { VERIFICATION_POLICIES } from './policies/verification.policies';
 import type { PolicyTable } from './policy';
 
@@ -21,6 +22,7 @@ export const POLICIES: PolicyTable = {
   ...ACCOUNT_POLICIES,
   ...ADMINISTRATION_POLICIES,
   ...ORGANIZATION_POLICIES,
+  ...STOREFRONT_POLICIES,
   ...VERIFICATION_POLICIES,
   ...AUTHORITY_POLICIES,
   ...MODERATION_POLICIES,

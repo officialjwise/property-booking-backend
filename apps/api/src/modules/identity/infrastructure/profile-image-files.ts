@@ -113,7 +113,10 @@ export class ProfileImageFiles {
   }
 
   /** A fresh, unguessable key: an old file is never overwritten in place. */
-  newKey(prefix: 'user-photos' | 'org-logos' | 'property-images', ownerId: string): string {
+  newKey(
+    prefix: 'user-photos' | 'org-logos' | 'property-images' | 'storefront-assets',
+    ownerId: string,
+  ): string {
     return `${prefix}/${ownerId}/${randomUUID()}`;
   }
 

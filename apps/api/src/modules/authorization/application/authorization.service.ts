@@ -30,6 +30,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   listing: 'Listing',
   media: 'Media',
   listing_review: 'Review',
+  storefront_review: 'Storefront revision',
   search_promotion: 'Promotion',
   lead: 'Lead',
   conversation: 'Conversation',

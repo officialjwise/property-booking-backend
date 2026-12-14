@@ -48,8 +48,23 @@ export async function truncateAll(dataSource: DataSource): Promise<void> {
     return;
   }
   const reference = await migrationSeededNotices(dataSource, rows);
+  const standards = await migrationSeededStandards(dataSource, rows);
   const tables = rows.map((row) => `"${row.tablename}"`).join(', ');
   await dataSource.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+  for (const standard of standards) {
+    await dataSource.query(
+      `INSERT INTO storefront_content_standards
+         (version, text, screened_phrases, is_placeholder, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        standard.version,
+        standard.text,
+        standard.screened_phrases,
+        standard.is_placeholder,
+        standard.created_at,
+      ],
+    );
+  }
   for (const notice of reference) {
     await dataSource.query(
       `INSERT INTO offer_acceptance_notices (version, text, is_placeholder, created_at)
@@ -73,6 +88,32 @@ async function migrationSeededNotices(
   }
   return dataSource.query(
     `SELECT version, text, is_placeholder, created_at FROM offer_acceptance_notices
+      WHERE created_by IS NULL ORDER BY created_at, version`,
+  );
+}
+
+/**
+ * The storefront content standard the migrations ship (ADS-006), kept across
+ * a truncation for the same reason as the offer-acceptance wording.
+ */
+async function migrationSeededStandards(
+  dataSource: DataSource,
+  tables: ReadonlyArray<{ tablename: string }>,
+): Promise<
+  Array<{
+    version: string;
+    text: string;
+    screened_phrases: string[];
+    is_placeholder: boolean;
+    created_at: Date;
+  }>
+> {
+  if (!tables.some((table) => table.tablename === 'storefront_content_standards')) {
+    return [];
+  }
+  return dataSource.query(
+    `SELECT version, text, screened_phrases, is_placeholder, created_at
+       FROM storefront_content_standards
       WHERE created_by IS NULL ORDER BY created_at, version`,
   );
 }

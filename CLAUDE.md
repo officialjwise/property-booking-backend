@@ -366,3 +366,14 @@ listing, set by platform administrators. Build from
   - the slice 6 currency change is breaking in meaning. The next release must carry
     the release note in the close-out.
 - Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
+
+**Phase 8 in progress.** Slice 1 is merged: storefronts (ADS-001 to ADS-006). Build the
+rest from `docs/prompts/phase-08-distribution-and-analytics.md`.
+
+- **A storefront is public only while the publish gate's organization conditions hold.**
+  Both call `EligibilityQueries.organizationConditions`; do not write a second set.
+- **ADS-006 is behind `[GATE-LEGAL]`.** The storefront content standard is a marked
+  placeholder; production refuses it at boot (`STOREFRONT_CONTENT_STANDARD_VERSION`).
+  Counsel's wording goes in as a new version, with no code change.
+- **ADR-0008 (row-level security) is owed a revisit before slice 4 adds partners.**
+- Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.

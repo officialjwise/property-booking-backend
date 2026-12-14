@@ -34,6 +34,7 @@ import { BookingsModule } from './modules/bookings/public';
 import { LedgerModule } from './modules/ledger/public';
 import { PayoutsModule } from './modules/payouts/public';
 import { FeesModule } from './modules/fees/public';
+import { StorefrontsModule } from './modules/storefronts/public';
 
 /**
  * The composition root.
@@ -104,6 +105,7 @@ import { FeesModule } from './modules/fees/public';
     LedgerModule,
     PayoutsModule,
     FeesModule,
+    StorefrontsModule,
     HealthModule,
   ],
   providers: [

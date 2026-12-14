@@ -88,7 +88,7 @@ export interface VerificationCaseResource {
 /** A staff work queue as a whole: verification cases, moderation flags. */
 export interface WorkQueueResource {
   readonly type: 'work_queue';
-  readonly queue: 'verification' | 'moderation' | 'listing_review';
+  readonly queue: 'verification' | 'moderation' | 'listing_review' | 'storefront_review';
 }
 
 /** A mandate: both parties may see it; the owner that granted it governs it. */
@@ -150,6 +150,12 @@ export interface MediaResource {
 /** A moderator's review of one version of a listing. PROP-015, gate condition 7. */
 export interface ListingReviewResource {
   readonly type: 'listing_review';
+  readonly organizationId: string;
+}
+
+/** A storefront revision waiting for a moderator (ADS-003). */
+export interface StorefrontReviewResource {
+  readonly type: 'storefront_review';
   readonly organizationId: string;
 }
 
@@ -232,6 +238,7 @@ export type Resource =
   | PlatformSettingResource
   | SearchPromotionResource
   | ListingReviewResource
+  | StorefrontReviewResource
   | PropertyResource
   | ListingResource
   | MediaResource
@@ -296,6 +303,12 @@ export const ACTION_RESOURCE_TYPES = {
   'branch.list': 'organization',
   'organization_logo.update': 'organization',
   'organization_logo.remove': 'organization',
+  'storefront.create': 'organization',
+  'storefront.update': 'organization',
+  'storefront.read': 'organization',
+  'storefront_review_queue.read': 'work_queue',
+  'storefront_review.decide': 'storefront_review',
+  'storefront_content_standard.create': 'platform_setting',
   'verification_case.open': 'verification_case',
   'verification_case.read': 'verification_case',
   'verification_case.submit': 'verification_case',

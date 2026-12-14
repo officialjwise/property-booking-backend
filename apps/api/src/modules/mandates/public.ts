@@ -12,6 +12,7 @@ export {
   type Authority,
   type AuthorityQuestion,
   type Eligibility,
+  type OrganizationConditions,
 } from './application/authority.queries';
 export {
   MANDATE_AGGREGATE,

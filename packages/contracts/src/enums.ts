@@ -630,6 +630,20 @@ export const AuditAction = {
   UserPhotoRemoved: 'user.photo_removed',
   OrganizationLogoChanged: 'organization.logo_changed',
   OrganizationLogoRemoved: 'organization.logo_removed',
+  /** ADS-001, ADS-005: an organization created its storefront, claiming a slug. */
+  StorefrontCreated: 'storefront.created',
+  /** ADS-005: a storefront changed its slug, releasing the old one. */
+  StorefrontSlugChanged: 'storefront.slug_changed',
+  /** ADS-003: a branding asset was uploaded. */
+  StorefrontAssetUploaded: 'storefront.asset_uploaded',
+  /** ADS-003: a revision of a storefront's content was submitted for review. */
+  StorefrontRevisionSubmitted: 'storefront_revision.submitted',
+  /** ADS-003, ADS-006: submitted content was refused by the screen before review. */
+  StorefrontRevisionRefused: 'storefront_revision.refused',
+  /** ADS-003: a moderator approved or rejected a revision. */
+  StorefrontRevisionDecided: 'storefront_revision.decided',
+  /** ADS-006: a platform administrator added a content standard version. */
+  StorefrontContentStandardAdded: 'storefront_content_standard.added',
   PropertyImageAdded: 'property.image_added',
   PropertyImageRemoved: 'property.image_removed',
   MediaAddedFromGallery: 'media.added_from_gallery',

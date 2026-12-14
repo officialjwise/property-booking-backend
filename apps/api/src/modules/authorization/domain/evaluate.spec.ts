@@ -150,6 +150,12 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'branch.list': { type: 'organization', id: ORG_A },
     'organization_logo.update': { type: 'organization', id: ORG_A },
     'organization_logo.remove': { type: 'organization', id: ORG_A },
+    'storefront.create': { type: 'organization', id: ORG_A },
+    'storefront.update': { type: 'organization', id: ORG_A },
+    'storefront.read': { type: 'organization', id: ORG_A },
+    'storefront_review_queue.read': { type: 'work_queue', queue: 'storefront_review' },
+    'storefront_review.decide': { type: 'storefront_review', organizationId: ORG_A },
+    'storefront_content_standard.create': { type: 'platform_setting' },
     // Verification, in ORG_A; verification.policies.spec.ts covers them.
     'verification_case.open': { type: 'verification_case', organizationId: ORG_A },
     'verification_case.read': { type: 'verification_case', organizationId: ORG_A },

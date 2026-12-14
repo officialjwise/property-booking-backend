@@ -40,3 +40,5 @@ export type { LicenceVerificationState } from './domain/licensing';
 // Exported as values, not only types: the data source registry needs the
 // constructors to build TypeORM's metadata.
 export { ORGANIZATIONS_ENTITIES } from './infrastructure/organization.entities';
+// The trust signal's schema, so a storefront describes it with the same one (ADS-003).
+export { TrustSignalDto } from './api/dto/organization.dto';

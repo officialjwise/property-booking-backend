@@ -37,6 +37,26 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "StorefrontEntity",
+      "table": "storefronts",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "StorefrontSlugEntity",
+      "table": "storefront_slugs",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "StorefrontAssetEntity",
+      "table": "storefront_assets",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "StorefrontRevisionEntity",
+      "table": "storefront_revisions",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "VerificationCaseEntity",
       "table": "verification_cases",
       "scopedBy": ["organization_id"]
