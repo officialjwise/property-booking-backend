@@ -31,13 +31,13 @@ Partnership comes in three tiers that must not be confused:
 This phase is too large for one session: about 108 requirements, three new modules and all
 six INV-E items. Work it as five slices, each its own pull request, in this order.
 
-| Slice | What                                      | Why here                                                                           |
-| ----- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1     | Storefronts (section 1)                   | Self-contained, depends only on phase 2's verification and phase 3's publish gate  |
-| 2     | Advertising (section 2)                   | Needs the storefront surfaces to place against, and the ledger for ADS-017         |
-| 3     | Subscriptions (section 3)                 | Entitlements gate what slices 2, 4 and 5 expose, so settle them before the feed    |
-| 4     | Partners, the feed and no channel sync (sections 4 and 6) | The highest-risk slice. INV-E1 to INV-E5, and INV-D4 closes here    |
-| 5     | Referrals and analytics (sections 5 and 7) | Analytics reads everything above, so it goes last                                  |
+| Slice | What                                                      | Why here                                                                          |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1     | Storefronts (section 1)                                   | Self-contained, depends only on phase 2's verification and phase 3's publish gate |
+| 2     | Advertising (section 2)                                   | Needs the storefront surfaces to place against, and the ledger for ADS-017        |
+| 3     | Subscriptions (section 3)                                 | Entitlements gate what slices 2, 4 and 5 expose, so settle them before the feed   |
+| 4     | Partners, the feed and no channel sync (sections 4 and 6) | The highest-risk slice. INV-E1 to INV-E5, and INV-D4 closes here                  |
+| 5     | Referrals and analytics (sections 5 and 7)                | Analytics reads everything above, so it goes last                                 |
 
 Slice 4 gets a session of its own and is never combined with another slice. It carries
 INV-E1, the serialisation allowlist, which is the single most important line in the
