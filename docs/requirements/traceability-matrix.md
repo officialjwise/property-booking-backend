@@ -7,23 +7,28 @@ end of a phase is a work of fiction written from memory.
 
 ## Status values
 
-| Status        | Meaning                                                            |
-| ------------- | ------------------------------------------------------------------ |
-| `not-started` | No code exists                                                     |
-| `in-progress` | Partially implemented, on a branch                                 |
-| `implemented` | Code merged to `main`                                              |
-| `verified`    | Its named test or demonstration has run and the output is recorded |
-| `withdrawn`   | No longer required. Keeps its ID, with a reason                    |
+| Status        | Meaning                                                             |
+| ------------- | ------------------------------------------------------------------- |
+| `not-started` | No code exists                                                      |
+| `in-progress` | Partially implemented: some clause of its statement has no code yet |
+| `implemented` | Code merged to `main` for every clause, not yet proven by a test    |
+| `verified`    | Its named test or demonstration has run and the output is recorded  |
+| `withdrawn`   | No longer required. Keeps its ID, with a reason                     |
 
 `implemented` and `verified` are different. Code merged is not proof.
 
 ## Caveat on origin
 
-The SRS PDF referenced in the original brief was never supplied, so SRS-PMTP-001 is the
-originating specification rather than a restatement of an earlier one. Rows derived from
-product intent rather than a stated requirement are marked `[DERIVED]` and need product
-owner confirmation. If an earlier brief exists, reconcile it before treating any row as
-approved.
+SRS-PMTP-001 is in the repository: [`docs/specs/SRS-PMTP-001.pdf`](../specs/SRS-PMTP-001.pdf),
+with a markdown rendering beside it. The PDF is authoritative, and every statement here is
+the PDF's. Until 2026-12-14 the specification was not in the repository, and 158 rows
+carried text reconstructed from the phase prompts, marked †. The reconciliation of that
+date set every row against the PDF and records each change:
+[`evidence/srs-pmtp-001-reconciliation.md`](evidence/srs-pmtp-001-reconciliation.md).
+
+Rows derived from product intent rather than a stated requirement are marked `[DERIVED]`
+and need product owner confirmation. FEE, PROFILE and GALLERY are wholly such rows, as are
+BOOK-043 to BOOK-046.
 
 ---
 
@@ -724,11 +729,13 @@ Each requirement is SRS-PMTP-001's statement, read from the PDF. Until 2026-12-1
 | PAY-055 | Chargeback rate shall be monitored against the provider's thresholds and shall be reported to management                                                                                                                                                          | Not built (P1): fee chargebacks are recorded (FEE-019), but their rate is neither measured against the provider's thresholds nor reported                                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | not-started |
 | PAY-056 | No payment, refund, commission or payout figure shall be presented to any user or report except as computed from the ledger                                                                                                                                       | Partly. A fee receipt states the total the ledger recorded, and is refused if the ledger disagrees (FEE-009). An invoice shown as paid states its stored total, set in the transaction that posts the payment, not a sum read from the ledger. Dormant: `bookingFigures` reads a booking's figures from the ledger. What a screen shows is the frontend's                                         | `listing-fees.spec.ts` "has a receipt that is the invoice’s fee and nothing else: no tax line, and the total the ledger recorded"; dormant: `booking-figures.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                      | in-progress |
 
-At phase 7's close (listing-fees slice 7) the other 14 PAY IDs have no row, because no document in this repository, neither prompt nor ADR, gives their text. PAY-023 and PAY-055 lie inside the ranges the listing-fees prompt still requires (PAY-020 to PAY-031, PAY-050 to PAY-056) and are not built. PAY-004, PAY-005, PAY-007, PAY-012, PAY-036, PAY-037, PAY-040 to PAY-043, PAY-047 and PAY-048 are on neither the prompt's required list nor its withdrawn list. None of the fourteen can be built, withdrawn with a reason or checked until `SRS-PMTP-001` supplies its text. PAY-050 to PAY-054 are read as fee payments in listing-fees slice 6; their text is reconstructed (†).
+Until 2026-12-14 fourteen PAY IDs had no row, because no document in the repository gave their text: PAY-004, PAY-005, PAY-007, PAY-012, PAY-023, PAY-036, PAY-037, PAY-040 to PAY-043, PAY-047, PAY-048 and PAY-055. Each now has its row and statement. PAY-050 to PAY-054 are read as fee payments, as listing-fees slice 6 built them.
 
 ## FEE: listing fees, phase 7 rows
 
-`[DERIVED]` from [ADR-0010](../architecture/adr/ADR-0010-free-reservations-and-listing-fees.md), which records the product owner's decision. They need reconciling with SRS-PMTP-001 when it is available. Slices are those of [`phase-07-listing-fees.md`](../prompts/phase-07-listing-fees.md).
+`[DERIVED]` from [ADR-0010](../architecture/adr/ADR-0010-free-reservations-and-listing-fees.md), which records the product owner's decision. Slices are those of [`phase-07-listing-fees.md`](../prompts/phase-07-listing-fees.md).
+
+SRS-PMTP-001 has no listing fee, so these IDs are ADR-0010's own. Its nearest requirements are subscription billing: ADS-020, ADS-021 and ADS-023, and ORG-027, whose "listing quotas" ADR-0010 rules out. FEE-013 restates PAY-001 for fees; both rows cite the same scan and share its gap. CHG-001 and CHG-005 ask that a change like this be recorded in the specification before its code merges; it has not been. See the [reconciliation](evidence/srs-pmtp-001-reconciliation.md).
 
 | ID      | Requirement                                                                                                                                                                                                               | Implementation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Status      |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
@@ -798,39 +805,47 @@ Built from section 1 of [`phase-08-distribution-and-analytics.md`](../prompts/ph
 
 ## Summary
 
-| Family  | Total | Verified | Implemented | In progress | Not started | Withdrawn |
-| ------- | ----- | -------- | ----------- | ----------- | ----------- | --------- |
-| ACC     | 38    | 27       | 0           | 6           | 5           | 0         |
-| ADM     | 33    | 3        | 0           | 5           | 25          | 0         |
-| ORG     | 28    | 13       | 0           | 9           | 2           | 4         |
-| TRU     | 33    | 18       | 0           | 13          | 2           | 0         |
-| PROP    | 37    | 24       | 3           | 8           | 2           | 0         |
-| SEA     | 34    | 19       | 0           | 7           | 8           | 0         |
-| LEAD    | 26    | 12       | 1           | 11          | 2           | 0         |
-| TRK     | 42    | 26       | 2           | 12          | 2           | 0         |
-| MSG     | 28    | 2        | 2           | 12          | 12          | 0         |
-| RATE    | 34    | 21       | 1           | 8           | 4           | 0         |
-| BOOK    | 46    | 31       | 2           | 8           | 0           | 5         |
-| PROFILE | 6     | 6        | 0           | 0           | 0           | 0         |
-| GALLERY | 7     | 7        | 0           | 0           | 0           | 0         |
-| PLT     | 40    | 19       | 5           | 15          | 1           | 0         |
-| NFR     | 53    | 6        | 6           | 22          | 19          | 0         |
-| INV     | 43    | 32       | 0           | 1           | 6           | 4         |
-| PAY     | 56    | 28       | 1           | 3           | 3           | 21        |
-| FEE     | 21    | 20       | 0           | 1           | 0           | 0         |
-| Others  | ~58   | 1        | 0           | 1           | ~56         | 0         |
+Counted from the rows on 2026-12-14, after the reconciliation with SRS-PMTP-001. "In SRS" is
+the family's size in the PDF. "Rows" counts the IDs that have a row here, and "No row" the
+IDs in the PDF that have none. INV-E1 to INV-E6 share one row and count as six.
 
-The six ORG and TRU rows in progress each name their gap: a booking, payment, search or
-partner surface that a later phase builds. ORG-005 and ORG-023 have their booking halves
-proven in phase 6; since ADR-0010 their payment halves are fee obligations, settled by
-phase 7's fee slices. INV-C1 to C10 are verified (phase 5); INV-A1 to A7 and INV-B1 to B4
-are verified (phases 6 and 7). INV-B5, B7, B8 and B9 are withdrawn by ADR-0010: guests do
-not pay the platform. INV-B10 to B12 are verified in phase 7's listing-fees slice 3, INV-D8 in slice 5, read as the product
-owner settled it on 2026-12-13, and INV-B6 in slice 6 for fee payments, without the conversion the prompt named, which the product owner ruled out. FEE-013 is the one FEE row still in progress; FEE-021 was added in slice 7. The INV row was recounted from the rows themselves: before the withdrawals 30 were
-verified, not the 28 this table had said. BOOK-039 is settled and BOOK-043 to BOOK-046 are verified in phase 7
-slice 2, which re-proved INV-A1 to A3, A5 and A7 on the free-reservation lifecycle; INV-D1, D2, D3, D5, D6 and D7 are verified; INV-D4 is in progress until partner feeds (phase 8) exist, its bookings half
-proven in phase 6. PROP-035 waits on partner feeds too. SEA-005 is in progress: phase 6
-built the dated inventory and the server price it needs, and search does not use them
-yet. SEA-011 and SEA-030 to SEA-034 are P1 and not built. MSG counts MSG-001 to MSG-020;
-MSG-012 to MSG-020 are phase 7, counted in progress as one row of nine until their text is available. Others is every family not listed: LEG-002 is its one
-verified row, and DAT-002 its one in progress.
+| Family  | In SRS | Rows | Verified | Implemented | In progress | Not started | Withdrawn | No row |
+| ------- | ------ | ---- | -------- | ----------- | ----------- | ----------- | --------- | ------ |
+| ACC     | 38     | 38   | 27       | 0           | 6           | 5           | 0         | 0      |
+| ADM     | 33     | 11   | 3        | 0           | 5           | 3           | 0         | 22     |
+| ORG     | 28     | 28   | 13       | 0           | 9           | 2           | 4         | 0      |
+| TRU     | 33     | 33   | 18       | 0           | 13          | 2           | 0         | 0      |
+| PROP    | 37     | 37   | 24       | 3           | 8           | 2           | 0         | 0      |
+| SEA     | 34     | 34   | 19       | 0           | 7           | 8           | 0         | 0      |
+| LEAD    | 26     | 26   | 12       | 1           | 11          | 2           | 0         | 0      |
+| TRK     | 42     | 42   | 26       | 2           | 12          | 2           | 0         | 0      |
+| MSG     | 28     | 28   | 2        | 2           | 12          | 12          | 0         | 0      |
+| RATE    | 34     | 34   | 21       | 1           | 8           | 4           | 0         | 0      |
+| BOOK    | 42     | 46   | 31       | 2           | 8           | 0           | 5         | 0      |
+| PROFILE | —      | 6    | 6        | 0           | 0           | 0           | 0         | —      |
+| GALLERY | —      | 7    | 7        | 0           | 0           | 0           | 0         | —      |
+| PLT     | 40     | 40   | 19       | 5           | 15          | 1           | 0         | 0      |
+| NFR     | 53     | 53   | 6        | 6           | 22          | 19          | 0         | 0      |
+| INV     | 40     | 43   | 32       | 0           | 1           | 6           | 4         | 0      |
+| PAY     | 56     | 56   | 28       | 1           | 3           | 3           | 21        | 0      |
+| FEE     | —      | 21   | 20       | 0           | 1           | 0           | 0         | —      |
+| ADS     | 30     | 6    | 4        | 0           | 2           | 0           | 0         | 24     |
+| PRT     | 31     | 0    | 0        | 0           | 0           | 0           | 0         | 31     |
+| ANL     | 25     | 0    | 0        | 0           | 0           | 0           | 0         | 25     |
+| LEG     | 28     | 1    | 0        | 0           | 1           | 0           | 0         | 27     |
+| DAT     | 12     | 1    | 0        | 0           | 1           | 0           | 0         | 11     |
+| CHG     | 7      | 0    | 0        | 0           | 0           | 0           | 0         | 7      |
+| EXT     | 8      | 0    | 0        | 0           | 0           | 0           | 0         | 8      |
+| VER     | 6      | 0    | 0        | 0           | 0           | 0           | 0         | 6      |
+| Total   | 711    | 591  | 318      | 23          | 145         | 71          | 34        | 161    |
+
+- 550 of the PDF's 711 IDs have a row. The other 41 rows are not the specification's: FEE,
+  BOOK-043 to BOOK-046, INV-B11, INV-B12 and INV-D8 are IDs ADR-0010 made for its own
+  decision, and PROFILE and GALLERY are the product owner's requests of 2026-12-03.
+- The INV rows are the invariants' evidence, which the reconciliation does not change.
+  INV-B10's text here is ADR-0010's restatement for fee receipts; the specification's
+  INV-B10 is a receipt for a booking. The reconciliation's findings say what that leaves
+  unproven.
+- Every row in progress or implemented names its gap. Rows the frontend must finish, and
+  rows withdrawn under ADR-0010 for the product owner to confirm, are listed in the
+  reconciliation.
