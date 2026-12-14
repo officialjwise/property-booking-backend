@@ -12,9 +12,8 @@ standard all the same.
 
 Written as the run goes, so the morning review does not depend on its transcript.
 
-- **Slice 2, advertising: built and proven locally** on `feat/advertising-campaigns`,
-  migration `1797100000000-Advertising`. Also closes FEE-013. Its pull request merges
-  only once CI is green; slice 3's first commit records the number and squash commit.
+- **Slice 2, advertising: merged** as pull request #51, squash commit `3414895`, after all
+  five CI checks passed. Migration `1797100000000-Advertising`. Also closes FEE-013.
   - Built: the migration, contracts, rules, use-cases, delivery, billing, controllers,
     and the unit, integration and e2e tests. The [slice 2 section](#slice-2-advertising-ads-008-to-ads-019-and-fee-013)
     holds the evidence.
@@ -29,7 +28,10 @@ Written as the run goes, so the morning review does not depend on its transcript
       campaign whose pause committed while the delivery waited.
   - A test now forces that interleaving, and another races eight clicks on one token.
     The second run, which adds M6a and M6b, is the one recorded.
-- Slices 3 to 5: not started.
+- **Slice 3, subscriptions: in progress** on `feat/subscriptions-entitlements`, migration
+  block `1797200000000`. Built from ADS-020 to ADS-026 and ORG-027 as CR-001 amends them;
+  ORG-028 is withdrawn.
+- Slices 4 and 5: not started.
 
 Every ADS row is judged against SRS-PMTP-001's statement, read from the PDF. Slice 1's
 rows were reconstructed from the phase prompt until the reconciliation of 2026-12-14
