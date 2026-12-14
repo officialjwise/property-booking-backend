@@ -10019,7 +10019,7 @@
     },
     "/api/v1/published-listings": {
       "get": {
-        "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.",
+        "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. A promoted result an advertiser paid for carries a clickToken for POST /ad-clicks; no parameter removes the label. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.",
         "operationId": "Search_list",
         "parameters": [
           {
@@ -10325,6 +10325,73 @@
           }
         },
         "summary": "Search published listings",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/promoted-listings": {
+      "get": {
+        "description": "Public. The homepage feature (at most 4) or a locality’s feature (at most 3), each result labelled placement=promoted and carrying a clickToken for POST /ad-clicks. Only listings public now. An automated client is served none. No parameter removes the label; an unknown parameter is a 422.",
+        "operationId": "Search_promoted",
+        "parameters": [
+          {
+            "name": "placement",
+            "required": true,
+            "in": "query",
+            "description": "search_result slots open the first page of GET /published-listings instead.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homepage_feature",
+                "locality_feature"
+              ]
+            }
+          },
+          {
+            "name": "locality",
+            "required": false,
+            "in": "query",
+            "description": "Required for locality_feature, refused for homepage_feature: the homepage names none.",
+            "schema": {
+              "example": "East Legon",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotedListingsPageDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: an unknown or malformed parameter, or a locality where none belongs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many search requests from this address in the window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A feature slot’s promoted listings",
         "tags": [
           "Search"
         ]
@@ -10848,6 +10915,1293 @@
         "summary": "End a promotion now",
         "tags": [
           "Administration"
+        ]
+      }
+    },
+    "/api/v1/ad-placements": {
+      "get": {
+        "description": "Public. Each slot, the route that serves it and the most promoted results one response carries; and the fixed price in force for each slot, charge unit and currency priced. There is no auction.",
+        "operationId": "AdvertisingPublic_placements",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdPlacementCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The advertising placements, their maxima and their prices",
+        "tags": [
+          "Advertising"
+        ]
+      }
+    },
+    "/api/v1/ad-clicks": {
+      "post": {
+        "description": "Public. Send the clickToken a promoted result carried when the result is opened. Counted once per impression, never for an automated client, and charged when the campaign buys clicks and can still pay for one. The answer says whether it was counted; it never says why not.",
+        "operationId": "AdvertisingPublic_click",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdClickRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdClickResultDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: a clickToken this API did not issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address in the window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a click on a promoted result",
+        "tags": [
+          "Advertising"
+        ]
+      }
+    },
+    "/api/v1/admin/ad-placement-rates": {
+      "post": {
+        "description": "Platform administrators, in person. A fixed price per unit for one placement, charge unit and currency, for campaigns created from effectiveFrom, which is never in the past. A campaign keeps the price it was created with. Never changed: a new price is a new rate.",
+        "operationId": "AdPlacementRates_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdPlacementRateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdPlacementRateViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: that placement, unit and currency already has a price from that instant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: a malformed body, an unknown currency, or effectiveFrom in the past",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Price a placement from an instant",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ad-campaigns": {
+      "post": {
+        "description": "Administrators, in person. The listing must be the organization’s and public now. Each placement is priced from the rate card for the objective’s unit and the budget’s currency, and keeps that price. The budget is a hard cap: delivery stops when what is left cannot pay for one more unit. Delivery also stops, by itself, while the listing is not public: withdrawn, taken down, its organization not active, or not in standing for its listing fee; it resumes when the listing is public again. Advertising is billed after delivery through the payment provider, so a campaign cannot be started while collection is off.",
+        "operationId": "AdCampaigns_start",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdCampaignRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaignViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or campaign, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is not active\n\nADVERTISING_BILLING_OFF: payment collection is switched off\n\nLISTING_STATE_INVALID: the listing is not public now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AD_TARGETING_PROHIBITED: targeting names a protected attribute, an inference or a person’s location\n\nAD_PRICING_MODEL_UNAVAILABLE: an auction was asked for; there is none\n\nAD_PLACEMENT_NOT_PRICED: a placement has no price in that unit and currency\n\nVALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a campaign promoting one of the organization’s listings",
+        "tags": [
+          "Advertising"
+        ]
+      },
+      "get": {
+        "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed.",
+        "operationId": "AdCampaigns_index",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaignPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The organization’s campaigns, newest first",
+        "tags": [
+          "Advertising"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ad-campaigns/{campaignId}": {
+      "get": {
+        "operationId": "AdCampaigns_show",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "campaignId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaignViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such campaign, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An id is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One campaign, with its delivery and performance",
+        "tags": [
+          "Advertising"
+        ]
+      },
+      "patch": {
+        "description": "Administrators, in person. The budget is never set below what the campaign has spent. An ended campaign never changes. Its placements, prices, listing, targeting and schedule are fixed.",
+        "operationId": "AdCampaigns_update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "campaignId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAdCampaignRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaignViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A member who is not an administrator, or while impersonating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization or campaign, or not one you belong to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORGANIZATION_STATE_INVALID: the organization is not active\n\nSTALE_VERSION: changed since it was read\n\nAD_CAMPAIGN_STATE_INVALID: the campaign has ended\n\nAD_BUDGET_BELOW_SPEND: the budget would be below what is spent\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: nothing to change, or a malformed body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause, resume or end a campaign, rename it, or change its budget",
+        "tags": [
+          "Advertising"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ad-campaigns/{campaignId}/bills": {
+      "get": {
+        "description": "Each bill is a day’s charged deliveries or more, posted to the ledger as advertising_billed. Collection is through the payment provider.",
+        "operationId": "AdCampaigns_billsOf",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "campaignId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaignBillPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such campaign, or not one you may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A malformed id, cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the campaign has been billed, newest first",
+        "tags": [
+          "Advertising"
+        ]
+      }
+    },
+    "/api/v1/admin/trial-balance": {
+      "get": {
+        "description": "Every posting effective at or before `asOf`, summed by currency and account type. Debits equal credits in every currency, or the trial balance job has already raised an alert (PAY-031).",
+        "operationId": "Finance_getTrialBalance",
+        "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Every posting effective at or before this instant. Now when absent.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalanceViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The trial balance for any instant",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings": {
+      "get": {
+        "description": "Filter by booking, kind or the provider’s reference.",
+        "operationId": "Finance_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bookingId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "payment_captured",
+                "commission_accrued",
+                "refund_owed",
+                "refund_settled",
+                "payout_initiated",
+                "payout_settled",
+                "payout_returned",
+                "chargeback_opened",
+                "chargeback_reversed",
+                "chargeback_written_off",
+                "chargeback_recovered",
+                "currency_conversion",
+                "reversal",
+                "listing_fee_paid",
+                "advertising_billed"
+              ]
+            }
+          },
+          {
+            "name": "externalReference",
+            "required": false,
+            "in": "query",
+            "description": "The provider’s reference, as reconciliation matches it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ledger postings, newest recorded first",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings/{postingId}": {
+      "get": {
+        "operationId": "Finance_get",
+        "parameters": [
+          {
+            "name": "postingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One posting, with its lines and what reversed it",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/ledger-postings/{postingId}/reversals": {
+      "post": {
+        "description": "PAY-026: a new posting moving every amount of the original back, effective now, naming it and saying why. The original is never changed. A posting is reversed once; to undo a reversal, reverse the reversal. Audited.",
+        "operationId": "Finance_reverse",
+        "parameters": [
+          {
+            "name": "postingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerReversalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPostingViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "POSTING_ALREADY_REVERSED\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse a posting",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/currency-conversions": {
+      "post": {
+        "description": "PAY-029: two postings, one in each currency, through the conversion account, and the rate exactly as stated with when and where it was quoted. Moves no more than the account holds. Audited.",
+        "operationId": "Finance_convert",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrencyConversionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencyConversionViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a conversion between currencies",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance-alerts": {
+      "get": {
+        "description": "Open alerts only, unless `includeAcknowledged` is true.",
+        "operationId": "Finance_alerts",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeAcknowledged",
+            "required": false,
+            "in": "query",
+            "description": "Include alerts already acknowledged. Open ones only by default.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceAlertPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What finance must look at, newest first",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance-alerts/{alertId}/acknowledgements": {
+      "post": {
+        "description": "Once, by the person who will act on it. The alert stays; it is never deleted.",
+        "operationId": "Finance_acknowledge",
+        "parameters": [
+          {
+            "name": "alertId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceAlertViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: finance staff only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT when already acknowledged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Acknowledge an alert",
+        "tags": [
+          "Finance"
         ]
       }
     },
@@ -17797,644 +19151,6 @@
         ]
       }
     },
-    "/api/v1/admin/trial-balance": {
-      "get": {
-        "description": "Every posting effective at or before `asOf`, summed by currency and account type. Debits equal credits in every currency, or the trial balance job has already raised an alert (PAY-031).",
-        "operationId": "Finance_getTrialBalance",
-        "parameters": [
-          {
-            "name": "asOf",
-            "required": false,
-            "in": "query",
-            "description": "Every posting effective at or before this instant. Now when absent.",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrialBalanceViewDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN: finance staff only",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The trial balance for any instant",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/ledger-postings": {
-      "get": {
-        "description": "Filter by booking, kind or the provider’s reference.",
-        "operationId": "Finance_list",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Values above the maximum are rejected, not clamped.",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "bookingId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "kind",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "payment_captured",
-                "commission_accrued",
-                "refund_owed",
-                "refund_settled",
-                "payout_initiated",
-                "payout_settled",
-                "payout_returned",
-                "chargeback_opened",
-                "chargeback_reversed",
-                "chargeback_written_off",
-                "chargeback_recovered",
-                "currency_conversion",
-                "reversal",
-                "listing_fee_paid"
-              ]
-            }
-          },
-          {
-            "name": "externalReference",
-            "required": false,
-            "in": "query",
-            "description": "The provider’s reference, as reconciliation matches it.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerPostingPageDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN: finance staff only",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Ledger postings, newest recorded first",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/ledger-postings/{postingId}": {
-      "get": {
-        "operationId": "Finance_get",
-        "parameters": [
-          {
-            "name": "postingId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerPostingViewDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN: finance staff only",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "One posting, with its lines and what reversed it",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/ledger-postings/{postingId}/reversals": {
-      "post": {
-        "description": "PAY-026: a new posting moving every amount of the original back, effective now, naming it and saying why. The original is never changed. A posting is reversed once; to undo a reversal, reverse the reversal. Audited.",
-        "operationId": "Finance_reverse",
-        "parameters": [
-          {
-            "name": "postingId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "in": "header",
-            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LedgerReversalRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerPostingViewDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "POSTING_ALREADY_REVERSED\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Reverse a posting",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/currency-conversions": {
-      "post": {
-        "description": "PAY-029: two postings, one in each currency, through the conversion account, and the rate exactly as stated with when and where it was quoted. Moves no more than the account holds. Audited.",
-        "operationId": "Finance_convert",
-        "parameters": [
-          {
-            "name": "idempotency-key",
-            "required": true,
-            "in": "header",
-            "description": "8 to 255 characters of A-Z, a-z, 0-9, hyphen or underscore. A retry with the same key and body returns the first response, marked `x-idempotent-replay: true`, and does nothing again.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CurrencyConversionRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrencyConversionViewDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN for anyone but finance staff; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Record a conversion between currencies",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/finance-alerts": {
-      "get": {
-        "description": "Open alerts only, unless `includeAcknowledged` is true.",
-        "operationId": "Finance_alerts",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Values above the maximum are rejected, not clamped.",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "includeAcknowledged",
-            "required": false,
-            "in": "query",
-            "description": "Include alerts already acknowledged. Open ones only by default.",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FinanceAlertPageDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN: finance staff only",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "What finance must look at, newest first",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/admin/finance-alerts/{alertId}/acknowledgements": {
-      "post": {
-        "description": "Once, by the person who will act on it. The alert stays; it is never deleted.",
-        "operationId": "Finance_acknowledge",
-        "parameters": [
-          {
-            "name": "alertId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FinanceAlertViewDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN: finance staff only",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "CONFLICT when already acknowledged",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Acknowledge an alert",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
     "/api/v1/admin/payment-provider": {
       "get": {
         "description": "Sandbox simulation. No real money is collected.",
@@ -21450,6 +22166,12 @@
               "STOREFRONT_CLAIM_REFUSED",
               "STOREFRONT_ASSET_INVALID",
               "STOREFRONT_REVISION_STATE_INVALID",
+              "AD_PLACEMENT_NOT_PRICED",
+              "AD_PRICING_MODEL_UNAVAILABLE",
+              "AD_TARGETING_PROHIBITED",
+              "AD_CAMPAIGN_STATE_INVALID",
+              "AD_BUDGET_BELOW_SPEND",
+              "ADVERTISING_BILLING_OFF",
               "UNIT_UNAVAILABLE",
               "CAPACITY_EXCEEDED",
               "RESTRICTION_VIOLATED",
@@ -26789,6 +27511,11 @@
           },
           "publishedAt": {
             "type": "string"
+          },
+          "clickToken": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a result an advertiser paid for (ADS-015): send it to POST /ad-clicks when the result is opened, so the click is counted. Null on organic results and on platform promotions."
           }
         },
         "required": [
@@ -26806,7 +27533,8 @@
           "location",
           "distanceKm",
           "stayTotal",
-          "publishedAt"
+          "publishedAt",
+          "clickToken"
         ]
       },
       "ListingSearchPageDto": {
@@ -26820,6 +27548,30 @@
           },
           "pageInfo": {
             "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "PromotedListingsPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Each labelled placement=promoted, with a clickToken. At most the slot’s stated maximum.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingSearchResultDto"
+            }
+          },
+          "pageInfo": {
+            "description": "One page: nextCursor is always null.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CursorPageInfoDto"
+              }
+            ]
           }
         },
         "required": [
@@ -26992,6 +27744,1172 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SearchPromotionViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "AdPlacementViewDto": {
+        "type": "object",
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "search_result",
+              "homepage_feature",
+              "locality_feature"
+            ]
+          },
+          "surface": {
+            "type": "string"
+          },
+          "maximumPerResponse": {
+            "type": "number",
+            "nullable": true
+          },
+          "maximumSharePercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "placement",
+          "surface",
+          "maximumPerResponse",
+          "maximumSharePercent",
+          "description"
+        ]
+      },
+      "AdPlacementRateViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "search_result",
+              "homepage_feature",
+              "locality_feature"
+            ]
+          },
+          "chargeUnit": {
+            "type": "string",
+            "enum": [
+              "impression",
+              "click"
+            ]
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "placement",
+          "chargeUnit",
+          "price",
+          "effectiveFrom"
+        ]
+      },
+      "AdPlacementCatalogueDto": {
+        "type": "object",
+        "properties": {
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdPlacementViewDto"
+            }
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdPlacementRateViewDto"
+            }
+          }
+        },
+        "required": [
+          "placements",
+          "rates"
+        ]
+      },
+      "AdClickRequestDto": {
+        "type": "object",
+        "properties": {
+          "clickToken": {
+            "type": "string",
+            "description": "The clickToken a promoted result carried."
+          }
+        },
+        "required": [
+          "clickToken"
+        ]
+      },
+      "AdClickResultDto": {
+        "type": "object",
+        "properties": {
+          "counted": {
+            "type": "boolean",
+            "description": "False for a repeat click on the same impression, an automated client, or a campaign that cannot pay."
+          }
+        },
+        "required": [
+          "counted"
+        ]
+      },
+      "AdMoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 5000,
+            "description": "Integer minor units, more than zero. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "CreateAdPlacementRateRequestDto": {
+        "type": "object",
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "search_result",
+              "homepage_feature",
+              "locality_feature"
+            ]
+          },
+          "chargeUnit": {
+            "type": "string",
+            "enum": [
+              "impression",
+              "click"
+            ]
+          },
+          "price": {
+            "description": "The price of one unit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdMoneyDto"
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Campaigns created from this instant are priced at it; never in the past. A campaign keeps the price it was created with."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Launch rate card"
+          }
+        },
+        "required": [
+          "placement",
+          "chargeUnit",
+          "price",
+          "effectiveFrom",
+          "reason"
+        ]
+      },
+      "AdTargetingDto": {
+        "type": "object",
+        "properties": {
+          "localities": {
+            "maxItems": 20,
+            "example": [
+              "East Legon",
+              "Cantonments"
+            ],
+            "description": "Locality names, as listings and search name them. Empty or absent: everywhere the placement serves. A name with a digit, which reads as a coordinate, a code or an address, is refused.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "localities"
+        ]
+      },
+      "CreateAdCampaignRequestDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the organization’s own listings, public now."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "reach",
+              "traffic"
+            ],
+            "description": "reach is charged by the impression, traffic by the click."
+          },
+          "placements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "One to three slots, each once. One budget pays for all of them.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "search_result",
+                "homepage_feature",
+                "locality_feature"
+              ]
+            }
+          },
+          "pricingModel": {
+            "type": "string",
+            "enum": [
+              "fixed_price",
+              "auction"
+            ],
+            "description": "fixed_price. There is no auction: auction is refused, AD_PRICING_MODEL_UNAVAILABLE."
+          },
+          "budget": {
+            "description": "The hard cap (ADS-014). Delivery stops when what is left cannot pay for one more unit; it never overspends. Its currency prices every placement.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdMoneyDto"
+              }
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After startsAt and in the future; at most 365 days after startsAt."
+          },
+          "targeting": {
+            "description": "Places only (ADS-018): localities. A field naming a protected attribute, an inferred sensitive characteristic or a person’s location is refused AD_TARGETING_PROHIBITED, with every such field in details; any other field is refused VALIDATION_FAILED.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdTargetingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "listingId",
+          "name",
+          "objective",
+          "placements",
+          "pricingModel",
+          "budget",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "AdCampaignPlacementViewDto": {
+        "type": "object",
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "search_result",
+              "homepage_feature",
+              "locality_feature"
+            ]
+          },
+          "unitPrice": {
+            "description": "Fixed when the campaign was created.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "placement",
+          "unitPrice"
+        ]
+      },
+      "AdTargetingViewDto": {
+        "type": "object",
+        "properties": {
+          "localities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "localities"
+        ]
+      },
+      "AdCampaignDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "delivering",
+              "stopped"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "description": "Every reason it is not delivering now; empty while it is.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "not_started",
+                "schedule_over",
+                "paused_by_advertiser",
+                "ended",
+                "listing_not_eligible",
+                "budget_spent"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "reasons"
+        ]
+      },
+      "AdCampaignPerformanceDto": {
+        "type": "object",
+        "properties": {
+          "impressions": {
+            "type": "number",
+            "description": "Deduplicated per viewer per 30 minutes; automated clients excluded."
+          },
+          "clicks": {
+            "type": "number",
+            "description": "At most one per impression; automated clients excluded."
+          },
+          "spent": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "billed": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "unbilled": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        },
+        "required": [
+          "impressions",
+          "clicks",
+          "spent",
+          "remaining",
+          "billed",
+          "unbilled"
+        ]
+      },
+      "AdCampaignViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "reach",
+              "traffic"
+            ]
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdCampaignPlacementViewDto"
+            }
+          },
+          "pricingModel": {
+            "type": "string",
+            "enum": [
+              "fixed_price",
+              "auction"
+            ]
+          },
+          "chargeUnit": {
+            "type": "string",
+            "enum": [
+              "impression",
+              "click"
+            ]
+          },
+          "budget": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "targeting": {
+            "$ref": "#/components/schemas/AdTargetingViewDto"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ]
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/AdCampaignDeliveryDto"
+          },
+          "performance": {
+            "$ref": "#/components/schemas/AdCampaignPerformanceDto"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "listingId",
+          "name",
+          "objective",
+          "placements",
+          "pricingModel",
+          "chargeUnit",
+          "budget",
+          "targeting",
+          "startsAt",
+          "endsAt",
+          "state",
+          "delivery",
+          "performance",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "endedAt"
+        ]
+      },
+      "AdCampaignPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdCampaignViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ChangeAdCampaignRequestDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The version last read."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "description": "paused to pause, active to resume, ended to end for good."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "budgetMinor": {
+            "type": "number",
+            "minimum": 1,
+            "description": "In the campaign’s currency; never below what it has spent (AD_BUDGET_BELOW_SPEND)."
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "AdCampaignBillViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "deliveryCount": {
+            "type": "number"
+          },
+          "firstDeliveredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastDeliveredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "campaignId",
+          "amount",
+          "deliveryCount",
+          "firstDeliveredAt",
+          "lastDeliveredAt",
+          "billedAt"
+        ]
+      },
+      "AdCampaignBillPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdCampaignBillViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "LedgerMoneyViewDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 100000,
+            "description": "Integer minor units. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "TrialBalanceLineViewDto": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion",
+              "organization_receivable"
+            ]
+          },
+          "debits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "balance": {
+            "description": "Debits less credits: negative for a credit balance.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerMoneyViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountType",
+          "debits",
+          "credits",
+          "balance"
+        ]
+      },
+      "TrialBalanceCurrencyViewDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "totalDebits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "totalCredits": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceLineViewDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "totalDebits",
+          "totalCredits",
+          "balanced",
+          "lines"
+        ]
+      },
+      "TrialBalanceViewDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "postingCount": {
+            "type": "number"
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceCurrencyViewDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "postingCount",
+          "balanced",
+          "currencies"
+        ]
+      },
+      "LedgerPostingSourceViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "payment_event"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "LedgerAccountViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion",
+              "organization_receivable"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "currency",
+          "organizationId"
+        ]
+      },
+      "LedgerLineViewDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/LedgerAccountViewDto"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "debit",
+              "credit"
+            ]
+          },
+          "amount": {
+            "description": "Never negative.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerMoneyViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "side",
+          "amount"
+        ]
+      },
+      "LedgerPostingViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "payment_captured",
+              "commission_accrued",
+              "refund_owed",
+              "refund_settled",
+              "payout_initiated",
+              "payout_settled",
+              "payout_returned",
+              "chargeback_opened",
+              "chargeback_reversed",
+              "chargeback_written_off",
+              "chargeback_recovered",
+              "currency_conversion",
+              "reversal",
+              "listing_fee_paid",
+              "advertising_billed"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "source": {
+            "$ref": "#/components/schemas/LedgerPostingSourceViewDto"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "externalReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversesPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reversedByPostingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "nullable": true
+            },
+            "description": "Flat: each value a string, a number, a boolean or null."
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerLineViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "currency",
+          "source",
+          "bookingId",
+          "externalReference",
+          "reversesPostingId",
+          "reversedByPostingId",
+          "reason",
+          "details",
+          "effectiveAt",
+          "recordedAt",
+          "recordedBy",
+          "lines"
+        ]
+      },
+      "LedgerPostingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerPostingViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "LedgerReversalRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Posted against the wrong booking"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ConversionMoneyDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 100000,
+            "description": "Integer minor units. Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "CurrencyConversionRequestDto": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "provider_clearing",
+              "platform_revenue",
+              "tax_collected",
+              "supplier_liability",
+              "guest_prepayment_liability",
+              "refunds_payable",
+              "chargebacks",
+              "write_offs",
+              "payouts_in_transit",
+              "currency_conversion",
+              "organization_receivable"
+            ]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only, and always, for supplier_liability."
+          },
+          "from": {
+            "$ref": "#/components/schemas/ConversionMoneyDto"
+          },
+          "toCurrency": {
+            "type": "string",
+            "example": "USD",
+            "description": "ISO 4217."
+          },
+          "rate": {
+            "type": "string",
+            "example": "0.083512",
+            "description": "Units of toCurrency per unit of from.currency, as a decimal string, never a float."
+          },
+          "rateQuotedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rateSource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Provider settlement report 2027-03-02"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "accountType",
+          "from",
+          "toCurrency",
+          "rate",
+          "rateQuotedAt",
+          "rateSource",
+          "reason"
+        ]
+      },
+      "CurrencyConversionViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "to": {
+            "$ref": "#/components/schemas/LedgerMoneyViewDto"
+          },
+          "rate": {
+            "type": "string",
+            "example": "0.083512"
+          },
+          "rateQuotedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rateSource": {
+            "type": "string"
+          },
+          "fromPostingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toPostingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "rate",
+          "rateQuotedAt",
+          "rateSource",
+          "fromPostingId",
+          "toPostingId",
+          "recordedAt"
+        ]
+      },
+      "FinanceAlertViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ledger_imbalance",
+              "commission_unresolved",
+              "refund_retrying",
+              "refund_manual_settlement",
+              "reconciliation_item_aged",
+              "listing_fee_dispute_opened"
+            ]
+          },
+          "subjectType": {
+            "type": "string",
+            "example": "ledger_posting"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "nullable": true
+            },
+            "description": "Flat: each value a string, a number, a boolean or null."
+          },
+          "raisedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledgedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subjectType",
+          "subjectId",
+          "summary",
+          "details",
+          "raisedAt",
+          "acknowledgedAt",
+          "acknowledgedBy"
+        ]
+      },
+      "FinanceAlertPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceAlertViewDto"
             }
           },
           "pageInfo": {
@@ -31204,563 +33122,6 @@
         "required": [
           "outcome",
           "duplicate"
-        ]
-      },
-      "LedgerMoneyViewDto": {
-        "type": "object",
-        "properties": {
-          "amountMinor": {
-            "type": "number",
-            "example": 100000,
-            "description": "Integer minor units. Never a float."
-          },
-          "currency": {
-            "type": "string",
-            "example": "GHS"
-          }
-        },
-        "required": [
-          "amountMinor",
-          "currency"
-        ]
-      },
-      "TrialBalanceLineViewDto": {
-        "type": "object",
-        "properties": {
-          "accountType": {
-            "type": "string",
-            "enum": [
-              "provider_clearing",
-              "platform_revenue",
-              "tax_collected",
-              "supplier_liability",
-              "guest_prepayment_liability",
-              "refunds_payable",
-              "chargebacks",
-              "write_offs",
-              "payouts_in_transit",
-              "currency_conversion"
-            ]
-          },
-          "debits": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "credits": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "balance": {
-            "description": "Debits less credits: negative for a credit balance.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LedgerMoneyViewDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "accountType",
-          "debits",
-          "credits",
-          "balance"
-        ]
-      },
-      "TrialBalanceCurrencyViewDto": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "example": "GHS"
-          },
-          "totalDebits": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "totalCredits": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "balanced": {
-            "type": "boolean"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrialBalanceLineViewDto"
-            }
-          }
-        },
-        "required": [
-          "currency",
-          "totalDebits",
-          "totalCredits",
-          "balanced",
-          "lines"
-        ]
-      },
-      "TrialBalanceViewDto": {
-        "type": "object",
-        "properties": {
-          "asOf": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "postingCount": {
-            "type": "number"
-          },
-          "balanced": {
-            "type": "boolean"
-          },
-          "currencies": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrialBalanceCurrencyViewDto"
-            }
-          }
-        },
-        "required": [
-          "asOf",
-          "postingCount",
-          "balanced",
-          "currencies"
-        ]
-      },
-      "LedgerPostingSourceViewDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "example": "payment_event"
-          },
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "id"
-        ]
-      },
-      "LedgerAccountViewDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "provider_clearing",
-              "platform_revenue",
-              "tax_collected",
-              "supplier_liability",
-              "guest_prepayment_liability",
-              "refunds_payable",
-              "chargebacks",
-              "write_offs",
-              "payouts_in_transit",
-              "currency_conversion"
-            ]
-          },
-          "currency": {
-            "type": "string",
-            "example": "GHS"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": [
-          "type",
-          "currency",
-          "organizationId"
-        ]
-      },
-      "LedgerLineViewDto": {
-        "type": "object",
-        "properties": {
-          "account": {
-            "$ref": "#/components/schemas/LedgerAccountViewDto"
-          },
-          "side": {
-            "type": "string",
-            "enum": [
-              "debit",
-              "credit"
-            ]
-          },
-          "amount": {
-            "description": "Never negative.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LedgerMoneyViewDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "account",
-          "side",
-          "amount"
-        ]
-      },
-      "LedgerPostingViewDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "payment_captured",
-              "commission_accrued",
-              "refund_owed",
-              "refund_settled",
-              "payout_initiated",
-              "payout_settled",
-              "payout_returned",
-              "chargeback_opened",
-              "chargeback_reversed",
-              "chargeback_written_off",
-              "chargeback_recovered",
-              "currency_conversion",
-              "reversal",
-              "listing_fee_paid"
-            ]
-          },
-          "currency": {
-            "type": "string",
-            "example": "GHS"
-          },
-          "source": {
-            "$ref": "#/components/schemas/LedgerPostingSourceViewDto"
-          },
-          "bookingId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "externalReference": {
-            "type": "string",
-            "nullable": true
-          },
-          "reversesPostingId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "reversedByPostingId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "reason": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "additionalProperties": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "nullable": true
-            },
-            "description": "Flat: each value a string, a number, a boolean or null."
-          },
-          "effectiveAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "recordedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "recordedBy": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LedgerLineViewDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "currency",
-          "source",
-          "bookingId",
-          "externalReference",
-          "reversesPostingId",
-          "reversedByPostingId",
-          "reason",
-          "details",
-          "effectiveAt",
-          "recordedAt",
-          "recordedBy",
-          "lines"
-        ]
-      },
-      "LedgerPostingPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LedgerPostingViewDto"
-            }
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/CursorPageInfoDto"
-          }
-        },
-        "required": [
-          "items",
-          "pageInfo"
-        ]
-      },
-      "LedgerReversalRequestDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500,
-            "example": "Posted against the wrong booking"
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "ConversionMoneyDto": {
-        "type": "object",
-        "properties": {
-          "amountMinor": {
-            "type": "number",
-            "example": 100000,
-            "description": "Integer minor units. Never a float."
-          },
-          "currency": {
-            "type": "string",
-            "example": "GHS",
-            "description": "ISO 4217."
-          }
-        },
-        "required": [
-          "amountMinor",
-          "currency"
-        ]
-      },
-      "CurrencyConversionRequestDto": {
-        "type": "object",
-        "properties": {
-          "accountType": {
-            "type": "string",
-            "enum": [
-              "provider_clearing",
-              "platform_revenue",
-              "tax_collected",
-              "supplier_liability",
-              "guest_prepayment_liability",
-              "refunds_payable",
-              "chargebacks",
-              "write_offs",
-              "payouts_in_transit",
-              "currency_conversion"
-            ]
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Only, and always, for supplier_liability."
-          },
-          "from": {
-            "$ref": "#/components/schemas/ConversionMoneyDto"
-          },
-          "toCurrency": {
-            "type": "string",
-            "example": "USD",
-            "description": "ISO 4217."
-          },
-          "rate": {
-            "type": "string",
-            "example": "0.083512",
-            "description": "Units of toCurrency per unit of from.currency, as a decimal string, never a float."
-          },
-          "rateQuotedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "rateSource": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "example": "Provider settlement report 2027-03-02"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "accountType",
-          "from",
-          "toCurrency",
-          "rate",
-          "rateQuotedAt",
-          "rateSource",
-          "reason"
-        ]
-      },
-      "CurrencyConversionViewDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "from": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "to": {
-            "$ref": "#/components/schemas/LedgerMoneyViewDto"
-          },
-          "rate": {
-            "type": "string",
-            "example": "0.083512"
-          },
-          "rateQuotedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "rateSource": {
-            "type": "string"
-          },
-          "fromPostingId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "toPostingId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "recordedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "from",
-          "to",
-          "rate",
-          "rateQuotedAt",
-          "rateSource",
-          "fromPostingId",
-          "toPostingId",
-          "recordedAt"
-        ]
-      },
-      "FinanceAlertViewDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "ledger_imbalance",
-              "commission_unresolved",
-              "refund_retrying",
-              "refund_manual_settlement",
-              "reconciliation_item_aged",
-              "listing_fee_dispute_opened"
-            ]
-          },
-          "subjectType": {
-            "type": "string",
-            "example": "ledger_posting"
-          },
-          "subjectId": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "additionalProperties": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "nullable": true
-            },
-            "description": "Flat: each value a string, a number, a boolean or null."
-          },
-          "raisedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "acknowledgedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "acknowledgedBy": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "subjectType",
-          "subjectId",
-          "summary",
-          "details",
-          "raisedAt",
-          "acknowledgedAt",
-          "acknowledgedBy"
-        ]
-      },
-      "FinanceAlertPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FinanceAlertViewDto"
-            }
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/CursorPageInfoDto"
-          }
-        },
-        "required": [
-          "items",
-          "pageInfo"
         ]
       },
       "PaymentProviderModeDto": {

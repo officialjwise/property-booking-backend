@@ -156,6 +156,12 @@ export interface ListingSearchResult {
    */
   readonly stayTotal: null;
   readonly publishedAt: IsoDateTime;
+  /**
+   * A promoted result delivered for an advertising campaign carries the
+   * token that records a click on it (`POST /ad-clicks`). Null on organic
+   * results and on promotions the platform made itself.
+   */
+  readonly clickToken: string | null;
 }
 
 /**

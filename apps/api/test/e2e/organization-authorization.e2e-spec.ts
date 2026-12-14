@@ -100,6 +100,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/organizations\/\{organizationId\}\/(cancellation-policies|bookings)\b/,
     // Phase 8: storefronts.e2e-spec.ts, by prefix.
     /^\/api\/v1\/organizations\/\{organizationId\}\/storefront\b/,
+    // Phase 8: advertising.e2e-spec.ts, by prefix.
+    /^\/api\/v1\/organizations\/\{organizationId\}\/ad-campaigns\b/,
   ];
 
   type Case = (w: World, as: string) => Test;

@@ -3741,7 +3741,7 @@
                 }
               ]
             },
-            "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.\n\nNo authentication required.",
+            "description": "Public. One intent per result set. Each result is public at the moment of the query and located only at the precision its address policy allows. Default order: text relevance when q is given, then the listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, may open the first page, at most the configured share of it; organic order is never changed by payment. A promoted result an advertiser paid for carries a clickToken for POST /ad-clicks; no parameter removes the label. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.\n\nNo authentication required.",
             "auth": {
               "type": "noauth"
             }
@@ -3758,11 +3758,121 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"placement\": \"promoted\",\n      \"intent\": \"sale\",\n      \"title\": \"\",\n      \"price\": {\n        \"amount\": null,\n        \"basis\": null\n      },\n      \"propertyType\": \"residential_building\",\n      \"bedrooms\": 0,\n      \"bathrooms\": 0,\n      \"floorArea\": {},\n      \"maxOccupancy\": 0,\n      \"land\": {},\n      \"location\": null,\n      \"distanceKm\": 0,\n      \"stayTotal\": {},\n      \"publishedAt\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"placement\": \"promoted\",\n      \"intent\": \"sale\",\n      \"title\": \"\",\n      \"price\": {\n        \"amount\": null,\n        \"basis\": null\n      },\n      \"propertyType\": \"residential_building\",\n      \"bedrooms\": 0,\n      \"bathrooms\": 0,\n      \"floorArea\": {},\n      \"maxOccupancy\": 0,\n      \"land\": {},\n      \"location\": null,\n      \"distanceKm\": 0,\n      \"stayTotal\": {},\n      \"publishedAt\": \"\",\n      \"clickToken\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
             },
             {
               "name": "422 VALIDATION_FAILED: an unknown, malformed or contradictory parameter, or a cursor from another query",
               "status": "VALIDATION_FAILED: an unknown, malformed or contradictory parameter, or a cursor from another query",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "429 Too many search requests from this address in the window",
+              "status": "Too many search requests from this address in the window",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A feature slot’s promoted listings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/promoted-listings?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "promoted-listings"
+              ],
+              "query": [
+                {
+                  "key": "placement",
+                  "value": "",
+                  "description": "search_result slots open the first page of GET /published-listings instead.",
+                  "disabled": false
+                },
+                {
+                  "key": "locality",
+                  "value": "",
+                  "description": "Required for locality_feature, refused for homepage_feature: the homepage names none.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Public. The homepage feature (at most 4) or a locality’s feature (at most 3), each result labelled placement=promoted and carrying a clickToken for POST /ad-clicks. Only listings public now. An automated client is served none. No parameter removes the label; an unknown parameter is a 422.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"placement\": \"promoted\",\n      \"intent\": \"sale\",\n      \"title\": \"\",\n      \"price\": {\n        \"amount\": null,\n        \"basis\": null\n      },\n      \"propertyType\": \"residential_building\",\n      \"bedrooms\": 0,\n      \"bathrooms\": 0,\n      \"floorArea\": {},\n      \"maxOccupancy\": 0,\n      \"land\": {},\n      \"location\": null,\n      \"distanceKm\": 0,\n      \"stayTotal\": {},\n      \"publishedAt\": \"\",\n      \"clickToken\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: an unknown or malformed parameter, or a locality where none belongs",
+              "status": "VALIDATION_FAILED: an unknown or malformed parameter, or a locality where none belongs",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -6663,6 +6773,1060 @@
             {
               "name": "422 promotionId is not a UUID",
               "status": "promotionId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Price a placement from an instant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placement\": \"search_result\",\n  \"chargeUnit\": \"impression\",\n  \"price\": {\n    \"amountMinor\": 5000,\n    \"currency\": \"GHS\"\n  },\n  \"effectiveFrom\": \"2026-12-02T09:00:00.000Z\",\n  \"reason\": \"Launch rate card\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/ad-placement-rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "ad-placement-rates"
+              ]
+            },
+            "description": "Platform administrators, in person. A fixed price per unit for one placement, charge unit and currency, for campaigns created from effectiveFrom, which is never in the past. A campaign keeps the price it was created with. Never changed: a new price is a new rate.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"placement\": \"search_result\",\n  \"chargeUnit\": \"impression\",\n  \"price\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"effectiveFrom\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the platform administrator role, or when impersonating; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 CONFLICT: that placement, unit and currency already has a price from that instant",
+              "status": "CONFLICT: that placement, unit and currency already has a price from that instant",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: a malformed body, an unknown currency, or effectiveFrom in the past",
+              "status": "VALIDATION_FAILED: a malformed body, an unknown currency, or effectiveFrom in the past",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Advertising",
+      "description": "",
+      "item": [
+        {
+          "name": "The advertising placements, their maxima and their prices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ad-placements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ad-placements"
+              ]
+            },
+            "description": "Public. Each slot, the route that serves it and the most promoted results one response carries; and the fixed price in force for each slot, charge unit and currency priced. There is no auction.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"surface\": \"\",\n      \"maximumPerResponse\": 0,\n      \"maximumSharePercent\": 0,\n      \"description\": \"\"\n    }\n  ],\n  \"rates\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"placement\": \"search_result\",\n      \"chargeUnit\": \"impression\",\n      \"price\": {\n        \"amountMinor\": null,\n        \"currency\": null\n      },\n      \"effectiveFrom\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record a click on a promoted result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clickToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ad-clicks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ad-clicks"
+              ]
+            },
+            "description": "Public. Send the clickToken a promoted result carried when the result is opened. Counted once per impression, never for an automated client, and charged when the campaign buys clicks and can still pay for one. The answer says whether it was counted; it never says why not.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"counted\": false\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: a clickToken this API did not issue",
+              "status": "VALIDATION_FAILED: a clickToken this API did not issue",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "429 Too many requests from this address in the window",
+              "status": "Too many requests from this address in the window",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The organization’s campaigns, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/ad-campaigns?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "ad-campaigns"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n      \"name\": \"\",\n      \"objective\": \"reach\",\n      \"placements\": [],\n      \"pricingModel\": \"fixed_price\",\n      \"chargeUnit\": \"impression\",\n      \"budget\": {\n        \"amountMinor\": null,\n        \"currency\": null\n      },\n      \"targeting\": {\n        \"localities\": null\n      },\n      \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n      \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n      \"state\": \"active\",\n      \"delivery\": {\n        \"status\": null,\n        \"reasons\": null\n      },\n      \"performance\": {\n        \"impressions\": null,\n        \"clicks\": null,\n        \"spent\": null,\n        \"remaining\": null,\n        \"billed\": null,\n        \"unbilled\": null\n      },\n      \"version\": 0,\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization, or not one you may see",
+              "status": "No such organization, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed cursor or limit",
+              "status": "A malformed cursor or limit",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start a campaign promoting one of the organization’s listings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    \"search_result\"\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"budget\": {\n    \"amountMinor\": 5000,\n    \"currency\": \"GHS\"\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"targeting\": {\n    \"localities\": [\n      \"East Legon\",\n      \"Cantonments\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/ad-campaigns",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "ad-campaigns"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators, in person. The listing must be the organization’s and public now. Each placement is priced from the rate card for the objective’s unit and the budget’s currency, and keeps that price. The budget is a hard cap: delivery stops when what is left cannot pay for one more unit. Delivery also stops, by itself, while the listing is not public: withdrawn, taken down, its organization not active, or not in standing for its listing fee; it resumes when the listing is public again. Advertising is billed after delivery through the payment provider, so a campaign cannot be started while collection is off.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or campaign, or not one you belong to",
+              "status": "No such organization or campaign, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is not active\n\nADVERTISING_BILLING_OFF: payment collection is switched off\n\nLISTING_STATE_INVALID: the listing is not public now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is not active\n\nADVERTISING_BILLING_OFF: payment collection is switched off\n\nLISTING_STATE_INVALID: the listing is not public now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 AD_TARGETING_PROHIBITED: targeting names a protected attribute, an inference or a person’s location\n\nAD_PRICING_MODEL_UNAVAILABLE: an auction was asked for; there is none\n\nAD_PLACEMENT_NOT_PRICED: a placement has no price in that unit and currency\n\nVALIDATION_FAILED",
+              "status": "AD_TARGETING_PROHIBITED: targeting names a protected attribute, an inference or a person’s location\n\nAD_PRICING_MODEL_UNAVAILABLE: an auction was asked for; there is none\n\nAD_PLACEMENT_NOT_PRICED: a placement has no price in that unit and currency\n\nVALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One campaign, with its delivery and performance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/ad-campaigns/:campaignId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "ad-campaigns",
+                ":campaignId"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                },
+                {
+                  "key": "campaignId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Requires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such campaign, or not one you may see",
+              "status": "No such campaign, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 An id is not a UUID",
+              "status": "An id is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pause, resume or end a campaign, rename it, or change its budget",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0,\n  \"state\": \"active\",\n  \"name\": \"\",\n  \"budgetMinor\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/ad-campaigns/:campaignId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "ad-campaigns",
+                ":campaignId"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                },
+                {
+                  "key": "campaignId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators, in person. The budget is never set below what the campaign has spent. An ended campaign never changes. Its placements, prices, listing, targeting and schedule are fixed.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 A member who is not an administrator, or while impersonating",
+              "status": "A member who is not an administrator, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization or campaign, or not one you belong to",
+              "status": "No such organization or campaign, or not one you belong to",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 ORGANIZATION_STATE_INVALID: the organization is not active\n\nSTALE_VERSION: changed since it was read\n\nAD_CAMPAIGN_STATE_INVALID: the campaign has ended\n\nAD_BUDGET_BELOW_SPEND: the budget would be below what is spent\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "ORGANIZATION_STATE_INVALID: the organization is not active\n\nSTALE_VERSION: changed since it was read\n\nAD_CAMPAIGN_STATE_INVALID: the campaign has ended\n\nAD_BUDGET_BELOW_SPEND: the budget would be below what is spent\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED: nothing to change, or a malformed body",
+              "status": "VALIDATION_FAILED: nothing to change, or a malformed body",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "What the campaign has been billed, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/ad-campaigns/:campaignId/bills?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "ad-campaigns",
+                ":campaignId",
+                "bills"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                },
+                {
+                  "key": "campaignId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Each bill is a day’s charged deliveries or more, posted to the ledger as advertising_billed. Collection is through the payment provider.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"campaignId\": \"00000000-0000-4000-8000-000000000000\",\n      \"amount\": {\n        \"amountMinor\": null,\n        \"currency\": null\n      },\n      \"deliveryCount\": 0,\n      \"firstDeliveredAt\": \"2026-12-02T09:00:00.000Z\",\n      \"lastDeliveredAt\": \"2026-12-02T09:00:00.000Z\",\n      \"billedAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such campaign, or not one you may see",
+              "status": "No such campaign, or not one you may see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A malformed id, cursor or limit",
+              "status": "A malformed id, cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [

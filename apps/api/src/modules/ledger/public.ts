@@ -6,7 +6,7 @@
  * `splitByBasisPoints`, which never lose a minor unit.
  */
 export { LedgerModule } from './ledger.module';
-export { Ledger, type PostingResult } from './application/ledger';
+export { Ledger, toAccountRef, type PostingResult } from './application/ledger';
 export {
   LedgerQueries,
   bookingFigures,
@@ -20,6 +20,7 @@ export {
   credit,
   debit,
   platformAccount,
+  receivableAccount,
   supplierAccount,
   type AccountRef,
   type LineDraft,

@@ -100,6 +100,18 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // The rules on claims storefront text is screened against, read before
     // anyone writes one, like the other notices (ADS-006). It names no one.
     'GET /api/v1/storefront-content-standard',
+    // The advertising slots, their maxima and the fixed prices in force: the
+    // same for everyone, naming no advertiser (ADS-009, ADS-010).
+    // advertising.e2e-spec.ts.
+    'GET /api/v1/ad-placements',
+    // A feature slot's promoted listings: public listings only, each labelled
+    // promoted, never served to an automated client (ADS-009, ADS-012,
+    // ADS-015). advertising.spec.ts, advertising.e2e-spec.ts.
+    'GET /api/v1/promoted-listings',
+    // A click on a promoted result, from the token the result carried: a
+    // token this API did not sign answers 422, a repeat or a bot is not
+    // counted, and the answer never says why (ADS-015). advertising.e2e-spec.ts.
+    'POST /api/v1/ad-clicks',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

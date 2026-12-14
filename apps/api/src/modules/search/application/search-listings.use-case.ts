@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  AdPlacement,
   AddressDisplayPolicy,
   SEARCH_DEFAULT_LIMIT,
   SearchPlacement,
@@ -14,9 +15,10 @@ import {
 import { DataSource, IsNull, LessThanOrEqual, MoreThan, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { AdDelivery, type Viewer } from '@/modules/advertising/public';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { ListingDirectory, approximateArea } from '@/modules/listings/public';
-import { haversineMetres } from '../domain/geo';
+import { haversineMetres, type GeoPoint } from '../domain/geo';
 import type { SearchCriteria } from '../domain/search-criteria';
 import { cursorKey, decodeSearchCursor, encodeSearchCursor } from '../domain/search-cursor';
 import type { SearchDocumentEntity } from '../infrastructure/search.entities';
@@ -38,6 +40,8 @@ const PUBLIC = OrganizationScope.forSystem('search-index');
 interface Row {
   readonly document: SearchDocumentEntity;
   readonly values: readonly string[];
+  /** Set on a result an advertiser's campaign delivered (ADS-015). */
+  readonly clickToken?: string;
 }
 
 /** Where a result is, at its policy's precision: coordinates only for `full_address`. */
@@ -65,13 +69,65 @@ export function resultLocation(document: SearchDocumentEntity): SearchResultLoca
 }
 
 /**
+ * A search document as a result: located at its policy's precision, and
+ * labelled. `placement` is always set, so a promoted result is never told
+ * apart by styling alone, and nothing a caller sends removes it (SEA-021,
+ * ADS-012).
+ */
+export function presentSearchResult(
+  document: SearchDocumentEntity,
+  placement: SearchPlacement,
+  near: GeoPoint | null,
+  clickToken: string | null,
+): ListingSearchResult {
+  const location = resultLocation(document);
+  const point =
+    location.precision === AddressDisplayPolicy.FullAddress ? location.coordinates : location.area;
+  return {
+    listingId: uuid(document.listingId),
+    placement,
+    intent: document.intent,
+    title: document.title,
+    price: {
+      amount: {
+        amountMinor: Number(document.priceAmountMinor),
+        currency: document.priceCurrency as CurrencyCode,
+      },
+      basis: document.priceBasis,
+    },
+    propertyType: document.propertyType,
+    bedrooms: document.bedrooms,
+    bathrooms: document.bathrooms,
+    floorArea:
+      document.floorAreaValue !== null && document.floorAreaUnit !== null
+        ? { value: Number(document.floorAreaValue), unit: document.floorAreaUnit }
+        : null,
+    maxOccupancy: document.maxOccupancy,
+    land:
+      document.landParcelSqm !== null || document.landTenure !== null
+        ? {
+            parcelSizeSqm: document.landParcelSqm === null ? null : Number(document.landParcelSqm),
+            tenure: document.landTenure,
+          }
+        : null,
+    location,
+    distanceKm: near ? Math.round(haversineMetres(near, point) / 100) / 10 : null,
+    stayTotal: null,
+    publishedAt: asIsoDateTime(document.publishedAt),
+    clickToken,
+  };
+}
+
+/**
  * `GET /published-listings`. Public search. SEA-001 to SEA-029.
  *
  * Organic results run in the documented order (`ranking.ts`) on a keyset
  * cursor, no deeper than `SEARCH_MAX_RESULTS`: the cursor carries its depth
  * under a signature, so it cannot be wound back (SEA-019, SEA-029). The first page may open with promoted results, each
  * labelled, at most the configured share of the page, matching the same
- * query; payment never moves an organic result (SEA-021, SEA-022).
+ * query; payment never moves an organic result (SEA-021, SEA-022). The
+ * promoted slots are shared by the platform's own promotions and
+ * advertisers' campaigns, under one cap and one label (ADS-012).
  */
 @Injectable()
 export class SearchListingsUseCase {
@@ -83,13 +139,19 @@ export class SearchListingsUseCase {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly geo: GeoStrategies,
     private readonly listings: ListingDirectory,
+    private readonly advertising: AdDelivery,
   ) {
     this.cursorKey = cursorKey(config.auth.refreshSecret);
   }
 
+  /**
+   * `viewer` is who asked, for advertising alone: a campaign is served and
+   * counted only for a person (ADS-015). Without one, no campaign is shown.
+   */
   async execute(
     criteria: SearchCriteria,
     page: { readonly cursor?: string; readonly limit?: number },
+    viewer: Viewer | null = null,
   ): Promise<ListingSearchPage> {
     const manager = this.dataSource.manager;
     const limit = page.limit ?? SEARCH_DEFAULT_LIMIT;
@@ -112,7 +174,7 @@ export class SearchListingsUseCase {
 
     const promoted = position
       ? []
-      : await this.promoted(manager, criteria, localities, keys, limit);
+      : await this.promoted(manager, criteria, localities, keys, limit, viewer);
     const organicLimit = Math.min(limit - promoted.length, remaining);
     const rows = await this.rows(manager, criteria, localities, keys, position, organicLimit + 1);
     const hasMore = rows.length > organicLimit && depth + organicLimit < max;
@@ -125,7 +187,7 @@ export class SearchListingsUseCase {
       ...examined.map((row) => row.document.listingId),
     ]);
     const present = (row: Row, placement: SearchPlacement): ListingSearchResult =>
-      this.present(row.document, placement, criteria);
+      presentSearchResult(row.document, placement, criteria.near, row.clickToken ?? null);
     const last = examined[examined.length - 1];
     return {
       items: [
@@ -185,9 +247,13 @@ export class SearchListingsUseCase {
   }
 
   /**
-   * The promoted slots: listings with a live promotion that match the whole
-   * query, in the query's own order, at most the configured share of the
-   * page.
+   * The promoted slots, at most the configured share of the page, each a
+   * listing that matches the whole query. The platform's own promotions
+   * first, in the query's order; then advertisers' campaigns (ADS-012), in
+   * the query's order, each shown only to a person, only while its listing
+   * is public now (ADS-013), and only when the database accepts its
+   * impression under the campaign's budget (ADS-014). A refused campaign
+   * gives its slot to the next.
    */
   private async promoted(
     manager: EntityManager,
@@ -195,6 +261,7 @@ export class SearchListingsUseCase {
     localities: readonly string[] | null,
     keys: readonly SortKey[],
     limit: number,
+    viewer: Viewer | null,
   ): Promise<Row[]> {
     const slots = Math.floor((limit * this.config.search.promotedMaxPercent) / 100);
     if (slots === 0) {
@@ -204,57 +271,53 @@ export class SearchListingsUseCase {
     const live = await SearchTables.promotions.find(manager, PUBLIC, {
       where: { endedAt: IsNull(), startsAt: LessThanOrEqual(now), endsAt: MoreThan(now) },
     });
-    if (live.length === 0) {
-      return [];
+    const houseIds = [...new Set(live.map((promotion) => promotion.listingId))];
+    const house =
+      houseIds.length > 0
+        ? await this.rows(manager, criteria, localities, keys, null, slots, houseIds)
+        : [];
+    const wanted = slots - house.length;
+    if (wanted <= 0 || !this.advertising.servesTo(viewer)) {
+      return house;
     }
-    const ids = [...new Set(live.map((promotion) => promotion.listingId))];
-    return this.rows(manager, criteria, localities, keys, null, slots, ids);
-  }
-
-  private present(
-    document: SearchDocumentEntity,
-    placement: SearchPlacement,
-    criteria: SearchCriteria,
-  ): ListingSearchResult {
-    const location = resultLocation(document);
-    const point =
-      location.precision === AddressDisplayPolicy.FullAddress
-        ? location.coordinates
-        : location.area;
-    return {
-      listingId: uuid(document.listingId),
-      placement,
-      intent: document.intent,
-      title: document.title,
-      price: {
-        amount: {
-          amountMinor: Number(document.priceAmountMinor),
-          currency: document.priceCurrency as CurrencyCode,
-        },
-        basis: document.priceBasis,
-      },
-      propertyType: document.propertyType,
-      bedrooms: document.bedrooms,
-      bathrooms: document.bathrooms,
-      floorArea:
-        document.floorAreaValue !== null && document.floorAreaUnit !== null
-          ? { value: Number(document.floorAreaValue), unit: document.floorAreaUnit }
-          : null,
-      maxOccupancy: document.maxOccupancy,
-      land:
-        document.landParcelSqm !== null || document.landTenure !== null
-          ? {
-              parcelSizeSqm:
-                document.landParcelSqm === null ? null : Number(document.landParcelSqm),
-              tenure: document.landTenure,
-            }
-          : null,
-      location,
-      distanceKm: criteria.near
-        ? Math.round(haversineMetres(criteria.near, point) / 100) / 10
-        : null,
-      stayTotal: null,
-      publishedAt: asIsoDateTime(document.publishedAt),
-    };
+    const shown = new Set(house.map((row) => row.document.listingId));
+    const candidates = (
+      await this.advertising.candidates(AdPlacement.SearchResult, now, localities)
+    ).filter((candidate) => !shown.has(candidate.listingId));
+    if (candidates.length === 0) {
+      return house;
+    }
+    const listingIds = [...new Set(candidates.map((candidate) => candidate.listingId))];
+    const matching = await this.rows(
+      manager,
+      criteria,
+      localities,
+      keys,
+      null,
+      listingIds.length,
+      listingIds,
+    );
+    const visible = await this.listings.publicAmong(
+      manager,
+      matching.map((row) => row.document.listingId),
+    );
+    const rank = new Map(
+      matching
+        .filter((row) => visible.has(row.document.listingId))
+        .map((row, index) => [row.document.listingId, index]),
+    );
+    // Stable: a listing's campaigns keep the order delivery gave them.
+    const ordered = candidates
+      .filter((candidate) => rank.has(candidate.listingId))
+      .sort((a, b) => rank.get(a.listingId)! - rank.get(b.listingId)!);
+    const served = await this.advertising.serve(AdPlacement.SearchResult, ordered, viewer, wanted);
+    const rowOf = new Map(matching.map((row) => [row.document.listingId, row]));
+    return [
+      ...house,
+      ...served.map((promotion) => ({
+        ...rowOf.get(promotion.listingId)!,
+        clickToken: promotion.clickToken,
+      })),
+    ];
   }
 }

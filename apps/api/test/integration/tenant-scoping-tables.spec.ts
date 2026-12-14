@@ -19,6 +19,13 @@ import {
   asIsoDate,
   FeeTaxTreatment,
   ListingFeeInvoiceStatus,
+  AdCampaignState,
+  AdChargeUnit,
+  AdObjective,
+  AdPlacement,
+  AdPricingModel,
+  LedgerAccountType,
+  LedgerPostingKind,
 } from '@officialjwise/property-booking-contracts';
 import type { ObjectLiteral } from 'typeorm';
 import { OrganizationScope } from '../../src/modules/authorization/domain/organization-scope';
@@ -52,6 +59,14 @@ import { BookingTables } from '../../src/modules/bookings/infrastructure/booking
 import { PayoutTables } from '../../src/modules/payouts/infrastructure/payout-tables';
 import { FeeTables } from '../../src/modules/fees/infrastructure/fee-tables';
 import { StorefrontTables } from '../../src/modules/storefronts/infrastructure/storefront-tables';
+import { AdvertisingTables } from '../../src/modules/advertising/infrastructure/advertising-tables';
+import { Ledger } from '../../src/modules/ledger/application/ledger';
+import {
+  credit,
+  debit,
+  platformAccount,
+  receivableAccount,
+} from '../../src/modules/ledger/domain/posting';
 import {
   StayHoldEntity,
   StayQuoteEntity,
@@ -468,6 +483,31 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: StorefrontTables.revisions,
       ownersOf: byOrganization,
       touch: { tagline: 'Tampered' },
+    },
+    {
+      table: 'ad_campaigns',
+      repository: AdvertisingTables.campaigns,
+      ownersOf: byOrganization,
+      touch: { name: 'Tampered' },
+    },
+    {
+      table: 'ad_campaign_placements',
+      repository: AdvertisingTables.placements,
+      ownersOf: byOrganization,
+      touch: { unitPriceMinor: '1' },
+      key: 'campaignId',
+    },
+    {
+      table: 'ad_deliveries',
+      repository: AdvertisingTables.deliveries,
+      ownersOf: byOrganization,
+      touch: { chargedMinor: '0' },
+    },
+    {
+      table: 'ad_campaign_bills',
+      repository: AdvertisingTables.bills,
+      ownersOf: byOrganization,
+      touch: { amountMinor: '1' },
     },
   ];
 
@@ -1242,6 +1282,108 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         decidedBy: null,
         decidedAt: null,
         decisionReason: null,
+      });
+      // A campaign on the listing, priced for one slot, with an impression
+      // billed to the organization through the ledger.
+      await harness.dataSource.transaction(async (adManager) => {
+        const adScope = OrganizationScope.forSystem('ad-delivery', [organizationId]);
+        const at = harness.clock.now();
+        await adManager.query(
+          `INSERT INTO ad_placement_rates
+             (id, placement, currency, charge_unit, price_minor, effective_from, reason, created_by, created_at)
+           SELECT $1, 'search_result', 'GHS', 'impression', 100, '2000-01-01', 'Scoping fixture', $2, '2000-01-01'
+            WHERE NOT EXISTS (SELECT 1 FROM ad_placement_rates
+                               WHERE placement = 'search_result' AND currency = 'GHS' AND charge_unit = 'impression')`,
+          [crypto.randomUUID(), actorId],
+        );
+        const [rate] = await adManager.query<Array<{ id: string }>>(
+          `SELECT id FROM ad_placement_rates
+            WHERE placement = 'search_result' AND currency = 'GHS' AND charge_unit = 'impression'`,
+        );
+        const campaignId = crypto.randomUUID();
+        await AdvertisingTables.campaigns.insert(adManager, adScope, {
+          id: campaignId,
+          organizationId,
+          listingId,
+          name: 'Scoping fixture',
+          objective: AdObjective.Reach,
+          placements: [AdPlacement.SearchResult],
+          pricingModel: AdPricingModel.FixedPrice,
+          chargeUnit: AdChargeUnit.Impression,
+          currency: 'GHS',
+          budgetMinor: '1000',
+          targetLocalities: [],
+          startsAt: at,
+          endsAt: new Date(at.getTime() + 86_400_000),
+          state: AdCampaignState.Active,
+          version: 1,
+          createdBy: actorId,
+          createdAt: at,
+          updatedAt: at,
+          endedAt: null,
+        });
+        await AdvertisingTables.placements.insertMany(adManager, adScope, [
+          {
+            campaignId,
+            organizationId,
+            placement: AdPlacement.SearchResult,
+            currency: 'GHS',
+            chargeUnit: AdChargeUnit.Impression,
+            rateId: rate!.id,
+            unitPriceMinor: '100',
+          },
+        ]);
+        const billId = crypto.randomUUID();
+        const { postingId } = await harness.moduleRef.get(Ledger).post(adManager, {
+          kind: LedgerPostingKind.AdvertisingBilled,
+          currency: 'GHS',
+          idempotencyKey: `scoping-ad-bill:${billId}`,
+          source: { type: 'ad_campaign_bill', id: billId },
+          reason: 'Scoping fixture',
+          effectiveAt: at,
+          lines: [
+            debit(receivableAccount(organizationId), 100),
+            credit(platformAccount(LedgerAccountType.PlatformRevenue), 100),
+          ],
+        });
+        await AdvertisingTables.bills.insertMany(adManager, adScope, [
+          {
+            id: billId,
+            campaignId,
+            organizationId,
+            currency: 'GHS',
+            amountMinor: '100',
+            deliveryCount: 1,
+            firstDeliveredAt: at,
+            lastDeliveredAt: at,
+            postingId,
+            billedAt: at,
+          },
+        ]);
+        // The fixture's listing is a draft, which the trigger that prices a
+        // delivery refuses: the delivery is written around that trigger,
+        // because this proves scoping, not delivery (advertising.spec.ts does).
+        await adManager.query(`ALTER TABLE ad_deliveries DISABLE TRIGGER ad_deliveries_charge`);
+        await AdvertisingTables.deliveries.insertMany(adManager, adScope, [
+          {
+            id: crypto.randomUUID(),
+            campaignId,
+            organizationId,
+            listingId,
+            placement: AdPlacement.SearchResult,
+            kind: AdChargeUnit.Impression,
+            impressionId: null,
+            pricingModel: AdPricingModel.FixedPrice,
+            unitPriceMinor: '100',
+            chargedMinor: '100',
+            currency: 'GHS',
+            viewerDigest: 'a'.repeat(32),
+            dedupBucket: '1',
+            deliveredAt: at,
+            billId,
+          },
+        ]);
+        await adManager.query(`ALTER TABLE ad_deliveries ENABLE TRIGGER ad_deliveries_charge`);
       });
       await stayFixture({
         seller: organizationId,

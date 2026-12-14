@@ -36,3 +36,4 @@ export * from './stays';
 export * from './ledger';
 export * from './fees';
 export * from './storefronts';
+export * from './advertising';

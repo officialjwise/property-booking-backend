@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import {
+  AdPlacement,
   AddressDisplayPolicy,
   LandTenure,
   ListingIntent,
@@ -17,6 +18,7 @@ import {
   type ListingSearchResult,
   type MapCluster,
   type MapPoint,
+  type PromotedListingsPage,
   type SearchPromotionView,
   type SearchResultLocation,
   type Uuid,
@@ -280,6 +282,31 @@ export class SearchListingsQueryDto extends ListingFiltersDto {
   limit?: number;
 }
 
+/**
+ * `GET /promoted-listings`. The slot, and for a locality feature the
+ * locality. Nothing else: no parameter removes or renames the promoted
+ * label, and an unknown one is refused (ADS-012).
+ */
+export class PromotedListingsQueryDto {
+  @ApiProperty({
+    enum: [AdPlacement.HomepageFeature, AdPlacement.LocalityFeature],
+    description: 'search_result slots open the first page of GET /published-listings instead.',
+  })
+  @IsIn([AdPlacement.HomepageFeature, AdPlacement.LocalityFeature])
+  placement!: typeof AdPlacement.HomepageFeature | typeof AdPlacement.LocalityFeature;
+
+  @ApiPropertyOptional({
+    example: 'East Legon',
+    description:
+      'Required for locality_feature, refused for homepage_feature: the homepage names none.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 80)
+  locality?: string;
+}
+
 /** `ListingMapQuery` on the wire; lists already split. */
 export class ListingMapQueryDto extends ListingFiltersDto {
   @ApiProperty({ example: '5.55,-0.25,5.65,-0.15', description: 'Required. The viewport.' })
@@ -416,6 +443,15 @@ export class ListingSearchResultDto implements ListingSearchResult {
 
   @ApiProperty()
   publishedAt!: IsoDateTime;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Set on a result an advertiser paid for (ADS-015): send it to POST /ad-clicks when the result ' +
+      'is opened, so the click is counted. Null on organic results and on platform promotions.',
+  })
+  clickToken!: string | null;
 }
 
 export class ListingSearchPageDto implements ListingSearchPage {
@@ -423,6 +459,18 @@ export class ListingSearchPageDto implements ListingSearchPage {
   items!: ListingSearchResultDto[];
 
   @ApiProperty({ type: CursorPageInfoDto })
+  pageInfo!: CursorPageInfoDto;
+}
+
+export class PromotedListingsPageDto implements PromotedListingsPage {
+  @ApiProperty({
+    type: [ListingSearchResultDto],
+    description:
+      'Each labelled placement=promoted, with a clickToken. At most the slot’s stated maximum.',
+  })
+  items!: ListingSearchResultDto[];
+
+  @ApiProperty({ type: CursorPageInfoDto, description: 'One page: nextCursor is always null.' })
   pageInfo!: CursorPageInfoDto;
 }
 

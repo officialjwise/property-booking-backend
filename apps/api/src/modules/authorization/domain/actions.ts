@@ -56,6 +56,14 @@ export const Action = {
   StorefrontReviewDecide: 'storefront_review.decide',
   /** ADS-006: add a version of the storefront content standard. */
   StorefrontContentStandardCreate: 'storefront_content_standard.create',
+  /** ADS-008: create an advertising campaign for one of the organization's listings. */
+  AdCampaignCreate: 'ad_campaign.create',
+  /** ADS-016: see the organization's campaigns, their delivery, spend and bills. */
+  AdCampaignRead: 'ad_campaign.read',
+  /** ADS-008: pause, resume, end, rename or re-budget a campaign. */
+  AdCampaignUpdate: 'ad_campaign.update',
+  /** ADS-010: add a price to the advertising rate card. */
+  AdPlacementRateCreate: 'ad_placement_rate.create',
 
   VerificationCaseOpen: 'verification_case.open',
   VerificationCaseRead: 'verification_case.read',

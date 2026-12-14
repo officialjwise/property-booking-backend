@@ -153,6 +153,12 @@ be run against a future production server by accident.
   signed off. The schema refuses it in production. Lifting that refusal is a
   deliberate code change to `apps/api/src/config/env.schema.ts`, made once the
   assessment exists, not a setting.
+- `FEATURE_THIRD_PARTY_AD_TRACKING` stays off (ADS-019, `[GATE-DPIA]`). No
+  third-party advertising network, tracker or pixel is built behind it, and the
+  schema refuses it in production until a privacy assessment is completed and a
+  lawful basis recorded. Lifting that refusal is a code change, as above.
+- Advertising is billed through the payment provider, so no campaign can be
+  started while `FEATURE_PAYMENTS` is off (`ADVERTISING_BILLING_OFF`).
 - A restore tested from an actual backup.
 
 ---
