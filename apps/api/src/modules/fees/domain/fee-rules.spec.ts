@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import {
   FeeTaxTreatment,
   ListingFeeStanding,
@@ -99,29 +100,86 @@ describe('periods, in the property’s zone (ADR-0010)', () => {
     expect(oneMonthAfter(start)).toBe(end);
   });
 
+  // Changed in slice 7 (FEE-021): these took the end of the last paid
+  // period; they now take what each period covers. A last paid end E is the
+  // cover running through today to E, and every expectation is as it was.
+  const paidTo = (end: string) => ({
+    start: DateTime.fromISO(end, { zone: 'utc' }).minus({ months: 1 }).toISODate()!,
+    end,
+  });
+
   it('starts today when nothing is paid, or the last paid period has ended', () => {
-    expect(nextPeriod('2027-03-14', null)).toEqual({ start: '2027-03-14', end: '2027-04-14' });
-    expect(nextPeriod('2027-03-14', '2027-03-14')).toEqual({
+    expect(nextPeriod('2027-03-14', [])).toEqual({ start: '2027-03-14', end: '2027-04-14' });
+    expect(nextPeriod('2027-03-14', [paidTo('2027-03-14')])).toEqual({
       start: '2027-03-14',
       end: '2027-04-14',
     });
-    expect(nextPeriod('2027-03-14', '2027-03-01')).toEqual({
+    expect(nextPeriod('2027-03-14', [paidTo('2027-03-01')])).toEqual({
       start: '2027-03-14',
       end: '2027-04-14',
     });
   });
 
   it('follows straight on from a paid period still running, so renewal leaves no gap', () => {
-    expect(nextPeriod('2027-03-14', '2027-03-20')).toEqual({
+    expect(nextPeriod('2027-03-14', [paidTo('2027-03-20')])).toEqual({
       start: '2027-03-20',
       end: '2027-04-20',
     });
   });
 
   it('invoices the next period only, not one beyond it', () => {
-    expect(paidTooFarAhead('2027-03-14', null)).toBe(false);
-    expect(paidTooFarAhead('2027-03-14', '2027-04-14')).toBe(false);
-    expect(paidTooFarAhead('2027-03-14', '2027-04-15')).toBe(true);
+    expect(paidTooFarAhead('2027-03-14', [])).toBe(false);
+    expect(paidTooFarAhead('2027-03-14', [paidTo('2027-04-14')])).toBe(false);
+    // Paid to 15 April with today the 14th of March: two months, back to back.
+    expect(paidTooFarAhead('2027-03-14', [paidTo('2027-03-15'), paidTo('2027-04-15')])).toBe(true);
+  });
+
+  describe('the earliest dates no paid period covers (FEE-021, settled 2026-12-14)', () => {
+    // March charged back on the 20th, April already paid.
+    const chargedBackMarch = { start: '2027-03-14', end: '2027-03-20' };
+    const april = { start: '2027-04-14', end: '2027-05-14' };
+
+    it('bills the dates a chargeback left before a paid period, and stops where that period starts', () => {
+      expect(nextPeriod('2027-03-20', [chargedBackMarch, april])).toEqual({
+        start: '2027-03-20',
+        end: '2027-04-14',
+      });
+      expect(paidTooFarAhead('2027-03-20', [chargedBackMarch, april])).toBe(false);
+    });
+
+    it('bills the gap from today, never dates already past', () => {
+      expect(nextPeriod('2027-04-01', [chargedBackMarch, april])).toEqual({
+        start: '2027-04-01',
+        end: '2027-04-14',
+      });
+    });
+
+    it('bills a whole month when the next paid period is further off than that', () => {
+      const june = { start: '2027-06-01', end: '2027-07-01' };
+      expect(nextPeriod('2027-03-20', [chargedBackMarch, june])).toEqual({
+        start: '2027-03-20',
+        end: '2027-04-20',
+      });
+    });
+
+    it('bills the first gap of several, and after the cover that runs through today', () => {
+      const may = { start: '2027-05-20', end: '2027-06-20' };
+      expect(nextPeriod('2027-04-20', [april, may])).toEqual({
+        start: '2027-05-14',
+        end: '2027-05-20',
+      });
+    });
+
+    it('bills a gap that opens within the month, however far the cover runs beyond it', () => {
+      const late = { start: '2027-04-01', end: '2027-09-01' };
+      expect(paidTooFarAhead('2027-03-20', [late])).toBe(false);
+      expect(nextPeriod('2027-03-20', [late])).toEqual({ start: '2027-03-20', end: '2027-04-01' });
+    });
+
+    it('still waits while the cover runs unbroken for more than a month', () => {
+      const may = { start: '2027-05-14', end: '2027-06-14' };
+      expect(paidTooFarAhead('2027-04-20', [april, may])).toBe(true);
+    });
   });
 });
 

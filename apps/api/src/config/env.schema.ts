@@ -191,6 +191,9 @@ export const envSchema = z
     LISTING_ELIGIBILITY_SWEEP_MINUTES: positiveInt.max(1440).default(15),
     // Listings the sweep re-checks per transaction. Each run walks every page.
     LISTING_ELIGIBILITY_SWEEP_BATCH: positiveInt.max(5000).default(200),
+    // Listings the expiry, fee lapse and fee billing jobs read per page. Each
+    // run walks every page by a cursor.
+    LISTING_JOB_BATCH: positiveInt.max(5000).default(200),
 
     /* --------------------------------------------------------------- media */
     /* The largest photo accepted, in bytes. PROP-026. */

@@ -37,6 +37,24 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * FEE-014: the fee and its tax are separate figures on the invoice, the
  * total their sum, and the tax a stated zero under the treatment `none`. A
  * future tax is a new treatment; no issued invoice is reread.
+ *
+ * READ THIS BEFORE CHANGING `listing_fee_invoices_one_open` (one unpaid
+ * invoice per listing). Added in phase 7 slice 7 as a comment only; the SQL
+ * below is unchanged. Two later checks take no lock and are safe only
+ * because of it:
+ *   - `listing_fee_periods_no_overlap`, a trigger check since
+ *     `ListingFeeDisputes1796490000000`;
+ *   - `listing_fee_invoices_one_per_period`, a trigger check since
+ *     `ListingFeeInvoiceCover1796500000000`.
+ * Each reads only what had committed when its statement began. `one_open`
+ * is why two period grants, or two invoice inserts, for one listing never
+ * both pass:
+ *   - a period is granted only by paying the listing's one unpaid invoice;
+ *   - a second invoice insert waits on the first one's entry in this index.
+ * No test exercises a concurrent overlap, because under `one_open` none
+ * can be set up. Relaxing it, say to let an organization pay for two months
+ * up front, makes both checks unsafe, and no test fails. Lock them first.
+ * docs/architecture/invariants.md, INV-B, records the same coupling.
  */
 export class ListingFees1796460000000 implements MigrationInterface {
   name = 'ListingFees1796460000000';
@@ -155,6 +173,7 @@ export class ListingFees1796460000000 implements MigrationInterface {
       )
     `);
     // One unpaid invoice per listing, and one live invoice per period of it.
+    // `one_open` carries the overlap checks' safety: see the header above.
     await queryRunner.query(`
       CREATE UNIQUE INDEX listing_fee_invoices_one_open
         ON listing_fee_invoices (listing_id) WHERE status = 'issued'

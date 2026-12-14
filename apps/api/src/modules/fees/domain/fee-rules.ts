@@ -73,22 +73,40 @@ export interface FeePeriod {
 }
 
 /**
- * The period a listing's next invoice is for (ADR-0010: one month, in
- * advance, no part months). It follows straight on from the last paid
- * period while that has not ended, so renewal leaves no gap (FEE-012);
- * otherwise it starts today, in the property's zone.
+ * The period a listing's next invoice is for (ADR-0010; settled 2026-12-14,
+ * FEE-021): the earliest dates, from today in the property's calendar, that
+ * no paid period still covers. `covered` is what each period still covers,
+ * after any chargeback (FEE-019).
+ *
+ * - It starts where the cover running through today ends, so renewal
+ *   follows straight on and leaves no gap (FEE-012); with nothing covering
+ *   today, it starts today.
+ * - It runs one calendar month, or up to the start of the next paid period
+ *   if that comes sooner, so it never overlaps a period already held.
+ *
+ * A period cut short by the next one is still charged the whole monthly
+ * fee. That is the product owner's rule, not a defect: there is no
+ * pro-rating. Pro-rating would be a new stored field, never a rereading of
+ * an issued invoice.
  */
-export function nextPeriod(today: LocalDate, lastPaidEnd: LocalDate | null): FeePeriod {
-  const start = lastPaidEnd !== null && lastPaidEnd > today ? lastPaidEnd : today;
-  return { start, end: oneMonthAfter(start) };
+export function nextPeriod(today: LocalDate, covered: readonly FeePeriod[]): FeePeriod {
+  const start = paidUntil(today, covered) ?? today;
+  const monthOn = oneMonthAfter(start);
+  let end = monthOn;
+  for (const range of covered) {
+    if (range.start > start && range.start < end) end = range.start;
+  }
+  return { start, end };
 }
 
 /**
- * Renewal is for the next period only: a listing paid more than a month
- * ahead is not invoiced again until less than a month remains.
+ * Renewal is for the next period only: a listing covered without a break
+ * for more than a month ahead is not invoiced again until less than a
+ * month remains. A gap within the month is invoiced at once (FEE-021).
  */
-export function paidTooFarAhead(today: LocalDate, lastPaidEnd: LocalDate | null): boolean {
-  return lastPaidEnd !== null && lastPaidEnd > oneMonthAfter(today);
+export function paidTooFarAhead(today: LocalDate, covered: readonly FeePeriod[]): boolean {
+  const until = paidUntil(today, covered);
+  return until !== null && until > oneMonthAfter(today);
 }
 
 /**

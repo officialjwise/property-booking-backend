@@ -18949,7 +18949,7 @@
     },
     "/api/v1/listings/{listingId}/fee-invoices": {
       "post": {
-        "description": "FEE-004, FEE-005, FEE-014: one month, in advance, in the property’s calendar, following on from the last paid period while it runs. The fee comes from the schedule in force now for the listing’s intent, in the platform’s billing currency whatever the listing is priced in (FEE-018), and is stored on the invoice with its tax (zero) and total; the body is empty and any field in it is refused. A repeat with the same key returns the same invoice. An administrator, agent or finance member of the listing organization.",
+        "description": "FEE-004, FEE-005, FEE-014, FEE-021: in advance, in the property’s calendar, for the earliest dates from today that no paid period covers: one month, or up to a period already paid if that comes sooner, as when a chargeback leaves dates uncovered before one. A shorter period costs the full monthly fee; nothing is pro-rated. The fee comes from the schedule in force now for the listing’s intent, in the platform’s billing currency whatever the listing is priced in (FEE-018), and is stored on the invoice with its tax (zero) and total; the body is empty and any field in it is refused. A repeat with the same key returns the same invoice. An administrator, agent or finance member of the listing organization.",
         "operationId": "ListingFeeInvoices_issue",
         "parameters": [
           {
@@ -19032,7 +19032,7 @@
             }
           },
           "409": {
-            "description": "LISTING_FEE_INVOICE_OPEN when an unpaid invoice for the next period exists; LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "description": "LISTING_FEE_INVOICE_OPEN when an unpaid invoice for those dates exists (an unpaid invoice for any other dates is voided and replaced); LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now, or is paid for more than a month ahead\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
             "content": {
               "application/json": {
                 "schema": {
@@ -30912,7 +30912,7 @@
             "type": "string",
             "format": "date",
             "example": "2027-04-14",
-            "description": "Exclusive: the first date after the period."
+            "description": "Exclusive: the first date after the period. Usually a month after `start`; sooner when the period bills dates a chargeback left uncovered before a period already paid, at the full monthly fee (FEE-021)."
           },
           "timeZone": {
             "type": "string",
@@ -30974,7 +30974,7 @@
             "type": "string",
             "format": "date",
             "example": "2027-04-14",
-            "description": "Exclusive: the first date after the period."
+            "description": "Exclusive: the first date after the period. Usually a month after `start`; sooner when the period bills dates a chargeback left uncovered before a period already paid, at the full monthly fee (FEE-021)."
           },
           "timeZone": {
             "type": "string",

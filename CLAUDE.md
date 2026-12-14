@@ -295,7 +295,7 @@ PROP-037 are closed. Evidence: `docs/requirements/evidence/phase-06-rates-availa
   - SEA-005: search does not yet use the dated inventory or the server price;
   - INV-D4 waits on partner feeds (phase 8).
 
-**Phase 7 in progress, redirected by ADR-0010.** The platform does not take payment for
+**Phase 7 closed, with items left open; redirected by ADR-0010.** The platform does not take payment for
 stays. Guests reserve for free, and owners and agencies pay a monthly listing fee per
 listing, set by platform administrators. Build from
 `docs/prompts/phase-07-listing-fees.md`, not the superseded
@@ -346,8 +346,23 @@ listing, set by platform administrators. Build from
     INV-B6 is verified for fees, without the prompt's "conversion".
   - `GET /listings/{listingId}/fee-standing` serves the billing screens (FEE-020).
   - The eligibility sweep walks the catalogue by cursor.
-- **Left open in phase 7:**
-  - MSG-012 to MSG-020: their text is not in the repository; one `in-progress` row;
-  - FEE-013;
-  - PAY-055 and PAY-056.
-- Evidence: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
+- Slice 7 closed the phase. It added one product-owner answer of 2026-12-14, recorded in
+  ADR-0010.
+  - **A listing is invoiced for the earliest dates it does not cover** (FEE-021), so a
+    chargeback's gap before a paid period is billable. A shorter period costs the full
+    monthly fee; there is no pro-rating. `listing_fee_invoices_one_per_period` is now a
+    trigger over still-covered dates.
+  - **`listing_fee_invoices_one_open` carries the safety of both lock-free overlap
+    checks.** Read `invariants.md` (INV-B) before relaxing it.
+  - **The expiry, fee lapse and fee billing jobs walk every page by cursor**
+    (`LISTING_JOB_BATCH`).
+- **Left open at the close:**
+  - MSG-012 to MSG-020: built and tested, but their text is not in the repository; one
+    `in-progress` row;
+  - FEE-013: the custody scan does not read Postman or notice and email text;
+  - PAY-056: undecided for fees;
+  - PAY-023 and PAY-055: not built, no text;
+  - 12 PAY IDs with no text and no row;
+  - the slice 6 currency change is breaking in meaning. The next release must carry
+    the release note in the close-out.
+- Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.

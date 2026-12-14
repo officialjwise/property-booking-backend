@@ -128,6 +128,11 @@ export interface AppConfig {
     readonly eligibilitySweepMinutes: number;
     /** Listings re-checked per transaction; a run walks every page. */
     readonly eligibilitySweepBatch: number;
+    /**
+     * Listings the expiry, fee lapse and fee billing jobs read per page. A
+     * run walks every page by a cursor (phase 7 slice 7).
+     */
+    readonly jobBatch: number;
   };
 
   /** A listing's media. PROP-025 to PROP-033. */
@@ -288,6 +293,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       reviewRequiredIntents: env.LISTING_REVIEW_REQUIRED_INTENTS,
       eligibilitySweepMinutes: env.LISTING_ELIGIBILITY_SWEEP_MINUTES,
       eligibilitySweepBatch: env.LISTING_ELIGIBILITY_SWEEP_BATCH,
+      jobBatch: env.LISTING_JOB_BATCH,
     },
     media: {
       maxBytes: env.MEDIA_MAX_BYTES,

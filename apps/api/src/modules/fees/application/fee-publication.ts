@@ -21,7 +21,6 @@ const LEFT_FOR_THE_NEXT_RUN: ReadonlySet<ErrorCode> = new Set([
 
 /** How often the jobs look; each decides for itself whether it is due. */
 const TICK_MS = 60_000;
-const BATCH = 200;
 
 /**
  * A listing's fee standing at an instant, as the database computes it
@@ -128,18 +127,32 @@ export class ListingFeeLapseJob {
     }
   }
 
+  /**
+   * Walks every lapsed listing a page at a time, by a cursor on its id. One
+   * run reaches them all: until phase 7 slice 7 it read one page a run, and
+   * a lapsed listing past it waited for a later run.
+   */
   run(): Promise<JobRunRecord> {
     return this.runs.record('listing-fee-lapse', async (runId) => {
       const now = this.clock.now();
-      const due = await this.dataSource.query<Array<{ listing_id: string }>>(
-        `SELECT listing_id FROM pmtp_listings_fee_lapsed($1, $2)`,
-        [now, BATCH],
-      );
+      const pageSize = this.config.catalogue.jobBatch;
+      let after: string | null = null;
+      let examined = 0;
       let affected = 0;
-      for (const { listing_id: listingId } of due) {
-        if (await this.lapse(listingId, runId, now)) affected += 1;
+      for (;;) {
+        const due: Array<{ listing_id: string }> = await this.dataSource.query(
+          `SELECT listing_id FROM pmtp_listings_fee_lapsed($1, $2, $3)`,
+          [now, after, pageSize],
+        );
+        examined += due.length;
+        for (const { listing_id: listingId } of due) {
+          if (await this.lapse(listingId, runId, now)) affected += 1;
+        }
+        const last = due[due.length - 1];
+        if (due.length < pageSize || !last) break;
+        after = last.listing_id;
       }
-      return { examined: due.length, affected };
+      return { examined, affected };
     });
   }
 
@@ -205,29 +218,44 @@ export class ListingFeeBillingJob {
     }
   }
 
+  /**
+   * Walks every listing due an invoice a page at a time, by a cursor on its
+   * id. Until phase 7 slice 7 it read one page a run, and a listing it could
+   * not invoice stayed at the head of that page, so past one page of those
+   * nothing behind them was ever invoiced.
+   */
   run(): Promise<JobRunRecord> {
     return this.runs.record('listing-fee-billing', async () => {
       const now = this.clock.now();
-      const due = await this.dataSource.query<Array<{ listing_id: string; fees_begin: Date }>>(
-        `SELECT listing_id, fees_begin FROM pmtp_listings_fee_uninvoiced($1, $2)`,
-        [now, BATCH],
-      );
+      const pageSize = this.config.catalogue.jobBatch;
+      let after: string | null = null;
+      let examined = 0;
       let affected = 0;
-      for (const { listing_id: listingId, fees_begin: begins } of due) {
-        try {
-          const { replayed } = await this.invoices.issueForSystem(
-            listingId,
-            `fee-billing:${listingId}:${new Date(begins).toISOString()}`,
-          );
-          if (!replayed) affected += 1;
-        } catch (error) {
-          // Its organization invoiced it first, or it changed under this run:
-          // the next run looks again. Collection switched off is not skipped.
-          if (error instanceof AppError && LEFT_FOR_THE_NEXT_RUN.has(error.code)) continue;
-          throw error;
+      for (;;) {
+        const due: Array<{ listing_id: string; fees_begin: Date }> = await this.dataSource.query(
+          `SELECT listing_id, fees_begin FROM pmtp_listings_fee_uninvoiced($1, $2, $3)`,
+          [now, after, pageSize],
+        );
+        examined += due.length;
+        for (const { listing_id: listingId, fees_begin: begins } of due) {
+          try {
+            const { replayed } = await this.invoices.issueForSystem(
+              listingId,
+              `fee-billing:${listingId}:${new Date(begins).toISOString()}`,
+            );
+            if (!replayed) affected += 1;
+          } catch (error) {
+            // Its organization invoiced it first, or it changed under this run:
+            // the next run looks again. Collection switched off is not skipped.
+            if (error instanceof AppError && LEFT_FOR_THE_NEXT_RUN.has(error.code)) continue;
+            throw error;
+          }
         }
+        const last = due[due.length - 1];
+        if (due.length < pageSize || !last) break;
+        after = last.listing_id;
       }
-      return { examined: due.length, affected };
+      return { examined, affected };
     });
   }
 }
