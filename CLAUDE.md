@@ -245,8 +245,17 @@ lockout; no data export endpoint; no scheduled purge for old sign-in attempts or
 address left on a dead closure notice; the authenticator-secret encryption key cannot be
 rotated.
 
-Traceability rows marked † reconstruct their requirement text, because `SRS-PMTP-001` is
-not in this repository. Those rows trace to nothing checkable until it is.
+`SRS-PMTP-001` is in `docs/specs/`. The PDF is authoritative; the markdown beside it was
+extracted from it and is lossy, so check the PDF before relying on a statement. On
+2026-12-14 every matrix row was set against its real statement, and none carries
+reconstructed text any more. A row is `verified` only if its tests prove every clause.
+The record, with every finding:
+`docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
+
+The phase notes below, and many test titles, name IDs as the reconstruction understood
+them. LEAD-001, for one, which phase 6 closed on its short-stay refusal, also asks for a
+preferred contact method and viewing times, and is `in-progress`. Where a note and the
+matrix disagree, the matrix is current.
 
 **Phase 2 complete.** Organizations, memberships, mandates, verification and evidence,
 licensing, moderation. The tenant-scoping lint rule and the scoping proof over real
@@ -356,16 +365,54 @@ listing, set by platform administrators. Build from
     checks.** Read `invariants.md` (INV-B) before relaxing it.
   - **The expiry, fee lapse and fee billing jobs walk every page by cursor**
     (`LISTING_JOB_BATCH`).
-- **Left open at the close:**
-  - MSG-012 to MSG-020: built and tested, but their text is not in the repository; one
-    `in-progress` row;
-  - FEE-013: the custody scan does not read Postman or notice and email text;
-  - PAY-056: undecided for fees;
-  - PAY-023 and PAY-055: not built, no text;
-  - 12 PAY IDs with no text and no row;
-  - the slice 6 currency change is breaking in meaning. The next release must carry
+- **Closed against the specification on 2026-12-14.** Phase 7 covers 114 IDs: PAY-001 to
+  PAY-056, FEE-001 to FEE-021, MSG-012 to MSG-020, INV-B1 to INV-B12, INV-D8, BOOK-043 to
+  BOOK-046, and the eleven BOOK rows ADR-0010 withdrew or its rule withdraws. 94 are
+  `verified` or `withdrawn`; 20 are not.
+  - **Built and proven (64):**
+    - PAY-002 to PAY-004, PAY-006, PAY-008 to PAY-010, PAY-014 to PAY-018, PAY-020 to
+      PAY-029, PAY-031 and PAY-050 to PAY-054, each proven for fee payments;
+    - FEE-001 to FEE-012 and FEE-014 to FEE-021;
+    - BOOK-028 and BOOK-042, and BOOK-043 to BOOK-046;
+    - MSG-016;
+    - INV-B1 to INV-B4, INV-B6, INV-B10 to INV-B12 and INV-D8.
+  - **Withdrawn under ADR-0010 (30):** PAY-013, PAY-019, PAY-030 and PAY-032 to PAY-049;
+    BOOK-019, BOOK-020, BOOK-032, BOOK-039 and BOOK-041; INV-B5 and INV-B7 to INV-B9.
+    - ADR-0010's list was written against reconstructed text. Checked against the real
+      statements, by the ADR's own rule:
+      - seven rows it withdrew are not guest money, and are back in scope: BOOK-028,
+        BOOK-029, BOOK-031, BOOK-037, BOOK-040, BOOK-042 and PAY-001;
+      - seven it did not list are guest money, and are newly withdrawn: PAY-030,
+        BOOK-032 and BOOK-039, and outside this phase ORG-024 to ORG-026 and ORG-028.
+    - The seven newly withdrawn wait for the product owner's confirmation.
+  - **Not built (4):**
+    - PAY-005 and PAY-012, behind `[GATE-PSP]` and `[GATE-LEGAL]`;
+    - PAY-055, behind `[GATE-PSP]`;
+    - MSG-017: channel preferences and quiet hours.
+  - **Open (16): 13 `in-progress` and 3 `implemented`.** Each waits on one or more of
+    these:
+    - a test: PAY-001 and FEE-013 (the custody scan skips Postman, notices and email
+      text), PAY-007 (an invoice's items), BOOK-031 (the original snapshot after an
+      amendment), MSG-018 (no credential or payment identifier in a notice);
+    - a build or a document: PAY-011, BOOK-037, BOOK-040, MSG-013 to MSG-015 and
+      MSG-020;
+    - a product-owner decision: PAY-056 (is an invoice shown as paid a ledger figure?),
+      BOOK-029 and BOOK-031 (can a free reservation be amended?);
+    - a provider: MSG-012 (SMS and push), MSG-019 (bounces and complaints);
+    - the frontend's half: PAY-001, PAY-011 and PAY-056.
+  - **INV-B10 no longer proves its statement.** It is verified as ADR-0010 reworded it,
+    for a fee receipt. The specification's INV-B10 is a receipt for any past booking,
+    which a free reservation does not have. The product owner chooses whether to
+    withdraw it or prove it for bookings. No invariant evidence changed.
+  - **The specification has no listing fee.** The FEE rows, BOOK-043 to BOOK-046,
+    INV-B11, INV-B12 and INV-D8 are ADR-0010's own IDs. CHG-001 and CHG-005 ask for a
+    change request before such code merges. None was raised, and `SRS-PMTP-001` is still
+    version 1.0.
+  - The slice 6 currency change is breaking in meaning. The next release must carry
     the release note in the close-out.
 - Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`.
+  Each row's judgement against its statement, and what blocks it:
+  `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
 **Phase 8 in progress.** Slice 1 is merged: storefronts (ADS-001 to ADS-006). Build the
 rest from `docs/prompts/phase-08-distribution-and-analytics.md`.
@@ -375,5 +422,8 @@ rest from `docs/prompts/phase-08-distribution-and-analytics.md`.
 - **ADS-006 is behind `[GATE-LEGAL]`.** The storefront content standard is a marked
   placeholder; production refuses it at boot (`STOREFRONT_CONTENT_STANDARD_VERSION`).
   Counsel's wording goes in as a new version, with no code change.
+- **The reconciliation sent ADS-001 and ADS-004 back to `in-progress`.** The storefront
+  has no branches, coverage areas or contact route, and displaying the licence is the
+  frontend's half.
 - **ADR-0008 (row-level security) is owed a revisit before slice 4 adds partners.**
 - Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.
