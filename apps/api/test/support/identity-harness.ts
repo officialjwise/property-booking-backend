@@ -48,6 +48,8 @@ export interface BootOptions {
   readonly payments?: boolean;
   /** Listings the eligibility sweep re-checks per page, so a suite can cover several pages cheaply. */
   readonly eligibilitySweepBatch?: number;
+  /** Listings the expiry, fee lapse and fee billing jobs read per page. */
+  readonly jobBatch?: number;
 }
 
 function configFor(options: BootOptions): AppConfig {
@@ -63,6 +65,7 @@ function configFor(options: BootOptions): AppConfig {
       ...config.catalogue,
       eligibilitySweepBatch:
         options.eligibilitySweepBatch ?? config.catalogue.eligibilitySweepBatch,
+      jobBatch: options.jobBatch ?? config.catalogue.jobBatch,
     },
   };
 }

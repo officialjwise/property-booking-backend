@@ -140,7 +140,8 @@ export class ListingFeePeriodViewDto implements ListingFeePeriodView {
   @ApiProperty({
     format: 'date',
     example: '2027-04-14',
-    description: 'Exclusive: the first date after the period.',
+    description:
+      'Exclusive: the first date after the period. Usually a month after `start`; sooner when the period bills dates a chargeback left uncovered before a period already paid, at the full monthly fee (FEE-021).',
   })
   end!: IsoDate;
   @ApiProperty({ example: 'Africa/Accra', description: 'The property’s time zone.' })

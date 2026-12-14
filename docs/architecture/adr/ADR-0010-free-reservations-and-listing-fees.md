@@ -6,7 +6,8 @@
 - **Amended:** 2026-12-11. Its three open questions settled, and its relation to
   subscriptions; see "Settled after acceptance". 2026-12-13: what gates publication
   while production cannot collect a fee. 2026-12-13, later: scheduling while collection
-  is off, the billing currency, and a charged-back fee payment
+  is off, the billing currency, and a charged-back fee payment. 2026-12-14: an invoice is
+  for the earliest dates a listing does not cover
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
@@ -259,3 +260,31 @@ and now gates listing-fee collection.
       - It stays invoiceable, so it can be paid again and return.
     - Requirements PAY-053, PAY-054, FEE-011 and INV-D8. New requirement FEE-019
       (`[DERIVED]`).
+  - **A listing is invoiced for the earliest dates it does not currently cover,** not for
+    the dates after its last period. Decided by the product owner on 2026-12-14,
+    answering the gap phase 7 slice 6's evidence raised.
+    - **The gap it closes:**
+      - A period charged back while the next one is already paid leaves dates in the
+        middle that nothing could bill.
+      - The listing sat down until the next period arrived on its own.
+      - Billing the earliest uncovered dates closes that gap, and every other gap,
+        without a special case for chargebacks.
+    - **The rule:**
+      - The next invoice starts at the first date, from today in the property's
+        calendar, that no paid period still covers. What a period still covers is its
+        range after any chargeback (FEE-019).
+      - It runs one calendar month from there, or up to the start of the next paid
+        period if that comes sooner. It never overlaps a period the listing already
+        holds.
+      - A listing covered continuously for more than a month ahead is not invoiced, as
+        before.
+    - **A replacement invoice costs the full monthly fee. There is no pro-rating.**
+      - An invoice that covers fewer dates than a month, because a paid period follows
+        it, is charged the whole monthly fee in force.
+      - **This is intended, not a defect.** "No part-month charges, no proration" in the
+        decision above still holds for the charge. What changes is only that a period
+        may be shorter than a month.
+      - Pro-rating, if it is ever wanted, is a new stored field on the invoice and a new
+        rule for new invoices. It is never a reinterpretation of an invoice already
+        issued. Tax was handled the same way (FEE-014).
+    - Requirements FEE-004, FEE-012 and FEE-019. New requirement FEE-021 (`[DERIVED]`).

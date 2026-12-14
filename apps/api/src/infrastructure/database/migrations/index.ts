@@ -29,6 +29,8 @@ import { ListingFees1796460000000 } from './1796460000000-ListingFees';
 import { ListingFeePublication1796470000000 } from './1796470000000-ListingFeePublication';
 import { ListingFeeBillingCurrency1796480000000 } from './1796480000000-ListingFeeBillingCurrency';
 import { ListingFeeDisputes1796490000000 } from './1796490000000-ListingFeeDisputes';
+import { ListingFeeInvoiceCover1796500000000 } from './1796500000000-ListingFeeInvoiceCover';
+import { ListingFeeJobCursors1796510000000 } from './1796510000000-ListingFeeJobCursors';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -68,4 +70,6 @@ export const MIGRATIONS = [
   ListingFeePublication1796470000000,
   ListingFeeBillingCurrency1796480000000,
   ListingFeeDisputes1796490000000,
+  ListingFeeInvoiceCover1796500000000,
+  ListingFeeJobCursors1796510000000,
 ];

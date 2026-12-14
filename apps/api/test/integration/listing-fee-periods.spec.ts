@@ -149,10 +149,17 @@ describe('one paid invoice grants exactly one period (INV-B12, FEE-006 to FEE-00
     );
 
   /** A second issued invoice for the listing whose period overlaps the first's by `shift` days. */
+  /**
+   * An invoice for dates `invoice` covers, `shift` days on. Since slice 7
+   * (FEE-021) the database refuses one outright
+   * (`listing_fee_invoices_one_per_period`), so to reach the period guard
+   * behind it this inserts it with that one trigger off, in one transaction
+   * that turns it back on before committing: no other session ever sees it
+   * off.
+   */
   const overlappingInvoice = async (shift: number): Promise<string> => {
     const id = randomUUID();
-    await query(
-      `INSERT INTO listing_fee_invoices
+    const insert = `INSERT INTO listing_fee_invoices
          (id, organization_id, listing_id, intent, listing_fee_id, currency, fee_amount_minor,
           tax_treatment, tax_amount_minor, total_amount_minor, period_start, period_end, time_zone,
           status, provider, provider_reference, issue_key, issued_by, issued_at)
@@ -160,9 +167,20 @@ describe('one paid invoice grants exactly one period (INV-B12, FEE-006 to FEE-00
               tax_treatment, tax_amount_minor, total_amount_minor, period_start + $3::int,
               period_end + $3::int, time_zone, 'issued', provider, 'raw_' || $1::text,
               'raw-' || $1::text, issued_by, issued_at
-         FROM listing_fee_invoices WHERE id = $2`,
-      [id, invoice.id, shift],
-    );
+         FROM listing_fee_invoices WHERE id = $2`;
+    await expect(query(insert, [id, invoice.id, shift])).rejects.toMatchObject({
+      code: '23P01',
+      constraint: 'listing_fee_invoices_one_per_period',
+    });
+    await harness.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `ALTER TABLE listing_fee_invoices DISABLE TRIGGER listing_fee_invoices_one_per_period`,
+      );
+      await manager.query(insert, [id, invoice.id, shift]);
+      await manager.query(
+        `ALTER TABLE listing_fee_invoices ENABLE TRIGGER listing_fee_invoices_one_per_period`,
+      );
+    });
     return id;
   };
 

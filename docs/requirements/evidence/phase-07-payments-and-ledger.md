@@ -2724,3 +2724,615 @@ Two earlier full runs on this branch failed:
   - FEE-013;
   - PAY-055 and PAY-056.
 - **Left alone:** the viewings `40P01` under TRK-008, as instructed.
+
+## Listing-fees slice 7 evidence: the earliest uncovered dates, four fixes, 2026-12-14
+
+Prompt: the slice 7 instruction of 2026-12-14, which also closes phase 7 (see the
+close-out below).
+
+- **Requirement `verified`:** FEE-021, new and `[DERIVED]` from ADR-0010.
+- **Rows updated:**
+  - FEE-004, FEE-008, FEE-011, FEE-012 and FEE-019;
+  - PROP-016;
+  - INV-B12 and INV-D8.
+- **Fixes:**
+  1. the `one_open` coupling, written down;
+  2. the one-page jobs;
+  3. the flaky posting test;
+  4. `down()` refusing by name.
+
+### The product owner's answer
+
+Recorded in ADR-0010 under "Settled after acceptance", dated 2026-12-14, in its own
+commit (`3f8986c`) before any code. No ADR status changed.
+
+**A listing is invoiced for the earliest dates it does not currently cover,** not for the
+dates after its last period. This answers slice 6's report: a period charged back while
+the next one is already paid left dates in the middle that nothing could bill, and the
+listing sat down until the next period arrived on its own.
+
+**A replacement invoice costs the full monthly fee. There is no pro-rating.**
+
+- This is intended, not a defect.
+- Only the period may be shorter than a month. The charge is never a part-month charge.
+- Pro-rating, if it is ever wanted, is a new stored field. It is not a reinterpretation
+  of invoices already issued, the same way tax was (FEE-014).
+
+**The rule (`nextPeriod`, `paidTooFarAhead` in `fee-rules.ts`):**
+
+- **Start:** where the cover running unbroken from today ends, or today if nothing
+  covers today.
+- **End:** a month after the start, or the start of the next covered range if that
+  comes sooner.
+- **Refused** while the cover from today runs unbroken more than a month ahead, as
+  before.
+- **What counts as cover:** a paid period's live range after any chargeback
+  (`pmtp_listing_fee_period_live`). An unpaid invoice covers nothing.
+- **For a listing paid without a gap** this gives the same dates as before. The 25
+  earlier cases in `fee-rules.spec.ts` keep their expectations.
+
+**An unpaid renewal when a chargeback uncovers earlier dates.** The renewal invoice is
+for later dates, so it is voided and replaced by an invoice from the chargeback's day.
+This uses slice 3's existing replacement path. A payment of the voided renewal that still
+arrives is recorded and goes to reconciliation (PAY-020). It grants nothing.
+
+### The proof the product owner asked for
+
+`listing-fee-chargebacks.spec.ts`, "invoices the earliest dates nothing covers (FEE-021)",
+first case:
+
+1. **Setup:**
+   - March is paid, `[2027-03-14, 2027-04-14)`;
+   - the April renewal is paid, `[2027-04-14, 2027-05-14)`;
+   - on 2027-04-05 March's payment is charged back.
+2. **The chargeback:** the listing is hidden at once and lapses as `fee_lapsed`.
+3. **The gap invoice:** `[2027-04-05, 2027-04-14)`, nine days, at the full
+   15000 minor units (150.00 GHS). It names the same schedule entry as April.
+4. **Payment:** the invoice is paid in the sandbox, and the listing's standing is `paid`.
+5. **Back through the gate at once:** the listing is published through the gate and
+   answers the public read.
+6. **Nothing more to bill:** a further invoice is refused
+   `LISTING_FEE_INVOICE_STATE_INVALID`, since the cover now runs unbroken to 2027-05-14.
+7. **The live ranges are back to back, with no overlap:**
+   - `[2027-03-14,2027-04-05)`;
+   - `[2027-04-05,2027-04-14)`;
+   - `[2027-04-14,2027-05-14)`.
+
+   The pairwise overlap count over live ranges is 0.
+
+8. **The renewal follows:** on 2027-04-14 the listing is still paid and public, and the
+   next invoice is `[2027-05-14, 2027-06-14)`.
+
+**The other four cases:**
+
+- **An unpaid renewal is replaced.** The gap invoice is `[2027-04-05, 2027-05-05)` and
+  the renewal is voided. The renewal's late payment comes back with outcome
+  `reconciliation` and one reconciliation item. The next invoice is
+  `[2027-05-05, 2027-06-05)`.
+- **A period charged back on its own first day** is invoiced again from that day,
+  `[2027-03-14, 2027-04-14)`, and paid. The live ranges are `empty` and
+  `[2027-03-14,2027-04-14)`.
+- **A renewal charged back before it began** is invoiced again from the day it would have
+  begun.
+- **A raw invoice for dates a paid period covers** is refused by the database with 23P01
+  `listing_fee_invoices_one_per_period`.
+
+`fee-rules.spec.ts` adds 6 cases for the rule, 31 in all:
+
+- the gap before a paid period;
+- the gap from today, never dates already past;
+- a whole month when the next period is further off;
+- the first of several gaps;
+- a gap inside the month however far the cover runs beyond it;
+- still refused while the cover runs unbroken past a month.
+
+**Negative controls:**
+
+- **On slice 6's rule** (`fee-rules.ts`, `fee-invoice.use-cases.ts` and
+  `fee-standing.use-cases.ts` from `origin/main`, schema as this slice), the first case
+  fails with "The listing is paid until 2027-05-14. Its next period is invoiced once less
+  than a month remains". That is the gap slice 6 reported. The other four pass there:
+  slice 6's rule already started from the live cover when nothing later was paid.
+- **On slice 6's schema** (this slice's rule, the new migration unregistered):
+  - the first-day and before-start cases fail on
+    `duplicate key ... listing_fee_invoices_one_per_period`;
+  - the raw invoice over covered dates is accepted.
+
+### Why a migration: `ListingFeeInvoiceCover1796500000000`
+
+`listing_fee_invoices_one_per_period` was a unique index on `(listing_id, period_start)`
+over invoices not void. It cannot see a chargeback, so it was wrong both ways:
+
+- **It refused two invoices the answer requires.** A period charged back on its first
+  day starts its replacement on the same day as the charged-back invoice. So does a
+  renewal charged back before it began.
+- **It let through what it was there to stop:** an invoice for dates a paid period still
+  covers, if it started on another day.
+
+It is now a `BEFORE INSERT` trigger check with the same name and SQLSTATE 23P01. It
+refuses an invoice, not void, for dates another invoice of the listing still covers:
+
+- an issued invoice covers its whole period;
+- a paid one covers its live range after any chargeback;
+- a void one covers nothing.
+
+An index on `(listing_id, period_start)` replaces the unique index's lookup. `down()`
+refuses, naming itself, while a listing holds two invoices, not void, starting on one
+day. The unique index could not be rebuilt over them.
+
+**Its safety rests on `listing_fee_invoices_one_open`,** as `no_overlap`'s does (fix 1
+below).
+
+**Mutation runs.** Each mutation was applied to the migration file, the chargebacks,
+periods and listing-fees specs were run (58 tests), and the file was then restored and
+compared byte for byte.
+
+| Mutation                                                   | Fails | Which                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The check made a no-op (`IF false AND ...`)                | 3     | the raw invoice over covered dates; the two overlap tests whose setup asserts this refusal first                                                                                                                          |
+| The check blind to chargebacks (each invoice's full dates) | 7     | 6 by the check's own refusal: slice 6's "stays invoiceable from today", the four FEE-021 cases that re-invoice charged-back dates, and the period-overlap test's re-invoice; 1 hook timeout in the run that followed them |
+
+### Fix 1: the coupling behind the overlap guards
+
+`listing_fee_periods_no_overlap` (slice 6) and now `listing_fee_invoices_one_per_period`
+are trigger checks that take no lock. They are concurrency-safe only because
+`listing_fee_invoices_one_open` keeps one unpaid invoice per listing:
+
+- two period grants for one listing never run at once;
+- a second invoice insert waits on the first's index entry.
+
+There is deliberately no concurrent overlap test, because under `one_open` the race
+cannot be set up. If `one_open` is relaxed, say to let an organization pay two months up
+front, both checks become unsafe and no test fails.
+
+Written where it will be seen, with no migration added for it:
+
+- **`docs/architecture/invariants.md`, under INV-B:** "A coupling to read before changing
+  `listing_fee_invoices_one_open`". It says what to do first: lock both checks, and add
+  the concurrent test.
+- **The slice 3 migration `1796460000000-ListingFees`:**
+  - a "READ THIS BEFORE CHANGING `listing_fee_invoices_one_open`" paragraph in its
+    header;
+  - a one-line pointer above the index.
+
+  Comments only: `git diff` shows no SQL line changed. The new migration's header says
+  the same.
+
+### Fix 2: the one-page jobs
+
+`ListingExpiryJob`, `ListingFeeLapseJob` and `ListingFeeBillingJob` each read one page of
+200 a run. Each now walks every page by a keyset cursor, as the eligibility sweep does
+since slice 6:
+
+- **Expiry:** on `(expires_at, id)`, one transaction per page, `SKIP LOCKED` as before.
+- **Lapse and billing:** on listing id, through the new 3-argument
+  `pmtp_listings_fee_lapsed(at, after, limit)` and
+  `pmtp_listings_fee_uninvoiced(at, after, limit)` (migration
+  `ListingFeeJobCursors1796510000000`). Its `down()` restores the 2-argument bodies,
+  compared line for line with `1796480000000`.
+- **Page size:** `LISTING_JOB_BATCH`, default 200, at most 5000, in `.env.example`.
+
+**Billing was the one that mattered.** A listing billing could not invoice, and that was
+not yet withdrawn, stayed at the head of the page. Past a page of those nothing was
+invoiced, so the fee was never asked for.
+
+`listing-job-pages.spec.ts` boots with a page of 3 and builds catalogues larger than
+that. The one-page code was run with its batch set to 3, from `origin/main`, with the
+cursor migration unregistered.
+
+| Job     | Case                                                           | One-page code (expected → got)                  | This slice                                                          |
+| ------- | -------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------- |
+| Expiry  | 4 due a warning, then 3 more behind them, then 4 due to expire | examined 4, affected 4 → examined 3, affected 3 | 4/4, then 7 examined 3 warned, then 7 examined 4 expired; 7 notices |
+| Billing | 7 listings in a first fee's response window                    | examined 7, affected 7 → examined 3, affected 3 | 7/7, 7 invoices issued by the system; rerun 0/0                     |
+| Lapse   | 7 listings whose window ended unpaid                           | examined 7, affected 7 → examined 3, affected 3 | 7/7, all withdrawn `fee_lapsed`; rerun 0/0                          |
+
+Each case fails on the one-page code at its first run, and all 3 pass on this slice.
+
+### Fix 3: the flaky posting test
+
+`stay-postings.spec.ts`, "settles under the terms in force at the capture", is on the
+switched-off guest-payment path.
+
+- **The cause:** it ordered two `commission_accrued` postings by `recorded_at` alone.
+  Both carry the fixed clock's instant, so the tie came back in either order.
+- **The fix is in the test's ordering only:**
+  `ORDER BY p.recorded_at, b.created_at, b.id`, joined to the bookings. The two stays are
+  made a minute apart, so the first stay's commission reads first. No product code
+  changed.
+- **Settled:** 30 consecutive runs of the spec with the tie-break, each 8 of 8 passed.
+- **The original ordering, run alone:** 30 of 30 runs pass. The flake does not reproduce in
+  isolation, so the loop above cannot by itself show that the flake is gone. Slice 6 saw
+  the test fail in a full run and pass alone three times in a row.
+- **What does show the cause:** a one-off print, not committed, from the original spec:
+
+  ```
+  TIE [{"recorded_at":"2027-03-01T09:02:30.000Z","booking_created":"2027-03-01T09:01:30.000Z","version":1},
+       {"recorded_at":"2027-03-01T09:02:30.000Z","booking_created":"2027-03-01T09:02:30.000Z","version":2}]
+  ```
+
+  The two postings share one `recorded_at`, so `ORDER BY recorded_at` leaves their order
+  to the plan. Their bookings were created a minute apart, so the new tie-break orders
+  them by those bookings, whatever the plan. A test that sometimes fails is worse than
+  one that always does.
+
+### Fix 4: `down()` with a chargeback present
+
+`ListingFeeDisputes1796490000000.down()` now refuses first, with SQLSTATE 55000 and a
+message naming the migration and what it holds. For example: "Cannot revert
+ListingFeeDisputes1796490000000 while it holds records the earlier schema cannot: 1
+chargeback(s), 1 dispute(s), ... Records are never dropped or rewritten to revert a
+migration; revert on a database without them."
+
+- **What it counts:** chargebacks, disputes, dispute events, fee notices, and
+  reconciliation runs and items.
+- **The refusal itself is unchanged.** It only says why now.
+- **The test** ("will not revert its migration while a chargeback exists, and says why
+  rather than failing a check") rolls back whatever it does.
+  - Run against `origin/main`'s `down()`, it fails. The message received is `check
+constraint "listing_fee_payment_events_type_valid" of relation
+"listing_fee_payment_events" is violated by some row`.
+- **A correction to the instruction's premise:** before this slice, `down()` refused a
+  fee notice the same raw way, through `organization_notices_kind_valid`. It did not
+  refuse clearly. It does now, as one of the counts.
+- **`up()` is untouched.** The hunk starts at `down()`.
+- **The new `ListingFeeInvoiceCover1796500000000.down()`** refuses by name in the same
+  way. It is asserted in the first-day chargeback case.
+
+#### Why `down()` was edited in place: an allowed exception to forward-only
+
+This was the product owner's direction of 2026-12-14. The next session should read it
+before treating this edit as precedent for anything else.
+
+**What the rule protects.** CLAUDE.md says a migration that has shipped is never edited.
+The rule exists because a shipped `up()` has already run on databases nobody here can
+reach. Editing it would leave those databases with a schema no file describes, and a
+fresh database built from the edited file would differ from them.
+
+**Why `down()` is different.** It has not run anywhere that matters. It runs only:
+
+- in the test rebuild;
+- in the populated-database check;
+- when a developer reverts their own database by hand with `pnpm db:revert`, the
+  development-only path its comment names.
+
+Editing it changes no schema that exists anywhere. A new migration could not reach it
+anyway: `down()` belongs to its own migration, and a later migration cannot change how
+an earlier one reverts.
+
+**Why this edit is safe to make.** It adds a refusal before the existing statements. It
+writes nothing, and it refuses exactly the databases the old `down()` already failed on.
+The only difference is that it says why.
+
+**The limits of the exception:**
+
+- it covers `down()` only, never `up()`;
+- it covers only changes that refuse more clearly or refuse earlier;
+- a `down()` change that alters what a successful revert does to a schema is not covered.
+
+The comment added to `ListingFees1796460000000` sits outside both methods and changes no
+SQL, so it falls under none of this.
+
+### Existing tests changed
+
+None was loosened. No assertion was removed or weakened.
+
+- **`fee-rules.spec.ts`:** `nextPeriod` and `paidTooFarAhead` take the covered ranges
+  instead of the last paid end. Each old case is translated with a helper, `paidTo(end)`,
+  a month ending there. Every expected value is as it was.
+  - One input needed two ranges: "paid to 15 April" on 14 March is two months back to
+    back, since one month ending 15 April does not cover 14 March.
+  - A comment in the spec records the change.
+- **Two overlap tests now get around the new check in their setup:**
+  - which: `listing-fee-chargebacks.spec.ts` "still refuses a period overlapping what
+    another still covers, but not the dates a chargeback took away", and
+    `listing-fee-periods.spec.ts`'s `overlappingInvoice` helper behind "by
+    `listing_fee_periods_no_overlap`";
+  - why: each builds an overlapping invoice on purpose, to prove the period guard behind
+    it;
+  - how: each now first asserts that the new check refuses that invoice (23P01
+    `listing_fee_invoices_one_per_period`). It then inserts it with that one trigger
+    disabled, inside one transaction;
+  - the period guard's assertions are unchanged.
+- **`stay-postings.spec.ts`:** the tie-break above.
+
+### Migrations
+
+**Fresh database:** the integration and e2e global setups rebuild from every migration on
+each run, and `migrations.spec.ts` passes.
+
+**Populated database:** a temporary spec, deleted after the run and not committed. It:
+
+1. built four published listings under a fee:
+   - one paid;
+   - one invoiced and unpaid;
+   - one paid with its renewal paid;
+   - one not yet invoiced;
+2. reverted both slice 7 migrations, counted, and read the schema;
+3. applied them again, counted, and read the schema again;
+4. ran the billing and lapse jobs;
+5. charged back the renewed listing's first period mid-month, then billed and paid the
+   gap.
+
+```
+BEFORE {"listings":4,"published":4,"invoices":4,"paid":3,"periods":3,"postings":3,"chargebacks":0,"audit":123} {"unique_index":0,"trigger":1,"job_functions":"p_at, p_after, p_limit (x2)"}
+DOWN   {...the same counts} {"unique_index":1,"trigger":0,"job_functions":"p_at, p_limit (x2)"}
+UP     {...the same counts} {"unique_index":0,"trigger":1,"job_functions":"p_at, p_after, p_limit (x2)"}
+JOBS   billing examined 1 affected 1; lapse examined 0 affected 0
+GAP    2027-04-05 2027-04-14 15000 [2027-03-14,2027-04-05) [2027-04-05,2027-04-14) [2027-04-14,2027-05-14)
+AFTER  {"listings":4,"published":4,"invoices":6,"paid":4,"periods":4,"postings":5,"chargebacks":1,"audit":128}
+```
+
+### Contract change for the frontend
+
+There is no new type, field, route or error code. Descriptions change, because what a
+period means has changed:
+
+- **`ListingFeePeriodView`:** was "one month of a listing". It is now usually one month,
+  and shorter when it bills dates a chargeback left before a period already paid, at
+  the full monthly fee.
+- **`ListingFeeInvoiceStatus.Void`:** also replaced when a chargeback uncovers earlier
+  dates.
+- **`LISTING_FEE_INVOICE_OPEN`:** now "for the dates it would be invoiced for now".
+- **`POST /listings/{listingId}/fee-invoices`:** its description and 409 text, in
+  OpenAPI and Postman, which were regenerated (7 lines each).
+
+A screen that assumed an invoice is always a month long must not.
+
+### Decisions a reviewer might make differently
+
+Each is reversible.
+
+- **An unpaid renewal is voided, not kept,** when a chargeback uncovers earlier dates.
+  The alternative was to bill the gap and keep the renewal open too, but that needs two
+  unpaid invoices per listing, which is exactly what `one_open` forbids.
+- **A gap starting today is billed from today.** Dates already past are never billed,
+  as before.
+- **`LISTING_JOB_BATCH` is one setting for the three jobs.** The sweep keeps its own,
+  `LISTING_ELIGIBILITY_SWEEP_BATCH`.
+
+### Not done in this slice
+
+Nothing asked for. The phase 7 items still open are in the close-out below.
+
+### Verification
+
+`pnpm verify` on 2026-12-14, its exit code read from the shell: **0**, on the first full
+run.
+
+| Suite       | Files | Tests |
+| ----------- | ----- | ----- |
+| unit        | 65    | 1971  |
+| integration | 53    | 953   |
+| e2e         | 31    | 309   |
+| realtime    | 2     | 6     |
+
+The unit suite grew by 6 tests (the FEE-021 cases). Integration grew by 1 file and 9
+tests: the 3 job-page cases, 5 FEE-021 cases, and the `down()` refusal.
+
+### Slice boundary handoff
+
+- **Branch:** `feat/fees-earliest-uncovered-and-phase-close`, from main at `91610ea`. One
+  pull request. It carries:
+  - **two migrations:** `ListingFeeInvoiceCover1796500000000` and
+    `ListingFeeJobCursors1796510000000`;
+  - **edits to two merged migrations that no release carries** (v0.5.0 predates both).
+    The `down()` edit is the allowed exception recorded under fix 4:
+    - a comment in `ListingFees1796460000000`;
+    - `down()` only in `ListingFeeDisputes1796490000000`.
+
+    `up()` SQL is unchanged in both;
+
+  - **a contract change in description only,** above;
+  - **the ADR-0010 amendment,** with no status change.
+- **Left alone:** the viewings `40P01` under TRK-008, and
+  `feat/payouts-approval-execution`, as instructed.
+
+## Phase 7 close-out, 2026-12-14
+
+Phase 7 is closed as far as this repository allows. It is not closed in full:
+three requirements are `in-progress` and two inside its scope are not built.
+They are listed below with what each lacks. None is marked to make the phase
+close.
+
+### What phase 7 delivered
+
+ADR-0010 redirected the phase on 2026-12-10. The platform takes no payment for
+stays:
+
+- **Guests reserve for free**, and the listing organization accepts or declines.
+- **Owners and agencies pay a monthly listing fee per listing,** set by platform
+  administrators.
+- **The guest-money code is kept, switched off** behind `FEATURE_GUEST_PAYMENTS`, and
+  its tests still run.
+
+### Built and proven (`verified`)
+
+| Family     | Rows                                                                                                                               | Evidence                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| FEE        | FEE-001 to FEE-012, FEE-014 to FEE-021 (20)                                                                                        | slices 3, 5, 6 and 7 above; each row names its tests        |
+| PAY        | PAY-002, PAY-003, PAY-006, PAY-008 to PAY-011, PAY-014 to PAY-018, PAY-020 to PAY-022, PAY-024 to PAY-031, PAY-050 to PAY-054 (28) | slices 1 to 4b, then slices 3 and 6 for fee payments        |
+| BOOK       | BOOK-039, BOOK-043 to BOOK-046 (5)                                                                                                 | listing-fees slice 2                                        |
+| Invariants | INV-B1 to INV-B4, INV-B6, INV-B10 to INV-B12, INV-D8; INV-A1 to A3, A5, A7 re-proven on free reservations                          | `reservation-inventory.spec.ts`, and the slices named above |
+
+Each of these rows in the traceability matrix names its implementation and its
+tests. Slice 7 brought these rows up to date:
+
+- FEE-004, FEE-008, FEE-011, FEE-012 and FEE-019;
+- FEE-021, which is new;
+- PROP-016, INV-B12 and INV-D8.
+
+Every spec file that a FEE, PAY, MSG, INV-B or INV-D8 row names was checked
+against the repository, and all of them exist. No PAY row needed a change. Each
+database guard added in slices 3, 5, 6 and 7 has a mutation run recorded in the
+section for the slice that added it.
+
+### Withdrawn under ADR-0010 (`withdrawn`, code dormant, tests kept)
+
+The platform does not hold, refund or pay out guests' money. The table lists 26
+rows: 13 PAY, 9 BOOK and 4 INV-B.
+
+| Family | Rows                                                                                         | Why                                                          |
+| ------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| PAY    | PAY-001 (replaced by FEE-013), PAY-013, PAY-019, PAY-032 to PAY-035, PAY-038, PAY-039 (9)    | guest payment, refunds and commission                        |
+| PAY    | PAY-044 to PAY-046, PAY-049 (4)                                                              | payouts; slice 5b stays unmerged                             |
+| BOOK   | BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040, BOOK-041, BOOK-042 (9) | confirmation by payment, and money owed on a booking         |
+| INV-B  | INV-B5, INV-B7, INV-B8, INV-B9 (4)                                                           | a late guest payment, refunds, commission, payout separation |
+
+### Not built, or not proven
+
+**MSG-012 to MSG-020: `in-progress`, one row of nine.**
+
+- **What is built:**
+  - four fee notices through the outbox:
+    - invoice issued;
+    - invoice paid;
+    - period ending, with one reminder per period;
+    - charged back;
+  - a lapse, told by the `listing_withdrawn` notice;
+  - the reservation outcomes (BOOK-046).
+- **What is tested:**
+  - `listing-fee-notices.spec.ts`;
+  - `listing-fee-chargebacks.spec.ts`;
+  - `reservations.spec.ts` (BOOK-046).
+- **What is missing: the nine requirement statements.** They are in `SRS-PMTP-001`,
+  which this repository does not contain. The prompts paraphrase them only as:
+  - "fee receipts and reservation notifications" (phase 7 prompt);
+  - "the invoice issued, paid, expiring and lapsed" (slice 6).
+
+  Without the text, which notice satisfies which ID, and whether any ID asks for
+  something not built, such as a channel, a time limit or a voided-invoice notice,
+  would be a guess. They are not reconstructed.
+
+- **What would close it:**
+  1. The nine statements, copied from `SRS-PMTP-001` into the matrix, one row per ID.
+  2. Each row mapped to the notice and test that satisfy it, or marked `not-started`
+     with a reason if nothing built does.
+  3. Anything missing built and tested as its own slice.
+
+**FEE-013: `in-progress`.**
+
+- **The requirement:** "the platform collects listing fees only … no interface implies
+  otherwise".
+- **What is done:** the fee module states its boundary, and the custody-language scan
+  in `pay-boundaries.spec.ts` passes over the OpenAPI document and the contracts.
+- **What is missing:** the scan does not read the Postman collection or the text of
+  any notice or email the platform sends. "No interface" is shown for two interfaces of
+  four.
+- **What would close it:**
+  - extend the scan to those two;
+  - a decision on whether the repository's own documents count. ADRs name custody in
+    order to rule it out, so a plain scan of `docs/` would flag them.
+
+**PAY-056: `in-progress`.**
+
+- **The requirement:** "every monetary figure shown anywhere is derived from the
+  ledger".
+- **Its guest half** is proven and dormant.
+- **For fees:**
+  - an invoice and the fee standing show the invoice's stored figures, which FEE-004
+    makes the source;
+  - the receipt is checked against the ledger and refused on any disagreement
+    (FEE-009).
+- **What would close it:** a reading of PAY-056 for fees, which needs its text. Either
+  the invoice snapshot counts, and it closes on the existing tests, or the shown figures
+  must be read from the ledger, which is a new slice.
+
+**PAY-023 and PAY-055: not built.**
+
+- They lie inside the ranges the listing-fees prompt still requires (PAY-020 to PAY-031,
+  PAY-050 to PAY-056).
+- No document in this repository gives their text, so neither has a row. Each needs
+  its statement before it can be built or withdrawn.
+
+**PAY-004, PAY-005, PAY-007, PAY-012, PAY-036, PAY-037, PAY-040 to PAY-043, PAY-047 and
+PAY-048: no row.**
+
+- These 12 are on neither the prompt's required list nor its withdrawn list.
+- Their text is not in the repository either. They may be guest money, and so
+  withdrawn, or not. That cannot be told without their text.
+
+### SRS-PMTP-001
+
+- **It has not appeared.** `docs/requirements/` holds only:
+  - `srs-reference.md`, the phase 0 index, unchanged since commit `04c82ee`;
+  - the traceability matrix;
+  - the evidence files.
+
+  No file anywhere in the repository has the name.
+
+- **152 rows in the matrix carry reconstructed requirement text (†).** One of them,
+  MSG-012 to MSG-020, stands for nine IDs, so the count is 160 IDs.
+  - **By status:** 142 `verified`, 8 `withdrawn`, 2 `in-progress`.
+  - **By family:**
+
+    | Family | Rows |
+    | ------ | ---- |
+    | BOOK   | 22   |
+    | ACC    | 17   |
+    | ORG    | 17   |
+    | TRU    | 17   |
+    | RATE   | 16   |
+    | TRK    | 15   |
+    | MSG    | 12   |
+    | PROP   | 8    |
+    | LEAD   | 8    |
+    | PAY    | 8    |
+    | ADM    | 6    |
+    | SEA    | 6    |
+
+  They still trace to nothing checkable: each `verified` among them proves the
+  reconstructed sentence, not the requirement.
+
+- **None changed** in this close-out.
+
+### Release note for the next version
+
+Nothing has been tagged since `v0.5.0` (`cf153b8`, phase 7 slice 2), and no tag was
+pushed. The next release is the first to carry listing fees. It carries slices 3, 5, 6
+and 7 together. The text below can be pasted.
+
+```markdown
+### Breaking: a listing fee's currency is the platform's billing currency
+
+A listing fee is now scheduled, quoted and invoiced in one currency: the platform's
+configured billing currency (`LISTING_FEE_CURRENCY`, `GHS` unless configured otherwise).
+It is no longer the currency a listing is priced in.
+
+- `POST /admin/listing-fees` refuses a fee in any other currency with `422`
+  (`VALIDATION_FAILED`, field `fee.currency`, rule `billing_currency`).
+- `ListingFeeView.fee.currency`, and every invoice's and receipt's currency, are always
+  the billing currency, whatever the listing's price currency is.
+- The fee schedule holds one fee per listing intent per instant. It is no longer one per
+  intent and currency, so `GET /listing-fees` returns at most one fee in force per intent.
+- A listing repriced into another currency owes exactly what it owed before. No exchange
+  rate or conversion appears on an invoice, a receipt or the ledger.
+
+The types are unchanged. What a currency field means has changed. A client that let an
+administrator pick a fee's currency, or that showed a listing's fee in the listing's own
+currency, must read the currency from the fee or invoice instead.
+
+### Changed meaning: an invoice period can be shorter than a month
+
+A listing is invoiced for the earliest dates no paid period covers. When a payment is
+charged back while a later period is already paid, the next invoice covers only the dates
+between them, and costs the full monthly fee: fees are never pro-rated.
+`ListingFeePeriodView` is usually one month, but not always. An unpaid invoice for later
+dates is voided and replaced when a chargeback uncovers earlier ones.
+```
+
+### Phase 7 handoff
+
+- **Open:**
+  - MSG-012 to MSG-020, FEE-013 and PAY-056, `in-progress`;
+  - PAY-023 and PAY-055, not built;
+  - the 12 PAY IDs with no row.
+
+  Every one of these waits first on `SRS-PMTP-001`'s text, except FEE-013. Its gap is
+  one unit test and a decision about documents.
+
+- **Production:**
+  - `FEATURE_PAYMENTS` is off until [GATE-PSP];
+  - scheduling a fee is refused while it is off (FEE-017);
+  - publication is gated only once a fee is in force (ADR-0010).
+- **Left alone, as instructed:** the viewings `40P01` under TRK-008, and
+  `feat/payouts-approval-execution`, which must never be merged.

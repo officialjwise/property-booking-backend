@@ -7,6 +7,9 @@ import {
   PublishCondition,
 } from '@officialjwise/property-booking-contracts';
 import { Client } from 'pg';
+import type { MigrationInterface } from 'typeorm';
+import { ListingFeeDisputes1796490000000 } from '../../src/infrastructure/database/migrations/1796490000000-ListingFeeDisputes';
+import { ListingFeeInvoiceCover1796500000000 } from '../../src/infrastructure/database/migrations/1796500000000-ListingFeeInvoiceCover';
 import { ListingFeeLapseJob } from '../../src/modules/fees/application/fee-publication';
 import type { ListingFeeInvoiceEntity } from '../../src/modules/fees/infrastructure/fee.entities';
 import { ListingDirectory } from '../../src/modules/listings/public';
@@ -99,6 +102,26 @@ describe('a charged-back fee payment (FEE-019, PAY-053, INV-D8, INV-B6)', () => 
       return error as Refusal;
     }
     throw new Error('expected a refusal, and the work succeeded');
+  };
+
+  /**
+   * A migration's `down()` run inside a transaction that is always rolled
+   * back, so it can be asked to revert without ever leaving the shared
+   * schema reverted. Resolves to the refusal's message, or 'reverted'.
+   */
+  const revertRefusal = async (migration: MigrationInterface): Promise<string> => {
+    const runner = harness.dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await migration.down(runner);
+      return 'reverted';
+    } catch (error) {
+      return (error as Error).message;
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
   };
 
   /** The invoice's money as the ledger has it: each posting kind, and the net per account. */
@@ -348,6 +371,186 @@ describe('a charged-back fee payment (FEE-019, PAY-053, INV-D8, INV-B6)', () => 
       at('2027-04-14');
       expect(await standing(listing)).toBe('unpaid');
       expect(await isPublic(listing)).toBe(false);
+    });
+  });
+
+  /*
+   * The product owner's answer of 2026-12-14 (FEE-021): a listing is invoiced
+   * for the earliest dates it does not cover, not for the dates after its
+   * last period. The invoice for a gap costs the whole monthly fee; there is
+   * no pro-rating.
+   */
+  describe('invoices the earliest dates nothing covers (FEE-021)', () => {
+    let listing: string;
+    let march: ListingFeeInvoiceEntity;
+
+    /** What each of the listing's periods still covers, earliest first. */
+    const liveRanges = () =>
+      query<Array<{ live: string }>>(
+        `SELECT pmtp_listing_fee_period_live(p.period, c.ends_on)::text AS live
+           FROM listing_fee_periods p
+           LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
+          WHERE p.listing_id = $1 ORDER BY lower(p.period), p.granted_at`,
+        [listing],
+      ).then((rows) => rows.map((row) => row.live));
+    const overlappingPairs = () =>
+      count(
+        `WITH live AS (
+           SELECT p.id, pmtp_listing_fee_period_live(p.period, c.ends_on) AS r
+             FROM listing_fee_periods p
+             LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
+            WHERE p.listing_id = $1)
+         SELECT count(*)::int AS n FROM live a JOIN live b ON a.id < b.id AND a.r && b.r`,
+        [listing],
+      );
+
+    beforeEach(async () => {
+      await firstFee();
+      listing = await readyListing(harness, world, moderator, 'owner');
+      march = await payNext(listing);
+      await publishNow(listing);
+    });
+
+    it('bills the dates a mid-month chargeback leaves before a renewal already paid, at the full fee, and returns through the gate at once', async () => {
+      at('2027-04-01');
+      const april = await payNext(listing);
+      expect(april).toMatchObject({ periodStart: '2027-04-14', periodEnd: '2027-05-14' });
+
+      at('2027-04-05');
+      await applyDispute(harness, disputeEvent(harness, march, 'lost'));
+      await expectChargedBack(march.id);
+      expect(await standing(listing)).toBe('unpaid');
+      expect(await isPublic(listing)).toBe(false);
+      expect(await lapse()).toMatchObject({ examined: 1, affected: 1 });
+      expect(await listingRow(listing)).toMatchObject({
+        status: ListingStatus.Withdrawn,
+        withdrawal_cause: ListingWithdrawalCause.FeeLapsed,
+      });
+
+      // Until 2026-12-14 this was refused: the listing was paid to 14 May,
+      // more than a month ahead, and sat down until April's period began.
+      const { invoice: gap } = await invoiceNow(listing);
+      expect(gap).toMatchObject({
+        periodStart: '2027-04-05',
+        periodEnd: '2027-04-14',
+        // The whole monthly fee for nine days: no pro-rating, by decision.
+        feeAmountMinor: String(150_00),
+        totalAmountMinor: String(150_00),
+        listingFeeId: april.listingFeeId,
+      });
+      await applyFeeEvent(harness, feeEvent(harness, gap));
+      expect(await standing(listing)).toBe('paid');
+      await publishNow(listing);
+      expect(await isPublic(listing)).toBe(true);
+      // Covered without a break to 14 May, more than a month ahead: nothing more to bill yet.
+      expect(await refusalOf(() => invoiceNow(listing))).toMatchObject({
+        code: ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
+      });
+
+      // No overlap with what the listing already holds: March as far as it
+      // still covers, the gap, and April as paid.
+      expect(await liveRanges()).toEqual([
+        '[2027-03-14,2027-04-05)',
+        '[2027-04-05,2027-04-14)',
+        '[2027-04-14,2027-05-14)',
+      ]);
+      expect(await overlappingPairs()).toBe(0);
+      expect(await periodOf(gap.id)).toBe('[2027-04-05,2027-04-14)');
+
+      // April follows on without a break, and its renewal follows April.
+      at('2027-04-14');
+      expect(await standing(listing)).toBe('paid');
+      expect(await isPublic(listing)).toBe(true);
+      expect((await invoiceNow(listing)).invoice).toMatchObject({
+        periodStart: '2027-05-14',
+        periodEnd: '2027-06-14',
+      });
+    });
+
+    it('replaces an unpaid renewal with a month from the day a chargeback uncovers, and a late payment of the renewal goes to finance', async () => {
+      at('2027-04-01');
+      const { invoice: renewal } = await invoiceNow(listing);
+      expect(renewal).toMatchObject({ periodStart: '2027-04-14', status: 'issued' });
+
+      at('2027-04-05');
+      await applyDispute(harness, disputeEvent(harness, march, 'lost'));
+      // An unpaid renewal covers nothing, so the earliest uncovered dates run a
+      // whole month from today; the renewal it replaces is voided.
+      const { invoice: gap } = await invoiceNow(listing);
+      expect(gap).toMatchObject({ periodStart: '2027-04-05', periodEnd: '2027-05-05' });
+      expect(await invoiceStatus(renewal.id)).toBe('void');
+
+      // The renewal's payment, arriving anyway, buys nothing and is queued.
+      expect(await applyFeeEvent(harness, feeEvent(harness, renewal))).toMatchObject({
+        outcome: 'reconciliation',
+      });
+      expect(
+        await count(
+          `SELECT count(*)::int AS n FROM fee_reconciliation_items WHERE invoice_id = $1`,
+          [renewal.id],
+        ),
+      ).toBe(1);
+      await applyFeeEvent(harness, feeEvent(harness, gap));
+      expect(await standing(listing)).toBe('paid');
+      expect((await invoiceNow(listing)).invoice).toMatchObject({
+        periodStart: '2027-05-05',
+        periodEnd: '2027-06-05',
+      });
+      expect(await overlappingPairs()).toBe(0);
+    });
+
+    it('bills a period charged back on its own first day from that day, though a paid invoice starts there', async () => {
+      await applyDispute(harness, disputeEvent(harness, march, 'lost'));
+      expect(await chargebackOf(march.id)).toMatchObject({ ends_on: '2027-03-14' });
+      expect(await standing(listing)).toBe('unpaid');
+
+      const { invoice: again } = await invoiceNow(listing);
+      expect(again).toMatchObject({ periodStart: '2027-03-14', periodEnd: '2027-04-14' });
+      await applyFeeEvent(harness, feeEvent(harness, again));
+      expect(await standing(listing)).toBe('paid');
+      expect(await liveRanges()).toEqual(['empty', '[2027-03-14,2027-04-14)']);
+      // Two invoices, not void, now start on one day: the unique index this
+      // migration replaced cannot hold them, so it will not be reverted over them.
+      expect(await revertRefusal(new ListingFeeInvoiceCover1796500000000())).toMatch(
+        /^Cannot revert ListingFeeInvoiceCover1796500000000: a listing holds two invoices/,
+      );
+    });
+
+    it('bills a renewal charged back before it began from the day it would have begun', async () => {
+      at('2027-04-01');
+      const april = await payNext(listing);
+      at('2027-04-02');
+      await applyDispute(harness, disputeEvent(harness, april, 'lost'));
+      at('2027-04-14');
+      expect(await standing(listing)).toBe('unpaid');
+
+      const { invoice: again } = await invoiceNow(listing);
+      expect(again).toMatchObject({ periodStart: '2027-04-14', periodEnd: '2027-05-14' });
+      await applyFeeEvent(harness, feeEvent(harness, again));
+      expect(await standing(listing)).toBe('paid');
+      expect(await overlappingPairs()).toBe(0);
+    });
+
+    it('still refuses an invoice for dates a paid period covers, in the database', async () => {
+      at('2027-03-20');
+      const raw = await refusalOf(() =>
+        query(
+          `INSERT INTO listing_fee_invoices
+             (id, organization_id, listing_id, intent, listing_fee_id, currency, fee_amount_minor,
+              tax_treatment, tax_amount_minor, total_amount_minor, period_start, period_end,
+              time_zone, status, provider, provider_reference, issue_key, issued_by, issued_at)
+           SELECT gen_random_uuid(), organization_id, listing_id, intent, listing_fee_id, currency,
+                  fee_amount_minor, tax_treatment, tax_amount_minor, total_amount_minor,
+                  '2027-03-20', '2027-04-20', time_zone, 'issued', provider,
+                  'raw-' || gen_random_uuid(), 'raw-issue-key', issued_by, $2
+             FROM listing_fee_invoices WHERE id = $1`,
+          [march.id, harness.clock.now()],
+        ),
+      );
+      expect(raw).toMatchObject({
+        code: '23P01',
+        constraint: 'listing_fee_invoices_one_per_period',
+      });
     });
   });
 
@@ -728,6 +931,18 @@ describe('a charged-back fee payment (FEE-019, PAY-053, INV-D8, INV-B6)', () => 
       );
     });
 
+    it('will not revert its migration while a chargeback exists, and says why rather than failing a check', async () => {
+      await applyDispute(harness, disputeEvent(harness, invoice, 'lost'));
+      const message = await revertRefusal(new ListingFeeDisputes1796490000000());
+      expect(message).toMatch(
+        /^Cannot revert ListingFeeDisputes1796490000000 while it holds records/,
+      );
+      expect(message).toContain('1 chargeback(s)');
+      expect(message).toContain('1 dispute(s)');
+      expect(message).not.toContain('listing_fee_payment_events_type_valid');
+      expect(await count(`SELECT count(*)::int AS n FROM listing_fee_chargebacks`)).toBe(1);
+    });
+
     it('keeps a charged-back period, the chargeback and the dispute as they were written', async () => {
       at('2027-03-20');
       await applyDispute(harness, disputeEvent(harness, invoice, 'lost'));
@@ -753,17 +968,29 @@ describe('a charged-back fee payment (FEE-019, PAY-053, INV-D8, INV-B6)', () => 
       // Now [14 March, 20 March) and [20 March, 20 April) are covered. A
       // period from 10 April overlaps the second, whatever the first lost.
       const shifted = randomUUID();
-      await query(
-        `INSERT INTO listing_fee_invoices
+      const insert = `INSERT INTO listing_fee_invoices
            (id, organization_id, listing_id, intent, listing_fee_id, currency, fee_amount_minor,
             tax_treatment, tax_amount_minor, total_amount_minor, period_start, period_end, time_zone,
             status, provider, provider_reference, issue_key, issued_by, issued_at)
          SELECT $1::uuid, organization_id, listing_id, intent, listing_fee_id, currency, fee_amount_minor,
                 tax_treatment, tax_amount_minor, total_amount_minor, '2027-04-10', '2027-05-10', time_zone,
                 'issued', provider, 'raw_' || $1::text, 'raw-' || $1::text, issued_by, issued_at
-           FROM listing_fee_invoices WHERE id = $2`,
-        [shifted, back.id],
+           FROM listing_fee_invoices WHERE id = $2`;
+      // Since slice 7 the invoice itself is refused (FEE-021). To reach the
+      // period guard behind it, insert it with that one trigger off, in a
+      // transaction that turns it back on before it commits.
+      expect(await refusal(query(insert, [shifted, back.id]))).toBe(
+        '23P01:listing_fee_invoices_one_per_period',
       );
+      await harness.dataSource.transaction(async (manager) => {
+        await manager.query(
+          `ALTER TABLE listing_fee_invoices DISABLE TRIGGER listing_fee_invoices_one_per_period`,
+        );
+        await manager.query(insert, [shifted, back.id]);
+        await manager.query(
+          `ALTER TABLE listing_fee_invoices ENABLE TRIGGER listing_fee_invoices_one_per_period`,
+        );
+      });
       const client = await connection();
       try {
         await client.query('BEGIN');

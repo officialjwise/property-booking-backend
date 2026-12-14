@@ -35,7 +35,8 @@ import {
   localDateIn,
   nextPeriod,
   paidTooFarAhead,
-  type LocalDate,
+  paidUntil,
+  type FeePeriod,
 } from '../domain/fee-rules';
 import { FeeTables } from '../infrastructure/fee-tables';
 import type { ListingFeeInvoiceEntity } from '../infrastructure/fee.entities';
@@ -86,43 +87,71 @@ export interface IssuedInvoice {
   readonly replayed: boolean;
 }
 
+/** What one of a listing's periods still covers, with its dates as granted. */
+export interface CoveredRange extends FeePeriod {
+  readonly invoiceId: string;
+  readonly granted: FeePeriod;
+}
+
 /**
- * The end of the last period a listing has paid for, in its property's
- * calendar, counting each period only as far as it still covers: a
- * chargeback ends a period where it was charged back (FEE-019), and a
- * period it ended before it began covers nothing.
+ * What each of a listing's periods still covers, in its property's
+ * calendar, earliest first: a chargeback ends a period where it was charged
+ * back (FEE-019), and a period it ended before it began covers nothing and
+ * is left out. The invoice, the standing read and the billing screen all
+ * read cover from here.
  */
-export async function lastPaidEnd(
+export async function coveredRanges(
   manager: EntityManager,
   listingId: string,
-): Promise<LocalDate | null> {
-  const [row] = await manager.query<Array<{ end: string | null }>>(
-    `SELECT to_char(max(upper(live)), 'YYYY-MM-DD') AS end
-       FROM (SELECT pmtp_listing_fee_period_live(p.period, c.ends_on) AS live
-               FROM listing_fee_periods p
-               LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
-              WHERE p.listing_id = $1) covered
-      WHERE NOT isempty(live)`,
+): Promise<CoveredRange[]> {
+  const rows = await manager.query<
+    Array<{
+      invoice_id: string;
+      start: string;
+      end: string;
+      granted_start: string;
+      granted_end: string;
+    }>
+  >(
+    `SELECT p.invoice_id,
+            to_char(lower(live), 'YYYY-MM-DD') AS start, to_char(upper(live), 'YYYY-MM-DD') AS end,
+            to_char(lower(p.period), 'YYYY-MM-DD') AS granted_start,
+            to_char(upper(p.period), 'YYYY-MM-DD') AS granted_end
+       FROM listing_fee_periods p
+       LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
+       CROSS JOIN LATERAL pmtp_listing_fee_period_live(p.period, c.ends_on) AS live
+      WHERE p.listing_id = $1 AND NOT isempty(live)
+      ORDER BY lower(live)`,
     [listingId],
   );
-  return row?.end ?? null;
+  return rows.map((row) => ({
+    invoiceId: row.invoice_id,
+    start: row.start,
+    end: row.end,
+    granted: { start: row.granted_start, end: row.granted_end },
+  }));
 }
 
 /**
  * `POST /listings/{listingId}/fee-invoices` (FEE-004, FEE-005, FEE-014).
  *
- * Invoices the listing's next period: one month, in advance, in its
- * property's calendar. The fee and its currency come from the schedule in
+ * Invoices the listing's next period, in advance, in its property's
+ * calendar: the earliest dates from today that no paid period covers, for a
+ * month or up to a period already paid if that comes sooner (FEE-021). A
+ * shorter period costs the full monthly fee: nothing is pro-rated (ADR-0010,
+ * settled 2026-12-14). Refused while the listing is paid more than a month
+ * ahead. The fee and its currency come from the schedule in
  * force at this instant and are stored on the invoice; nothing in the
  * request can name them (INV-B11). The currency is the fee's, the
  * platform's billing currency, whatever the listing is priced in
  * (FEE-018). The fee and the tax are separate figures, the tax a stated
  * zero.
  *
- * One unpaid invoice per listing. While it is for the period that would be
- * invoiced now, another request is refused `LISTING_FEE_INVOICE_OPEN`; once
- * that period has begun unpaid, the old invoice is voided and a fresh one
- * issued, at the fee in force now. The same `Idempotency-Key` returns the
+ * One unpaid invoice per listing. While it is for the dates that would be
+ * invoiced now, another request is refused `LISTING_FEE_INVOICE_OPEN`.
+ * Otherwise it is voided and a fresh one issued, at the fee in force now:
+ * once its period has begun unpaid, or when a chargeback has uncovered
+ * earlier dates than it is for. The same `Idempotency-Key` returns the
  * same invoice.
  */
 @Injectable()
@@ -200,14 +229,16 @@ export class IssueListingFeeInvoiceUseCase {
     await this.ensureNotHeldBack(manager, listing, now);
     const timeZone = await this.timeZoneOf(manager, listing);
     const today = localDateIn(now, timeZone);
-    const paidUntil = await lastPaidEnd(manager, listing.id);
-    if (paidTooFarAhead(today, paidUntil)) {
+    // FEE-021: the earliest dates no paid period still covers, never the
+    // dates after the last period, so a gap a chargeback leaves is billable.
+    const covered = await coveredRanges(manager, listing.id);
+    if (paidTooFarAhead(today, covered)) {
       throw new AppError(
         ErrorCode.LISTING_FEE_INVOICE_STATE_INVALID,
-        `The listing is paid until ${paidUntil}. Its next period is invoiced once less than a month remains.`,
+        `The listing is paid until ${paidUntil(today, covered)}. Its next period is invoiced once less than a month remains.`,
       );
     }
-    const period = nextPeriod(today, paidUntil);
+    const period = nextPeriod(today, covered);
 
     const open = await FeeTables.invoices.findOne(manager, scope, {
       listingId,
@@ -220,7 +251,7 @@ export class IssueListingFeeInvoiceUseCase {
     if (open && open.periodStart === period.start) {
       throw new AppError(
         ErrorCode.LISTING_FEE_INVOICE_OPEN,
-        'The listing already has an unpaid invoice for its next period.',
+        'The listing already has an unpaid invoice for the dates it would be invoiced for now.',
         { context: { invoiceId: open.id } },
       );
     }

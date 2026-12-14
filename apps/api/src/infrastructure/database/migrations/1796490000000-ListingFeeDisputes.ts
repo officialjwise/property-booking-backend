@@ -539,8 +539,42 @@ export class ListingFeeDisputes1796490000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Development only. Notices, disputes and chargebacks are records; down
-    // fails while any fee notice or chargeback exists, rather than lose them.
+    // Development only. Notices, disputes, chargebacks, dispute events and
+    // reconciliation records are records; down refuses while any exists,
+    // rather than lose them. Phase 7 slice 7 made the refusal say so: before
+    // it, each surfaced as a raw check violation, such as
+    // listing_fee_payment_events_type_valid for a chargeback.
+    // Edited in place, as an allowed exception to forward-only: down() has
+    // run on no database beyond reach, and this only refuses more clearly.
+    // The reasoning and its limits: phase 7 evidence, slice 7, fix 4.
+    await queryRunner.query(`
+      DO $$
+      DECLARE
+        held text[] := ARRAY[]::text[];
+        n bigint;
+      BEGIN
+        SELECT count(*) INTO n FROM listing_fee_chargebacks;
+        IF n > 0 THEN held := held || format('%s chargeback(s)', n); END IF;
+        SELECT count(*) INTO n FROM listing_fee_disputes;
+        IF n > 0 THEN held := held || format('%s dispute(s)', n); END IF;
+        SELECT count(*) INTO n FROM listing_fee_payment_events
+         WHERE type LIKE 'dispute.%' OR outcome IN ('disputed', 'charged_back')
+            OR reconciliation_reason = 'dispute_on_unpaid_invoice';
+        IF n > 0 THEN held := held || format('%s dispute event(s)', n); END IF;
+        SELECT count(*) INTO n FROM organization_notices
+         WHERE kind IN ('listing_fee_invoice_issued', 'listing_fee_invoice_paid',
+                        'listing_fee_period_ending', 'listing_fee_charged_back');
+        IF n > 0 THEN held := held || format('%s fee notice(s)', n); END IF;
+        SELECT (SELECT count(*) FROM fee_reconciliation_runs)
+             + (SELECT count(*) FROM fee_reconciliation_items) INTO n;
+        IF n > 0 THEN held := held || format('%s reconciliation record(s)', n); END IF;
+        IF cardinality(held) > 0 THEN
+          RAISE EXCEPTION 'Cannot revert ListingFeeDisputes1796490000000 while it holds records the earlier schema cannot: %. Records are never dropped or rewritten to revert a migration; revert on a database without them.',
+            array_to_string(held, ', ')
+            USING ERRCODE = '55000';
+        END IF;
+      END $$
+    `);
     await queryRunner.query(
       `ALTER TABLE organization_notices DROP CONSTRAINT organization_notices_kind_valid`,
     );

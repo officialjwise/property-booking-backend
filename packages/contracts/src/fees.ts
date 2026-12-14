@@ -88,15 +88,21 @@ export const ListingFeeInvoiceStatus = {
   Issued: 'issued',
   /** A verified payment arrived; its period is granted. Final. */
   Paid: 'paid',
-  /** Never paid, and replaced by a fresh invoice once its period had begun. Final. */
+  /**
+   * Never paid, and replaced by a fresh invoice: once its period had begun,
+   * or when a chargeback uncovered earlier dates (FEE-021). Final.
+   */
   Void: 'void',
 } as const;
 export type ListingFeeInvoiceStatus =
   (typeof ListingFeeInvoiceStatus)[keyof typeof ListingFeeInvoiceStatus];
 
 /**
- * One month of a listing, as calendar dates in its property's time zone.
- * `end` is exclusive: the period from 2027-03-01 to 2027-04-01 is March.
+ * A listing's paid or invoiced dates, as calendar dates in its property's
+ * time zone. `end` is exclusive: the period from 2027-03-01 to 2027-04-01 is
+ * March. Usually one month. Shorter when it bills dates a chargeback left
+ * uncovered before a period already paid, and it then costs the full monthly
+ * fee all the same: nothing is pro-rated (FEE-021).
  */
 export interface ListingFeePeriodView {
   readonly start: IsoDate;

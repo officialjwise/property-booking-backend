@@ -353,10 +353,17 @@ describe('capture and commission postings (PAY-028, PAY-038, INV-B8)', () => {
     // A stay paid now settles under version 2.
     const later = await pendingStay(20);
     await deliver(later.intent!.providerReference, Number(later.booking.totalMinor));
+    // Both postings can carry one recorded_at: it comes from the fixed clock,
+    // which nothing advances between them. Ties broke either way, and the
+    // test passed or failed at random (phase 7 slice 7). The tie-break is the
+    // stay each posting is for, in the order the stays were made, a minute
+    // apart: the first stay's commission, then the later one's.
     const versions = await query<{ version: number; rate: number }>(
-      `SELECT (details->>'termsVersion')::int AS version,
-              (details->>'platformRateBasisPoints')::int AS rate
-         FROM ledger_postings WHERE kind='commission_accrued' ORDER BY recorded_at`,
+      `SELECT (p.details->>'termsVersion')::int AS version,
+              (p.details->>'platformRateBasisPoints')::int AS rate
+         FROM ledger_postings p JOIN bookings b ON b.id = p.booking_id
+        WHERE p.kind = 'commission_accrued'
+        ORDER BY p.recorded_at, b.created_at, b.id`,
     );
     expect(versions).toEqual([
       { version: 1, rate: 1000 },

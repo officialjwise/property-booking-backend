@@ -94,6 +94,38 @@ invoice or booking records rather than from the ledger.
 INV-B1 to INV-B4 were proven for guest payments in phases 6 and 7, and are proven again
 for fee payments: the mechanism is the same port, inbox and ledger.
 
+**A coupling to read before changing `listing_fee_invoices_one_open`.** INV-B12 and
+FEE-021 rest on two checks that take no lock. Each is safe only because
+`listing_fee_invoices_one_open` lets a listing hold one unpaid invoice at a time:
+
+- **`listing_fee_periods_no_overlap`**: no two periods of a listing still cover one date.
+  Since phase 7 slice 6 it is a trigger check over live ranges, not an exclusion
+  constraint.
+- **`listing_fee_invoices_one_per_period`**: no invoice is issued for dates another
+  invoice of the listing still covers. Since phase 7 slice 7 it is a trigger check, not
+  a unique index.
+
+A trigger check reads what had committed when its statement began. Two writes for one
+listing that each passed it, blind to the other, would both commit. `one_open` is what
+stops that:
+
+- **Period grants cannot race.** A period is granted only by paying an invoice, and
+  only one invoice per listing is unpaid at a time.
+- **Invoice inserts cannot race.** A second insert waits on the first one's entry in the
+  `one_open` index, and is refused once the first commits.
+
+**There is deliberately no concurrent test of overlap.** Under `one_open` the race
+cannot be set up, so if `one_open` is ever relaxed, no test fails. Relaxing it would
+make both checks unsafe at once. That includes letting an organization pay for two
+months up front, or hold an invoice for each of two periods. Whoever relaxes it must:
+
+- first give both checks a lock, for example a per-listing advisory lock taken by every
+  invoice insert and period grant, or turn them back into constraints;
+- add the concurrent test that the coupling makes impossible today.
+
+The slice 3 migration (`1796460000000-ListingFees`) says the same in its header, beside
+`one_open`.
+
 ---
 
 ## INV-C: location sharing is consented, task-bounded and revocable

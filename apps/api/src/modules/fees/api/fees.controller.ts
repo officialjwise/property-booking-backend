@@ -230,8 +230,10 @@ export class ListingFeeInvoicesController {
   @ApiOperation({
     summary: 'Invoice a listing’s next period',
     description:
-      'FEE-004, FEE-005, FEE-014: one month, in advance, in the property’s calendar, following on from ' +
-      'the last paid period while it runs. The fee comes from the schedule in force now for the ' +
+      'FEE-004, FEE-005, FEE-014, FEE-021: in advance, in the property’s calendar, for the earliest ' +
+      'dates from today that no paid period covers: one month, or up to a period already paid if that ' +
+      'comes sooner, as when a chargeback leaves dates uncovered before one. A shorter period costs ' +
+      'the full monthly fee; nothing is pro-rated. The fee comes from the schedule in force now for the ' +
       'listing’s intent, in the platform’s billing currency whatever the listing is priced in ' +
       '(FEE-018), and is stored on the invoice with its tax (zero) and total; the body is ' +
       'empty and any field in it is refused. A repeat with the same key returns the same invoice. An ' +
@@ -244,7 +246,7 @@ export class ListingFeeInvoicesController {
     LISTING_CONCEALED,
     [
       409,
-      'LISTING_FEE_INVOICE_OPEN when an unpaid invoice for the next period exists; LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now',
+      'LISTING_FEE_INVOICE_OPEN when an unpaid invoice for those dates exists (an unpaid invoice for any other dates is voided and replaced); LISTING_FEE_NOT_SCHEDULED when no fee is in force for the intent; LISTING_FEE_INVOICE_STATE_INVALID when the listing cannot be invoiced now, or is paid for more than a month ahead',
     ],
     INVALID,
   )

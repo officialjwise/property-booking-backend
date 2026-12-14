@@ -18,7 +18,7 @@ import {
 } from '../domain/fee-rules';
 import { FeeTables } from '../infrastructure/fee-tables';
 import type { ListingFeeEntity, ListingFeeInvoiceEntity } from '../infrastructure/fee.entities';
-import { ListingFeeInvoiceReader } from './fee-invoice.use-cases';
+import { coveredRanges, ListingFeeInvoiceReader } from './fee-invoice.use-cases';
 import { ListingFeeStanding } from './fee-publication';
 import { FeeSchedule } from './fee-schedule.use-cases';
 import { invoicesOf } from './fee-support';
@@ -121,37 +121,4 @@ export class GetListingFeeStandingUseCase {
       openInvoice,
     };
   }
-}
-
-/** What each of a listing's periods still covers, after any chargeback, with its dates as granted. */
-async function coveredRanges(
-  manager: EntityManager,
-  listingId: string,
-): Promise<Array<FeePeriod & { invoiceId: string; granted: FeePeriod }>> {
-  const rows = await manager.query<
-    Array<{
-      invoice_id: string;
-      start: string;
-      end: string;
-      granted_start: string;
-      granted_end: string;
-    }>
-  >(
-    `SELECT p.invoice_id,
-            to_char(lower(live), 'YYYY-MM-DD') AS start, to_char(upper(live), 'YYYY-MM-DD') AS end,
-            to_char(lower(p.period), 'YYYY-MM-DD') AS granted_start,
-            to_char(upper(p.period), 'YYYY-MM-DD') AS granted_end
-       FROM listing_fee_periods p
-       LEFT JOIN listing_fee_chargebacks c ON c.invoice_id = p.invoice_id
-       CROSS JOIN LATERAL pmtp_listing_fee_period_live(p.period, c.ends_on) AS live
-      WHERE p.listing_id = $1 AND NOT isempty(live)
-      ORDER BY lower(live)`,
-    [listingId],
-  );
-  return rows.map((row) => ({
-    invoiceId: row.invoice_id,
-    start: row.start,
-    end: row.end,
-    granted: { start: row.granted_start, end: row.granted_end },
-  }));
 }

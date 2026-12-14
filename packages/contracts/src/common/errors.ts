@@ -138,7 +138,7 @@ export const ErrorCode = {
    * `effectiveFrom`.
    */
   LISTING_FEE_CHANGE_TOO_EARLY: 'LISTING_FEE_CHANGE_TOO_EARLY',
-  /** The listing already has an unpaid invoice for its next period: pay that one. */
+  /** The listing already has an unpaid invoice for the dates it would be invoiced for now: pay that one. */
   LISTING_FEE_INVOICE_OPEN: 'LISTING_FEE_INVOICE_OPEN',
   /** The listing cannot be invoiced in its present state, or the invoice cannot be paid in its own. */
   LISTING_FEE_INVOICE_STATE_INVALID: 'LISTING_FEE_INVOICE_STATE_INVALID',
