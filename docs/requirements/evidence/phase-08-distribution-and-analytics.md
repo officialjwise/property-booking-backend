@@ -2188,6 +2188,11 @@ This section is the evidence for all three. The
 [close against the specification](#phase-8-closed-against-the-specification-on-2026-12-15)
 follows it.
 
+**The first rule was replaced later on 2026-12-15.** An upgrade is now in force at once
+and priced from the next invoice, with no fresh month. This section records the close as
+it was built. [The follow-ups](#follow-ups-to-the-close-later-on-2026-12-15) record what changed, and answer
+the three questions this section put to the product owner.
+
 ### Read this first: the three rules before production
 
 - **Nothing here reaches production before `[GATE-PSP]`.** Nobody can subscribe, change
@@ -2205,6 +2210,8 @@ follows it.
   - The alternative, crediting the month paid in advance, needs a credit the platform
     does not have. **This is the product owner's to confirm.** The frontend should warn
     before an upgrade while a month is paid in advance.
+  - **Answered later on 2026-12-15.** An upgrade now keeps a month paid in advance,
+    which runs out on the better plan. See [the follow-ups](#an-upgrade-is-in-force-at-once-and-priced-from-the-next-invoice-ads-021-to-ads-023-ads-025).
 - **An upgrade never paid ends the subscription 14 days after it.** The fresh month runs
   the dunning sequence from the day of the upgrade, as any unpaid month does.
   - The remainder of the month the organization had paid for is not restored.
@@ -2212,6 +2219,8 @@ follows it.
     entitlement only after the sequence completes.
   - The alternative, falling back to the old version's cover, would keep a month the
     upgrade had ended. **This is the product owner's to confirm.**
+  - **Answered later on 2026-12-15.** An upgrade no longer creates an invoice, so this
+    no longer arises.
 - **"Dearer per month" decides what an upgrade is, by price alone.**
   - A version that grants more at the same price is not an upgrade: it waits for the
     next month.
@@ -2230,6 +2239,10 @@ follows it.
   - The gap is not invoiced. FEE-021 invoices a listing for the dates a chargeback
     uncovers, but a subscription owes nothing for a stretch in which it held nothing.
   - **This differs from listing fees, and is the product owner's to confirm.**
+  - **Confirmed later on 2026-12-15, as deliberate.** The reason stands
+    [beside the behaviour](#why-the-gap-is-not-invoiced), and in
+    [the follow-ups](#why-a-subscriptions-chargeback-gap-is-not-invoiced-ads-023-fee-019-beside-fee-021).
+    Do not make subscriptions follow FEE-021.
 - **Switching `FEATURE_PAYMENTS` off is now safe for live subscriptions.**
   - The subscription billing job records the pause at its next run, within a minute.
   - From then on the dunning clock stands still, and no invoice or step is written.
@@ -2241,8 +2254,16 @@ follows it.
   scheduled would still withdraw every covered listing a month later. The product owner
   was asked about subscriptions only, so listing fees were not changed.
   **Pausing listing-fee lapses the same way is the product owner's to decide.**
+  - **Decided later on 2026-12-15: listing fees pause too.** Phase 7's evidence records
+    it, under "Listing fees pause while fee collection is off". The lapse, billing and
+    reminder jobs now record the pause as well.
 
 ### An upgrade takes effect at once (ADS-021, ADS-023, ADS-025)
+
+**Replaced later on 2026-12-15.** This is the rule the close built. The product owner
+replaced it the same day: an upgrade is in force at once and priced from the next
+invoice, with no fresh month. See [the follow-ups](#an-upgrade-is-in-force-at-once-and-priced-from-the-next-invoice-ads-021-to-ads-023-ads-025). This
+subsection stays as the record of what was built, and of why it changed.
 
 A plan change to a version **dearer per month**, in the billing currency, is an upgrade.
 Any other version, the same price or cheaper, still applies from the next month, as
@@ -2337,6 +2358,23 @@ subscription's lock:
 | Delivered twice, or reported after                                                | Applied once. A later report is recorded, and goes to finance only if it says the dispute was won                                                         |
 | Opened, won, lost after a win, lost for another amount, or lost on a void invoice | Nothing moves. Each goes to finance as `subscription_dispute`                                                                                             |
 
+#### Why the gap is not invoiced
+
+Recorded by the product owner later on 2026-12-15, beside the behaviour it explains.
+Subscriptions follow FEE-019, but deliberately do not follow FEE-021. A chargeback of the
+month in force, while the next month is already paid for, leaves a gap, and the gap is
+not invoiced.
+
+- **A listing fee's gap matters.** An uncovered listing goes dark, and the platform is
+  owed for something that was published.
+- **A subscription is capability over time.** When a chargeback ends it, the capability
+  stops, and a returning customer starts a new period from then.
+- **There is nothing to invoice for weeks nobody had access during.**
+
+Read without this reason, the difference looks like the inconsistency the product owner
+asked to be fixed at this close, when subscriptions were made to follow FEE-019. It is
+not one. **Do not make subscriptions follow FEE-021.**
+
 ### Dunning stops while fee collection is off (ADS-024, FEE-017)
 
 **The record.** `fee_collection_pauses` records each stretch of time during which
@@ -2411,6 +2449,10 @@ Four meanings change, and the frontend must know them:
 
 The next release must say so in its notes. No route was added or removed.
 
+**The first two meanings changed again later on 2026-12-15, before any release.** An
+upgrade no longer starts a fresh month or moves `coveredUntil`. The release note must
+describe [the final rule](#an-upgrade-is-in-force-at-once-and-priced-from-the-next-invoice-ads-021-to-ads-023-ads-025), not this one.
+
 ### Proof
 
 `test/integration/subscription-endings.spec.ts` holds 34 tests, all passing.
@@ -2453,6 +2495,8 @@ that no trigger on a supply table calls one is unchanged.
 
 - **An upgrade gives up a month paid in advance, and an unpaid upgrade lapses 14 days
   after it.** Both are in "Read this first", for the product owner to confirm.
+  - **Answered later on 2026-12-15.** The rule was replaced, and neither arises now. See
+    [the follow-ups](#an-upgrade-is-in-force-at-once-and-priced-from-the-next-invoice-ads-021-to-ads-023-ads-025).
 - **An upgrade is decided by the monthly price alone**, not by what the version grants.
   It is in "Read this first".
 - **The upgraded version is granted before it is paid**, through the fresh month's dunning
@@ -2461,6 +2505,8 @@ that no trigger on a supply table calls one is unchanged.
 - **A chargeback has no dunning grace, and the gap it leaves before a paid month is not
   invoiced.** FEE-021 invoices a listing's gap; a subscription owes nothing for a
   stretch in which it held nothing. Both are in "Read this first".
+  - **Confirmed later on 2026-12-15, as deliberate,** with the reason
+    [beside the behaviour](#why-the-gap-is-not-invoiced).
 - **The dunning steps are written once per month, not once per invoice.** An invoice that
   replaces another for the same month takes over its sequence, so an upgrade or a
   scheduled change never repeats a notice or restarts the clock.
@@ -2479,14 +2525,14 @@ Before the commit, a second reader went through the diff, the migration and the
 listing-fee originals, without running anything. It found no correctness fault in the
 locking, the reversals, the clock or the migration. It raised six points:
 
-| Point                                                                                                                                                                                                | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A chargeback of a month an upgrade had already ended told the organization that the month "stopped covering" on the chargeback's day, "and the entitlements it gave ended with it". Neither was true | **Fixed.** The chargeback reads the month's ending first. The notice now says the upgrade had already ended the month and only the payment was reversed, and its details carry `upgradedOn` beside `endsOn`. A new test proves it, with the fresh month running on and paid afterwards. The chargeback's own row and its reversal were already right                                                                         |
-| An unpaid upgrade holds the dearer version for up to 14 days                                                                                                                                         | Already in "Read this first", for the product owner                                                                                                                                                                                                                                                                                                                                                                          |
-| The entitlement function is heavier, and ad delivery calls it once for each active campaign at a placement                                                                                           | **Measured, not changed.** 2,000 calls took 97 ms against 14 ms for the earlier function, about 0.05 ms a call. At 1,000 active campaigns for one placement that is about 50 ms a promoted read. The latency test seeds no campaigns, so CI would not see it. Owed before advertising runs at scale: read entitlements once per organization in that query, and measure it. Production has no advertising until `[GATE-PSP]` |
-| During a rolling deploy that switches `FEATURE_PAYMENTS`, nodes with different values can open and close pauses in turn                                                                              | Accepted. Each record is a stretch a node observed, so the clock stays consistent with what the nodes saw, and a deploy lasts minutes                                                                                                                                                                                                                                                                                        |
-| A dunning notice written before a pause names the lapse day as it stood then                                                                                                                         | Accepted. A pause only moves the day later, and the API's `dunning.lapsesOn` is always current                                                                                                                                                                                                                                                                                                                               |
-| A chargeback of an invoice still unpaid leaves it payable, and a payment arriving later is reversed in its own transaction                                                                           | Accepted: FEE-019's behaviour for a listing fee, kept the same                                                                                                                                                                                                                                                                                                                                                               |
+| Point                                                                                                                                                                                                | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A chargeback of a month an upgrade had already ended told the organization that the month "stopped covering" on the chargeback's day, "and the entitlements it gave ended with it". Neither was true | **Fixed.** The chargeback reads the month's ending first. The notice now says the upgrade had already ended the month and only the payment was reversed, and its details carry `upgradedOn` beside `endsOn`. A new test proves it, with the fresh month running on and paid afterwards. The chargeback's own row and its reversal were already right                                                                                                                                                                                                                                                                                                       |
+| An unpaid upgrade holds the dearer version for up to 14 days                                                                                                                                         | Already in "Read this first", for the product owner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The entitlement function is heavier, and ad delivery calls it once for each active campaign at a placement                                                                                           | **Measured, not changed.** 2,000 calls took 97 ms against 14 ms for the earlier function, about 0.05 ms a call. At 1,000 active campaigns for one placement that is about 50 ms a promoted read. The latency test seeds no campaigns, so CI would not see it. Owed before advertising runs at scale: read entitlements once per organization in that query, and measure it. Production has no advertising until `[GATE-PSP]`. **Done later on 2026-12-15:** ad delivery now reads entitlements once per organization per request, measured before and after in [the follow-ups](#ad-delivery-reads-each-advertisers-entitlements-once-per-request-ads-021) |
+| During a rolling deploy that switches `FEATURE_PAYMENTS`, nodes with different values can open and close pauses in turn                                                                              | Accepted. Each record is a stretch a node observed, so the clock stays consistent with what the nodes saw, and a deploy lasts minutes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| A dunning notice written before a pause names the lapse day as it stood then                                                                                                                         | Accepted. A pause only moves the day later, and the API's `dunning.lapsesOn` is always current                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| A chargeback of an invoice still unpaid leaves it payable, and a payment arriving later is reversed in its own transaction                                                                           | Accepted: FEE-019's behaviour for a listing fee, kept the same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Migration `1797500000000-SubscriptionEndingsAndPauses`
 
@@ -2846,12 +2892,12 @@ from the specification. The other five stand as follows:
 
 **Before an organization relies on its storefront or its subscription**
 
-| What                                                          | Why                                                                                                                                                 |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[GATE-LEGAL]` for the storefront content standard            | ADS-006's standard is a marked placeholder that production refuses. Counsel's wording goes in as a new version, with no code change                 |
-| A malware scanner                                             | Storefront images stay quarantined in production without one                                                                                        |
-| `[GATE-LEGAL]` for LEG-022                                    | Where the market gives a subscriber a distance-selling or cooling-off right, the platform must implement it. It is not built, and has no matrix row |
-| The product owner's three confirmations of 2026-12-15's rules | [Above](#read-this-first-the-three-rules-before-production): the month paid in advance, the unpaid upgrade and the chargeback's gap                 |
+| What                                                          | Why                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[GATE-LEGAL]` for the storefront content standard            | ADS-006's standard is a marked placeholder that production refuses. Counsel's wording goes in as a new version, with no code change                                                                                                                                                                                                                                                             |
+| A malware scanner                                             | Storefront images stay quarantined in production without one                                                                                                                                                                                                                                                                                                                                    |
+| `[GATE-LEGAL]` for LEG-022                                    | Where the market gives a subscriber a distance-selling or cooling-off right, the platform must implement it. It is not built, and has no matrix row                                                                                                                                                                                                                                             |
+| The product owner's three confirmations of 2026-12-15's rules | [Above](#read-this-first-the-three-rules-before-production): the month paid in advance, the unpaid upgrade and the chargeback's gap. **Answered later that day** in [the follow-ups](#follow-ups-to-the-close-later-on-2026-12-15). One new question takes their place: whether an upgrade repeated every month, with a change back each time, is part of the window the product owner accepted |
 
 ### ADM-012 to ADM-033
 
@@ -2876,3 +2922,374 @@ of its own.
 
 The rows above are the matrix's as of this commit. This pull request adds the three rules
 to the rows for ADS-021 to ADS-025, FEE-017 and FEE-019. It changes no row's status.
+
+## Follow-ups to the close, later on 2026-12-15
+
+Branch `feat/fees-upgrade-rule-and-fee-pauses`, from `main` at the close's merge. The
+product owner sent four follow-ups after the close, to go in one pull request. Their
+answers are recorded in ADR-0010's "Settled after acceptance", in a commit of their own
+before any code.
+
+| Item                                           | What changed                                                                               | Evidence                                                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The upgrade rule changes                    | An upgrade is in force at once and priced from the next invoice. Migration `1797520000000` | [Below](#an-upgrade-is-in-force-at-once-and-priced-from-the-next-invoice-ads-021-to-ads-023-ads-025)                                                  |
+| 2. Listing fees pause too                      | The clock that lapses a listing stops while collection is off. Migration `1797510000000`   | Phase 7's evidence, "Listing fees pause while fee collection is off", with its mutation run                                                           |
+| 3. Why a subscription's chargeback gap differs | Nothing. The reason is recorded beside the behaviour                                       | [Beside the behaviour](#why-the-gap-is-not-invoiced), and [below](#why-a-subscriptions-chargeback-gap-is-not-invoiced-ads-023-fee-019-beside-fee-021) |
+| 4. One entitlement read per organization       | Ad delivery reads each advertiser's entitlements once per request, not once per campaign   | [Below](#ad-delivery-reads-each-advertisers-entitlements-once-per-request-ads-021)                                                                    |
+
+The close's three questions for the product owner are answered:
+
+- **A month paid in advance** is no longer given up. It runs out on the better plan.
+- **An unpaid upgrade lapsing 14 days after it** no longer arises. An upgrade creates no
+  invoice.
+- **The chargeback gap** is deliberate, and its reason is recorded.
+
+### Read this first: the follow-ups before production
+
+- **The next release note must describe the final upgrade rule, not the close's.**
+  - The close changed what an upgrade means, and this changes it again.
+  - The close was never released, so no frontend has built against its rule. The release
+    note should describe only this one: in force at once, priced from the next invoice.
+  - It must also say that a listing fee response window's `endsOn` and `endsAt` now
+    move later while fee collection is off. Those fields shipped in v0.6.0 (phase 7's
+    evidence, "Listing fees pause while fee collection is off").
+- **An upgrade can be repeated every month, and this goes further than the window the
+  product owner accepted.** It is for the product owner to confirm.
+  - The accepted window is that an organization upgrades, uses the better plan for up to
+    about three weeks, and cancels before the next invoice.
+  - But an organization need not cancel. It can upgrade, then at once change back to the
+    cheaper version. That change waits for the next month, as every downgrade does.
+  - So the month runs out on the better plan, and the next invoice is at the cheaper
+    price.
+  - Repeated each month, an organization holds the dearer plan for almost every day while
+    paying the cheaper price. It costs two requests a month.
+  - The test of the accepted window does exactly this, once. Nothing guards against it,
+    because the product owner said to build no guard against the window. Whether the
+    repeat is part of what was accepted is not settled.
+- **Nothing here reaches production before `[GATE-PSP]`.** Nobody can subscribe or change
+  plan while fee collection is off (`SUBSCRIPTION_BILLING_OFF`), and no listing owes a
+  fee until one can be scheduled (FEE-017).
+- **"Dearer per month" still decides what an upgrade is, by price alone,** as at the
+  close.
+
+### An upgrade is in force at once, and priced from the next invoice (ADS-021 to ADS-023, ADS-025)
+
+**The rule.** The product owner's answer:
+
+- an upgrade grants the new version's entitlements at once;
+- the new price applies from the next invoice;
+- there is no fresh period, no proration and no refund. The month already paid for runs
+  out on the better plan;
+- a downgrade is unchanged: it takes effect from the next month.
+
+**Why the close's rule was wrong, in the product owner's words:**
+
+> The rule I gave you was borrowed from listing fees, where no refund on withdrawal is
+> right because it penalises leaving. Applied to an upgrade it penalises spending more:
+> upgrade on day two and you lose twenty-eight days you already bought.
+
+**What an upgrade does, in one transaction under the subscription's row lock:**
+
+- **raises each month that still covers a date from today on**, and runs on a cheaper
+  version;
+  - each raise is a row of its own in `subscription_period_upgrades`: the month, the
+    version, the instant, who, and when it was recorded;
+  - no month's row is edited, and none is ended. A month already on a version at least
+    as dear is left alone;
+- **moves the subscription to the new version** and clears any scheduled change. It
+  audits `SubscriptionChanged` with `upgrade: true`, both versions, the instant and the
+  months raised;
+- **replaces an unpaid invoice**, if there is one, with one at the new version. An unpaid
+  invoice is for the next month not covered, so the new price applies from it.
+
+**What follows:**
+
+- **The new version is in force from the instant of the request.** Entitlements are read
+  on every request (ADS-021). `pmtp_subscription_cover` reads the version of the month
+  covering an instant as the dearest upgrade in force by then, or else the month's own
+  version.
+- **`coveredUntil` does not move**, and no invoice is issued. The standing is unchanged:
+  `paid` stays `paid`, and a trial stays a trial.
+- **The next month is invoiced at the new version**, seven days ahead, as every renewal
+  is.
+
+| Case                                           | What happens                                                                                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A month paid in advance                        | Raised too. It runs on the better plan, and nothing is refunded or given up                                                                              |
+| On the first day of a month paid in advance    | That month is raised. The month that ended the day before is not                                                                                         |
+| From a trial                                   | The trial runs out on the better plan. The first paid month is at the new price                                                                          |
+| In the dunning sequence of an unpaid month     | Nothing covers today, so no month is raised. The unpaid invoice is replaced at the new price, and its clock runs on: no reset, and no step written twice |
+| Raised twice                                   | Each upgrade raises the month again. The dearest in force wins                                                                                           |
+| An upgrade, then a change back                 | The change back waits for the next month. The month runs out on the better plan, and the next invoice is at the cheaper price. See "Read this first"     |
+| A chargeback of a raised month                 | It ends that month today, like any other, and the subscription lapses at once                                                                            |
+| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as before                                                                                                          |
+| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`, as before: there is no month in force to raise                                                                     |
+| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as before                                                                                                            |
+| A version the same price or cheaper            | Waits for the next month, as before                                                                                                                      |
+
+**Two readings where the answer is silent.** ADR-0010 records both.
+
+- **A month already paid in advance runs on the better plan too.** The answer says "the
+  month already paid for". A month paid in advance is paid for as well, and giving it up
+  is the penalty the answer removed.
+- **A trial runs out on the better plan.** A trial is a month the organization holds, so
+  it is read as that month.
+
+**The accepted window.** An organization can upgrade, use the better plan for up to about
+three weeks, and cancel before the next invoice. The product owner accepts this
+deliberately, and no guard is built. "Read this first" records how far it goes.
+
+**The database holds it** (migration `1797520000000-SubscriptionUpgradesInPlace`):
+
+- **`subscription_period_upgrades`.** A raise names a month of its own subscription.
+  `_once` allows one raise per month per version. Every foreign key is indexed.
+- **Its guard, under the subscription's row lock:**
+  - a raise is never changed or deleted (`_immutable`);
+  - it raises a month of a live subscription that still covers a date from the upgrade's
+    day on (`_in_force`);
+  - the new version is dearer per month, in the same currency, than the month's own
+    version and every version an earlier raise gave it (`_dearer`). So the dearest raise
+    in force is also the latest;
+  - at commit, the subscription stands at the version it was raised to (`_moved`,
+    deferred).
+- **`pmtp_subscription_cover`** is replaced to read the raises. Every reader of
+  entitlements reads it already: the database function, the job and the use-cases.
+- **The close's `subscription_period_endings` stays, unchanged,** with its guards. Nothing
+  writes it now, and every reader still honours its rows. Those rows exist only in tests,
+  because nobody could subscribe outside them.
+- **`down` refuses while any raise exists**, naming the count. Reverting would turn every
+  raised month back to its own version.
+
+**The contract.** No type changes. These meanings change, and the next release must say so:
+
+- **`PATCH …/subscription` naming a dearer version** answers with the new version as
+  `plan` and `nextPlan` `null`. The standing is unchanged, and so is `coveredUntil`.
+  `openInvoiceId` is the replacement invoice if one was unpaid, and is otherwise `null`.
+  The close's answer, a fresh invoice and `dunning`, is gone.
+- **`coveredUntil` moves back only for a chargeback,** no longer for an upgrade.
+- **`upgradedOn`** in a `subscription_charged_back` notice comes only from a month the
+  close's rule ended, which exists only in tests.
+
+### Why a subscription's chargeback gap is not invoiced (ADS-023, FEE-019, beside FEE-021)
+
+**The behaviour, unchanged.** A chargeback of the month in force, while the next month is
+already paid for, leaves a gap until that month begins.
+
+- Nothing is held during the gap.
+- The gap is not invoiced. A returning customer starts a new month when it pays.
+
+A listing fee is different. FEE-021 invoices a listing for the dates a chargeback
+uncovered.
+
+**The reason, recorded by the product owner later on 2026-12-15:**
+
+- **A listing fee's gap matters.** An uncovered listing goes dark, and the platform is
+  owed for something that was published.
+- **A subscription is capability over time.** When a chargeback ends it, the capability
+  stops, and a returning customer starts a new period from then.
+- **There is nothing to invoice for weeks nobody had access during.**
+
+**Do not "fix" this.** Read without the reason, it looks like the inconsistency the
+product owner asked to be fixed at the close, when subscriptions were made to follow
+FEE-019. It is not the same thing. Subscriptions follow FEE-019, because a chargeback
+ends what it paid for. They do not follow FEE-021, and must not be made to. The reason
+also stands beside the behaviour, under
+["Why the gap is not invoiced"](#why-the-gap-is-not-invoiced) in the close's chargeback section.
+
+### Ad delivery reads each advertiser's entitlements once per request (ADS-021)
+
+**What changed.** `AdDelivery.candidates` read entitlements inside its campaign query, so
+`pmtp_organization_entitlements` ran once for every deliverable campaign at the placement.
+It now reads in three statements:
+
+1. the distinct organizations that have a deliverable campaign at the placement;
+2. which of them hold the placement, in one statement
+   (`OrganizationEntitlements.holdingPlacement`). That is one entitlement call per
+   organization;
+3. the deliverable campaigns of those organizations, ordered and limited as before
+   (`CANDIDATE_POOL`, 200).
+
+The filters, the order, the limit, the prices and the budget check are unchanged.
+
+**ADS-021 still holds.** ADS-021 forbids caching across requests. It says nothing about
+reading once within one.
+
+- Every read asks the database again, and nothing is kept between requests.
+- The test "reads each advertiser's entitlements once per request, however many campaigns
+  it runs, and keeps nothing for the next request" proves both halves.
+  - Two organizations run two campaigns each. A read returns four candidates, with one
+    call naming both organizations.
+  - One organization's downgrade takes effect at the next read. That read returns that
+    organization's campaigns no longer, and its call answers only the other
+    organization.
+
+**Measured before and after.**
+
+- **Where:** PostgreSQL 16.4 in Docker, on this 8 GB Mac.
+- **What was timed:** `AdDelivery.candidates()` end to end, including the price lookup.
+  The "before" form is the earlier query, reproduced verbatim beside the new code.
+- **The data:** every organization entitled, and every campaign deliverable at the
+  placement.
+- **How:** both forms ran in one process, interleaved, on the same data. Each ran 10
+  times to warm up, then 100 times, and both returned the same candidates.
+- The benchmark is a temporary spec, not committed: the latency suite seeds no campaigns.
+
+| Campaigns | Organizations | Before: median (p95) | After: median (p95)  | Entitlement calls, before → after |
+| --------- | ------------- | -------------------- | -------------------- | --------------------------------- |
+| 1,000     | 10            | 15.35 ms (23.71)     | **8.62 ms** (14.95)  | 1,000 → 10                        |
+| 1,000     | 100           | 25.47 ms (49.14)     | **11.55 ms** (23.69) | 1,000 → 100                       |
+| 200       | 10            | 7.79 ms (21.39)      | 7.20 ms (24.01)      | 200 → 10                          |
+| 10        | 1             | 2.23 ms (5.21)       | 2.82 ms (5.81)       | 10 → 1                            |
+
+The entitlement calls were counted from `EXPLAIN ANALYZE`: the loops of the subquery.
+
+- **At a thousand campaigns the read takes about half the time.**
+- **The close's estimate was 50 ms at a thousand campaigns,** from 0.05 ms a call. That
+  figure came from separate calls. Within one statement, a call cost about 7 to 15 µs
+  here, so the per-campaign read added about 7 to 14 ms, not 50.
+- **At ten campaigns the extra statements cost about 0.6 ms.** At 200 the two forms are
+  within the noise.
+- **Separate runs, one form at a time, were noisier:**
+  - before: 15.25, 42.46, 7.30 and 2.77 ms;
+  - after: 7.90, 11.83, 7.92 and 2.72 ms.
+  - The interleaved run is the one to compare.
+- CI still measures none of this. A latency test with campaigns is owed before
+  advertising runs at scale.
+
+### Tests rewritten for the upgrade rule
+
+These tests asserted the close's rule, and now assert the final one. None was loosened:
+each asserts the new outcome, and the months, invoices and ledger behind it.
+`subscription-endings.spec.ts` holds 38 tests, against the close's 34.
+
+| Test                                                 | Asserted                                                                                            | Now asserts                                                                                                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The upgrade itself                                   | the month in force ended today by a row beside it, and a fresh month invoiced at the full price     | the new version in force from the upgrade's instant and not a millisecond before; no invoice, month or ending written; the ledger unchanged; the next month invoiced at the new price |
+| A month paid in advance                              | forfeited: ended before it began, and nothing refunded                                              | raised: it runs out on the new version, nothing is forfeited, refunded or invoiced again, and the month after it is the first at the new price                                        |
+| In dunning                                           | the unpaid month repriced from where it began, its clock not reset, and no step repeated            | the same, with the new version granted at once and no month raised or ended                                                                                                           |
+| On the first day of a month paid in advance          | that month ended before it began, and the fresh month taking its dates                              | that month runs on the new version from the upgrade, and nothing is invoiced for it again                                                                                             |
+| From a trial                                         | the trial ended that day, and a fresh month at the full price                                       | the trial runs out on the new version, and the first invoice, at its end, is at the new price                                                                                         |
+| Racing the payment, in rounds                        | one fresh month at the new price, and money that paid for nothing sent to finance                   | paid first: the paid month is raised too, and nothing is issued. Upgraded first: the renewal is reissued at the new price, and the payment for the void one goes to finance           |
+| At once                                              | two upgrades end each month once and start one fresh month                                          | three upgrades raise the month once, issue nothing, and record one change                                                                                                             |
+| New                                                  |                                                                                                     | raised twice, each version in force from its own instant; and the accepted window                                                                                                     |
+| A chargeback racing an upgrade, in rounds            | either the subscription lapses and the upgrade is refused, or the fresh month stands in its dunning | lapsed either way, with nothing held: an upgrade made first keeps nothing alive. The payment is reversed once either way                                                              |
+| A chargeback of a month an upgrade ended             | that month ended by the use-case                                                                    | the same case, with its ending written by a test helper as the close's rule wrote it, because no upgrade writes one now                                                               |
+| New                                                  |                                                                                                     | a chargeback of a raised month ends it today like any other, with no dunning                                                                                                          |
+| A chargeback in the gap before a paid month          | after the gap, an upgrade starting a fresh month                                                    | after the gap, an upgrade raising the paid month, with `coveredUntil` unmoved and nothing issued                                                                                      |
+| The endings' guards, written past the use-cases      | endings made by upgrades                                                                            | endings written by the helper, and the close's migration refusing to revert while one exists                                                                                          |
+| New                                                  |                                                                                                     | the raises' guards, written past the use-cases: `_in_force`, `_dearer` (the same price, cheaper, the version already raised to, and one below it), `_moved` and `_immutable`          |
+| `subscriptions.spec.ts`, "Back up"                   | the fresh month invoiced and the ending recorded                                                    | the upgrade in force at once, `coveredUntil` unmoved, no invoice issued, the raise recorded, no ending, and the next month invoiced at the new price                                  |
+| `subscription-seats.spec.ts`, the upgrade on 10 June | the seats kept once the fresh month is paid                                                         | the seats granted at once, and kept once the renewal at the new price is paid                                                                                                         |
+| `subscriptions.e2e-spec.ts`                          | `dunning` and a fresh invoice after an upgrade                                                      | `paid`, `coveredUntil` unmoved and no invoice; the replay equal, with one raise and no invoice; the renewal at the new price, its dunning paused and resumed, and paid                |
+
+`subscriptions.spec.ts` lists the database functions whose source names a subscription
+or an entitlement. The list gains the two new guard functions. Its check that no trigger
+on a supply table calls one is unchanged.
+
+**The concurrent rounds still went both ways:**
+
+| Race                                                  | Rounds | One way                 | The other            |
+| ----------------------------------------------------- | ------ | ----------------------- | -------------------- |
+| An upgrade and the payment of the renewal it reprices | 6      | the payment first: 3    | the upgrade first: 3 |
+| An upgrade and a chargeback of the month in force     | 6      | the chargeback first: 3 | the upgrade first: 3 |
+| A payment and its chargeback, free-running            | 10     | 5                       | 5                    |
+
+### Mutation run over the upgrade
+
+It ran with the listing fee pause's, in the same way. Phase 7's evidence says how, in
+"Listing fees pause while fee collection is off", under "Mutation run".
+
+- Each mutation ran `subscription-endings.spec.ts` with `--bail=1`.
+- Each restore was checked byte for byte.
+
+**Run 1, at `de59632`: 13 of 14 killed.**
+
+| ID  | Mutation                                                                             | Killed by                                      |
+| --- | ------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| U1  | Cover: ignores upgrades (the period's own version)                                   | The upgrade itself                             |
+| U2  | Cover: the cheapest upgrade in force wins                                            | Raised twice                                   |
+| U3  | Cover: an upgrade is in force before its instant                                     | The upgrade itself                             |
+| U4  | Guard: drop _immutable (an upgrade changed or deleted)                               | The raises' guards, written past the use-cases |
+| U5  | Guard: a period over by the upgrade's day is raised                                  | The raises' guards, written past the use-cases |
+| U6  | Guard: another subscription's period, or a lapsed subscription's, is raised          | The raises' guards, written past the use-cases |
+| U7  | Guard: an upgrade to the same price (>= to >)                                        | The raises' guards, written past the use-cases |
+| U8  | Guard: an upgrade to another currency                                                | **Survived**, all 38 tests passing             |
+| U9  | Guard: an earlier upgrade of the period is not compared (raise to a version between) | The raises' guards, written past the use-cases |
+| U10 | Guard: drop _moved (the subscription left at another version)                        | The raises' guards, written past the use-cases |
+| U11 | Use case: an upgrade waits for the next month, as a downgrade does                   | The upgrade itself                             |
+| U12 | Use case: the unpaid invoice is not repriced                                         | In dunning                                     |
+| U13 | Use case: a prepaid month is not raised (only the month in force)                    | A month paid in advance                        |
+| U14 | Use case: the chargeback gap no longer refuses an upgrade                            | A chargeback in the gap before a paid month    |
+
+**U8 survived run 1. It drops the guard's currency clause.**
+
+- The use-cases price every plan in the billing currency, and compare only versions in
+  one currency, so no application path reaches the clause.
+- The database, though, accepts a plan version in another currency written by hand. A
+  raise to it would then pass as "dearer" on its amount alone, which compares nothing.
+- "The raises' guards" now writes such a version, at ten times the price, and expects
+  `_dearer`.
+
+**Run 2, at `4b73e6b`: U8 killed.** The baseline passed first, 53 of 53.
+
+| ID  | Mutation                              | Killed by                                      |
+| --- | ------------------------------------- | ---------------------------------------------- |
+| U8  | Guard: an upgrade to another currency | The raises' guards, written past the use-cases |
+
+### Migrations `1797510000000` and `1797520000000`
+
+Both are hand-written, forward-only, and were reviewed line by line.
+
+- `1797510000000-ListingFeeCollectionPauses` holds no records. Phase 7's evidence
+  describes it.
+- `1797520000000-SubscriptionUpgradesInPlace` is described under "The database holds
+  it" above.
+
+**Applied to a fresh database and to populated ones, on 2026-12-15.** One scratch
+database, through the migration CLI and the e2e global setup:
+
+| Step                                                                                                                                                                                    | Result                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Fresh, on an empty database, through the migration CLI                                                                                                                               | All 40 migrations applied, exit 0                                                                                                                                                                                                                        |
+| 1. Fresh again, then populated over HTTP by the e2e test "keeps the listing up while fee collection is off": a listing whose cover ended while collection was off, overdue, then lapsed | 1 listing, 1 fee, 1 invoice, 1 period, 1 collection pause, 1 ledger posting and 102 audit events. The three new functions and the two guard functions are present, the dunning clock is now SQL, and the reminder function returns its two new columns   |
+| 2. Both reverted over that data, the later first                                                                                                                                        | Exit 0 both times. Every count unchanged. The new functions and the upgrades table are gone. The dunning clock is back in PL/pgSQL, and the reminder function returns its six earlier columns. The withdrawn listing reads `unpaid`, as both rules agree |
+| 3. Both applied again over the same data                                                                                                                                                | Exit 0, two migrations applied. Every count, function and answer as in step 1                                                                                                                                                                            |
+| 4. Fresh, populated by "subscribes once per key": a paid, live subscription. `1797520000000` reverted, then applied again over it                                                       | 1 subscription, 1 invoice, 1 period and 1 ledger posting. Exit 0 both ways. The entitlements read the same throughout: `paid`, covered until 2027-06-03, with feed access and advanced analytics                                                         |
+| 5. Fresh, populated by "upgrades at once under a key", which leaves a raise and a pause, then reverted                                                                                  | Refused: "Cannot revert SubscriptionUpgradesInPlace1797520000000 while it holds records the earlier schema cannot: 1 period upgrade(s)." Nothing dropped: 40 migrations still applied, every count and function unchanged, and the raise kept            |
+
+CI's "Migrations are reversible" step reverts `1797520000000` and applies it again on an
+empty database.
+
+### The matrix
+
+This pull request changes the rows for INV-D8, FEE-010 to FEE-012, FEE-017, FEE-020 and
+ADS-021 to ADS-025. It changes no row's status, and adds or removes none.
+
+- INV-D8's statement gains the overdue clause, as the product owner set it, and its
+  evidence the pause. It stays `verified`, with the mutation run in phase 7's evidence.
+- Prettier re-padded the two tables those rows sit in. So the diff shows other rows too,
+  but their text is unchanged.
+
+### Recorded runs (the follow-ups)
+
+Every run used this session's own databases, never the default test database:
+
+- `pmtp_p8s2_test` with Redis index 7, for the branch;
+- `pmtp_p8s4wt_test` with Redis index 8, for the mutation worktree and both mutation runs;
+- `pmtp_p8s4_scratch` with Redis index 9, for the migration check and the timing.
+
+| Run                                                                              | Result                                                                                                                                                                                 | Cause and fix                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The listing-fee publication, notices and standing specs, after the pause         | 31 of 32 passed, 1 failed                                                                                                                                                              | `listing-fee-standing.spec.ts` compares the whole billing view, which gained `overdue`. It now asserts `overdue: null`, and the response window's `paused: false`. The spec passed 7 of 7 on the next run                                     |
+| `subscriptions.spec.ts` and `subscription-seats.spec.ts`, after the upgrade rule | 26 of 27 passed, 1 failed                                                                                                                                                              | The supply test lists every database function whose source names a subscription, and the two new guard functions were not on it. They are added. Its check that no trigger on a supply table calls one is unchanged. 24 of 24 on the next run |
+| The timing, first two attempts                                                   | Failed in the benchmark's own setup: an access token expired, then a second-factor challenge                                                                                           | Faults in the setup of the temporary benchmark, which is not committed. The runs that timed both forms passed 4 of 4                                                                                                                          |
+| The subscription and advertising specs, after the hoist                          | 58 of 59 passed, 1 failed                                                                                                                                                              | The new test created a moderator, and the spec's world already had one, so creating it again failed at its email verification. It reuses the world's moderator, and passed on the next run                                                    |
+| `listing-fee-pauses.spec.ts`, after the mutation run's fix                       | 13 of 13, then each of the two newest alone                                                                                                                                            | —                                                                                                                                                                                                                                             |
+| Mutation run 1, at `de59632`                                                     | Baseline 49 of 49. 40 mutations: 33 killed, 7 survived                                                                                                                                 | Each survivor now has a test. One exposed the reminder regression, fixed in `efad47a`                                                                                                                                                         |
+| `subscription-endings.spec.ts`, with the currency case                           | 38 of 38                                                                                                                                                                               | —                                                                                                                                                                                                                                             |
+| Mutation run 2, at `4b73e6b`                                                     | Baseline 53 of 53. 9 mutations: all killed                                                                                                                                             | —                                                                                                                                                                                                                                             |
+| The migration check                                                              | Six steps, as recorded above: fresh, populated, both reverted and applied again over data, and the refusal while a raise exists                                                        | —                                                                                                                                                                                                                                             |
+| `pnpm docs:api`                                                                  | Exit 0: 34 folders, 295 requests                                                                                                                                                       | The OpenAPI document and the Postman collection are regenerated in the same commit                                                                                                                                                            |
+| gitleaks 8.30.1, over the branch's commits and the changed files                 | No leaks                                                                                                                                                                               | —                                                                                                                                                                                                                                             |
+| Full run on the branch, on the final code: lint, typecheck, build, every suite   | All pass: unit 2,359 of 2,359 in 81 files; integration 1,227 of 1,227 in 67 files, in 27 minutes with no restart; e2e 338 of 338 in 38 files; realtime 6 of 6, against the rebuilt app | Each suite ran alone                                                                                                                                                                                                                          |
+| `pnpm format:check`                                                              | Fails only on the untracked `docs/testing/` files                                                                                                                                      | Not this session's work, and not committed. CI checks a clean checkout. Every changed file passes prettier                                                                                                                                    |

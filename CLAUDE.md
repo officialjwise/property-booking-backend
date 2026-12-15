@@ -341,7 +341,8 @@ listing, set by platform administrators. Build from
     covers a lapse racing a renewal in both orders, with a mutation run.
   - **Scheduling a fee in production while `FEATURE_PAYMENTS` is off would withdraw
     every covered listing a month later, because nobody could pay.** The evidence file
-    puts this to the product owner, with the currency loophole.
+    puts this to the product owner, with the currency loophole. Slice 6 refuses such a
+    fee (FEE-017), and since phase 8's close listing fees pause (below).
 - Slice 6 is merged: reconciliation, disputes and notifications, with three product-owner
   answers of 2026-12-13 recorded in ADR-0010.
   - **Scheduling a fee is refused while fee collection is off** (FEE-017,
@@ -428,9 +429,26 @@ listing, set by platform administrators. Build from
   - Of the 20 phase 7 rows open at the close, 19 remain.
   - CR-001's impact table still calls INV-B10 "Pending". That is for the product owner
     to correct.
+- **Since phase 8's close: listing fees pause while fee collection is off** (FEE-010 to
+  FEE-012, FEE-017, FEE-020, INV-D8; the product owner, later on 2026-12-15).
+  Switching payments off must never take down the catalogue.
+  - **The clock that lapses a listing counts no time while collection was off,** and
+    resumes without resetting. It is the month before the cover ends, or the response
+    window. A listing lapses later by exactly the time collection was off within it.
+  - **Between a cover's end and the moved lapse the listing is `overdue`:** public and
+    in standing, so the lapse job and `listings_fee_lapse_only_when_unpaid` leave it,
+    but it may not publish again without paying.
+  - A listing lapsed before collection stopped stays lapsed. A cover a chargeback ended
+    has no clock.
+  - **`fee_collection_pauses` and `pmtp_fee_clock_reaches` are one clock for both fee
+    kinds.** The lapse, billing and reminder jobs record the pause first; billing
+    invoices nothing while it is off, and no longer fails its run.
+  - **An overdue listing's days past its cover are not invoiced** (FEE-021 bills from
+    today). Whether they should be is the product owner's question.
 - Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`,
-  with the CR-001 follow-up at its end. Each row's judgement against its statement, and
-  what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
+  with the CR-001 follow-up and the listing fee pause at its end. Each row's judgement
+  against its statement, and what blocks it:
+  `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
 **Phase 8 closed, with items left open.** All five slices are merged, and the close of
 2026-12-15 judged every row against the specification, not the prompt, which predates it
@@ -473,7 +491,8 @@ PRT-021, and most of ANL-013 to ANL-025.
   - **Entitlements are read on every request, never cached** (ADS-021), by
     `pmtp_organization_entitlements` through `OrganizationEntitlements` in the fees
     module's `public.ts`. Gate a new capability there and only there: slices 4 and 5
-    gate feed access and analytics depth.
+    gate feed access and analytics depth. Ad delivery reads them once per organization
+    per request (`holdingPlacement`), never once per campaign, and never across requests.
   - **Advertising needs a subscription that grants the slot;** the baseline grants none.
     Seats are unlimited unless `SUBSCRIPTION_BASELINE_STAFF_SEATS` is set, and a lower
     count never removes anyone.
@@ -481,10 +500,18 @@ PRT-021, and most of ANL-013 to ANL-025.
     production has no subscriptions until [GATE-PSP].
   - Calendar months, invoiced seven days ahead; dunning on days 0, 3 and 7, and the
     entitlements end on day 14. No proration and no refund, ever.
-  - **Three rules the product owner set on 2026-12-15** (ADR-0010), built at the close:
-    - **An upgrade takes effect at once.** A version dearer per month starts a fresh month
-      that day at its full price. Every month still covering a later date ends that day,
-      a month paid in advance included. Any other plan change waits for the next month.
+  - **Three rules the product owner set on 2026-12-15** (ADR-0010), built at the close,
+    the first revised later that day:
+    - **An upgrade is in force at once, and priced from the next invoice.** A version
+      dearer per month raises each month still covering a later date, by a row beside it
+      (`subscription_period_upgrades`), a month paid in advance and a trial included. No
+      month starts or ends, and nothing is invoiced, prorated, refunded or forfeited. Any
+      other plan change waits for the next month.
+      - The close's rule, a fresh month at the full price, penalised spending more, and
+        is gone. Its `subscription_period_endings` stays: nothing writes it, and readers
+        honour its rows.
+      - Upgrading and cancelling before the next invoice is a window the product owner
+        accepted. Build no guard against it.
     - **A lost dispute is a chargeback**, in FEE-019's shape: the payment reversed once,
       the month it bought ended by `subscription_chargebacks`, and the entitlements ending
       with it, with no dunning. Proven by concurrent transactions in both orders and a
@@ -492,9 +519,14 @@ PRT-021, and most of ANL-013 to ANL-025.
     - **Dunning stops while fee collection is off.** The billing job records each stretch
       in `fee_collection_pauses`, and `pmtp_dunning_clock_reaches` counts only the time
       collection was on. It resumes without resetting, and never revives a lapse.
-  - **A period's row is never edited.** An upgrade's ending and a chargeback are rows
-    beside it. Read what a period still covers through `pmtp_subscription_live_periods`
-    and `pmtp_subscription_cover`, never its granted range.
+  - **A period's row is never edited.** An upgrade's raise and a chargeback are rows
+    beside it. Read what a period still covers, and on which version, through
+    `pmtp_subscription_live_periods` and `pmtp_subscription_cover`, never its granted
+    range or its own version.
+  - **A chargeback's gap before a paid month is not invoiced, on purpose.** A
+    subscription is capability over time: nobody had access during the gap, so there is
+    nothing to invoice. Never make subscriptions follow FEE-021; the evidence file has
+    the reason.
   - Not built: storefront tiers and advertising credits (ORG-027 and ADS-020 stay
     `in-progress`), the frontend's half of ADS-025, and LEG-022 (`[GATE-LEGAL]`).
 - **Slice 4, partners and the feed (PRT-001 to PRT-014, PRT-023 to PRT-031, INV-E1 to
@@ -588,9 +620,14 @@ PRT-021, and most of ANL-013 to ANL-025.
     tracking, and ADS-027's policy.
   - **Owed before an organization relies on a storefront or a subscription:**
     `[GATE-LEGAL]` for the storefront content standard and for LEG-022.
-  - **Three consequences of 2026-12-15's rules wait for the product owner's
-    confirmation:**
-    - an upgrade gives up a month paid in advance;
-    - an unpaid upgrade lapses 14 days after it is made;
-    - a chargeback's gap before a paid month is not invoiced, unlike FEE-021's.
-- Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.
+  - **The close's three questions were answered later on 2026-12-15:**
+    - the upgrade rule was revised, so a month paid in advance runs out on the better
+      plan;
+    - an upgrade creates no invoice, so nothing lapses 14 days after one;
+    - a chargeback's gap is deliberately not invoiced.
+  - **One question is new, for the product owner:** an upgrade followed at once by a
+    change back holds the dearer plan for the rest of the month, and the next invoice is
+    at the cheaper price. Repeated monthly, it holds the dearer plan indefinitely at the
+    cheaper price. Is that part of the accepted window?
+- Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`,
+  with the follow-ups of later on 2026-12-15 at its end.
