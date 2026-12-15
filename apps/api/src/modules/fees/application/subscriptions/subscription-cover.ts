@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import { DUNNING_SCHEDULE, type DunningStep } from '@officialjwise/property-booking-contracts';
 import type { EntityManager } from 'typeorm';
 import { startOfUtcDate, type UtcDate } from '../../domain/subscription-rules';
@@ -109,62 +107,4 @@ export async function dunningStepsOf(
     [startOfUtcDate(from), at, schedule.map(([step]) => step), schedule.map(([, day]) => day)],
   );
   return rows.map((row) => ({ step: row.step, dueAt: row.due_at }));
-}
-
-/**
- * When `FEATURE_PAYMENTS` was off, as the subscription billing job saw it
- * (ADS-024, FEE-017). Collection being unavailable is not a customer failing
- * to pay, so the dunning clock does not run while a pause is open.
- *
- * Only the job records a pause, at the start of each run, so a switch is
- * seen within one tick. A boot does not record one: every test boots an
- * application, and the documentation build boots one, without being a
- * deployment that collects or stops collecting.
- */
-@Injectable()
-export class FeeCollectionPauses {
-  /**
-   * Collection off opens a pause unless one is open; on closes the open
-   * one. Two runs at once meet `fee_collection_pauses_one_open`, or the
-   * closed row, and the second does nothing.
-   */
-  async observe(
-    manager: EntityManager,
-    collecting: boolean,
-    now: Date,
-  ): Promise<'opened' | 'closed' | null> {
-    if (!collecting) {
-      const opened = await manager.query<Array<{ id: string }>>(
-        `INSERT INTO fee_collection_pauses (id, started_at) VALUES ($1, $2)
-         ON CONFLICT DO NOTHING
-         RETURNING id`,
-        [randomUUID(), now],
-      );
-      return opened.length > 0 ? 'opened' : null;
-    }
-    // A CTE ending on a SELECT: a top-level UPDATE ... RETURNING comes back
-    // from the driver as [rows, count].
-    const closed = await manager.query<Array<{ id: string }>>(
-      `WITH closed AS (
-         UPDATE fee_collection_pauses SET ended_at = $1
-          WHERE ended_at IS NULL AND started_at < $1
-         RETURNING id
-       )
-       SELECT id FROM closed`,
-      [now],
-    );
-    return closed.length > 0 ? 'closed' : null;
-  }
-
-  /** Whether collection was off at `at`, as recorded. */
-  async pausedAt(manager: EntityManager, at: Date): Promise<boolean> {
-    const [row] = await manager.query<Array<{ paused: boolean }>>(
-      `SELECT EXISTS (
-         SELECT 1 FROM fee_collection_pauses
-          WHERE started_at <= $1 AND (ended_at IS NULL OR ended_at > $1)
-       ) AS paused`,
-      [at],
-    );
-    return row?.paused ?? false;
-  }
 }

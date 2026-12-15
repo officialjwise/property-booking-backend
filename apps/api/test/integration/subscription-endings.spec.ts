@@ -10,8 +10,8 @@ import type { MigrationInterface } from 'typeorm';
 import { JobRuns } from '../../src/common/jobs/job-runs';
 import type { AppConfig } from '../../src/config/app-config';
 import { SubscriptionEndingsAndPauses1797500000000 } from '../../src/infrastructure/database/migrations/1797500000000-SubscriptionEndingsAndPauses';
+import { FeeCollectionPauses } from '../../src/modules/fees/application/fee-collection-pauses';
 import { OrganizationEntitlements } from '../../src/modules/fees/application/subscriptions/entitlements';
-import { FeeCollectionPauses } from '../../src/modules/fees/application/subscriptions/subscription-cover';
 import { SubscriptionLifecycle } from '../../src/modules/fees/application/subscriptions/subscription-lifecycle';
 import {
   ApplySubscriptionPaymentUseCase,

@@ -193,6 +193,10 @@ export interface SandboxListingFeePaymentRequest {
  * Where a listing stands for its listing fee at the moment it is read
  * (FEE-010, INV-D8). The publish gate, the public read and the fee jobs all
  * ask the database's one answer to this question.
+ *
+ * The clock that lapses a listing stops while fee collection is off, and
+ * resumes without resetting (settled 2026-12-15). Switching payments off
+ * never takes down the catalogue.
  */
 export const ListingFeeStandingState = {
   /** No fee is in force for the listing's intent: nothing is owed, and it may publish. */
@@ -201,10 +205,20 @@ export const ListingFeeStandingState = {
   Paid: 'paid',
   /**
    * Already published when the first fee for its intent took effect, and
-   * that fee's first month has not ended: it stays published while it pays.
-   * It may not publish again from here without paying.
+   * that fee's first month has not run: it stays published while it pays.
+   * Time fee collection was off does not count towards the month. It may
+   * not publish again from here without paying.
    */
   ResponseWindow: 'response_window',
+  /**
+   * Published, and its paid period has ended with nothing paid after it, but
+   * fee collection was off during the month before that end, so it has not
+   * lapsed yet: it stays published for as long as collection was off in
+   * that month (`overdue.lapsesAt`), and while collection is still off.
+   * Never after a period a chargeback ended. It may not publish again from
+   * here without paying.
+   */
+  Overdue: 'overdue',
   /** A fee is owed and nothing covers today: it may not publish, and lapses if published. */
   Unpaid: 'unpaid',
 } as const;
@@ -218,12 +232,42 @@ export interface ListingFeeCurrentPeriodView extends ListingFeePeriodView {
 
 /** How long a listing published before the first fee has to pay it. */
 export interface ListingFeeResponseWindowView {
-  /** The first date it is no longer in its window, in the property's calendar. */
+  /**
+   * The date its window ends, in the property's calendar: one calendar month
+   * after the first fee's day, at its start, unless fee collection was off
+   * during the window. Time collection was off moves it later.
+   */
   readonly endsOn: IsoDate;
-  /** The instant that date begins where the property stands. */
+  /**
+   * The instant the window ends: the start of `endsOn` where the property
+   * stands, later by the time collection was off. While collection is off,
+   * as if it resumed now.
+   */
   readonly endsAt: IsoDateTime;
   /** Whole seconds left, never negative. */
   readonly secondsLeft: number;
+  /** True while fee collection is off: the window's clock is stopped, and nothing can be paid. */
+  readonly paused: boolean;
+  readonly timeZone: string;
+}
+
+/**
+ * A listing whose paid period ended while fee collection was off, or soon
+ * after it was: how long it stays published (settled 2026-12-15).
+ */
+export interface ListingFeeOverdueView {
+  /** The first date no paid period covered, in the property's calendar. */
+  readonly coverEndedOn: IsoDate;
+  /**
+   * The instant it lapses unless the next period is paid: the start of
+   * `coverEndedOn`, later by the time fee collection was off during the
+   * month before it. While collection is off, as if it resumed now.
+   */
+  readonly lapsesAt: IsoDateTime;
+  /** Whole seconds left, never negative. */
+  readonly secondsLeft: number;
+  /** True while fee collection is off: the clock is stopped, and nothing can be paid. */
+  readonly paused: boolean;
   readonly timeZone: string;
 }
 
@@ -251,6 +295,8 @@ export interface ListingFeeStandingView {
   readonly paidUntil: IsoDate | null;
   /** Set only while `standing` is `response_window`. */
   readonly responseWindow: ListingFeeResponseWindowView | null;
+  /** Set only while `standing` is `overdue`. */
+  readonly overdue: ListingFeeOverdueView | null;
   /** The unpaid invoice awaiting payment, if there is one. */
   readonly openInvoice: {
     readonly id: Uuid;

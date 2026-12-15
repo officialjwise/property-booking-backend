@@ -16,6 +16,7 @@ import {
   type ListingFeeDisputeEvidenceView,
   type ListingFeeDisputeListQuery,
   type ListingFeeDisputeView,
+  type ListingFeeOverdueView,
   type ListingFeeResponseWindowView,
   type ListingFeeStandingView,
   type ResolveFeeReconciliationItemRequest,
@@ -47,13 +48,48 @@ export class ListingFeeCurrentPeriodViewDto
 export class ListingFeeResponseWindowViewDto implements ListingFeeResponseWindowView {
   @ApiProperty({
     format: 'date',
-    description: 'The first date it is no longer in its window, in the property’s calendar.',
+    description:
+      'The date its window ends, in the property’s calendar: a calendar month after the first ' +
+      'fee’s day, at its start, unless fee collection was off during the window, which moves it ' +
+      'later.',
   })
   endsOn!: IsoDate;
-  @ApiProperty({ format: 'date-time', description: 'When that date begins where the property is.' })
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'The instant the window ends: the start of `endsOn` where the property is, later by the ' +
+      'time collection was off. While collection is off, as if it resumed now.',
+  })
   endsAt!: IsoDateTime;
   @ApiProperty({ minimum: 0, description: 'Whole seconds left, never negative.' })
   secondsLeft!: number;
+  @ApiProperty({
+    description: 'True while fee collection is off: the clock is stopped, and nothing can be paid.',
+  })
+  paused!: boolean;
+  @ApiProperty({ example: 'Africa/Accra' }) timeZone!: string;
+}
+
+export class ListingFeeOverdueViewDto implements ListingFeeOverdueView {
+  @ApiProperty({
+    format: 'date',
+    description: 'The first date no paid period covered, in the property’s calendar.',
+  })
+  coverEndedOn!: IsoDate;
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'When it lapses unless the next period is paid: the start of `coverEndedOn`, later by the ' +
+      'time fee collection was off during the month before it. While collection is off, as if ' +
+      'it resumed now.',
+  })
+  lapsesAt!: IsoDateTime;
+  @ApiProperty({ minimum: 0, description: 'Whole seconds left, never negative.' })
+  secondsLeft!: number;
+  @ApiProperty({
+    description: 'True while fee collection is off: the clock is stopped, and nothing can be paid.',
+  })
+  paused!: boolean;
   @ApiProperty({ example: 'Africa/Accra' }) timeZone!: string;
 }
 
@@ -71,8 +107,10 @@ export class ListingFeeStandingViewDto implements ListingFeeStandingView {
     enum: Object.values(ListingFeeStandingState),
     description:
       '`not_owed`: no fee for its intent. `paid`: a paid period covers today. `response_window`: ' +
-      'published before the first fee and still within that fee’s first month. `unpaid`: none of ' +
-      'these; it may not publish, and lapses if published.',
+      'published before the first fee and still within that fee’s first month. `overdue`: ' +
+      'published, its paid period over, and not yet lapsed because fee collection was off during ' +
+      'the month before it ended. `unpaid`: none of these; it may not publish, and lapses if ' +
+      'published. Time collection is off never counts towards a lapse.',
   })
   standing!: ListingFeeStandingState;
   @ApiProperty({ description: 'False exactly when `standing` is `not_owed`.' }) owed!: boolean;
@@ -95,6 +133,12 @@ export class ListingFeeStandingViewDto implements ListingFeeStandingView {
   paidUntil!: IsoDate | null;
   @ApiProperty({ type: ListingFeeResponseWindowViewDto, nullable: true })
   responseWindow!: ListingFeeResponseWindowViewDto | null;
+  @ApiProperty({
+    type: ListingFeeOverdueViewDto,
+    nullable: true,
+    description: 'Set only while `standing` is `overdue`.',
+  })
+  overdue!: ListingFeeOverdueViewDto | null;
   @ApiProperty({ type: ListingFeeOpenInvoiceDto, nullable: true })
   openInvoice!: ListingFeeOpenInvoiceDto | null;
 }

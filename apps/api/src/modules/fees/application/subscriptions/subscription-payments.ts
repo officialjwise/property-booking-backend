@@ -36,7 +36,7 @@ import {
 import { utcDateOf } from '../../domain/subscription-rules';
 import { databaseRefusal } from '../fee-support';
 import { FeeReconciliationQueue } from '../fee-reconciliation.use-cases';
-import { FeeCollectionPauses } from './subscription-cover';
+import { FeeCollectionPauses } from '../fee-collection-pauses';
 import { SubscriptionLifecycle } from './subscription-lifecycle';
 import {
   SUBSCRIPTION_ATTEMPTS,

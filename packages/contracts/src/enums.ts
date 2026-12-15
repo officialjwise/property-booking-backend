@@ -217,7 +217,13 @@ export const OrganizationNoticeKind = {
   ListingFeeInvoiceIssued: 'listing_fee_invoice_issued',
   /** A verified payment paid a listing's invoice; its receipt is ready (MSG, fees). */
   ListingFeeInvoicePaid: 'listing_fee_invoice_paid',
-  /** A listing's paid period ends soon and nothing is paid after it (MSG, fees). */
+  /**
+   * A listing's paid period ends soon and nothing is paid after it (MSG,
+   * fees). `details.endsOn` is the date it ends. Where fee collection being
+   * off moved the lapse past that date, `details.lapsesAt` is the instant
+   * the listing lapses unless the next period is paid; such a reminder may
+   * come after the period ended, once collection resumes.
+   */
   ListingFeePeriodEnding: 'listing_fee_period_ending',
   /** A listing's fee payment was charged back: its period ended, and it lapses (FEE-019). */
   ListingFeeChargedBack: 'listing_fee_charged_back',

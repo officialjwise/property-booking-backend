@@ -43,14 +43,10 @@ import type {
   OrganizationSubscriptionEntity,
   SubscriptionInvoiceEntity,
 } from '../../infrastructure/subscription.entities';
+import { FeeCollectionPauses } from '../fee-collection-pauses';
 import { databaseRefusal } from '../fee-support';
 import { OrganizationEntitlements, type HeldEntitlements } from './entitlements';
-import {
-  coverOf,
-  coveredUntil,
-  dunningClockReaches,
-  FeeCollectionPauses,
-} from './subscription-cover';
+import { coverOf, coveredUntil, dunningClockReaches } from './subscription-cover';
 import {
   invoiceIdsForMonth,
   lockOpenSubscription,

@@ -15,7 +15,7 @@ import {
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
 import { JobRuns } from '../../src/common/jobs/job-runs';
 import type { AppConfig } from '../../src/config/app-config';
-import { FeeCollectionPauses } from '../../src/modules/fees/application/subscriptions/subscription-cover';
+import { FeeCollectionPauses } from '../../src/modules/fees/application/fee-collection-pauses';
 import { SubscriptionLifecycle } from '../../src/modules/fees/application/subscriptions/subscription-lifecycle';
 import { SubscriptionBillingJob } from '../../src/modules/fees/application/subscriptions/subscription-payments';
 import { truncateAll } from '../database-harness';

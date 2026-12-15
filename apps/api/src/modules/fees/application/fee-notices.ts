@@ -12,6 +12,7 @@ import {
   OutboxService,
   type OutboxEventEntity,
 } from '@/modules/outbox/public';
+import { FeeCollectionPauses } from './fee-collection-pauses';
 import { FeeEvent, type FeeEventPayload } from './fee-events';
 
 const NOTICES: Record<
@@ -30,8 +31,7 @@ const NOTICES: Record<
   },
   [FeeEvent.PeriodEnding]: {
     kind: OrganizationNoticeKind.ListingFeePeriodEnding,
-    reason: (p) =>
-      `The listing’s paid period ends on ${p.endsOn ?? p.periodEnd} and nothing is paid after it. Pay the next period to keep it published.`,
+    reason: (p) => periodEndingReason(p),
   },
   [FeeEvent.ChargedBack]: {
     kind: OrganizationNoticeKind.ListingFeeChargedBack,
@@ -39,6 +39,21 @@ const NOTICES: Record<
       `The payment of the listing fee for ${p.periodStart} to ${p.periodEnd} was charged back. Its period ended on ${p.endsOn ?? p.periodStart}; the listing is withdrawn until it is paid again.`,
   },
 };
+
+/**
+ * A reminder of a period's end. Where fee collection being off moved the
+ * lapse past that end, it says until when the listing stays published.
+ */
+function periodEndingReason(p: FeeEventPayload): string {
+  const endsOn = p.endsOn ?? p.periodEnd;
+  if (!p.lapsesAt) {
+    return `The listing’s paid period ends on ${endsOn} and nothing is paid after it. Pay the next period to keep it published.`;
+  }
+  if (p.periodEnded) {
+    return `The listing’s paid period ended on ${endsOn} and nothing is paid after it. Fee collection was off, so the listing stays published until ${p.lapsesAt}. Pay the next period to keep it published.`;
+  }
+  return `The listing’s paid period ends on ${endsOn} and nothing is paid after it. Fee collection was off for part of the month before it, so the listing stays published until ${p.lapsesAt}. Pay the next period to keep it published.`;
+}
 
 /**
  * Fee notices to the listing organization (MSG-012 to MSG-020, reread for
@@ -75,6 +90,7 @@ export class ListingFeeNoticeHandler implements OnModuleInit {
           periodStart: payload.periodStart,
           periodEnd: payload.periodEnd,
           ...(payload.endsOn ? { endsOn: payload.endsOn } : {}),
+          ...(payload.lapsesAt ? { lapsesAt: payload.lapsesAt } : {}),
         },
         sourceEventId: event.id,
       });
@@ -85,11 +101,34 @@ export class ListingFeeNoticeHandler implements OnModuleInit {
 const TICK_MS = 60_000;
 const BATCH = 200;
 
+/** A period `pmtp_listing_fee_periods_ending` found due a reminder. */
+interface DuePeriod {
+  readonly period_id: string;
+  readonly listing_id: string;
+  readonly organization_id: string;
+  readonly invoice_id: string;
+  readonly ends_on: string;
+  /** When the listing lapses unless the next period is paid. */
+  readonly lapses_at: Date;
+  /** Whether the period has ended: the listing is overdue. */
+  readonly ended: boolean;
+  /** Whether fee collection being off moved the lapse past the period's end. */
+  readonly deferred: boolean;
+}
+
 /**
  * Reminds the organization, once per period, when a published listing's
  * paid period ends within `LISTING_FEE_REMINDER_DAYS` and nothing is paid
  * after it. The reminder's row and its outbox event are written together,
  * so a period is reminded once however often the job runs.
+ *
+ * Settled later on 2026-12-15, as the subscription billing job writes no
+ * dunning step while fee collection is off: each run first records whether
+ * collection is on, and while it is off reminds nobody, since nothing can
+ * be paid. The days are counted to the listing's lapse by the clock, which
+ * stops while collection is off, so a lapse moved later is reminded later,
+ * and a listing whose period ended while collection was off is reminded
+ * once it resumes, with the instant it lapses.
  */
 @Injectable()
 export class ListingFeeReminderJob {
@@ -102,6 +141,7 @@ export class ListingFeeReminderJob {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRuns,
     private readonly outbox: OutboxService,
+    private readonly pauses: FeeCollectionPauses,
   ) {}
 
   @Interval('listing-fee-reminders', TICK_MS)
@@ -126,22 +166,18 @@ export class ListingFeeReminderJob {
   run(): Promise<JobRunRecord> {
     return this.runs.record('listing-fee-reminders', async () => {
       const now = this.clock.now();
+      const collecting = this.config.features.payments;
+      await this.pauses.observe(this.dataSource.manager, collecting, now);
+      if (!collecting) return { examined: 0, affected: 0 };
       let examined = 0;
       let affected = 0;
       // Each reminder takes its period out of the next page, so the loop
       // walks every due period, however many there are.
       for (;;) {
-        const due = await this.dataSource.query<
-          Array<{
-            period_id: string;
-            listing_id: string;
-            organization_id: string;
-            invoice_id: string;
-            ends_on: string;
-          }>
-        >(
+        const due = await this.dataSource.query<DuePeriod[]>(
           `SELECT period_id, listing_id, organization_id, invoice_id,
-                  to_char(ends_on, 'YYYY-MM-DD') AS ends_on
+                  to_char(ends_on, 'YYYY-MM-DD') AS ends_on, lapses_at, ended,
+                  lapses_at > (ends_on::timestamp AT TIME ZONE time_zone) AS deferred
              FROM pmtp_listing_fee_periods_ending($1, $2, $3)`,
           [now, this.config.fees.reminderDays, BATCH],
         );
@@ -155,16 +191,7 @@ export class ListingFeeReminderJob {
     });
   }
 
-  private remind(
-    period: {
-      period_id: string;
-      listing_id: string;
-      organization_id: string;
-      invoice_id: string;
-      ends_on: string;
-    },
-    now: Date,
-  ): Promise<boolean> {
+  private remind(period: DuePeriod, now: Date): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
       const inserted = await manager.query<unknown[]>(
         `INSERT INTO listing_fee_reminders (period_id, sent_at) VALUES ($1, $2)
@@ -185,6 +212,9 @@ export class ListingFeeReminderJob {
         periodStart: range!.start,
         periodEnd: range!.end,
         endsOn: period.ends_on,
+        ...(period.deferred
+          ? { lapsesAt: period.lapses_at.toISOString(), periodEnded: period.ended }
+          : {}),
       };
       await this.outbox.publish(
         {

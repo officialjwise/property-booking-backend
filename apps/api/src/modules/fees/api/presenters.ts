@@ -89,7 +89,17 @@ export function presentStanding(record: ListingFeeStandingRecord): ListingFeeSta
           endsOn: asIsoDate(record.responseWindow.endsOn),
           endsAt: asIsoDateTime(record.responseWindow.endsAt),
           secondsLeft: record.responseWindow.secondsLeft,
+          paused: record.responseWindow.paused,
           timeZone: record.responseWindow.timeZone,
+        }
+      : null,
+    overdue: record.overdue
+      ? {
+          coverEndedOn: asIsoDate(record.overdue.coverEndedOn),
+          lapsesAt: asIsoDateTime(record.overdue.lapsesAt),
+          secondsLeft: record.overdue.secondsLeft,
+          paused: record.overdue.paused,
+          timeZone: record.overdue.timeZone,
         }
       : null,
     openInvoice: record.openInvoice
