@@ -211,7 +211,7 @@ export class ChangeSubscriptionRequestDto implements ChangeSubscriptionRequest {
     nullable: true,
     type: String,
     description:
-      'Change the plan. A version dearer per month is an upgrade and takes effect at once: a fresh month starts today, invoiced at its price, with no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force.',
+      'Change the plan. A version dearer per month is an upgrade: its entitlements apply at once, the month already paid for runs out on it, and its price applies from the next invoice, with no fresh month, no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force.',
   })
   @IsOptional()
   @IsUUID()

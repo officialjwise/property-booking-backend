@@ -306,7 +306,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
     });
   });
 
-  it('upgrades at once under a key, and replays it; while fee collection is off the dunning reads paused and its clock stops; a cheaper version waits for the next month (ADS-021, ADS-022, ADS-024, settled 2026-12-15)', async () => {
+  it('upgrades at once under a key, keeping the month paid for, and replays it; the next invoice is at the new price; while fee collection is off the dunning reads paused and its clock stops; a cheaper version waits for the next month (ADS-021, ADS-022, ADS-024, settled 2026-12-15 and revised that day)', async () => {
     const cheap = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
     const dear = await publishPlan(harness);
     const subscribed = (
@@ -360,65 +360,78 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
     await now('2027-05-10T09:00:00.000Z');
     const upgraded = (await change('upgrade-1', { nextPlanVersionId: dear.version.id }).expect(200))
       .body as SubscriptionView;
+    // In force at once; the month already paid for runs out on it, and
+    // nothing falls due now.
     expect(upgraded).toMatchObject({
       state: SubscriptionState.Live,
-      standing: SubscriptionStanding.Dunning,
+      standing: SubscriptionStanding.Paid,
       plan: { id: dear.version.id },
       nextPlan: null,
-      coveredUntil: '2027-05-10',
-      dunning: {
-        invoiceId: upgraded.openInvoiceId,
-        startedOn: '2027-05-10',
-        stepsTaken: [],
-        lapsesOn: '2027-05-24',
-        paused: false,
-      },
+      coveredUntil: '2027-06-03',
+      dunning: null,
+      openInvoiceId: null,
       entitlements: {
         source: 'subscription',
-        standing: SubscriptionStanding.Dunning,
+        standing: SubscriptionStanding.Paid,
         planVersionId: dear.version.id,
       },
     });
-    // Replayed under its key: the same answer, and no second fresh month.
+    // Replayed under its key: the same answer, and nothing raised twice.
     expect(
       (await change('upgrade-1', { nextPlanVersionId: dear.version.id }).expect(200)).body,
     ).toEqual(upgraded);
-    const fresh = (
-      await http()
-        .get(api(`/subscription-invoices/${upgraded.openInvoiceId}`))
-        .set('Authorization', bearer)
-        .expect(200)
-    ).body as SubscriptionInvoiceView;
-    expect(fresh).toMatchObject({
-      status: 'issued',
-      period: { start: '2027-05-10', end: '2027-06-10' },
-      total: { amountMinor: 250_00, currency: 'GHS' },
-    });
+    expect(
+      await harness.dataSource.query(`SELECT count(*)::int AS n FROM subscription_period_upgrades`),
+    ).toEqual([{ n: 1 }]);
     expect(
       await harness.dataSource.query(
         `SELECT count(*)::int AS n FROM subscription_invoices WHERE status = 'issued'`,
       ),
-    ).toEqual([{ n: 1 }]);
+    ).toEqual([{ n: 0 }]);
 
-    // Collection goes off: the job records the pause, and the clock stops.
-    await now('2027-05-12T09:00:00.000Z');
-    expect((await billing(false).run()).outcome).toBe('succeeded');
-    await now('2027-05-13T09:00:00.000Z');
+    // The next invoice, when it falls due, is at the new price.
+    await now('2027-05-27T09:00:00.000Z');
+    expect((await billing(true).run()).outcome).toBe('succeeded');
+    const renewalId = (await read()).openInvoiceId!;
+    const renewal = (
+      await http()
+        .get(api(`/subscription-invoices/${renewalId}`))
+        .set('Authorization', bearer)
+        .expect(200)
+    ).body as SubscriptionInvoiceView;
+    expect(renewal).toMatchObject({
+      status: 'issued',
+      period: { start: '2027-06-03', end: '2027-07-03' },
+      total: { amountMinor: 250_00, currency: 'GHS' },
+    });
+
+    // Left unpaid, the month's sequence starts when the cover ends.
+    await now('2027-06-03T09:00:00.000Z');
     expect((await read()).dunning).toMatchObject({
-      invoiceId: upgraded.openInvoiceId,
+      invoiceId: renewalId,
+      startedOn: '2027-06-03',
+      lapsesOn: '2027-06-17',
+      paused: false,
+    });
+    // Collection goes off: the job records the pause, and the clock stops.
+    await now('2027-06-05T09:00:00.000Z');
+    expect((await billing(false).run()).outcome).toBe('succeeded');
+    await now('2027-06-06T09:00:00.000Z');
+    expect((await read()).dunning).toMatchObject({
+      invoiceId: renewalId,
       paused: true,
       // A day off moves the end a day later, assuming collection resumes now.
-      lapsesOn: '2027-05-25',
+      lapsesOn: '2027-06-18',
     });
     // Back on: it resumes where it stopped, a day later than it began.
     expect((await billing(true).run()).outcome).toBe('succeeded');
-    expect((await read()).dunning).toMatchObject({ paused: false, lapsesOn: '2027-05-25' });
+    expect((await read()).dunning).toMatchObject({ paused: false, lapsesOn: '2027-06-18' });
 
-    await pay(upgraded.openInvoiceId!, 'pay-dear');
+    await pay(renewalId, 'pay-dear');
     expect(await read()).toMatchObject({
       standing: SubscriptionStanding.Paid,
       plan: { id: dear.version.id },
-      coveredUntil: '2027-06-10',
+      coveredUntil: '2027-07-03',
       dunning: null,
       openInvoiceId: null,
     });
@@ -431,7 +444,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       standing: SubscriptionStanding.Paid,
       plan: { id: dear.version.id },
       nextPlan: { id: cheap.version.id },
-      coveredUntil: '2027-06-10',
+      coveredUntil: '2027-07-03',
     });
   });
 

@@ -1291,7 +1291,7 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
 
   /* ================================================================== plan changes */
 
-  describe('changing plan: an upgrade at once, any other change from the next month (ADS-021, ADS-022)', () => {
+  describe('changing plan: an upgrade in force at once, any other change from the next month (ADS-021, ADS-022)', () => {
     it('a downgrade switches capability off when its month begins, explains it with the route to restore, and deletes nothing; an upgrade restores delivery at once, by itself', async () => {
       const top = await publishPlan(harness, { entitlements: EVERYTHING });
       const basic = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
@@ -1347,40 +1347,48 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
       expect(created).toMatchObject({ code: ErrorCode.ENTITLEMENT_REQUIRED });
       expect(await query(`SELECT count(*)::int AS n FROM ad_campaigns`)).toEqual([{ n: 2 }]);
 
-      // Back up, at once (the product owner's answer of 2026-12-15; until then
-      // an upgrade waited for the next month). The lower month ends today by a
-      // record beside it, a fresh month starts today at the full price, and
-      // delivery resumes with nothing done to the campaign.
+      // Back up, at once (the product owner's rule of 2026-12-15, as revised
+      // that day; until then an upgrade waited for the next month). The lower
+      // month, already paid for, runs out on the higher version, raised by a
+      // record beside it; no fresh month starts, and delivery resumes with
+      // nothing done to the campaign. The next invoice is at the higher price.
       at('2027-06-10T09:00:00.000Z');
       const upgraded = await changeSubscription(harness, await owner(), world.ownerOrganization, {
         nextPlanVersionId: top.version.id,
       });
       expect(upgraded.plan.version.id).toBe(top.version.id);
       expect(upgraded.nextPlan).toBeNull();
+      expect(upgraded.coveredUntil).toBe('2027-07-03');
+      expect(upgraded.openInvoiceId).toBeNull();
       expect(upgraded.entitlements).toMatchObject({
+        standing: SubscriptionStanding.Paid,
         planVersionId: top.version.id,
         entitlements: { ...EVERYTHING, staffSeats: null },
       });
       expect((await campaignOf(staying)).stops).toEqual([]);
       expect(await promotedNow()).toHaveLength(1);
-      const higher = (await invoicesOf(record.subscription.id))[2]!;
-      expect(higher).toMatchObject({
-        status: 'issued',
-        start: '2027-06-10',
-        end: '2027-07-10',
-        total: '25000',
-        plan_version_id: top.version.id,
-      });
-      expect(upgraded.openInvoiceId).toBe(higher.id);
+      expect(await invoicesOf(record.subscription.id)).toHaveLength(2);
       expect(await periodsOf(record.subscription.id)).toEqual([
         { kind: 'paid', period: '[2027-05-03,2027-06-03)' },
         { kind: 'paid', period: '[2027-06-03,2027-07-03)' },
       ]);
       expect(
         await query(
-          `SELECT to_char(ends_on, 'YYYY-MM-DD') AS ends_on, upgraded_to FROM subscription_period_endings`,
+          `SELECT p.period::text AS period, u.upgraded_to FROM subscription_period_upgrades u
+             JOIN subscription_periods p ON p.id = u.period_id`,
         ),
-      ).toEqual([{ ends_on: '2027-06-10', upgraded_to: top.version.id }]);
+      ).toEqual([{ period: '[2027-06-03,2027-07-03)', upgraded_to: top.version.id }]);
+      expect(await query(`SELECT id FROM subscription_period_endings`)).toEqual([]);
+      at('2027-06-26T09:00:00.000Z');
+      await jobRuns(1);
+      const higher = (await invoicesOf(record.subscription.id))[2]!;
+      expect(higher).toMatchObject({
+        status: 'issued',
+        start: '2027-07-03',
+        end: '2027-08-03',
+        total: '25000',
+        plan_version_id: top.version.id,
+      });
       await paySubscription(harness, await owner(), higher.id);
       at('2027-07-03T00:00:00.000Z');
       expect((await campaignOf(staying)).stops).toEqual([]);
@@ -1673,6 +1681,8 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
         'pmtp_subscription_live_periods',
         'pmtp_subscription_period_ending_upgraded',
         'pmtp_subscription_period_endings_guard',
+        'pmtp_subscription_period_upgrade_moved',
+        'pmtp_subscription_period_upgrades_guard',
         'pmtp_subscription_periods_guard',
         'pmtp_subscription_plan_versions_guard',
         'pmtp_subscription_plans_guard',

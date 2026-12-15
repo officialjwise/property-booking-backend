@@ -117,8 +117,8 @@ export const SubscriptionStanding = {
   Paid: 'paid',
   /**
    * Its cover has ended and the next month is unpaid: still granted, until
-   * the sequence completes. Also right after an upgrade, until the fresh
-   * month it started is paid.
+   * the sequence completes. An upgrade never causes it: the month in force
+   * runs on, on the new version.
    */
   Dunning: 'dunning',
   /**
@@ -154,7 +154,11 @@ export const SubscriptionInvoiceVoidReason = {
   Cancelled: 'cancelled',
   /** The first invoice was still unpaid when the sequence would complete. */
   NeverPaid: 'never_paid',
-  /** A plan change, or an upgrade taking effect at once, replaced it with an invoice for the new version. */
+  /**
+   * A plan change replaced it, unpaid, with an invoice for the same month at
+   * the new version. An upgrade does too: its price applies from the next
+   * invoice, and that is the one still unpaid.
+   */
   Replaced: 'replaced',
 } as const;
 export type SubscriptionInvoiceVoidReason =
@@ -256,16 +260,17 @@ export interface SubscribeRequest {
  *   unpaid invoice for a month not yet covered is voided.
  * - `cancelAtPeriodEnd: false` undoes that while the cover lasts.
  * - `nextPlanVersionId` changes the plan.
- *   - **An upgrade takes effect at once** (settled 2026-12-15): a version
- *     dearer per month than the current one starts a fresh month today,
- *     invoiced at its price and due today. Every month already covering a
- *     date from today on, a month paid in advance included, stops covering
- *     today. Nothing is prorated and nothing is refunded. The new version's
- *     entitlements apply from this request, and the fresh month's dunning
- *     sequence runs from today until it is paid. In the dunning sequence of
- *     an unpaid month, an upgrade reprices that month and its clock runs on.
- *     The response shows the new version as `plan`, and the fresh invoice as
- *     `openInvoiceId`.
+ *   - **An upgrade is in force at once, and priced from the next invoice**
+ *     (the product owner's rule of 2026-12-15, as revised that day). A
+ *     version dearer per month than the current one grants its entitlements
+ *     from this request. The month already paid for runs out on it, as does
+ *     a month paid in advance or a trial: no fresh month starts, and nothing
+ *     is prorated, refunded or forfeited. `coveredUntil` does not move. The
+ *     next invoice is at the new price: an unpaid one is replaced at once
+ *     (`openInvoiceId` names the replacement), and otherwise the next is
+ *     issued when it falls due. In the dunning sequence of an unpaid month,
+ *     an upgrade reprices that month and its clock runs on. The response
+ *     shows the new version as `plan`.
  *   - Any other version, the same price or cheaper, applies from the next
  *     month, as before (ADS-022). Null clears a change not yet in force. An
  *     unpaid invoice for that month is replaced by one for the new version.
@@ -327,8 +332,8 @@ export interface SubscriptionView {
   readonly cancelAtPeriodEnd: boolean;
   /**
    * The first day no paid month or trial still covers; null while pending.
-   * An upgrade, or a chargeback, ends a month early, and this moves back to
-   * that day.
+   * A chargeback ends a month early, and this moves back to that day. An
+   * upgrade does not move it.
    */
   readonly coveredUntil: IsoDate | null;
   readonly dunning: SubscriptionDunningView | null;

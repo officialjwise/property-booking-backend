@@ -237,8 +237,8 @@ export class ListingFeeLapseJob {
  *
  * Invoicing needs `FEATURE_PAYMENTS`. Each run first records whether it is
  * on (`fee_collection_pauses`); while it is off the run invoices nothing,
- * as the subscription billing job does, and the response windows' clocks
- * stand still until it resumes (settled later on 2026-12-15). Until then a
+ * and the response windows' clocks stand still until it resumes (settled
+ * later on 2026-12-15). Until then a
  * run with collection off and a listing to bill failed, and was recorded as
  * failed: the pause is that record now.
  */

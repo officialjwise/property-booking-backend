@@ -244,8 +244,10 @@ export const OrganizationNoticeKind = {
    * FEE-019, as the product owner extended it to subscriptions on 2026-12-15:
    * a subscription payment was charged back. The month it paid for stopped
    * covering, with its entitlements; `details.endsOn` names the day. Where
-   * an upgrade had already ended that month, `details.upgradedOn` names that
-   * earlier day, and the chargeback ended nothing more.
+   * an upgrade had already ended that month, under the upgrade rule first
+   * set on 2026-12-15 and since replaced, `details.upgradedOn` names that
+   * earlier day, and the chargeback ended nothing more. An upgrade no longer
+   * ends a month, so only a month that rule ended carries it.
    */
   SubscriptionChargedBack: 'subscription_charged_back',
 } as const;

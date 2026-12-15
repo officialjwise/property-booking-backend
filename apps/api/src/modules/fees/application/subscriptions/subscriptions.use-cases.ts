@@ -394,7 +394,8 @@ export class SubscribeUseCase {
  *   one ends when its cover does, with no refund and no dunning, and an
  *   unpaid invoice for a month not yet covered is voided.
  * - Undo a cancellation, while the cover lasts.
- * - Upgrade, to a version dearer per month: at once (`upgrade`).
+ * - Upgrade, to a version dearer per month: in force at once, and priced
+ *   from the next invoice (`upgrade`).
  * - Change the plan otherwise, the same price or cheaper, from the next
  *   month: nothing is prorated and nothing is refused for what the
  *   organization already has (ADS-022). A capability the new version lacks
@@ -622,24 +623,33 @@ export class ChangeSubscriptionUseCase {
   }
 
   /**
-   * An upgrade takes effect at once (ADS-021, ADS-023, ADS-025; settled by
-   * the product owner on 2026-12-15, ADR-0010). It starts a fresh month
-   * today, invoiced at the new price and due today, with no proration and no
-   * refund, the rule listing fees follow:
-   *   - every period that still covers a date from today on stops covering
-   *     today, a month paid in advance included. Each ending is a row beside
-   *     the period (`subscription_period_endings`); no period is edited;
-   *   - an unpaid invoice is replaced, and the fresh one is issued where the
-   *     cover now ends: today;
-   *   - the new version is in force from this request. Until the fresh month
-   *     is paid, its dunning sequence runs from today, as for any month.
+   * An upgrade grants the new version at once, and its price applies from the
+   * next invoice (ADS-021, ADS-023, ADS-025; ADR-0010, as the product owner
+   * revised it later on 2026-12-15). No fresh month starts, and nothing is
+   * prorated, refunded or forfeited: the month already paid for runs out on
+   * the better plan.
+   *   - Every period that still covers a date from today on, and runs on a
+   *     cheaper version, is raised to the new one from this instant: the
+   *     month in force, a month paid in advance and a trial alike. Each raise
+   *     is a row beside the period (`subscription_period_upgrades`); no
+   *     period is edited, shortened or ended, so the cover's end, and the
+   *     month the next invoice is for, do not move.
+   *   - An unpaid invoice is replaced by one at the new price, as a plan
+   *     change replaces it. Otherwise the next invoice is issued when it falls
+   *     due, at the new price.
    *
    * In the dunning sequence of an unpaid month, nothing covers today, so no
-   * period is ended: that month is repriced and its sequence runs on from
-   * where it started. An upgrade never resets the clock.
+   * period is raised: the new version is in force as the subscription's own,
+   * that month's invoice is repriced, and its sequence runs on from where it
+   * started. An upgrade never resets the clock.
+   *
+   * Someone may upgrade, use the difference until the next invoice, and then
+   * cancel or change back before paying it. The product owner accepted that
+   * window deliberately, and nothing here guards against it.
    *
    * Refused while a chargeback has left the subscription uncovered until a
-   * month already paid for begins: there is no month in force to upgrade.
+   * month already paid for begins: nothing is in force to raise, so the new
+   * version could not be granted at once.
    */
   private async upgrade(
     manager: EntityManager,
@@ -656,27 +666,28 @@ export class ChangeSubscriptionUseCase {
         'A chargeback ended the subscription’s current month, and the next month paid for has not begun. Upgrade once it begins.',
       );
     }
-    const cut = await manager.query<Array<{ period_id: string }>>(
-      `SELECT period_id FROM pmtp_subscription_live_periods($1)
-        WHERE NOT isempty(live) AND upper(live) > $2::date
-        ORDER BY lower(live)`,
-      [subscription.id, today],
+    // A period already on a version at least as dear keeps it: an upgrade
+    // never lowers one, as after a month paid in advance at a cheaper plan.
+    const raised = await manager.query<Array<{ period_id: string }>>(
+      `SELECT l.period_id FROM pmtp_subscription_live_periods($1) l
+        WHERE NOT isempty(l.live) AND upper(l.live) > $2::date
+          AND NOT EXISTS (
+            SELECT 1 FROM subscription_plan_versions v
+             WHERE (v.id = l.plan_version_id
+                    OR v.id IN (SELECT u.upgraded_to FROM subscription_period_upgrades u
+                                 WHERE u.period_id = l.period_id))
+               AND v.price_minor >= $3)
+        ORDER BY lower(l.live)`,
+      [subscription.id, today, target.version.priceMinor],
     );
-    for (const { period_id: periodId } of cut) {
+    for (const { period_id: periodId } of raised) {
       await manager.query(
-        `INSERT INTO subscription_period_endings
-           (id, period_id, subscription_id, ends_on, upgraded_to, recorded_by, recorded_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [randomUUID(), periodId, subscription.id, today, target.version.id, actor.userId, now],
+        `INSERT INTO subscription_period_upgrades
+           (id, period_id, subscription_id, upgraded_to, effective_at, recorded_by, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $5)`,
+        [randomUUID(), periodId, subscription.id, target.version.id, now, actor.userId],
       );
     }
-    await this.lifecycle.voidOpen(
-      manager,
-      subscription,
-      SubscriptionInvoiceVoidReason.Replaced,
-      actor.userId,
-      now,
-    );
     const written = await this.lifecycle.write(manager, subscription, {
       planVersionId: target.version.id,
       scheduledPlanVersionId: null,
@@ -685,10 +696,21 @@ export class ChangeSubscriptionUseCase {
       upgrade: true,
       fromPlanVersionId: subscription.planVersionId,
       toPlanVersionId: target.version.id,
-      effectiveOn: today,
-      periodsEnded: cut.map((row) => row.period_id),
+      effectiveAt: now.toISOString(),
+      periodsRaised: raised.map((row) => row.period_id),
     });
-    await this.lifecycle.issueNext(manager, written, actor.userId, now);
+    // The new price applies from the next invoice: an unpaid one is for the
+    // next month not covered, and is replaced by one at the new version.
+    const replaced = await this.lifecycle.voidOpen(
+      manager,
+      written,
+      SubscriptionInvoiceVoidReason.Replaced,
+      actor.userId,
+      now,
+    );
+    if (replaced) {
+      await this.lifecycle.issueNext(manager, written, actor.userId, now);
+    }
     return written;
   }
 

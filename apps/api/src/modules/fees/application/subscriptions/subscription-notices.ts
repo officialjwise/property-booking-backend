@@ -40,7 +40,8 @@ const NOTICES: Record<
   [SubscriptionEvent.ChargedBack]: {
     kind: OrganizationNoticeKind.SubscriptionChargedBack,
     // A month that had ended before its chargeback, at its end or at an
-    // upgrade, loses nothing more: only its payment is reversed.
+    // upgrade under the earlier rule (ADR-0010), loses nothing more: only its
+    // payment is reversed.
     reason: (p) =>
       p.endsOn !== undefined && p.periodEnd !== undefined && p.endsOn >= p.periodEnd
         ? `The payer's bank charged back the subscription payment of ${amount(p)} for ${p.periodStart} to ${p.periodEnd}, a month that had already ended. The payment was reversed, and nothing else changed. Listings are not affected.`

@@ -238,10 +238,12 @@ export class OrganizationSubscriptionController {
     description:
       'ADS-021, ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ' +
       'ends, with no refund of part of a month and no dunning; a pending one ends now. An upgrade, to a ' +
-      'version dearer per month, takes effect at once (settled 2026-12-15): a fresh month starts today, ' +
-      'invoiced at the new price and due today, and every month covering a date from today on, one paid ' +
-      'in advance included, stops covering today, with no proration and no refund. In the dunning ' +
-      'sequence of an unpaid month, an upgrade reprices that month and its clock runs on. Any other plan ' +
+      'version dearer per month, is in force at once and priced from the next invoice (the product ' +
+      "owner's rule of 2026-12-15, as revised that day): every month covering a date from today on, one " +
+      'paid in advance and a trial included, runs out on the new version, with no fresh month, no ' +
+      "proration and no refund, and the cover's end does not move. An unpaid invoice is replaced by one " +
+      'at the new price. In the dunning sequence of an unpaid month, an upgrade reprices that month and ' +
+      'its clock runs on. Any other plan ' +
       'change takes effect from the next month, with no proration: an unpaid invoice for that month is ' +
       'replaced by one for the new version. A downgrade deletes nothing: a capability the new version ' +
       'lacks is switched off when its month begins, every refusal it causes names the capability and ' +

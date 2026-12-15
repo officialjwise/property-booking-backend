@@ -85,7 +85,11 @@ export interface SubscriptionEventPayload {
   readonly endReason?: string;
   /** For a chargeback: the day it ends the month it paid for, if nothing ended that month first. */
   readonly endsOn?: string;
-  /** For a chargeback: the day an upgrade had already ended that month, if one had. */
+  /**
+   * For a chargeback: the day an upgrade had already ended that month, if one
+   * had under the earlier upgrade rule (ADR-0010). An upgrade no longer ends
+   * a month.
+   */
   readonly upgradedOn?: string;
   /** True while the subscription has never been paid for: the first invoice is the one unpaid. */
   readonly firstInvoice?: boolean;

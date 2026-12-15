@@ -7,13 +7,17 @@ import { startOfUtcDate, type UtcDate } from '../../domain/subscription-rules';
  * `pmtp_subscription_cover` decides it. The entitlement function reads the
  * same rule, so a request, the billing job and the database never disagree.
  *
- * A period covers its dates up to an upgrade's ending or a chargeback,
- * whichever came first. Neither edits it.
+ * A period covers its dates up to a chargeback, or an ending an upgrade
+ * recorded under the earlier upgrade rule (ADR-0010), whichever came first.
+ * Neither edits it. An upgrade now ends nothing: it raises the version a
+ * period runs on, by a row beside it, and the cover reads that version for
+ * the period in force.
  */
 export interface SubscriptionCover {
   /**
-   * The first day no period still covers, or the latest upgrade's day if
-   * later; the day the subscription began while neither exists.
+   * The first day no period still covers, or the day of the latest ending an
+   * upgrade recorded under the earlier rule, if later; the day the
+   * subscription began while neither exists.
    */
   readonly coveredUntil: UtcDate;
   /**
@@ -60,9 +64,11 @@ export async function coverOf(
 
 /**
  * Where the next month starts: the first day no paid month or trial still
- * covers, or the day of the latest upgrade if later, because an upgrade's
- * fresh month starts on its own day. Null before anything was granted, and
- * while nothing a period granted still covers a date and no upgrade was made.
+ * covers, or the day of the latest ending an upgrade recorded under the
+ * earlier rule (ADR-0010), if later, because that rule started a fresh month
+ * on the upgrade's own day. An upgrade now moves neither. Null before
+ * anything was granted, and while nothing a period granted still covers a
+ * date and no such ending exists.
  */
 export async function coveredUntil(
   manager: EntityManager,
