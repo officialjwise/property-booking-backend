@@ -1095,6 +1095,11 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         total: '5000',
         plan_version_id: cheap.version.id,
       });
+      // Left unpaid, August's sequence holds the version it is invoiced at.
+      expect(await held(agency, new Date('2027-08-05T09:00:00.000Z'))).toMatchObject({
+        standing: SubscriptionStanding.Dunning,
+        planVersionId: cheap.version.id,
+      });
     });
 
     it('changed back while the invoice that carries the upgrade is open: it is left as it is, and clearing the change leaves it too', async () => {
@@ -1202,6 +1207,16 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
           ['paid', '2027-06-03', '25000', dear.version.id],
         ]);
       }
+      // July, the month the change waited for, left unpaid: its sequence
+      // holds the version it is invoiced at, the cheaper one.
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      for (const who of [agency, other]) {
+        expect(await held(who, new Date('2027-07-05T09:00:00.000Z'))).toMatchObject({
+          standing: SubscriptionStanding.Dunning,
+          planVersionId: cheap.version.id,
+        });
+      }
     });
 
     it('cancelled and resumed after changing back: the month is invoiced again at the upgraded price', async () => {
@@ -1254,6 +1269,30 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         ['paid', '2027-05-03', '5000', cheap.version.id],
         ['paid', '2027-06-03', '25000', dear.version.id],
         ['issued', '2027-07-03', '12000', middle.version.id],
+      ]);
+    });
+
+    it('an upgrade while a change back waits clears it: nothing waits, and the next invoice is at the new upgrade’s price', async () => {
+      const middle = await publishPlan(harness, {
+        entitlements: { ...LITTLE, feedAccess: true },
+        priceMinor: 120_00,
+      });
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-11T09:00:00.000Z');
+      expect((await changeTo(cheap)).nextPlanFrom).toBe('2027-07-03');
+      at('2027-05-12T09:00:00.000Z');
+      const upgraded = await upgrade(dear);
+      expect(upgraded.plan.version.id).toBe(dear.version.id);
+      expect(upgraded).toMatchObject({ nextPlan: null, nextPlanFrom: null });
+      expect(await scheduledFromOf(subscription)).toBeNull();
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      expect(await billOf(subscription)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['issued', '2027-06-03', '25000', dear.version.id],
       ]);
     });
 
@@ -1320,21 +1359,38 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         priceMinor: 150_00,
         endsAt: new Date('2027-05-31T00:00:00.000Z'),
       });
+      const other = await subscriberFor(1);
       const record = await subscribedAndPaid(cheap);
+      const theirs = await subscribedAndPaid(cheap, other);
       const subscription = record.subscription.id;
       at('2027-05-10T09:00:00.000Z');
       await upgrade(promotion);
+      await upgrade(promotion, other);
       at('2027-05-11T09:00:00.000Z');
       expect((await changeTo(cheap)).nextPlanFrom).toBe('2027-07-03');
+      // The other changes to the standard version the promotion ends into:
+      // cheaper than the promotion, so it waits too.
+      expect((await changeTo(standard, other)).nextPlanFrom).toBe('2027-07-03');
       at('2027-05-27T09:00:00.000Z');
       await runJob();
       await pay((await invoicesOf(subscription))[1]!.id);
+      await pay((await invoicesOf(theirs.subscription.id))[1]!.id);
+      // June was invoiced at that version anyway, so paying it brings the
+      // change into force, and nothing is left waiting.
+      const otherNow = await read(other);
+      expect(otherNow.plan.version.id).toBe(standard.version.id);
+      expect(otherNow).toMatchObject({ nextPlan: null, nextPlanFrom: null });
       at('2027-06-26T09:00:00.000Z');
       await runJob();
       expect(await billOf(subscription)).toEqual([
         ['paid', '2027-05-03', '5000', cheap.version.id],
         ['paid', '2027-06-03', '10000', standard.version.id],
         ['issued', '2027-07-03', '5000', cheap.version.id],
+      ]);
+      expect(await billOf(theirs.subscription.id)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['paid', '2027-06-03', '10000', standard.version.id],
+        ['issued', '2027-07-03', '10000', standard.version.id],
       ]);
     });
 
