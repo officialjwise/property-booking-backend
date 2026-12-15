@@ -54,7 +54,11 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The integration suite runs one file at a time against one database, and
+    # takes 12 to 20 minutes depending on the runner. At 25 minutes, a slow
+    # runner cancelled the realtime step with every test passing (phase 8
+    # slice 3). A limit is a cap on a hung run, not a check on speed.
+    timeout-minutes: 40
     services:
       postgres:
         # PostGIS so the indexed geo path is exercised in CI as well as the
