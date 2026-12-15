@@ -288,10 +288,11 @@ export class ListingFeeCollectionPauses1797510000000 implements MigrationInterfa
     // MSG-012 to MSG-020 for fees: a published listing's last period is
     // reminded once, when its lapse is within p_days, by the clock. That is
     // while the period still covers today, as before; or, once it has ended
-    // and the listing is overdue, after collection resumes. A period a
-    // chargeback ended is not reminded. The clock never makes a lapse
-    // earlier than the cover's end, so periods ending later than p_days on
-    // are passed over before it is read.
+    // and the listing is overdue, after collection resumes. A cover a
+    // chargeback ended has no clock: it is reminded before that end, as
+    // before, and not after it. The clock never makes a lapse earlier than
+    // the cover's end, so periods ending later than p_days on are passed
+    // over before it is read.
     await queryRunner.query(
       `DROP FUNCTION pmtp_listing_fee_periods_ending(timestamptz, integer, integer)`,
     );
@@ -303,7 +304,14 @@ export class ListingFeeCollectionPauses1797510000000 implements MigrationInterfa
         WITH candidate AS MATERIALIZED (
           SELECT fp.id, fp.listing_id, i.organization_id, fp.invoice_id, pr.time_zone,
                  upper(pmtp_listing_fee_period_live(fp.period, c.ends_on)) AS ends_on,
-                 (p_at AT TIME ZONE pr.time_zone)::date AS today
+                 (p_at AT TIME ZONE pr.time_zone)::date AS today,
+                 EXISTS (
+                   SELECT 1 FROM listing_fee_chargebacks cc
+                     JOIN listing_fee_periods cp ON cp.invoice_id = cc.invoice_id
+                    WHERE cc.listing_id = fp.listing_id
+                      AND cc.ends_on = upper(pmtp_listing_fee_period_live(fp.period, c.ends_on))
+                      AND cc.ends_on < upper(cp.period)
+                 ) AS charged_back
             FROM listing_fee_periods fp
             JOIN listing_fee_invoices i ON i.id = fp.invoice_id
             JOIN listings l ON l.id = fp.listing_id
@@ -320,20 +328,16 @@ export class ListingFeeCollectionPauses1797510000000 implements MigrationInterfa
                   AND pmtp_listing_fee_period_live(later.period, lc.ends_on)
                       @> upper(pmtp_listing_fee_period_live(fp.period, c.ends_on))
              )
-             AND NOT EXISTS (
-               SELECT 1 FROM listing_fee_chargebacks cc
-                 JOIN listing_fee_periods cp ON cp.invoice_id = cc.invoice_id
-                WHERE cc.listing_id = fp.listing_id
-                  AND cc.ends_on = upper(pmtp_listing_fee_period_live(fp.period, c.ends_on))
-                  AND cc.ends_on < upper(cp.period)
-             )
              AND NOT EXISTS (SELECT 1 FROM listing_fee_reminders r WHERE r.period_id = fp.id)
         )
         SELECT k.id, k.listing_id, k.organization_id, k.invoice_id, k.ends_on, k.time_zone,
                x.lapses_at, k.ends_on <= k.today
           FROM candidate k
           CROSS JOIN LATERAL (
-            SELECT pmtp_listing_fee_cover_lapses_at(k.ends_on, k.time_zone, p_at) AS lapses_at
+            SELECT CASE WHEN k.charged_back
+                        THEN k.ends_on::timestamp AT TIME ZONE k.time_zone
+                        ELSE pmtp_listing_fee_cover_lapses_at(k.ends_on, k.time_zone, p_at)
+                   END AS lapses_at
           ) x
          WHERE p_at < x.lapses_at
            AND (x.lapses_at AT TIME ZONE k.time_zone)::date <= k.today + p_days

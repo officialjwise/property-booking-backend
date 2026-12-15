@@ -425,8 +425,13 @@ describe('listing fees pause while fee collection is off (FEE-010 to FEE-012, FE
     await firstFee();
     const { listing } = await paidAndPublished();
 
-    // The cover ended at the start of 14 April; collection stops half a
-    // minute later, before any job ran. It had already lapsed.
+    // The cover ended at the start of 14 April. A lapsed listing is not
+    // reminded, though no reminder was sent and the job has not withdrawn it.
+    at('2027-04-14', '00:00:10');
+    expect(await remind()).toMatchObject({ examined: 0, affected: 0 });
+
+    // Collection stops half a minute after the cover ended, before any job
+    // withdrew it. It had already lapsed.
     at('2027-04-14', '00:00:30');
     expect(await standing(listing)).toBe('unpaid');
     expect(await lapse(false)).toMatchObject({ examined: 1, affected: 1 });
@@ -484,6 +489,112 @@ describe('listing fees pause while fee collection is off (FEE-010 to FEE-012, FE
     expect(await isPublic(inAdvance.listing)).toBe(false);
     expect(await view(inAdvance.listing)).toMatchObject({ standing: 'unpaid', overdue: null });
     expect(await lapse(false)).toMatchObject({ examined: 1, affected: 1 });
+  });
+
+  it('gives a cover a chargeback ended no clock, but still reminds it before that end; a chargeback of a month that had already run out leaves the clock and its reminder as they were', async () => {
+    await firstFee();
+    const cut = await paidAndPublished();
+    const ran = await paidAndPublished();
+    at('2027-04-01');
+    const advance = await payNext(cut.listing);
+    at('2027-04-02');
+    await lapse(false);
+    // `cut`'s month paid in advance is charged back before it begins: its
+    // cover now ends on 14 April, by the chargeback.
+    at('2027-04-03');
+    await applyDispute(harness, disputeEvent(harness, advance, 'lost'));
+    at('2027-04-05');
+    await lapse();
+
+    // Three days were off. `cut` has no clock, so it is reminded a week
+    // before its cover ends, as before; `ran` lapses on 17 April, and is
+    // reminded a week before that.
+    at('2027-04-06', '23:59:59');
+    expect(await remind()).toMatchObject({ examined: 0, affected: 0 });
+    at('2027-04-07');
+    expect(await remind()).toMatchObject({ examined: 1, affected: 1 });
+    await harness.deliverOutbox();
+    at('2027-04-09', '23:59:59');
+    expect(await remind()).toMatchObject({ examined: 0, affected: 0 });
+    at('2027-04-10');
+    expect(await remind()).toMatchObject({ examined: 1, affected: 1 });
+    await harness.deliverOutbox();
+    expect(await reminders()).toEqual([
+      {
+        reason:
+          'The listing’s paid period ends on 2027-04-14 and nothing is paid after it. Pay the next period to keep it published.',
+        details: {
+          invoiceId: cut.invoice.id,
+          periodStart: '2027-03-14',
+          periodEnd: '2027-04-14',
+          endsOn: '2027-04-14',
+        },
+      },
+      {
+        reason:
+          'The listing’s paid period ends on 2027-04-14 and nothing is paid after it. Fee collection was off for part of the month before it, so the listing stays published until 2027-04-17T00:00:00.000Z. Pay the next period to keep it published.',
+        details: expect.objectContaining({
+          invoiceId: ran.invoice.id,
+          lapsesAt: '2027-04-17T00:00:00.000Z',
+        }) as unknown,
+      },
+    ]);
+
+    // On the day `ran`'s cover ends, its month is charged back. The month
+    // had run out: the chargeback took back nothing it still covered, so
+    // the clock runs on. `cut` lapses at its cover's end.
+    at('2027-04-14');
+    await applyDispute(harness, disputeEvent(harness, ran.invoice, 'lost'));
+    expect(await standing(ran.listing)).toBe('overdue');
+    expect(await isPublic(ran.listing)).toBe(true);
+    expect((await view(ran.listing)).overdue).toMatchObject({
+      lapsesAt: '2027-04-17T00:00:00.000Z',
+      paused: false,
+    });
+    expect(await standing(cut.listing)).toBe('unpaid');
+    expect(await isPublic(cut.listing)).toBe(false);
+    expect(await view(cut.listing)).toMatchObject({ standing: 'unpaid', overdue: null });
+    expect(await lapse()).toMatchObject({ examined: 1, affected: 1 });
+    expect(await listingRow(cut.listing)).toMatchObject({ status: ListingStatus.Withdrawn });
+
+    at('2027-04-16', '23:59:59');
+    expect(await standing(ran.listing)).toBe('overdue');
+    at('2027-04-17');
+    expect(await standing(ran.listing)).toBe('unpaid');
+    expect(await lapse()).toMatchObject({ examined: 1, affected: 1 });
+  });
+
+  it('keeps the clock of a listing whose month is charged back once it has run out, while collection is off, and reminds it once collection resumes', async () => {
+    await firstFee();
+    const { listing, invoice } = await paidAndPublished();
+    at('2027-04-10');
+    await lapse(false);
+
+    // On the day its cover ends, with collection still off, the month it
+    // bought is charged back. The month had run out: the clock is untouched.
+    at('2027-04-14');
+    await applyDispute(harness, disputeEvent(harness, invoice, 'lost'));
+    expect(await standing(listing)).toBe('overdue');
+    expect(await isPublic(listing)).toBe(true);
+
+    // On again on 16 April: six days off, so it lapses on 20 April, and is reminded at once.
+    at('2027-04-16');
+    expect(await remind()).toMatchObject({ examined: 1, affected: 1 });
+    await harness.deliverOutbox();
+    expect(await reminders()).toEqual([
+      {
+        reason:
+          'The listing’s paid period ended on 2027-04-14 and nothing is paid after it. Fee collection was off, so the listing stays published until 2027-04-20T00:00:00.000Z. Pay the next period to keep it published.',
+        details: expect.objectContaining({
+          invoiceId: invoice.id,
+          lapsesAt: '2027-04-20T00:00:00.000Z',
+        }) as unknown,
+      },
+    ]);
+    at('2027-04-19', '23:59:59');
+    expect(await standing(listing)).toBe('overdue');
+    at('2027-04-20');
+    expect(await standing(listing)).toBe('unpaid');
   });
 
   it('lets an overdue listing stay up, but not come back once taken down, until it pays', async () => {
@@ -584,6 +695,33 @@ describe('listing fees pause while fee collection is off (FEE-010 to FEE-012, FE
     expect(await standing(listing)).toBe('unpaid');
   });
 
+  it('reminds nobody while collection is off, even a listing within a week of its lapse that was never reminded; once it resumes, it is reminded at once, with the moved instant', async () => {
+    await firstFee();
+    const { listing } = await paidAndPublished();
+
+    // No reminder ran in the week before the cover ends. Collection stops on
+    // 10 April, with four days left: nothing can be paid, so nobody is told to pay.
+    at('2027-04-10');
+    expect(await remind(false)).toMatchObject({ examined: 0, affected: 0 });
+    at('2027-04-12');
+    expect(await remind(false)).toMatchObject({ examined: 0, affected: 0 });
+    expect(await reminders()).toEqual([]);
+
+    // On again on 13 April: three days off, so it lapses on 17 April, inside the week.
+    at('2027-04-13');
+    expect(await remind()).toMatchObject({ examined: 1, affected: 1 });
+    await harness.deliverOutbox();
+    expect(await reminders()).toEqual([
+      {
+        reason:
+          'The listing’s paid period ends on 2027-04-14 and nothing is paid after it. Fee collection was off for part of the month before it, so the listing stays published until 2027-04-17T00:00:00.000Z. Pay the next period to keep it published.',
+        details: expect.objectContaining({ lapsesAt: '2027-04-17T00:00:00.000Z' }) as unknown,
+      },
+    ]);
+    at('2027-04-17');
+    expect(await standing(listing)).toBe('unpaid');
+  });
+
   /* ============================================================ the database */
 
   it('refuses, in the database, a fee-lapse withdrawal while time collection was off keeps the listing in standing, and allows it once that time has run', async () => {
@@ -610,6 +748,58 @@ describe('listing fees pause while fee collection is off (FEE-010 to FEE-012, FE
       status: ListingStatus.Withdrawn,
       withdrawal_cause: ListingWithdrawalCause.FeeLapsed,
     });
+  });
+
+  it('reads the clock on its own: only time collection was on counts, a pause still open ends at the instant asked about, and a pause that begins once the clock has run out moves nothing', async () => {
+    const reaches = async (from: string, due: string, asked: string): Promise<string> =>
+      (
+        await query<Array<{ reaches: Date }>>(
+          `SELECT pmtp_fee_clock_reaches($1, $2, $3) AS reaches`,
+          [from, due, asked],
+        )
+      )[0]!.reaches.toISOString();
+    const iso = (date: string) => `${date}T00:00:00.000Z`;
+
+    // Off from 3 to 5 April, and from 14 to 16 April, as the jobs record it.
+    at('2027-04-03');
+    await lapse(false);
+    at('2027-04-05');
+    await lapse();
+    at('2027-04-14');
+    await lapse(false);
+    at('2027-04-16');
+    await lapse();
+    const asked = iso('2027-04-20');
+
+    // Ten days from 1 April: two were off, so they run out on the 13th. The
+    // second pause began after that, and moves nothing.
+    expect(await reaches(iso('2027-04-01'), iso('2027-04-11'), asked)).toBe(iso('2027-04-13'));
+    // A clock that started inside a pause runs from its end: due on the 6th, it runs out on the 7th.
+    expect(await reaches(iso('2027-04-04'), iso('2027-04-06'), asked)).toBe(iso('2027-04-07'));
+    // It runs out at the very instant the second pause begins: it ran out then, and stays run out.
+    expect(await reaches(iso('2027-04-01'), iso('2027-04-12'), asked)).toBe(iso('2027-04-14'));
+    // A second longer, and it is caught by the second pause: a second is left when it ends.
+    expect(await reaches(iso('2027-04-01'), '2027-04-12T00:00:01.000Z', asked)).toBe(
+      '2027-04-16T00:00:01.000Z',
+    );
+
+    // Off again from 20 April, and still off: the pause is taken to end at the instant asked about.
+    at('2027-04-20');
+    await lapse(false);
+    expect(await reaches(iso('2027-04-18'), iso('2027-04-22'), iso('2027-04-25'))).toBe(
+      iso('2027-04-27'),
+    );
+    expect(await reaches(iso('2027-04-18'), iso('2027-04-22'), iso('2027-04-26'))).toBe(
+      iso('2027-04-28'),
+    );
+
+    // The subscriptions' dunning clock is the same clock, counted in days.
+    const [dunning] = await query<Array<{ same: boolean }>>(
+      `SELECT pmtp_dunning_clock_reaches($1, 10, $2)
+                = pmtp_fee_clock_reaches($1, $1::timestamptz + interval '10 days', $2) AS same`,
+      [iso('2027-04-01'), asked],
+    );
+    expect(dunning!.same).toBe(true);
   });
 
   it('opens one pause when the lapse, billing and reminder jobs see collection off at once, and closes it once when they see it back on, in rounds', async () => {
