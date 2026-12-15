@@ -108,6 +108,28 @@ corrected them. Slice 2's were written from the PDF from the start. Where the ph
 prompt and the specification differ, the specification was followed, and the slice's
 section lists each difference.
 
+## The product owner's answers of 2026-12-15
+
+The slices put eight questions to the product owner, and the answers came on 2026-12-15.
+Seven bear on ADR-0010 and are recorded in its "Settled after acceptance". The eighth, the
+search slot, does not, and is recorded here in full.
+
+| Question                                                            | Raised in      | Answer                                                                                                                                                                                                                  | Recorded in                                             |
+| ------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| ANL-011's booking-money figures                                     | slice 5        | Commission and host earnings are withdrawn as guest money. Gross booking value stays, renamed the value of stays reserved, and is never summed into platform revenue, which comes from the ledger alone                 | ADR-0010                                                |
+| PRT-021's commission                                                | slice 5        | Deferred, not withdrawn. `earnedCommission` stays `null`. If a commission is ever built, its basis is the listing-fee revenue of the organizations a partner referred, never reservations. Paying it needs `[GATE-PSP]` | ADR-0010                                                |
+| FEE-013's reading of "listing fees only"                            | slice 2        | Accepted: no custody, no deposit-taking and no lending. Subscription and advertising revenue stand                                                                                                                      | ADR-0010                                                |
+| Advertising and subscriptions refused while fee collection is off   | slices 2 and 3 | Confirmed. Nothing changes                                                                                                                                                                                              | ADR-0010                                                |
+| The order of search's promoted slot                                 | slice 2        | As built. See below                                                                                                                                                                                                     | here                                                    |
+| Should an upgrade take effect at once?                              | slice 3        | Yes. A fresh monthly period starts, invoiced at the new price, with no proration and no refund of the old period's remainder, as for listing fees                                                                       | ADR-0010; built in the pull request that closes phase 8 |
+| Should a lost dispute end a subscription's period?                  | slice 3        | Yes, as FEE-019 ends a listing fee's: the payment is reversed and the period's ending recorded beside it, with the entitlements ending with the period                                                                  | ADR-0010; built in the pull request that closes phase 8 |
+| Switching payments off with subscriptions live would lapse them all | slice 3        | Dunning pauses while fee collection is off. The clock resumes without resetting, and a subscription already past day 14 is not revived                                                                                  | ADR-0010; built in the pull request that closes phase 8 |
+
+**The search slot stays as built.** Decided by the product owner on 2026-12-15, answering
+slice 2's question. The platform's own promotions take search's promoted slot first, and
+campaigns fill what remains, all under `SEARCH_PROMOTED_MAX_PERCENT`. Slice 2's decision 5
+stands unchanged.
+
 ## Read this first: what a human should know before this reaches production
 
 This list is slice 1's. Each later slice has its own, at the head of its section:

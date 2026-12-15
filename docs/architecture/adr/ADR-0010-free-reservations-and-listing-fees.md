@@ -7,11 +7,13 @@
   subscriptions; see "Settled after acceptance". 2026-12-13: what gates publication
   while production cannot collect a fee. 2026-12-13, later: scheduling while collection
   is off, the billing currency, and a charged-back fee payment. 2026-12-14: an invoice is
-  for the earliest dates a listing does not cover
+  for the earliest dates a listing does not cover. 2026-12-15: phase 8's answers, on the
+  booking-money figures, a referral commission, the custody reading, collection being off,
+  and three subscription rules
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
-  phase 8
+  phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15
 
 ## Context
 
@@ -288,3 +290,65 @@ and now gates listing-fee collection.
         rule for new invoices. It is never a reinterpretation of an invoice already
         issued. Tax was handled the same way (FEE-014).
     - Requirements FEE-004, FEE-012 and FEE-019. New requirement FEE-021 (`[DERIVED]`).
+  - **Of the booking-money figures, commission and host earnings are withdrawn. Gross
+    booking value stays, as the value of stays reserved.** Decided by the product owner on
+    2026-12-15, answering the question phase 8 slice 5's evidence raised under ANL-011.
+    - **Withdrawn as guest money:** platform commission and host earnings. Under this
+      record the platform takes no money for a stay, so neither has anything to be
+      computed from.
+    - **Kept:** gross booking value. A reservation still carries a server-computed
+      `StayPriceSnapshot`, although nobody pays the platform, so the value of the stays
+      reserved can be computed.
+      - **It is renamed** the value of stays reserved, or an equivalent, so that it cannot
+        be read as revenue.
+      - **It is never summed into platform revenue.** Platform revenue comes from the
+        ledger alone.
+    - Requirement ANL-011.
+  - **A referral commission is deferred, not withdrawn.** Decided by the product owner on
+    2026-12-15, answering the question phase 8 slice 5's evidence raised under PRT-021.
+    - `earnedCommission` stays `null`.
+    - **A referred guest generates no platform revenue,** so there is nothing to share.
+    - **A partner that refers an organization which then pays listing fees does.** If a
+      commission is ever built, its basis is the listing-fee revenue of the organizations
+      a partner referred, never reservations. This is recorded so that the question is
+      not reopened from scratch.
+    - Paying anything out needs `[GATE-PSP]`.
+    - Requirement PRT-021.
+  - **FEE-013's reading is accepted.** Decided by the product owner on 2026-12-15,
+    answering the question phase 8 slice 2's evidence raised.
+    - "The platform collects listing fees only" means no custody, no deposit-taking and
+      no lending.
+    - Subscription revenue (ADS-023) and advertising revenue (ADS-017) stand.
+    - Requirement FEE-013.
+  - **Advertising and subscriptions stay refused while fee collection is off.** Confirmed
+    by the product owner on 2026-12-15.
+    - Phase 8 added both refusals by analogy with FEE-017, without being asked:
+      `ADVERTISING_BILLING_OFF` and `SUBSCRIPTION_BILLING_OFF`.
+    - The analogy was right. Nothing changes.
+  - **A subscription upgrade takes effect at once.** Decided by the product owner on
+    2026-12-15, answering the question phase 8 slice 3's evidence raised.
+    - It starts a fresh monthly period, invoiced at the new price.
+    - There is no proration, and no refund of the old period's remainder.
+    - This is the rule this record set for listing fees ("one month, paid in advance; no
+      part-month charges, no proration"). The two do not differ.
+    - Built in the pull request that closes phase 8. Requirements ADS-021, ADS-023 and
+      ADS-025.
+  - **A lost dispute on a subscription payment ends the period it paid for.** Decided by
+    the product owner on 2026-12-15.
+    - Until now it was queued for finance and reversed nothing. That contradicted
+      FEE-019, under which a charged-back fee reverses the payment and ends its period by
+      a record beside it, never edited.
+    - Subscriptions follow FEE-019, with the same shape and the same immutability: the
+      payment is reversed, the period's ending is recorded beside it, and the
+      entitlements end with the period.
+    - It is proven as FEE-019 was, with concurrent transactions and a mutation run.
+    - Built in the pull request that closes phase 8. Requirements ADS-023 and FEE-019.
+  - **Dunning pauses while fee collection is off.** Decided by the product owner on
+    2026-12-15, answering what phase 8 slice 3's evidence noted: switching
+    `FEATURE_PAYMENTS` off with subscriptions live would run every one through dunning and
+    lapse them all on day 14.
+    - Collection being unavailable is not a customer failing to pay.
+    - The dunning clock stops while collection is off and resumes when it is back. It
+      does not reset.
+    - A subscription already past day 14 when collection stops is not revived.
+    - Built in the pull request that closes phase 8. Requirements ADS-024 and FEE-017.
