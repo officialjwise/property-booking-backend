@@ -1663,6 +1663,115 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       expect(await invoiceAt(cheap.version.id, '2027-07-03', '2027-08-03')).toBe('accepted');
     });
 
+    it('the database lets a promotion’s month through at its plan’s standard version once the promotion has ended, and nothing else cheaper: not another plan’s standard version, not another promotion of the plan, not before it ends; and it compares no month granted in another currency', async () => {
+      const standard = await publishPlan(harness, { priceMinor: 100_00 });
+      const ended = await publishPlan(harness, {
+        planId: standard.plan.id,
+        priceMinor: 150_00,
+        endsAt: new Date('2027-05-31T00:00:00.000Z'),
+      });
+      const laterStandard = await publishPlan(harness, { priceMinor: 100_00 });
+      const running = await publishPlan(harness, {
+        planId: laterStandard.plan.id,
+        priceMinor: 150_00,
+        endsAt: new Date('2027-12-31T00:00:00.000Z'),
+      });
+      const second = await subscriberFor(1);
+      const third = await subscriberFor(2);
+      const onEnded = (await subscribedAndPaid(cheap)).subscription.id;
+      const onRunning = (await subscribedAndPaid(cheap, second)).subscription.id;
+      const inTwoCurrencies = (await subscribedAndPaid(cheap, third)).subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(ended);
+      await upgrade(running, second);
+
+      /** `code:constraint` of the first step refused, or 'accepted', in a transaction always rolled back. */
+      const verdict = async (
+        steps: ReadonlyArray<readonly [string, unknown[]]>,
+      ): Promise<string> => {
+        const runner = harness.dataSource.createQueryRunner();
+        await runner.connect();
+        await runner.startTransaction();
+        try {
+          for (const [sql, parameters] of steps) await runner.query(sql, parameters);
+          return 'accepted';
+        } catch (error) {
+          const refused = (error as Refusal).driverError ?? (error as Refusal);
+          return `${refused.code}:${refused.constraint}`;
+        } finally {
+          await runner.rollbackTransaction();
+          await runner.release();
+        }
+      };
+      /** June's invoice, written past the use-cases at a version's own figures. */
+      const june = (subscription: string, version: string): readonly [string, unknown[]] => [
+        `INSERT INTO subscription_invoices (id, subscription_id, organization_id, plan_version_id,
+           currency, fee_amount_minor, tax_treatment, tax_amount_minor, total_amount_minor,
+           period_start, period_end, status, provider, provider_reference, issued_at)
+         SELECT $1::uuid, s.id, s.organization_id, v.id, v.currency, v.price_minor,
+                v.tax_treatment, 0, v.price_minor, '2027-06-03', '2027-07-03', 'issued',
+                (SELECT provider FROM subscription_invoices WHERE subscription_id = s.id LIMIT 1),
+                'raw-' || $1::text, now()
+           FROM organization_subscriptions s, subscription_plan_versions v
+          WHERE s.id = $2 AND v.id = $3`,
+        [randomUUID(), subscription, version],
+      ];
+      /** Another version of `like`'s plan, written past the use-cases. */
+      const versionOf = async (
+        like: string,
+        priceMinor: number,
+        options: { readonly endsAt?: string; readonly foreign?: boolean } = {},
+      ): Promise<string> => {
+        const id = randomUUID();
+        await query(
+          `INSERT INTO subscription_plan_versions (id, plan_id, version, price_minor, currency,
+             tax_treatment, promoted_placements, analytics_depth, feed_access, staff_seats,
+             trial_days, terms, available_from, ends_at, created_by, created_at)
+           SELECT $1, v.plan_id,
+                  (SELECT max(version) + 1 FROM subscription_plan_versions WHERE plan_id = v.plan_id),
+                  $3, CASE WHEN $4::boolean
+                           THEN CASE WHEN v.currency = 'USD' THEN 'GHS' ELSE 'USD' END
+                           ELSE v.currency END,
+                  v.tax_treatment, v.promoted_placements, v.analytics_depth, v.feed_access,
+                  v.staff_seats, v.trial_days, v.terms, v.available_from, $5::timestamptz,
+                  v.created_by, v.created_at
+             FROM subscription_plan_versions v WHERE v.id = $2`,
+          [id, like, priceMinor, options.foreign ?? false, options.endsAt ?? null],
+        );
+        return id;
+      };
+      const refused = '23514:subscription_invoices_upgrade_carried';
+
+      // The promotion ended on 31 May, before June's first day: June at its
+      // plan's standard version is let through, whatever that costs (ADS-026).
+      expect(await verdict([june(onEnded, standard.version.id)])).toBe('accepted');
+      // Nothing else cheaper is: another plan's standard version, or another
+      // promotion of the same plan.
+      expect(await verdict([june(onEnded, cheap.version.id)])).toBe(refused);
+      const anotherPromotion = await versionOf(standard.version.id, 120_00, {
+        endsAt: '2027-12-31T00:00:00.000Z',
+      });
+      expect(await verdict([june(onEnded, anotherPromotion)])).toBe(refused);
+      // A promotion still running in June: its plan's standard version is a
+      // downgrade like any other, and the promotion's own price is not.
+      expect(await verdict([june(onRunning, laterStandard.version.id)])).toBe(refused);
+      expect(await verdict([june(onRunning, running.version.id)])).toBe('accepted');
+      // A month granted in one currency does not compare with a version
+      // standing in another, whatever the amounts: nothing is judged.
+      const foreignDear = await versionOf(cheap.version.id, 250_00, { foreign: true });
+      const foreignCheap = await versionOf(cheap.version.id, 1_00, { foreign: true });
+      expect(
+        await verdict([
+          [
+            `UPDATE organization_subscriptions SET plan_version_id = $2, version = version + 1
+              WHERE id = $1`,
+            [inTwoCurrencies, foreignDear],
+          ],
+          june(inTwoCurrencies, foreignCheap),
+        ]),
+      ).toBe('accepted');
+    });
+
     it('will not revert its migration while a downgrade waits for an upgrade to be carried, and says why', async () => {
       await subscribedAndPaid(cheap);
       expect(await revertRefusal(new SubscriptionUpgradesCarried1797530000000())).toBe('reverted');
