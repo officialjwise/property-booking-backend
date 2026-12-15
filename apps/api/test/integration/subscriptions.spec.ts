@@ -1291,8 +1291,8 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
 
   /* ================================================================== plan changes */
 
-  describe('changing plan: up or down, from the next month (ADS-021, ADS-022)', () => {
-    it('a downgrade switches capability off when its month begins, explains it with the route to restore, and deletes nothing; an upgrade restores delivery by itself', async () => {
+  describe('changing plan: an upgrade at once, any other change from the next month (ADS-021, ADS-022)', () => {
+    it('a downgrade switches capability off when its month begins, explains it with the route to restore, and deletes nothing; an upgrade restores delivery at once, by itself', async () => {
       const top = await publishPlan(harness, { entitlements: EVERYTHING });
       const basic = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
       const record = await subscribedAndPaid(top);
@@ -1347,15 +1347,40 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
       expect(created).toMatchObject({ code: ErrorCode.ENTITLEMENT_REQUIRED });
       expect(await query(`SELECT count(*)::int AS n FROM ad_campaigns`)).toEqual([{ n: 2 }]);
 
-      // Back up, from the next month: delivery resumes with nothing done to the campaign.
+      // Back up, at once (the product owner's answer of 2026-12-15; until then
+      // an upgrade waited for the next month). The lower month ends today by a
+      // record beside it, a fresh month starts today at the full price, and
+      // delivery resumes with nothing done to the campaign.
       at('2027-06-10T09:00:00.000Z');
-      await changeSubscription(harness, await owner(), world.ownerOrganization, {
+      const upgraded = await changeSubscription(harness, await owner(), world.ownerOrganization, {
         nextPlanVersionId: top.version.id,
       });
-      at('2027-06-26T09:00:00.000Z');
-      await jobRuns(1);
+      expect(upgraded.plan.version.id).toBe(top.version.id);
+      expect(upgraded.nextPlan).toBeNull();
+      expect(upgraded.entitlements).toMatchObject({
+        planVersionId: top.version.id,
+        entitlements: { ...EVERYTHING, staffSeats: null },
+      });
+      expect((await campaignOf(staying)).stops).toEqual([]);
+      expect(await promotedNow()).toHaveLength(1);
       const higher = (await invoicesOf(record.subscription.id))[2]!;
-      expect(higher).toMatchObject({ total: '25000', plan_version_id: top.version.id });
+      expect(higher).toMatchObject({
+        status: 'issued',
+        start: '2027-06-10',
+        end: '2027-07-10',
+        total: '25000',
+        plan_version_id: top.version.id,
+      });
+      expect(upgraded.openInvoiceId).toBe(higher.id);
+      expect(await periodsOf(record.subscription.id)).toEqual([
+        { kind: 'paid', period: '[2027-05-03,2027-06-03)' },
+        { kind: 'paid', period: '[2027-06-03,2027-07-03)' },
+      ]);
+      expect(
+        await query(
+          `SELECT to_char(ends_on, 'YYYY-MM-DD') AS ends_on, upgraded_to FROM subscription_period_endings`,
+        ),
+      ).toEqual([{ ends_on: '2027-06-10', upgraded_to: top.version.id }]);
       await paySubscription(harness, await owner(), higher.id);
       at('2027-07-03T00:00:00.000Z');
       expect((await campaignOf(staying)).stops).toEqual([]);
@@ -1632,12 +1657,22 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
         `SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
           WHERE n.nspname = 'public' AND p.prosrc ~* '(subscription|entitlement)' ORDER BY 1`,
       );
+      // Each is a subscription's own: none is called by a supply table's
+      // trigger, which the next query proves.
       expect(functions.map((row) => row.name)).toEqual([
         'pmtp_organization_entitlements',
         'pmtp_organization_subscription_live_covered',
         'pmtp_organization_subscriptions_guard',
+        'pmtp_subscription_chargeback_reversed',
+        'pmtp_subscription_chargebacks_guard',
+        'pmtp_subscription_chargebacks_reversed',
+        'pmtp_subscription_cover',
+        'pmtp_subscription_cover_end',
         'pmtp_subscription_invoice_paid_complete',
         'pmtp_subscription_invoices_guard',
+        'pmtp_subscription_live_periods',
+        'pmtp_subscription_period_ending_upgraded',
+        'pmtp_subscription_period_endings_guard',
         'pmtp_subscription_periods_guard',
         'pmtp_subscription_plan_versions_guard',
         'pmtp_subscription_plans_guard',
@@ -1657,7 +1692,7 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
   /* ================================================================ reconciliation */
 
   describe('reconciliation of subscription payments (ADS-023, PAY-050)', () => {
-    it('matches a subscription payment in the provider’s settlement; a lost dispute is queued for finance, reversing nothing', async () => {
+    it('matches a subscription payment in the provider’s settlement; a lost dispute is a chargeback, which ends the month it paid for and touches no listing (FEE-019)', async () => {
       const finance = await staffPerson(harness, 'finance@platform.test', [
         PlatformRole.FinanceOperator,
       ]);
@@ -1693,34 +1728,48 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
       await harness.deliverOutbox();
       expect(await supplyRows()).toEqual(supplyBefore);
 
+      // Until 2026-12-15 a lost dispute was queued for finance and reversed
+      // nothing. The product owner extended FEE-019 to subscriptions: it is a
+      // chargeback. It still reaches no listing.
       expect(
         await query(
           `SELECT type, outcome, reconciliation_reason FROM subscription_payment_events ORDER BY type`,
         ),
       ).toEqual([
-        {
-          type: 'dispute.lost',
-          outcome: 'reconciliation',
-          reconciliation_reason: 'subscription_dispute',
-        },
+        { type: 'dispute.lost', outcome: 'charged_back', reconciliation_reason: null },
         { type: 'payment.succeeded', outcome: 'paid', reconciliation_reason: null },
+      ]);
+      expect(await query(`SELECT origin, outcome FROM fee_reconciliation_items`)).toEqual([]);
+      expect(await query(`SELECT id FROM listing_fee_disputes`)).toEqual([]);
+      expect(await query(`SELECT id FROM listing_fee_payment_events`)).toEqual([]);
+      // The month as it was granted, and beside it the chargeback that ended
+      // it on its first day; the payment reversed in the ledger.
+      expect(await periodsOf(record.subscription.id)).toEqual([
+        { kind: 'paid', period: '[2027-05-03,2027-06-03)' },
       ]);
       expect(
         await query(
-          `SELECT origin, outcome, invoice_id, subscription_invoice_id FROM fee_reconciliation_items`,
+          `SELECT invoice_id, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, amount_minor::text AS amount
+             FROM subscription_chargebacks`,
         ),
-      ).toEqual([
-        {
-          origin: 'provider_event',
-          outcome: 'subscription_dispute',
-          invoice_id: null,
-          subscription_invoice_id: invoiceId,
-        },
-      ]);
-      expect(await query(`SELECT id FROM listing_fee_disputes`)).toEqual([]);
-      expect(await query(`SELECT id FROM listing_fee_payment_events`)).toEqual([]);
-      expect(await periodsOf(record.subscription.id)).toHaveLength(1);
-      expect(await held()).toMatchObject({ standing: SubscriptionStanding.Paid });
+      ).toEqual([{ invoice_id: invoiceId, ends_on: '2027-05-03', amount: '25000' }]);
+      expect(
+        await query(
+          `SELECT p.kind FROM ledger_postings p
+            WHERE (p.source_type = 'subscription_invoice' AND p.source_id = $1)
+               OR p.reverses_posting_id IN (SELECT id FROM ledger_postings
+                                             WHERE source_type = 'subscription_invoice' AND source_id = $1)
+            ORDER BY p.kind`,
+          [invoiceId],
+        ),
+      ).toEqual([{ kind: 'reversal' }, { kind: 'subscription_paid' }]);
+      // A cover a chargeback cut short has no dunning sequence: the
+      // entitlements end with it, and the subscription lapses at once.
+      expect(await stateOf(record.subscription.id)).toEqual({
+        state: 'lapsed',
+        end_reason: 'lapsed',
+      });
+      expect(await held()).toMatchObject({ source: 'baseline', entitlements: BASELINE });
 
       const run = await use(RunFeeReconciliationUseCase).execute(
         await finance.subject(),

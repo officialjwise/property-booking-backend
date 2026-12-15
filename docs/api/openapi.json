@@ -13293,7 +13293,7 @@
         ]
       },
       "patch": {
-        "description": "ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ends, with no refund of part of a month and no dunning; a pending one ends now. A plan change, up or down, takes effect from the next month, with no proration: an unpaid invoice for that month is replaced by one for the new version. A downgrade deletes nothing: a capability the new version lacks is switched off when its month begins, every refusal it causes names the capability and the route to restore it, and an upgrade switches it back on. No listing is paused, hidden or withdrawn by any change. An administrator, in person.",
+        "description": "ADS-021, ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ends, with no refund of part of a month and no dunning; a pending one ends now. An upgrade, to a version dearer per month, takes effect at once (settled 2026-12-15): a fresh month starts today, invoiced at the new price and due today, and every month covering a date from today on, one paid in advance included, stops covering today, with no proration and no refund. In the dunning sequence of an unpaid month, an upgrade reprices that month and its clock runs on. Any other plan change takes effect from the next month, with no proration: an unpaid invoice for that month is replaced by one for the new version. A downgrade deletes nothing: a capability the new version lacks is switched off when its month begins, every refusal it causes names the capability and the route to restore it, and an upgrade switches it back on. No listing is paused, hidden or withdrawn by any change. An administrator, in person.",
         "operationId": "OrganizationSubscription_change",
         "parameters": [
           {
@@ -13376,7 +13376,7 @@
             }
           },
           "409": {
-            "description": "SUBSCRIPTION_BILLING_OFF for a plan change while fee collection is switched off; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; SUBSCRIPTION_STATE_INVALID when the change does not apply to the subscription as it stands\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+            "description": "SUBSCRIPTION_BILLING_OFF for a plan change while fee collection is switched off; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; SUBSCRIPTION_STATE_INVALID when the change does not apply to the subscription as it stands, an upgrade included while a chargeback has left it uncovered until a month already paid for begins\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
             "content": {
               "application/json": {
                 "schema": {
@@ -25921,7 +25921,8 @@
               "subscription_invoice_paid",
               "subscription_payment_overdue",
               "subscription_lapsed",
-              "subscription_ended"
+              "subscription_ended",
+              "subscription_charged_back"
             ]
           },
           "reason": {
@@ -32260,14 +32261,19 @@
           "lapsesOn": {
             "type": "string",
             "format": "date",
-            "description": "Day 14: the entitlements end at the start of this day unless it is paid."
+            "description": "Day 14: the entitlements end on this day unless it is paid, at its start unless fee collection was off during the sequence. Time collection was off moves it later; while it is off, it assumes collection resumes now. The exact instant is entitlements.entitledUntil."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "True while fee collection is off: the dunning clock is stopped, and nothing can be paid (settled 2026-12-15)."
           }
         },
         "required": [
           "invoiceId",
           "startedOn",
           "stepsTaken",
-          "lapsesOn"
+          "lapsesOn",
+          "paused"
         ]
       },
       "OrganizationEntitlementsViewDto": {
@@ -32473,7 +32479,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Change the plan from the next month, up or down, with no proration. Null clears a change not yet in force."
+            "description": "Change the plan. A version dearer per month is an upgrade and takes effect at once: a fresh month starts today, invoiced at its price, with no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force."
           }
         }
       },

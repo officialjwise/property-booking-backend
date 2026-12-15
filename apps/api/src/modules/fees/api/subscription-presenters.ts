@@ -101,6 +101,7 @@ export function presentSubscription(record: SubscriptionRecord): SubscriptionVie
             startedOn: asIsoDate(record.dunning.startedOn),
             stepsTaken: [...record.dunning.stepsTaken],
             lapsesOn: asIsoDate(record.dunning.lapsesOn),
+            paused: record.dunning.paused,
           },
     openInvoiceId: record.openInvoiceId as Uuid | null,
     entitlements: presentEntitlements(record.entitlements),

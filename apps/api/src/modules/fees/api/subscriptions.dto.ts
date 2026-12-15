@@ -211,7 +211,7 @@ export class ChangeSubscriptionRequestDto implements ChangeSubscriptionRequest {
     nullable: true,
     type: String,
     description:
-      'Change the plan from the next month, up or down, with no proration. Null clears a change not yet in force.',
+      'Change the plan. A version dearer per month is an upgrade and takes effect at once: a fresh month starts today, invoiced at its price, with no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force.',
   })
   @IsOptional()
   @IsUUID()
@@ -280,9 +280,15 @@ export class SubscriptionDunningViewDto implements SubscriptionDunningView {
   @ApiProperty({ enum: Object.values(DunningStep), isArray: true }) stepsTaken!: DunningStep[];
   @ApiProperty({
     format: 'date',
-    description: 'Day 14: the entitlements end at the start of this day unless it is paid.',
+    description:
+      'Day 14: the entitlements end on this day unless it is paid, at its start unless fee collection was off during the sequence. Time collection was off moves it later; while it is off, it assumes collection resumes now. The exact instant is entitlements.entitledUntil.',
   })
   lapsesOn!: IsoDate;
+  @ApiProperty({
+    description:
+      'True while fee collection is off: the dunning clock is stopped, and nothing can be paid (settled 2026-12-15).',
+  })
+  paused!: boolean;
 }
 
 export class SubscriptionViewDto implements SubscriptionView {

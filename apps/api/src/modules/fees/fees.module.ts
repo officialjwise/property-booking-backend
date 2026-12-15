@@ -18,6 +18,7 @@ import {
   SubscriptionPlansController,
 } from './api/subscriptions.controller';
 import { OrganizationEntitlements } from './application/subscriptions/entitlements';
+import { FeeCollectionPauses } from './application/subscriptions/subscription-cover';
 import { SubscriptionLifecycle } from './application/subscriptions/subscription-lifecycle';
 import { SubscriptionNoticeHandler } from './application/subscriptions/subscription-notices';
 import {
@@ -135,6 +136,7 @@ import {
     ListingFeeNoticeHandler,
     ListingFeeReminderJob,
     OrganizationEntitlements,
+    FeeCollectionPauses,
     SubscriptionCatalogue,
     SubscriptionLifecycle,
     SubscriptionReader,

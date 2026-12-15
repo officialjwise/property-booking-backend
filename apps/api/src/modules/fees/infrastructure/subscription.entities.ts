@@ -239,8 +239,9 @@ export class SubscriptionPaymentEventEntity {
   @Column({ name: 'invoice_id', type: 'uuid' })
   invoiceId!: string;
 
+  /** `charged_back`: a lost dispute ended the month the payment bought (FEE-019, 2026-12-15). */
   @Column({ type: 'text' })
-  outcome!: 'paid' | 'recorded' | 'reconciliation';
+  outcome!: 'paid' | 'recorded' | 'reconciliation' | 'charged_back';
 
   @Column({ name: 'reconciliation_reason', type: 'text', nullable: true })
   reconciliationReason!:

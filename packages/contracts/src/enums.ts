@@ -234,6 +234,14 @@ export const OrganizationNoticeKind = {
   SubscriptionLapsed: 'subscription_lapsed',
   /** ADS-025: the subscription ended: cancelled at the end of its cover, or never paid. */
   SubscriptionEnded: 'subscription_ended',
+  /**
+   * FEE-019, as the product owner extended it to subscriptions on 2026-12-15:
+   * a subscription payment was charged back. The month it paid for stopped
+   * covering, with its entitlements; `details.endsOn` names the day. Where
+   * an upgrade had already ended that month, `details.upgradedOn` names that
+   * earlier day, and the chargeback ended nothing more.
+   */
+  SubscriptionChargedBack: 'subscription_charged_back',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -751,6 +759,11 @@ export const AuditAction = {
   SubscriptionInvoiceVoided: 'subscription_invoice.voided',
   /** ADS-023: a verified provider event paid a subscription invoice and granted its month. */
   SubscriptionInvoicePaid: 'subscription_invoice.paid',
+  /**
+   * FEE-019 for subscriptions: a lost dispute reversed a subscription
+   * payment and ended the month it paid for, by a record beside it.
+   */
+  SubscriptionInvoiceChargedBack: 'subscription_invoice.charged_back',
   /** PRT-001: a platform administrator registered a partner. */
   PartnerCreated: 'partner.created',
   /** PRT-001, PRT-007: a partner's contract, limits, contact or state changed. */
