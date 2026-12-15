@@ -28,6 +28,7 @@ import {
   LedgerPostingKind,
   SubscriptionInvoiceStatus,
   SubscriptionState,
+  AnalyticsEventName,
 } from '@officialjwise/property-booking-contracts';
 import type { ObjectLiteral } from 'typeorm';
 import { OrganizationScope } from '../../src/modules/authorization/domain/organization-scope';
@@ -63,6 +64,7 @@ import { FeeTables } from '../../src/modules/fees/infrastructure/fee-tables';
 import { monthFrom, utcDateOf } from '../../src/modules/fees/domain/subscription-rules';
 import { StorefrontTables } from '../../src/modules/storefronts/infrastructure/storefront-tables';
 import { AdvertisingTables } from '../../src/modules/advertising/infrastructure/advertising-tables';
+import { AnalyticsTables } from '../../src/modules/analytics/infrastructure/analytics-tables';
 import { Ledger } from '../../src/modules/ledger/application/ledger';
 import {
   credit,
@@ -523,6 +525,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: AdvertisingTables.bills,
       ownersOf: byOrganization,
       touch: { amountMinor: '1' },
+    },
+    {
+      table: 'analytics_events',
+      repository: AnalyticsTables.events,
+      ownersOf: byOrganization,
+      touch: { correlationId: 'tampered' },
     },
   ];
 
@@ -1467,6 +1475,26 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         ]);
         await adManager.query(`ALTER TABLE ad_deliveries ENABLE TRIGGER ad_deliveries_charge`);
       });
+      // An analytics event about the organization, as the recorder writes one.
+      await AnalyticsTables.events.insertMany(
+        harness.dataSource.manager,
+        OrganizationScope.forSystem('event-reaction', [organizationId]),
+        [
+          {
+            id: crypto.randomUUID(),
+            name: AnalyticsEventName.ListingPublished,
+            version: 1,
+            occurredAt: harness.clock.now(),
+            recordedAt: harness.clock.now(),
+            sourceEventId: crypto.randomUUID(),
+            correlationId: 'scoping-fixture',
+            subjectKind: 'organization',
+            subjectPseudonym: null,
+            organizationId,
+            properties: { listingId },
+          },
+        ],
+      );
       await stayFixture({
         seller: organizationId,
         host: organizationId,

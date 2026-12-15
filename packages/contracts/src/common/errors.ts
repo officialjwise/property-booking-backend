@@ -172,6 +172,19 @@ export const ErrorCode = {
    * not named as replaced, or the credential named is not live.
    */
   PARTNER_CREDENTIAL_STATE_INVALID: 'PARTNER_CREDENTIAL_STATE_INVALID',
+  /**
+   * PRT-016: a referral link's signature does not match its parameters, or
+   * its partner may not refer now. Nothing was recorded. `details[0].rule`
+   * is `signature` or `partner`.
+   */
+  REFERRAL_LINK_INVALID: 'REFERRAL_LINK_INVALID',
+  /** PRT-015, PRT-019: a link is issued only to a partner in force with referral terms recorded. */
+  REFERRAL_TERMS_REQUIRED: 'REFERRAL_TERMS_REQUIRED',
+  /**
+   * PRT-017: the attribution token is unknown, claimed already or past its
+   * window, or the claimant is excluded. Nothing was bound.
+   */
+  REFERRAL_TOKEN_INVALID: 'REFERRAL_TOKEN_INVALID',
 
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',

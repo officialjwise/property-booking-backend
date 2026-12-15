@@ -432,10 +432,10 @@ listing, set by platform administrators. Build from
   with the CR-001 follow-up at its end. Each row's judgement against its statement, and
   what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
-**Phase 8 in progress.** Slices 1 to 4 are merged. Build the rest from
-`docs/prompts/phase-08-distribution-and-analytics.md`, but judge every row against the
-specification. The prompt predates it, and leaves out ADS-007, ADS-010, ADS-011, ADS-025,
-ADS-026 and ADS-027 to ADS-030.
+**Phase 8 in progress.** Slices 1 to 5 are merged; every slice of the prompt is built, and
+the phase is not closed. Judge every row against the specification, not the prompt,
+which predates it and leaves out ADS-007, ADS-010, ADS-011, ADS-025, ADS-026, ADS-027 to
+ADS-030, PRT-019, PRT-021, and most of ANL-013 to ANL-025.
 
 - **Slice 1, storefronts (ADS-001 to ADS-006).**
   - **A storefront is public only while the publish gate's organization conditions
@@ -510,4 +510,30 @@ ADS-026 and ADS-027 to ADS-030.
   - **ADR-0008 was revisited, and stays Accepted.** Row-level security stays deferred. A
     database role for partner reads is owed before the first production partner
     credential.
+- **Slice 5, referrals and analytics (PRT-015 to PRT-022, INV-E6, ANL-001 to ANL-025).**
+  - **Referral tracking is behind `[GATE-DPIA]`.** Production refuses
+    `FEATURE_REFERRAL_TRACKING` at boot, and a placeholder `REFERRAL_SIGNING_SECRET`
+    whenever it is on. No cookie: the frontend keeps an anonymous arrival's token and
+    claims it after sign-in.
+  - **INV-E6 is the database's:** `referral_attributions_once`. The use-case's look first
+    is an optimisation; never rely on it, and never relax the constraint.
+  - **Last touch only (DEC-21).** If the last touch's terms do not count a conversion,
+    nobody is credited; an earlier partner never inherits it. Exclusions (bot, internal,
+    self-referral) apply at the arrival and again at the conversion. The written rule a
+    partner is shown is `docs/partners/referral-attribution.md`; change both together.
+  - **`earnedCommission` is `null`.** No partner commission exists; PRT-021 waits on the
+    product owner.
+  - **An analytics event is built in `analytics-taxonomy.ts` alone,** from an outbox
+    event, one declared property at a time. The code, `docs/analytics/event-taxonomy.md`
+    and the database's list are held together by a test. A breaking change is a new
+    version beside the old one: never edit a pinned schema or its pin (ANL-005).
+  - **Money is never an analytics event.** Revenue is read from the ledger, per currency
+    and kind, net of reversals, never summed across currencies.
+  - **A conversion names two stages within one transaction type.** Never add a figure
+    that merges leads, viewings, bookings or payments (ANL-008).
+  - **Analytics imports only its allowlist** (`analytics-boundary.spec.ts`). Nothing is sent
+    to a third party: that is `[GATE-DPIA]`'s decision, not a dependency's (ANL-024).
+  - Not built: commission, the agent's own view, staff and operational dashboards,
+    exports, suppression (owed before any benchmark figure), and the retention purge
+    (`[GATE-LEGAL]`).
 - Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.

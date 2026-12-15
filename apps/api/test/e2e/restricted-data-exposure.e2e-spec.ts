@@ -249,13 +249,17 @@ describe('INV-D7: evidence and payment details reach no public, partner, index o
 
   it('reaches no partner read, made with a live key of full scope', async () => {
     const answers: Array<{ key: string; status: number; text: string }> = [];
-    for (const route of ['/partner/listing-changes', '/partner/profile']) {
+    for (const route of [
+      '/partner/listing-changes',
+      '/partner/profile',
+      '/partner/referral-report',
+    ]) {
       const response = await harness.http().get(api(route)).set(Header.PartnerKey, partner.key);
       answers.push({ key: `GET ${route}`, status: response.status, text: response.text ?? '' });
     }
 
     expect(leaks(answers)).toEqual([]);
-    expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
     // The listing was in the feed, with every field the catalogue offers.
     const page = JSON.parse(answers[0]!.text) as PartnerFeedPage;
     expect(

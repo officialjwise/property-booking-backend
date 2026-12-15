@@ -445,6 +445,8 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'subscription_invoice.pay': { type: 'organization', id: ORG_A },
     'partner.manage': { type: 'platform_setting' },
     'partner.read': { type: 'platform_setting' },
+    'organization_analytics.read': { type: 'organization', id: ORG_A },
+    'platform_revenue.read': { type: 'platform_setting' },
   };
   return resources[action];
 }

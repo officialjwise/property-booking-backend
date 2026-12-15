@@ -233,6 +233,11 @@ export const Action = {
   PartnerManage: 'partner.manage',
   /** PRT-001, PRT-004, PRT-024: read the partner registry, credentials (never a secret), access log and channel adapters. Platform administrators. */
   PartnerRead: 'partner.read',
+
+  /** ANL-014, ANL-015, ANL-019: an organization's own figures. Its administrators. */
+  OrganizationAnalyticsRead: 'organization_analytics.read',
+  /** ANL-009, ANL-010: the platform's revenue from the ledger. Platform administrators and finance. */
+  PlatformRevenueRead: 'platform_revenue.read',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

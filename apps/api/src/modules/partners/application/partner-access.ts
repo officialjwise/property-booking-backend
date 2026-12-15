@@ -18,6 +18,7 @@ import {
   credentialAuthenticates,
   parsePartnerKey,
   partnerAccessRefusal,
+  partnerStandingRefusal,
   secretMatches,
   volumeDay,
   type ScopeFacts,
@@ -45,6 +46,9 @@ export interface PartnerCaller {
   readonly scope: ScopeFacts;
   readonly subject: PartnerSubject;
 }
+
+/** A partner whose key authenticated, before anything is asked of what it may read. */
+type KeyHolder = Pick<PartnerCaller, 'partner' | 'credential'>;
 
 /** What a served request did, for its access log entry. */
 export interface Served<T> {
@@ -119,6 +123,37 @@ export class PartnerAccess {
   }
 
   /**
+   * The referral report (PRT-021): the partner's own referrals, never a
+   * listing. Authenticated, rate limited and logged as the feed is, but
+   * asked for what the report needs: referral tracking on, and the partner
+   * active with its contract in force. Not the feed, nor a scope: a
+   * partner that sends visitors may hold no feed at all. Serves no listing,
+   * so it is not metered.
+   */
+  async serveReferralReport<T>(
+    request: PartnerRequest,
+    work: (manager: EntityManager, partnerId: string) => Promise<T>,
+  ): Promise<T> {
+    const holder = await this.authenticateKey(request);
+    const { partner, credential } = holder;
+    if (!this.config.features.referralTracking) {
+      await this.logRefusal(request, partner.id, credential.id, 403, ErrorCode.FEATURE_DISABLED);
+      throw new AppError(ErrorCode.FEATURE_DISABLED, 'Referral tracking is not enabled.');
+    }
+    const refusal = partnerStandingRefusal(partner, this.clock.now());
+    if (refusal !== null) {
+      return this.refuse(request, holder, refusal);
+    }
+    setContextIdentity({ partnerId: partner.id });
+    await this.limitRate(request, holder);
+    return this.dataSource.transaction(async (manager) => {
+      const result = await work(manager, partner.id);
+      await this.log(manager, request, holder, 200, null, 0);
+      return result;
+    });
+  }
+
+  /**
    * The work, in one transaction under the partner's volume lock, logged
    * with it. A failure rolls the work back and is logged on its own, with
    * its status and code, so a refused request is on the log too.
@@ -171,7 +206,8 @@ export class PartnerAccess {
     });
   }
 
-  private async authenticate(request: PartnerRequest): Promise<PartnerCaller> {
+  /** The key against its credential: `401` for anything but a live one. */
+  private async authenticateKey(request: PartnerRequest): Promise<KeyHolder> {
     const parts = parsePartnerKey(request.key);
     if (parts === null) {
       throw new AppError(ErrorCode.UNAUTHENTICATED, 'A partner key is required.');
@@ -195,29 +231,26 @@ export class PartnerAccess {
       await this.logRefusal(request, partner.id, credential.id, 401, ErrorCode.UNAUTHENTICATED);
       throw new AppError(ErrorCode.UNAUTHENTICATED, 'A partner key is required.');
     }
-    const scope = scopeFacts(await currentScope(manager, partner.id));
-    const refusal = partnerAccessRefusal(partner, scope, this.config.features.partnerFeed, now);
+    return { partner, credential };
+  }
+
+  /** The feed: the key, then the feed on, the partner in force and a scope that is not empty. */
+  private async authenticate(request: PartnerRequest): Promise<PartnerCaller> {
+    const holder = await this.authenticateKey(request);
+    const { partner, credential } = holder;
+    const scope = scopeFacts(await currentScope(this.dataSource.manager, partner.id));
+    const refusal = partnerAccessRefusal(
+      partner,
+      scope,
+      this.config.features.partnerFeed,
+      this.clock.now(),
+    );
     if (refusal === PartnerAccessRefusal.FeedOff) {
       await this.logRefusal(request, partner.id, credential.id, 403, ErrorCode.FEATURE_DISABLED);
       throw new AppError(ErrorCode.FEATURE_DISABLED, 'The partner feed is not enabled.');
     }
     if (refusal !== null || scope === null) {
-      await this.logRefusal(
-        request,
-        partner.id,
-        credential.id,
-        403,
-        ErrorCode.PARTNER_ACCESS_REFUSED,
-      );
-      throw new AppError(ErrorCode.PARTNER_ACCESS_REFUSED, 'This partner may not read now.', {
-        details: [
-          {
-            field: 'partner',
-            rule: refusal ?? PartnerAccessRefusal.NoScope,
-            message: REFUSAL_WORDS[refusal ?? PartnerAccessRefusal.NoScope],
-          },
-        ],
-      });
+      return this.refuse(request, holder, refusal ?? PartnerAccessRefusal.NoScope);
     }
     setContextIdentity({ partnerId: partner.id });
     return {
@@ -228,8 +261,26 @@ export class PartnerAccess {
     };
   }
 
+  /** `403`, logged, saying which of the partner's standing refused it. */
+  private async refuse(
+    request: PartnerRequest,
+    holder: KeyHolder,
+    refusal: PartnerAccessRefusal,
+  ): Promise<never> {
+    await this.logRefusal(
+      request,
+      holder.partner.id,
+      holder.credential.id,
+      403,
+      ErrorCode.PARTNER_ACCESS_REFUSED,
+    );
+    throw new AppError(ErrorCode.PARTNER_ACCESS_REFUSED, 'This partner may not read now.', {
+      details: [{ field: 'partner', rule: refusal, message: REFUSAL_WORDS[refusal] }],
+    });
+  }
+
   /** A fixed window a minute long, counted in Redis. Over the limit: `429`. */
-  private async limitRate(request: PartnerRequest, caller: PartnerCaller): Promise<void> {
+  private async limitRate(request: PartnerRequest, caller: KeyHolder): Promise<void> {
     const now = this.clock.now().getTime();
     const window = Math.floor(now / 60_000);
     const key = `partner-rate:${caller.partner.id}:${window}`;
@@ -314,7 +365,7 @@ export class PartnerAccess {
   private async log(
     manager: EntityManager,
     request: PartnerRequest,
-    caller: PartnerCaller,
+    caller: KeyHolder,
     statusCode: number,
     refusal: ErrorCode | null,
     itemsServed: number,

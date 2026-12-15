@@ -36,6 +36,7 @@ import { PayoutsModule } from './modules/payouts/public';
 import { FeesModule } from './modules/fees/public';
 import { StorefrontsModule } from './modules/storefronts/public';
 import { AdvertisingModule } from './modules/advertising/public';
+import { AnalyticsModule } from './modules/analytics/public';
 import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
 
 /**
@@ -110,6 +111,7 @@ import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
     StorefrontsModule,
     AdvertisingModule,
     PartnersModule,
+    AnalyticsModule,
     HealthModule,
   ],
   providers: [

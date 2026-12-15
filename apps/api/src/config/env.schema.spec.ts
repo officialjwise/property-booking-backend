@@ -27,6 +27,9 @@ describe('environment schema', () => {
     expect(env.PARTNER_FEED_SYNC_SECONDS).toBe(300);
     // PRT-003: a replaced partner credential keeps working this long.
     expect(env.PARTNER_CREDENTIAL_OVERLAP_HOURS).toBe(24);
+    // PRT-020 [GATE-DPIA]: no referral tracking unless switched on; DEC-21's 30-day window.
+    expect(env.FEATURE_REFERRAL_TRACKING).toBe(false);
+    expect(env.REFERRAL_ATTRIBUTION_DAYS).toBe(30);
   });
 
   it('bounds the partner feed sync to between half a minute and an hour, and the credential overlap to between an hour and a week (PRT-003, PRT-011)', () => {
@@ -228,6 +231,32 @@ describe('environment schema', () => {
       expect(parseEnv(production).FEATURE_CHANNEL_SYNC).toBe(false);
     });
 
+    it('refuses referral tracking in production until a privacy assessment clears it, and a placeholder signing secret whenever it is on (PRT-016, PRT-020)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_REFERRAL_TRACKING: 'true' })).toThrow(
+        /FEATURE_REFERRAL_TRACKING must never be enabled in production/,
+      );
+      expect(() => parseEnv({ ...production, FEATURE_REFERRAL_TRACKING: 'true' })).toThrow(
+        /REFERRAL_SIGNING_SECRET is a placeholder/,
+      );
+      expect(() =>
+        parseEnv({
+          ...production,
+          FEATURE_REFERRAL_TRACKING: 'true',
+          REFERRAL_SIGNING_SECRET: 'replace-me-with-a-fourth-48-byte-random-string',
+        }),
+      ).toThrow(/REFERRAL_SIGNING_SECRET is a placeholder/);
+      expect(parseEnv(production).FEATURE_REFERRAL_TRACKING).toBe(false);
+    });
+
+    it('bounds the referral window and the signing secret (PRT-016, PRT-017)', () => {
+      expect(() => parseEnv({ ...MINIMUM, REFERRAL_ATTRIBUTION_DAYS: '91' })).toThrow();
+      expect(() => parseEnv({ ...MINIMUM, REFERRAL_ATTRIBUTION_DAYS: '0' })).toThrow();
+      expect(() => parseEnv({ ...MINIMUM, REFERRAL_SIGNING_SECRET: 'short' })).toThrow();
+      expect(
+        parseEnv({ ...MINIMUM, REFERRAL_ATTRIBUTION_DAYS: '90' }).REFERRAL_ATTRIBUTION_DAYS,
+      ).toBe(90);
+    });
+
     it('refuses placeholder offer wording in production (LEAD-018)', () => {
       expect(() =>
         parseEnv({ ...production, OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12' }),
@@ -263,6 +292,7 @@ describe('environment schema', () => {
           FEATURE_THIRD_PARTY_AD_TRACKING: 'true',
           FEATURE_PARTNER_FEED: 'true',
           FEATURE_CHANNEL_SYNC: 'true',
+          FEATURE_REFERRAL_TRACKING: 'true',
           MALWARE_SCANNER: 'signature_fake',
           OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
           STOREFRONT_CONTENT_STANDARD_VERSION: 'placeholder-2026-12',

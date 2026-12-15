@@ -325,6 +325,11 @@
       "entity": "SubscriptionInvoiceEntity",
       "table": "subscription_invoices",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "AnalyticsEventEntity",
+      "table": "analytics_events",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

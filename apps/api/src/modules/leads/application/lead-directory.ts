@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { LeadEventType, type LeadStatus } from '@officialjwise/property-booking-contracts';
+import {
+  LeadEventType,
+  type LeadStatus,
+  type ListingIntent,
+} from '@officialjwise/property-booking-contracts';
 import { In, Not, type EntityManager } from 'typeorm';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { advancedBy, isOpenLead } from '../domain/lead-rules';
@@ -12,6 +16,7 @@ export interface LeadFacts {
   readonly organizationId: string;
   readonly listingId: string;
   readonly seekerUserId: string;
+  readonly intent: ListingIntent;
   readonly status: LeadStatus;
   readonly open: boolean;
   readonly assigneeUserId: string | null;
@@ -46,6 +51,7 @@ export class LeadDirectory {
           organizationId: lead.organizationId,
           listingId: lead.listingId,
           seekerUserId: lead.seekerUserId,
+          intent: lead.intent,
           status: lead.status,
           open: isOpenLead(lead.status),
           assigneeUserId: lead.assigneeUserId,

@@ -42,6 +42,7 @@ export class ReservationNotices {
       reference: booking.reference,
       respondBy: booking.respondBy!.toISOString(),
     });
+    await this.fact(manager, booking, BookingFactEvent.Requested, booking.createdAt);
   }
 
   /**
@@ -66,6 +67,7 @@ export class ReservationNotices {
     if (!outcome) {
       return;
     }
+    await this.fact(manager, booking, OUTCOME_FACTS[booking.status]!, booking.decidedAt!);
     await this.outbox.publish(
       {
         aggregateType: 'user',
@@ -75,6 +77,36 @@ export class ReservationNotices {
           bookingId: booking.id,
           reference: booking.reference,
           ...(booking.status === BookingStatus.Declined ? { reason: booking.decisionReason } : {}),
+        },
+      },
+      manager,
+    );
+  }
+
+  /**
+   * The change itself, once per booking, whoever is told: what analytics
+   * counts and referral attribution credits (ANL-002, PRT-019). A notice
+   * goes to each recipient; this goes once.
+   */
+  private async fact(
+    manager: EntityManager,
+    booking: BookingEntity,
+    eventType: BookingFactEvent,
+    at: Date,
+  ): Promise<void> {
+    await this.outbox.publish(
+      {
+        aggregateType: 'booking',
+        aggregateId: booking.id,
+        eventType,
+        payload: {
+          bookingId: booking.id,
+          listingId: booking.listingId,
+          organizationId: booking.organizationId,
+          guestUserId: booking.guestUserId,
+          arrival: booking.arrivalDate,
+          departure: booking.departureDate,
+          at: at.toISOString(),
         },
       },
       manager,
@@ -98,6 +130,22 @@ export class ReservationNotices {
     }
   }
 }
+
+/** A reservation's changes as facts, one event each, for analytics and attribution. */
+export const BookingFactEvent = {
+  Requested: 'booking.requested',
+  /** The listing organization accepted: the reservation is confirmed. */
+  Accepted: 'booking.accepted',
+  Declined: 'booking.declined',
+  Expired: 'booking.expired',
+} as const;
+export type BookingFactEvent = (typeof BookingFactEvent)[keyof typeof BookingFactEvent];
+
+const OUTCOME_FACTS: Partial<Record<BookingStatus, BookingFactEvent>> = {
+  [BookingStatus.Confirmed]: BookingFactEvent.Accepted,
+  [BookingStatus.Declined]: BookingFactEvent.Declined,
+  [BookingStatus.Expired]: BookingFactEvent.Expired,
+};
 
 const OUTCOME_EVENTS: Partial<Record<BookingStatus, IdentityEvent>> = {
   [BookingStatus.Confirmed]: IdentityEvent.ReservationAccepted,

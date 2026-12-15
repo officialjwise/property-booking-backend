@@ -761,6 +761,10 @@ export const AuditAction = {
   PartnerCredentialIssued: 'partner.credential_issued',
   /** PRT-002, PRT-006: a partner credential was revoked. */
   PartnerCredentialRevoked: 'partner.credential_revoked',
+  /** PRT-019: a new version of what a partner's agreement counts as a conversion. */
+  PartnerReferralTermsApproved: 'partner.referral_terms_approved',
+  /** PRT-015, PRT-016: a signed referral link was issued to a partner. */
+  PartnerReferralLinkIssued: 'partner.referral_link_issued',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

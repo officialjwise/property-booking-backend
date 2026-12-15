@@ -39,3 +39,5 @@ export * from './storefronts';
 export * from './advertising';
 export * from './subscriptions';
 export * from './partners';
+export * from './referrals';
+export * from './analytics';

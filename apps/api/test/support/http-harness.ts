@@ -50,13 +50,17 @@ export interface HttpBootOptions {
   readonly guestPayments?: boolean;
   /** `FEATURE_PARTNER_FEED`: on unless a suite turns it off, whatever the local `.env` says. */
   readonly partnerFeed?: boolean;
+  /** `FEATURE_REFERRAL_TRACKING`: on unless a suite turns it off. */
+  readonly referralTracking?: boolean;
 }
 
 export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarness> {
   const previous = process.env.FEATURE_GUEST_PAYMENTS;
   const previousFeed = process.env.FEATURE_PARTNER_FEED;
+  const previousReferrals = process.env.FEATURE_REFERRAL_TRACKING;
   process.env.FEATURE_GUEST_PAYMENTS = options.guestPayments === true ? 'true' : 'false';
   process.env.FEATURE_PARTNER_FEED = options.partnerFeed === false ? 'false' : 'true';
+  process.env.FEATURE_REFERRAL_TRACKING = options.referralTracking === false ? 'false' : 'true';
   let created: Awaited<ReturnType<typeof createApp>>;
   try {
     created = await createApp();
@@ -65,6 +69,8 @@ export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarne
     else process.env.FEATURE_GUEST_PAYMENTS = previous;
     if (previousFeed === undefined) delete process.env.FEATURE_PARTNER_FEED;
     else process.env.FEATURE_PARTNER_FEED = previousFeed;
+    if (previousReferrals === undefined) delete process.env.FEATURE_REFERRAL_TRACKING;
+    else process.env.FEATURE_REFERRAL_TRACKING = previousReferrals;
   }
   const { app } = created;
   await app.init();

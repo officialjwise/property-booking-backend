@@ -35,4 +35,5 @@ export function itemDigest(item: PartnerFeedListing): string {
 export const PARTNER_ROUTES = {
   listingChanges: '/api/v1/partner/listing-changes',
   profile: '/api/v1/partner/profile',
+  referralReport: '/api/v1/partner/referral-report',
 } as const;

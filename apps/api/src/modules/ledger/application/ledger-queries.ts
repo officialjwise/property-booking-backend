@@ -8,6 +8,13 @@ import type {
 import { DataSource, type EntityManager } from 'typeorm';
 import { LedgerPostingEntity } from '../infrastructure/ledger.entities';
 
+/** What the platform earns: the postings that credit its revenue (ANL-010). */
+const REVENUE_KINDS: readonly LedgerPostingKind[] = [
+  'listing_fee_paid',
+  'subscription_paid',
+  'advertising_billed',
+];
+
 export interface TrialBalanceLine {
   readonly accountType: LedgerAccountType;
   readonly debits: bigint;
@@ -199,6 +206,41 @@ export class LedgerQueries {
         ORDER BY currency`,
     );
     return rows.map((row) => ({ currency: row.currency, total: BigInt(row.total) }));
+  }
+
+  /**
+   * ANL-009, ANL-010: the platform's revenue from listing fees,
+   * subscriptions and advertising in `[from, until)`, by currency and kind.
+   * Net: what the platform revenue account was credited less what it was
+   * debited, so a reversal counts against the kind of posting it reverses,
+   * and a chargeback lowers the period it takes effect in. One row per
+   * currency and kind; nothing is ever summed across currencies.
+   */
+  async platformRevenue(
+    from: Date,
+    until: Date,
+    manager?: EntityManager,
+  ): Promise<Array<{ currency: string; kind: LedgerPostingKind; amountMinor: bigint }>> {
+    const runner = manager ?? this.dataSource.manager;
+    const rows = await runner.query<
+      Array<{ currency: string; kind: LedgerPostingKind; amount_minor: string }>
+    >(
+      `SELECT p.currency, coalesce(o.kind, p.kind) AS kind, (-sum(l.amount_minor))::text AS amount_minor
+         FROM ledger_postings p
+         JOIN ledger_lines l ON l.posting_id = p.id
+         JOIN ledger_accounts a ON a.id = l.account_id AND a.type = 'platform_revenue'
+         LEFT JOIN ledger_postings o ON o.id = p.reverses_posting_id
+        WHERE p.effective_at >= $1 AND p.effective_at < $2
+          AND coalesce(o.kind, p.kind) = ANY($3::text[])
+        GROUP BY p.currency, coalesce(o.kind, p.kind)
+        ORDER BY p.currency, coalesce(o.kind, p.kind)`,
+      [from, until, REVENUE_KINDS],
+    );
+    return rows.map((row) => ({
+      currency: row.currency,
+      kind: row.kind,
+      amountMinor: BigInt(row.amount_minor),
+    }));
   }
 
   async postingCount(): Promise<number> {
