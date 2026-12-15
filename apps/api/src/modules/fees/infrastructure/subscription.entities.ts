@@ -102,9 +102,17 @@ export class OrganizationSubscriptionEntity {
   @Column({ name: 'plan_version_id', type: 'uuid' })
   planVersionId!: string;
 
-  /** The version a plan change moves to from the next month. */
+  /** The version a plan change moves to: from the next month, or from `scheduledFrom`. */
   @Column({ name: 'scheduled_plan_version_id', type: 'uuid', nullable: true })
   scheduledPlanVersionId!: string | null;
+
+  /**
+   * The first month the scheduled change applies to, when that is not the
+   * next month invoiced: a downgrade waiting for an upgrade to be carried by
+   * one invoice at its price (ADR-0010). Null means the next month.
+   */
+  @Column({ name: 'scheduled_from', type: 'date', nullable: true })
+  scheduledFrom!: string | null;
 
   @Column({ type: 'text' })
   state!: SubscriptionState;

@@ -203,6 +203,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       standing: SubscriptionStanding.Pending,
       plan: { id: plan.version.id, terms: TERMS },
       nextPlan: null,
+      nextPlanFrom: null,
       cancelAtPeriodEnd: false,
       coveredUntil: null,
       entitlements: { source: 'baseline', standing: SubscriptionStanding.None },
@@ -306,7 +307,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
     });
   });
 
-  it('upgrades at once under a key, keeping the month paid for, and replays it; the next invoice is at the new price; while fee collection is off the dunning reads paused and its clock stops; a cheaper version waits for the next month (ADS-021, ADS-022, ADS-024, settled 2026-12-15 and revised that day)', async () => {
+  it('upgrades at once under a key, keeping the month paid for, and replays it; the next invoice is at the new price; while fee collection is off the dunning reads paused and its clock stops; a cheaper version waits for the month after the next invoice until an invoice has charged the upgrade, and then for the next month (ADS-021, ADS-022, ADS-024, settled 2026-12-15 and revised that day)', async () => {
     const cheap = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
     const dear = await publishPlan(harness);
     const subscribed = (
@@ -367,6 +368,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       standing: SubscriptionStanding.Paid,
       plan: { id: dear.version.id },
       nextPlan: null,
+      nextPlanFrom: null,
       coveredUntil: '2027-06-03',
       dunning: null,
       openInvoiceId: null,
@@ -388,6 +390,27 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
         `SELECT count(*)::int AS n FROM subscription_invoices WHERE status = 'issued'`,
       ),
     ).toEqual([{ n: 0 }]);
+
+    // Changed back before any invoice has charged the upgrade, the change
+    // waits for the month after the next invoice: an upgrade is carried by
+    // one invoice at its price first (ADR-0010, later still on 2026-12-15).
+    // Cleared, nothing is waiting.
+    const back = (
+      await change('change-back-1', { nextPlanVersionId: cheap.version.id }).expect(200)
+    ).body as SubscriptionView;
+    expect(back).toMatchObject({
+      plan: { id: dear.version.id },
+      nextPlan: { id: cheap.version.id },
+      nextPlanFrom: '2027-07-03',
+      coveredUntil: '2027-06-03',
+    });
+    expect(
+      (await change('clear-change-1', { nextPlanVersionId: null }).expect(200)).body,
+    ).toMatchObject({
+      plan: { id: dear.version.id },
+      nextPlan: null,
+      nextPlanFrom: null,
+    });
 
     // The next invoice, when it falls due, is at the new price.
     await now('2027-05-27T09:00:00.000Z');
@@ -440,10 +463,13 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
     const scheduled = (
       await change('downgrade-1', { nextPlanVersionId: cheap.version.id }).expect(200)
     ).body as SubscriptionView;
+    // Once an invoice has charged the upgrade, from the next month, as any
+    // change is.
     expect(scheduled).toMatchObject({
       standing: SubscriptionStanding.Paid,
       plan: { id: dear.version.id },
       nextPlan: { id: cheap.version.id },
+      nextPlanFrom: '2027-07-03',
       coveredUntil: '2027-07-03',
     });
   });

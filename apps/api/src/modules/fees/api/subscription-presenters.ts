@@ -91,6 +91,7 @@ export function presentSubscription(record: SubscriptionRecord): SubscriptionVie
     standing: record.standing,
     plan: presentPlanVersion(record.plan),
     nextPlan: record.nextPlan === null ? null : presentPlanVersion(record.nextPlan),
+    nextPlanFrom: record.nextPlanFrom === null ? null : asIsoDate(record.nextPlanFrom),
     cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
     coveredUntil: record.coveredUntil === null ? null : asIsoDate(record.coveredUntil),
     dunning:

@@ -19,11 +19,13 @@ import {
   nextMonthInvoicedBy,
   utcDateOf,
   versionForMonth,
+  type UtcDate,
 } from '../../domain/subscription-rules';
 import { FeeTables } from '../../infrastructure/fee-tables';
 import type {
   OrganizationSubscriptionEntity,
   SubscriptionInvoiceEntity,
+  SubscriptionPlanVersionEntity,
 } from '../../infrastructure/subscription.entities';
 import { coverOf, coveredUntil, dunningClockReaches, dunningStepsOf } from './subscription-cover';
 import { SubscriptionCatalogue } from './subscription-plans.use-cases';
@@ -98,13 +100,46 @@ export class SubscriptionLifecycle {
     );
   }
 
+  /** The month the next invoice is for: where the cover ends, or, before anything was granted, the day it began. */
+  async nextMonthOf(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+  ): Promise<UtcDate> {
+    return (await coveredUntil(manager, subscription.id)) ?? utcDateOf(subscription.startedAt);
+  }
+
   /**
-   * ADS-023: invoices the month that starts where the subscription's cover
-   * ends, or, before anything was granted, on the day it began. Its price
-   * is the version it will be billed at: the scheduled change, if any, else
-   * the current version, unless that is a promotion that has ended by the
-   * month's first day (ADS-026). The database refuses a second invoice for
-   * the month, a second unpaid one, and one for any other month.
+   * The version the month starting on `start` is invoiced at: the scheduled
+   * change from the month it applies to, which is the next month unless a
+   * downgrade waits for an upgrade to be carried (ADR-0010), else the
+   * subscription's own version; unless that is a promotion that has ended by
+   * the month's first day (ADS-026).
+   */
+  async versionFor(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    start: UtcDate,
+  ): Promise<SubscriptionPlanVersionEntity> {
+    const scheduled =
+      subscription.scheduledPlanVersionId !== null &&
+      (subscription.scheduledFrom === null || start >= subscription.scheduledFrom)
+        ? subscription.scheduledPlanVersionId
+        : null;
+    const chosen = await this.catalogue.version(manager, scheduled ?? subscription.planVersionId);
+    if (!chosen) {
+      throw new Error('A subscription names a plan version that does not exist.');
+    }
+    const siblings = (await this.catalogue.versionsOf(manager, chosen.plan.id)).filter(
+      (version) => version.currency === chosen.version.currency,
+    );
+    return versionForMonth(chosen.version, siblings, start);
+  }
+
+  /**
+   * ADS-023: invoices the next month, at the version it is billed at. The
+   * database refuses a second invoice for the month, a second unpaid one, one
+   * for any other month, and one cheaper than an upgrade no invoice has
+   * charged yet (`subscription_invoices_upgrade_carried`).
    */
   async issueNext(
     manager: EntityManager,
@@ -112,19 +147,8 @@ export class SubscriptionLifecycle {
     actor: SubscriptionActor,
     now: Date,
   ): Promise<SubscriptionInvoiceEntity> {
-    const start =
-      (await coveredUntil(manager, subscription.id)) ?? utcDateOf(subscription.startedAt);
-    const chosen = await this.catalogue.version(
-      manager,
-      subscription.scheduledPlanVersionId ?? subscription.planVersionId,
-    );
-    if (!chosen) {
-      throw new Error('A subscription names a plan version that does not exist.');
-    }
-    const siblings = (await this.catalogue.versionsOf(manager, chosen.plan.id)).filter(
-      (version) => version.currency === chosen.version.currency,
-    );
-    const billed = versionForMonth(chosen.version, siblings, start);
+    const start = await this.nextMonthOf(manager, subscription);
+    const billed = await this.versionFor(manager, subscription, start);
     const period = monthFrom(start);
     const figures = invoiceFigures(Number(billed.priceMinor), billed.taxTreatment);
     const id = randomUUID();

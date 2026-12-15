@@ -1754,6 +1754,7 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
         'pmtp_subscription_cover_end',
         'pmtp_subscription_invoice_paid_complete',
         'pmtp_subscription_invoices_guard',
+        'pmtp_subscription_invoices_upgrade_carried',
         'pmtp_subscription_live_periods',
         'pmtp_subscription_period_ending_upgraded',
         'pmtp_subscription_period_endings_guard',

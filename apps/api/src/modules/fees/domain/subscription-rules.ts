@@ -90,3 +90,43 @@ export function versionForMonth<V extends { availableFrom: Date; endsAt: Date | 
   }
   return successor;
 }
+
+/** A version's monthly price, as a rule compares it. */
+export interface MonthlyPrice {
+  readonly priceMinor: string | number | bigint;
+  readonly currency: string;
+}
+
+function cheaper(a: MonthlyPrice, b: MonthlyPrice): boolean {
+  return a.currency === b.currency && BigInt(a.priceMinor) < BigInt(b.priceMinor);
+}
+
+/**
+ * ADR-0010, as the product owner settled it later still on 2026-12-15: **an
+ * upgrade is carried by one invoice at its price before a downgrade takes
+ * effect** (ADS-021, ADS-022, ADS-023, ADS-025). The first month a change of
+ * plan applies to, when that is not the next month invoiced; null when it is.
+ *
+ * A subscription that stands at a version dearer per month than the one its
+ * latest month, or its trial, was granted at was upgraded since, and no
+ * invoice has charged the upgrade yet: an upgrade raises a month already
+ * granted, and a paid invoice grants the next at its own version. The next
+ * invoice is the first to charge the upgraded price, so a version cheaper
+ * than the one the subscription stands at applies from the month after it.
+ * Any other change applies from the next month, as before: one asked for
+ * after the upgraded price was invoiced, one to a version as dear, and one
+ * with no upgrade behind it.
+ *
+ * `nextMonth` is the month the next invoice is for, or the open invoice's.
+ */
+export function changeAppliesFrom(change: {
+  readonly nextMonth: UtcDate;
+  readonly standing: MonthlyPrice;
+  readonly granted: MonthlyPrice | null;
+  readonly target: MonthlyPrice;
+}): UtcDate | null {
+  const uncarried = change.granted !== null && cheaper(change.granted, change.standing);
+  return uncarried && cheaper(change.target, change.standing)
+    ? oneMonthAfter(change.nextMonth)
+    : null;
+}

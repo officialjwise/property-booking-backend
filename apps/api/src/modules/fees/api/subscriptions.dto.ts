@@ -299,6 +299,14 @@ export class SubscriptionViewDto implements SubscriptionView {
   @ApiProperty({ type: SubscriptionPlanVersionViewDto }) plan!: SubscriptionPlanVersionViewDto;
   @ApiProperty({ type: SubscriptionPlanVersionViewDto, nullable: true })
   nextPlan!: SubscriptionPlanVersionViewDto | null;
+  @ApiProperty({
+    format: 'date',
+    nullable: true,
+    type: String,
+    description:
+      'The first day of the month nextPlan applies from; null with no change. Usually the next month invoiced. After an upgrade no invoice has charged yet, a cheaper version waits one month more: the next invoice is at the upgraded price, and the change applies from the one after (settled 2026-12-15).',
+  })
+  nextPlanFrom!: IsoDate | null;
   @ApiProperty() cancelAtPeriodEnd!: boolean;
   @ApiProperty({ format: 'date', nullable: true, type: String }) coveredUntil!: IsoDate | null;
   @ApiProperty({ type: SubscriptionDunningViewDto, nullable: true })

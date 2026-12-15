@@ -1297,6 +1297,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         organizationId,
         planVersionId: fixtureVersion!.id,
         scheduledPlanVersionId: null,
+        scheduledFrom: null,
         state: SubscriptionState.Pending,
         trialPlanId: null,
         cancelAtPeriodEnd: false,

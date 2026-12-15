@@ -39,6 +39,7 @@ import { ReferralsAndAnalytics1797400000000 } from './1797400000000-ReferralsAnd
 import { SubscriptionEndingsAndPauses1797500000000 } from './1797500000000-SubscriptionEndingsAndPauses';
 import { ListingFeeCollectionPauses1797510000000 } from './1797510000000-ListingFeeCollectionPauses';
 import { SubscriptionUpgradesInPlace1797520000000 } from './1797520000000-SubscriptionUpgradesInPlace';
+import { SubscriptionUpgradesCarried1797530000000 } from './1797530000000-SubscriptionUpgradesCarried';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -88,4 +89,5 @@ export const MIGRATIONS = [
   SubscriptionEndingsAndPauses1797500000000,
   ListingFeeCollectionPauses1797510000000,
   SubscriptionUpgradesInPlace1797520000000,
+  SubscriptionUpgradesCarried1797530000000,
 ];
