@@ -139,6 +139,30 @@ export class OrganizationEntitlements implements OnModuleInit {
   }
 
   /**
+   * ADS-021, for serving: those of `organizationIds` that hold `placement`
+   * at `at`. One statement, which reads each organization's entitlements
+   * once, as `of` does, and keeps nothing for the next call. A request
+   * weighing many campaigns asks once per advertiser, not once per campaign.
+   */
+  async holdingPlacement(
+    manager: EntityManager | null,
+    organizationIds: readonly string[],
+    placement: AdPlacement,
+    at: Date = this.clock.now(),
+  ): Promise<string[]> {
+    const distinct = [...new Set(organizationIds)];
+    if (distinct.length === 0) return [];
+    const runner = manager ?? this.dataSource.manager;
+    const rows = await runner.query<Array<{ id: string }>>(
+      `SELECT o.id FROM unnest($1::uuid[]) AS o(id)
+        WHERE EXISTS (SELECT 1 FROM pmtp_organization_entitlements(o.id, $2) held
+                       WHERE $3 = ANY (held.promoted_placements))`,
+      [distinct, at, placement],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
    * ADS-021: refuses `ENTITLEMENT_REQUIRED`, naming each placement the
    * organization does not hold now and the route to a plan that has it.
    */

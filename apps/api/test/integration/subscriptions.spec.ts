@@ -21,6 +21,7 @@ import {
   GetAdCampaignUseCase,
   type AdCampaignRecord,
 } from '../../src/modules/advertising/application/ad-campaigns.use-cases';
+import { AdDelivery } from '../../src/modules/advertising/application/ad-delivery';
 import type { Viewer } from '../../src/modules/advertising/domain/advertising-rules';
 import { ListingFeeLapseJob } from '../../src/modules/fees/application/fee-publication';
 import { RunFeeReconciliationUseCase } from '../../src/modules/fees/application/fee-reconciliation.use-cases';
@@ -514,6 +515,81 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
       );
       expect(await periodsOf(record.subscription.id)).toHaveLength(1);
       expect(await held()).toMatchObject({ source: 'baseline', entitlements: BASELINE });
+    });
+
+    it('reads each advertiser’s entitlements once per request, however many campaigns it runs, and keeps nothing for the next request (ADS-021)', async () => {
+      const top = await publishPlan(harness, { entitlements: EVERYTHING });
+      const basic = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
+      const owners = await subscribedAndPaid(top);
+      const ownerCampaigns = [await campaignFor120Days(), await campaignFor120Days()];
+
+      // The agency advertises its own listing, then moves to a plan without
+      // the placement from its next month.
+      const agencyListing = await readyListing(harness, world, world.moderator, 'agency');
+      await publish(harness, await agent(), agencyListing);
+      await harness.deliverOutbox();
+      const agencys = await subscribedAndPaid(top, world.agency, await agent());
+      const asAgency = {
+        ...world,
+        owner: await agent(),
+        ownerOrganization: world.agency,
+        listingId: agencyListing,
+      };
+      const agencyCampaigns = [
+        await startCampaign(harness, asAgency, {
+          endsAt: new Date(harness.clock.nowMs() + 120 * DAY_MS),
+          budgetMinor: 1_000_000,
+        }),
+        await startCampaign(harness, asAgency, {
+          endsAt: new Date(harness.clock.nowMs() + 120 * DAY_MS),
+          budgetMinor: 1_000_000,
+        }),
+      ];
+      await changeSubscription(harness, await agent(), world.agency, {
+        nextPlanVersionId: basic.version.id,
+      });
+      at('2027-05-27T09:00:00.000Z');
+      await jobRuns(1);
+      for (const [record, administrator] of [
+        [owners, await owner()],
+        [agencys, await agent()],
+      ] as const) {
+        const renewal = (await invoicesOf(record.subscription.id)).find(
+          (invoice) => invoice.status === 'issued',
+        )!;
+        await paySubscription(harness, administrator, renewal.id);
+      }
+
+      const entitlements = use(OrganizationEntitlements);
+      const asked = vi.spyOn(entitlements, 'holdingPlacement');
+      try {
+        const candidatesAt = async (instant: string) =>
+          (await use(AdDelivery).candidates(AdPlacement.SearchResult, new Date(instant), null)).map(
+            (candidate) => candidate.campaignId,
+          );
+
+        // In May both hold the placement: four campaigns, two advertisers, one read.
+        expect((await candidatesAt('2027-05-28T09:00:00.000Z')).sort()).toEqual(
+          [...ownerCampaigns, ...agencyCampaigns].map((record) => record.campaign.id).sort(),
+        );
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect([...asked.mock.calls[0]![1]].sort()).toEqual(
+          [world.ownerOrganization, world.agency].sort(),
+        );
+
+        // In June the agency's plan has no placement. Read again, at this
+        // request: its campaigns drop out, and nothing was kept from the last.
+        expect((await candidatesAt('2027-06-03T00:00:00.000Z')).sort()).toEqual(
+          ownerCampaigns.map((record) => record.campaign.id).sort(),
+        );
+        expect(asked).toHaveBeenCalledTimes(2);
+        expect([...asked.mock.calls[1]![1]].sort()).toEqual(
+          [world.ownerOrganization, world.agency].sort(),
+        );
+        expect(await asked.mock.results[1]!.value).toEqual([world.ownerOrganization]);
+      } finally {
+        asked.mockRestore();
+      }
     });
 
     it('applies the same verified event once, and the same Idempotency-Key returns the same subscription', async () => {
