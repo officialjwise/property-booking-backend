@@ -107,6 +107,8 @@ earlier invariant lacks evidence.
 - **Never log** a credential, token, OTP, full payment payload, verification document or
   precise coordinate. The redaction layer is not optional.
 - **Never commit a secret.** `.env.example` holds placeholders only.
+  A placeholder containing digits reads as a real key to the secret scanner, so write
+  them in the shape the existing ones use: `replace-me-with-a-48-byte-random-string`.
 - `any` is a lint error. So is a floating promise. Fix them, do not suppress them. A
   suppression comment needs a stated reason on the line above.
 

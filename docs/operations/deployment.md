@@ -86,6 +86,11 @@ migration back, so a bad migration is corrected by writing another.
 
 ### Environment variables
 
+`.env.example` carries all 103 variables with their defaults and is the list to
+read. What follows is only the ones with no default, or whose default is a
+placeholder the schema refuses: supply these deliberately, and leave the rest
+alone unless you have a reason.
+
 Generate each secret with `openssl rand -hex 32`. The two JWT secrets must differ;
 the schema refuses them equal.
 
@@ -97,6 +102,16 @@ REDIS_URL=               # from the Coolify Redis resource, internal hostname
 JWT_ACCESS_SECRET=
 JWT_REFRESH_SECRET=      # must differ from the access secret
 MFA_ENCRYPTION_KEY=
+REFERRAL_SIGNING_SECRET=  # a fourth distinct 48-byte random string
+S3_ENDPOINT=
+S3_REGION=
+S3_BUCKET_PRIVATE=
+S3_BUCKET_PUBLIC=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+GEO_API_KEY=
+CONTACT_DISCLOSURE_POINTS=
+CONTACT_TEXT_POLICIES=
 WEB_APP_URL=             # where the frontend runs, used in emailed links
 MAIL_DRIVER=memory
 MALWARE_SCANNER=signature_fake
@@ -180,6 +195,97 @@ be run against a future production server by accident.
 - The partner access log is never purged until the audit period is set
   (`[GATE-LEGAL]`).
 - A restore tested from an actual backup.
+
+---
+
+## Staging on Google Cloud
+
+Dev and staging run on Google Cloud; production stays on the VPS. The credit is a
+90-day trial activated on 2026-12-10, so it expires around 2026-03-10 and the
+billing account closes with every project in it unless it moves to pay-as-you-go
+before then. Decide that before anyone builds against staging, and tell the
+frontend engineer either way.
+
+### One VM, not Cloud Run
+
+Cloud Run scales to zero. This API is not a request-response service alone: the
+outbox, the lead sweep, the listing expiry, fee billing and lapse, the partner feed
+sync and the tracking sweeps are background jobs in the same process, and live
+tracking is a server-sent event stream that a scaled-to-zero instance drops. On
+Cloud Run those stop without failing, which is worse than failing.
+
+One VM running the same three containers as production also keeps staging and
+production alike, so a problem found on one reproduces on the other. That is worth
+more here than any managed service.
+
+### Shape
+
+- `e2-medium`, two shared vCPUs and 4 GB, Ubuntu 24.04 LTS, in one region near
+  the users. If dev joins the same box, `e2-standard-2`.
+- A 30 GB balanced persistent disk for the boot volume, and **a second persistent
+  disk mounted for the Postgres data directory**, so rebuilding the VM or the
+  container does not take the database with it.
+- Three containers on one Docker network: the API, `postgis/postgis:16-3.4`, and
+  Redis.
+- **Postgres and Redis publish no host port.** They are reachable only on the
+  Docker network. The firewall opens 80 and 443 for the API and nothing else.
+- SSH through Google's IAP tunnel rather than a public port 22.
+
+No VPC connector. That exists so Cloud Run can reach private resources, and there
+is no Cloud Run here.
+
+### Create it with a script, not Terraform
+
+One environment does not pay for Terraform. A short shell script of `gcloud`
+commands creating the VM, the data disk, the firewall rule and the bucket is
+easier to read, easier to rerun, and easy to replace with Terraform later if dev,
+staging and production ever need to be kept in step.
+
+Keep the script in `docs/operations/`, and keep every secret out of it.
+
+### Secrets
+
+The same rule as the VPS: nothing in the repository, nothing in the script. A
+`.env` written on the VM, owned by the deploy user, mode `600`. Generate the four
+long secrets on the machine that writes the file, never in a terminal that is being
+recorded or shared:
+
+```
+JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, MFA_ENCRYPTION_KEY, REFERRAL_SIGNING_SECRET
+```
+
+All four must differ. The schema refuses a shared access and refresh secret, and
+refuses an MFA key that matches a JWT secret.
+
+### Backups
+
+A nightly `pg_dump` from cron, copied to a Cloud Storage bucket in the same region,
+with a lifecycle rule deleting objects after 14 days. Storage for a staging
+database is pennies a month.
+
+**Then restore it once, into a scratch database, and read a row.** An untested
+backup is not a backup, and this is the cheapest moment to find out the dump was
+empty.
+
+### NODE_ENV on staging
+
+`development`, for the same reason as the VPS: no mail provider and no malware
+scanner are contracted, and the schema refuses `MAIL_DRIVER=memory` and
+`MALWARE_SCANNER=signature_fake` under `production`.
+
+That means Swagger is served, the seed's credentials are published in
+`local-development.md`, and every production refusal listed above is inactive.
+**Treat the staging URL as semi-public, put no real personal data on it, and do not
+read a passing staging deploy as evidence that production will boot.** The whole
+point of those refusals is that they fire under `NODE_ENV=production`, which
+staging never sets.
+
+### The first deploy is a debugging session
+
+`Dockerfile` has never been built. The multi-stage build, the
+`pnpm deploy --prod --legacy` step and the check that `dist` carries no unresolved
+`@/` imports are all written and unproven. Do the first build on dev, not on
+staging, and expect to fix it rather than to deploy it.
 
 ---
 
