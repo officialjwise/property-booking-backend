@@ -12,6 +12,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { OrganizationScope } from '@/modules/authorization/public';
+import { OrganizationEntitlements } from '@/modules/fees/public';
 import {
   dedupBucket,
   derivedKey,
@@ -88,6 +89,7 @@ export class AdDelivery {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) config: AppConfig,
+    private readonly entitlements: OrganizationEntitlements,
   ) {
     this.digestKey = derivedKey(config.auth.refreshSecret, 'ad-viewer-digest');
     this.clickKey = derivedKey(config.auth.refreshSecret, 'ad-click-token');
@@ -103,6 +105,10 @@ export class AdDelivery {
    * naming `localities` (null: none), most of their budget left first, so a
    * campaign that has spent least is shown first. A campaign that targets
    * localities is shown only where one is named; one that targets none, everywhere.
+   * Only an organization whose subscription includes the placement at `at`
+   * is a candidate (ADS-021): the entitlements are read from the database
+   * in the same query, so a lapse or a downgrade stops delivery on the next
+   * request, whatever any job has done.
    */
   async candidates(
     placement: AdPlacement,
@@ -115,7 +121,12 @@ export class AdDelivery {
       .andWhere(`campaign.state = 'active'`)
       .andWhere('campaign.starts_at <= :at AND campaign.ends_at > :at', { at })
       .andWhere(':placement = ANY (campaign.placements)', { placement })
-      .andWhere('campaign.spent_minor < campaign.budget_minor');
+      .andWhere('campaign.spent_minor < campaign.budget_minor')
+      .andWhere(
+        `EXISTS (SELECT 1 FROM pmtp_organization_entitlements(campaign.organization_id, :at) held
+                  WHERE :placement = ANY (held.promoted_placements))`,
+        { at, placement },
+      );
     if (localities === null || localities.length === 0) {
       builder.andWhere('cardinality(campaign.target_localities) = 0');
     } else {
@@ -292,6 +303,12 @@ export class AdDelivery {
       kind: AdChargeUnit.Impression,
     });
     if (!impression) {
+      return false;
+    }
+    // ADS-021: a click is counted, and charged, only while the organization's
+    // subscription includes the placement it was served in.
+    const held = await this.entitlements.of(manager, impression.organizationId, this.clock.now());
+    if (!held.entitlements.promotedPlacements.includes(impression.placement)) {
       return false;
     }
     try {

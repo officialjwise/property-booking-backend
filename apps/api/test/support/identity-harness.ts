@@ -50,6 +50,12 @@ export interface BootOptions {
   readonly eligibilitySweepBatch?: number;
   /** Listings the expiry, fee lapse and fee billing jobs read per page. */
   readonly jobBatch?: number;
+  /**
+   * `SUBSCRIPTION_BASELINE_STAFF_SEATS`: the staff seats of an organization
+   * with no subscription in force (ADS-020). Unset in tests, as in
+   * production until an operator sets it: unlimited.
+   */
+  readonly baselineStaffSeats?: number | null;
 }
 
 function configFor(options: BootOptions): AppConfig {
@@ -66,6 +72,13 @@ function configFor(options: BootOptions): AppConfig {
       eligibilitySweepBatch:
         options.eligibilitySweepBatch ?? config.catalogue.eligibilitySweepBatch,
       jobBatch: options.jobBatch ?? config.catalogue.jobBatch,
+    },
+    fees: {
+      ...config.fees,
+      baselineStaffSeats:
+        options.baselineStaffSeats === undefined
+          ? config.fees.baselineStaffSeats
+          : options.baselineStaffSeats,
     },
   };
 }

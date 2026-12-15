@@ -315,6 +315,16 @@
       "entity": "AdCampaignBillEntity",
       "table": "ad_campaign_bills",
       "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "OrganizationSubscriptionEntity",
+      "table": "organization_subscriptions",
+      "scopedBy": ["organization_id"]
+    },
+    {
+      "entity": "SubscriptionInvoiceEntity",
+      "table": "subscription_invoices",
+      "scopedBy": ["organization_id"]
     }
   ],
   "notOrganizationOwned": {

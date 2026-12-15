@@ -31,6 +31,7 @@ import { OrganizationTables } from '../../infrastructure/organization-tables';
 import { MembershipDescriber, type MembershipRecord } from '../memberships/membership-describer';
 import { ORGANIZATION_AGGREGATE, OrganizationEvent } from '../organization-events';
 import { lockOrganization, withCurrentMemberships } from '../shared/organization-access';
+import { StaffSeats, seatsTaken } from '../shared/staff-seats';
 
 /** An invitation with the name of the organization that sent it. */
 export interface InvitationRecord {
@@ -56,6 +57,7 @@ export class InviteMemberUseCase {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly seats: StaffSeats,
   ) {}
 
   async execute(
@@ -86,6 +88,20 @@ export class InviteMemberUseCase {
       });
       if (pending > 0) {
         throw conflict('An invitation to that address is already open.');
+      }
+      // ADS-020, ADS-021: a seat is an active member or an open invitation,
+      // counted under the organization's lock against the seats held now.
+      const held = await this.seats.held(manager, organizationId, now);
+      if (held !== null) {
+        const inUse =
+          (await OrganizationTables.memberships.count(manager, scope, { status: 'active' })) +
+          (await OrganizationTables.invitations.count(manager, scope, {
+            status: 'pending',
+            expiresAt: MoreThan(now),
+          }));
+        if (inUse >= held) {
+          throw seatsTaken(organizationId, held, inUse);
+        }
       }
       // A lapsed invitation to the same address gives way to the new one.
       await OrganizationTables.invitations.update(
@@ -258,6 +274,7 @@ export class AcceptInvitationUseCase {
     private readonly audit: AuditService,
     private readonly directory: AccountDirectory,
     private readonly describer: MembershipDescriber,
+    private readonly seats: StaffSeats,
   ) {}
 
   async execute(subject: UserSubject, invitationId: string): Promise<MembershipRecord> {
@@ -301,6 +318,18 @@ export class AcceptInvitationUseCase {
       });
       if (already > 0) {
         throw conflict('You are already a member of that organization.');
+      }
+      // ADS-022: seats lowered since the invitation was sent stop the
+      // acceptance, not the invitation: it stays open, to be accepted once a
+      // seat is free again.
+      const held = await this.seats.held(manager, found.organizationId, now);
+      if (held !== null) {
+        const members = await OrganizationTables.memberships.count(manager, scope, {
+          status: 'active',
+        });
+        if (members >= held) {
+          throw seatsTaken(found.organizationId, held, members);
+        }
       }
       const changed = await OrganizationTables.invitations.update(
         manager,

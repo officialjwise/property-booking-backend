@@ -64,6 +64,7 @@ export function presentCampaign(record: AdCampaignRecord): AdCampaignView {
     placements: record.placements.map((placement) => ({
       placement: placement.placement,
       unitPrice: money(placement.unitPriceMinor, placement.currency),
+      entitled: record.entitledPlacements.includes(placement.placement),
     })),
     pricingModel: campaign.pricingModel,
     chargeUnit: campaign.chargeUnit,

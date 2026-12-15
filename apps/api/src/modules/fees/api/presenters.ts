@@ -170,6 +170,7 @@ export function presentItem(row: FeeReconciliationItemRow): FeeReconciliationIte
     providerEventId: row.provider_event_id,
     providerReference: row.provider_reference,
     invoiceId: (row.invoice_id as Uuid | null) ?? null,
+    subscriptionInvoiceId: (row.subscription_invoice_id as Uuid | null) ?? null,
     settlementDate: row.settlement_date === null ? null : asIsoDate(row.settlement_date),
     platformAmount: amount(row.platform_amount_minor),
     providerAmount: amount(row.provider_amount_minor),

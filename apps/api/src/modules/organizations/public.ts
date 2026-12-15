@@ -20,6 +20,8 @@ export {
   type OrganizationStatusHook,
 } from './application/organizations/organization-status-hooks';
 export { OrganizationTransition } from './domain/organization-lifecycle';
+// ADS-020: the module holding subscriptions provides the seat count.
+export { StaffSeats, type StaffSeatSource } from './application/shared/staff-seats';
 // A module acting on an organization's rows takes the organization's lock and
 // re-reads the actor's memberships under it, as this module does (ORG-012).
 export {

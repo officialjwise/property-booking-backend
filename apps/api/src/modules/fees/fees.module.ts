@@ -14,6 +14,33 @@ import {
   ListingFeesController,
 } from './api/fees.controller';
 import {
+  OrganizationSubscriptionController,
+  SubscriptionPlansController,
+} from './api/subscriptions.controller';
+import { OrganizationEntitlements } from './application/subscriptions/entitlements';
+import { SubscriptionLifecycle } from './application/subscriptions/subscription-lifecycle';
+import { SubscriptionNoticeHandler } from './application/subscriptions/subscription-notices';
+import {
+  ApplySubscriptionPaymentUseCase,
+  PaySubscriptionInSandboxUseCase,
+  SubscriptionBillingJob,
+} from './application/subscriptions/subscription-payments';
+import {
+  CreateSubscriptionPlanUseCase,
+  ListSubscriptionPlansUseCase,
+  PublishSubscriptionPlanVersionUseCase,
+  SubscriptionCatalogue,
+} from './application/subscriptions/subscription-plans.use-cases';
+import {
+  ChangeSubscriptionUseCase,
+  GetEntitlementsUseCase,
+  GetSubscriptionInvoiceUseCase,
+  GetSubscriptionUseCase,
+  ListSubscriptionInvoicesUseCase,
+  SubscribeUseCase,
+  SubscriptionReader,
+} from './application/subscriptions/subscriptions.use-cases';
+import {
   ApplyListingFeeDisputeUseCase,
   GetListingFeeDisputeUseCase,
   ListListingFeeDisputesUseCase,
@@ -56,8 +83,10 @@ import {
  * invoices, payments and periods of each listing, and the fee's part in the
  * publish gate: standing, the first invoices of a new fee, and lapse; and,
  * for finance, disputes, chargebacks and reconciliation with the provider,
- * and the fee notices. The platform's revenue; it collects listing fees and
- * nothing else (FEE-013).
+ * and the fee notices. Beside them, subscriptions (ADS-020 to ADS-026):
+ * plans, invoices, payments, dunning and the entitlements they grant, which
+ * share the provider, the ledger and the finance queue. The platform's
+ * revenue; it holds nobody's money (FEE-013).
  */
 @Module({
   imports: [
@@ -71,7 +100,13 @@ import {
     PaymentsModule,
     PropertiesModule,
   ],
-  controllers: [ListingFeesController, ListingFeeInvoicesController, ListingFeeFinanceController],
+  controllers: [
+    ListingFeesController,
+    ListingFeeInvoicesController,
+    ListingFeeFinanceController,
+    SubscriptionPlansController,
+    OrganizationSubscriptionController,
+  ],
   providers: [
     FeeSchedule,
     ScheduleListingFeeUseCase,
@@ -99,7 +134,24 @@ import {
     FeeReconciliationJob,
     ListingFeeNoticeHandler,
     ListingFeeReminderJob,
+    OrganizationEntitlements,
+    SubscriptionCatalogue,
+    SubscriptionLifecycle,
+    SubscriptionReader,
+    CreateSubscriptionPlanUseCase,
+    PublishSubscriptionPlanVersionUseCase,
+    ListSubscriptionPlansUseCase,
+    SubscribeUseCase,
+    ChangeSubscriptionUseCase,
+    GetSubscriptionUseCase,
+    GetEntitlementsUseCase,
+    ListSubscriptionInvoicesUseCase,
+    GetSubscriptionInvoiceUseCase,
+    ApplySubscriptionPaymentUseCase,
+    PaySubscriptionInSandboxUseCase,
+    SubscriptionBillingJob,
+    SubscriptionNoticeHandler,
   ],
-  exports: [FeeSchedule],
+  exports: [FeeSchedule, OrganizationEntitlements],
 })
 export class FeesModule {}

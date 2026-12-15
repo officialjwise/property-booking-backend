@@ -400,12 +400,15 @@ export function canPayForOneMore(
 /**
  * Every reason a campaign does not deliver at `at`, in a fixed order.
  * Empty: it delivers. ADS-013's is read by the caller from the publish
- * gate at the same instant.
+ * gate at the same instant, and whether the organization's subscription
+ * includes any of the campaign's placements (ADS-021) from its
+ * entitlements at that instant.
  */
 export function deliveryStops(
   facts: DeliveryFacts,
   at: Date,
   listingPublic: boolean,
+  placementEntitled: boolean,
 ): AdDeliveryStop[] {
   const stops: AdDeliveryStop[] = [];
   if (facts.state === AdCampaignState.Ended) {
@@ -421,6 +424,9 @@ export function deliveryStops(
   }
   if (!listingPublic) {
     stops.push(AdDeliveryStop.ListingNotEligible);
+  }
+  if (!placementEntitled) {
+    stops.push(AdDeliveryStop.PlacementNotEntitled);
   }
   // Spent when it cannot pay at its cheapest placement: anywhere dearer,
   // the database refuses the delivery at the same test.

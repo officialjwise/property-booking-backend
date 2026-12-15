@@ -112,6 +112,10 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // token this API did not sign answers 422, a repeat or a bot is not
     // counted, and the answer never says why (ADS-015). advertising.e2e-spec.ts.
     'POST /api/v1/ad-clicks',
+    // The subscription plans on offer and their terms, seen before purchase:
+    // the same for everyone, naming no subscriber (ADS-020, ADS-025).
+    // subscriptions.e2e-spec.ts.
+    'GET /api/v1/subscription-plans',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

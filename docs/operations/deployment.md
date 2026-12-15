@@ -159,6 +159,14 @@ be run against a future production server by accident.
   lawful basis recorded. Lifting that refusal is a code change, as above.
 - Advertising is billed through the payment provider, so no campaign can be
   started while `FEATURE_PAYMENTS` is off (`ADVERTISING_BILLING_OFF`).
+- Subscriptions are billed through the payment provider too, so nobody can
+  subscribe while `FEATURE_PAYMENTS` is off (`SUBSCRIPTION_BILLING_OFF`), and
+  every organization holds the baseline entitlements: no promoted placement, so
+  no advertising either. A subscription never touches a listing's visibility.
+- `SUBSCRIPTION_BASELINE_STAFF_SEATS` is unset: staff seats are unlimited, as
+  before subscriptions. Setting it limits every organization without a
+  subscription, removes nobody, and stops new invitations past it; with
+  payments off, nobody can buy more. Set it only with that in view.
 - A restore tested from an actual backup.
 
 ---

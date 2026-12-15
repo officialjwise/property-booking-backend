@@ -267,7 +267,20 @@ export class FeeReconciliationItemViewDto implements FeeReconciliationItemView {
   @ApiProperty() provider!: string;
   @ApiProperty({ nullable: true, type: String }) providerEventId!: string | null;
   @ApiProperty({ nullable: true, type: String }) providerReference!: string | null;
-  @ApiProperty({ format: 'uuid', nullable: true, type: String }) invoiceId!: Uuid | null;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The listing-fee invoice it concerns, if any.',
+  })
+  invoiceId!: Uuid | null;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The subscription invoice it concerns, if any. Never set with `invoiceId`.',
+  })
+  subscriptionInvoiceId!: Uuid | null;
   @ApiProperty({ format: 'date', nullable: true, type: String }) settlementDate!: IsoDate | null;
   @ApiProperty({ type: MoneyDto, nullable: true }) platformAmount!: MoneyDto | null;
   @ApiProperty({ type: MoneyDto, nullable: true }) providerAmount!: MoneyDto | null;

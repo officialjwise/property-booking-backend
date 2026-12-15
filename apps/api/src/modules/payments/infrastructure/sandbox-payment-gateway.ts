@@ -115,6 +115,12 @@ export class SandboxPaymentGateway implements PaymentGateway {
     };
   }
 
+  createSubscriptionIntent(input: { invoiceId: string }): { providerReference: string } {
+    return {
+      providerReference: `sbx_sub_${createHash('sha256').update(input.invoiceId).digest('hex').slice(0, 24)}`,
+    };
+  }
+
   sign(raw: Buffer): string {
     return sandboxSignature(raw, this.clock.nowMs(), this.config.payments.webhookSecret);
   }

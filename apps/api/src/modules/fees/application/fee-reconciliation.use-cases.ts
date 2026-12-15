@@ -38,7 +38,8 @@ export type EventItemOutcome =
   | 'invoice_already_paid'
   | 'invoice_void'
   | 'unmatched_dispute'
-  | 'dispute_on_unpaid_invoice';
+  | 'dispute_on_unpaid_invoice'
+  | 'subscription_dispute';
 
 export interface FeeReconciliationItemRow {
   readonly id: string;
@@ -49,6 +50,7 @@ export interface FeeReconciliationItemRow {
   readonly provider_event_id: string | null;
   readonly provider_reference: string | null;
   readonly invoice_id: string | null;
+  readonly subscription_invoice_id: string | null;
   readonly settlement_date: string | null;
   readonly platform_amount_minor: string | null;
   readonly provider_amount_minor: string | null;
@@ -63,7 +65,7 @@ export interface FeeReconciliationItemRow {
 }
 
 const ITEM_COLUMNS = `i.id, i.origin, i.outcome, i.kind, i.provider, i.provider_event_id,
-  i.provider_reference, i.invoice_id, to_char(i.settlement_date, 'YYYY-MM-DD') AS settlement_date,
+  i.provider_reference, i.invoice_id, i.subscription_invoice_id, to_char(i.settlement_date, 'YYYY-MM-DD') AS settlement_date,
   i.platform_amount_minor::text AS platform_amount_minor,
   i.provider_amount_minor::text AS provider_amount_minor, i.currency, i.note, i.found_at,
   r.resolved_at, r.resolved_by, r.note AS resolution_note,
@@ -86,6 +88,8 @@ export class FeeReconciliationQueue {
       readonly kind: ReconciliationKind;
       readonly event: VerifiedPaymentEvent;
       readonly invoiceId: string | null;
+      /** For a subscription's payment: its invoice, in place of `invoiceId`. */
+      readonly subscriptionInvoiceId?: string | null;
       /** The invoice's total, when there is an invoice in the same currency. */
       readonly platformAmountMinor: number | null;
       readonly note: string;
@@ -94,8 +98,9 @@ export class FeeReconciliationQueue {
     await manager.query(
       `INSERT INTO fee_reconciliation_items
          (id, origin, outcome, kind, provider, provider_event_id, provider_reference, invoice_id,
-          platform_amount_minor, provider_amount_minor, currency, note, found_at)
-       VALUES ($1, 'provider_event', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          subscription_invoice_id, platform_amount_minor, provider_amount_minor, currency, note,
+          found_at)
+       VALUES ($1, 'provider_event', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT (provider, provider_event_id) WHERE origin = 'provider_event' DO NOTHING`,
       [
         randomUUID(),
@@ -105,6 +110,7 @@ export class FeeReconciliationQueue {
         draft.event.id,
         draft.event.providerReference,
         draft.invoiceId,
+        draft.subscriptionInvoiceId ?? null,
         draft.platformAmountMinor,
         draft.event.amountMinor,
         draft.event.currency,
@@ -122,6 +128,11 @@ interface RunLine {
   readonly providerEventId: string;
   readonly providerReference: string;
   readonly invoiceId: string | null;
+  /**
+   * Present only on a subscription payment's line, so a run over listing
+   * fees alone has the digest it had before subscriptions existed.
+   */
+  readonly subscriptionInvoiceId?: string;
   readonly platformAmountMinor: number | null;
   readonly providerAmountMinor: number | null;
   readonly currency: string;
@@ -134,7 +145,9 @@ interface PlatformMovement {
   readonly provider_reference: string;
   readonly amount_minor: string;
   readonly currency: string;
-  readonly invoice_id: string;
+  /** One of the two is set: a listing fee's invoice, or a subscription's. */
+  readonly invoice_id: string | null;
+  readonly subscription_invoice_id: string | null;
 }
 
 export interface FeeReconciliationRunRecord {
@@ -223,10 +236,20 @@ export class RunFeeReconciliationUseCase {
     ranBy: string | null,
   ): Promise<FeeReconciliationRunRecord> {
     const provider = this.gateway.provider;
+    // The provider settles every payment it took for the platform: listing
+    // fees and subscriptions alike, so both are compared, or a subscription
+    // payment would read as money the platform never recorded.
     const platform = await manager.query<PlatformMovement[]>(
       `SELECT provider_event_id, type, provider_reference, amount_minor::text AS amount_minor,
-              currency, invoice_id
+              currency, invoice_id, NULL::uuid AS subscription_invoice_id
          FROM listing_fee_payment_events
+        WHERE provider = $1
+          AND type IN ('payment.succeeded', 'dispute.lost')
+          AND occurred_at >= $2::date AND occurred_at < $2::date + 1
+       UNION ALL
+       SELECT provider_event_id, type, provider_reference, amount_minor::text AS amount_minor,
+              currency, NULL::uuid AS invoice_id, invoice_id AS subscription_invoice_id
+         FROM subscription_payment_events
         WHERE provider = $1
           AND type IN ('payment.succeeded', 'dispute.lost')
           AND occurred_at >= $2::date AND occurred_at < $2::date + 1
@@ -295,9 +318,9 @@ export class RunFeeReconciliationUseCase {
       await manager.query(
         `INSERT INTO fee_reconciliation_items
            (id, origin, outcome, kind, provider, provider_event_id, provider_reference, invoice_id,
-            settlement_date, run_id, platform_amount_minor, provider_amount_minor, currency, note,
-            found_at)
-         VALUES ($1, 'settlement', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            subscription_invoice_id, settlement_date, run_id, platform_amount_minor,
+            provider_amount_minor, currency, note, found_at)
+         VALUES ($1, 'settlement', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (provider, settlement_date, kind, provider_event_id, outcome)
            WHERE origin = 'settlement' DO NOTHING`,
         [
@@ -308,6 +331,7 @@ export class RunFeeReconciliationUseCase {
           line.providerEventId,
           line.providerReference,
           line.invoiceId,
+          line.subscriptionInvoiceId ?? null,
           settlementDate,
           id,
           line.platformAmountMinor,
@@ -356,6 +380,10 @@ function compare(
     const line = reported.get(key);
     reported.delete(key);
     const platformAmountMinor = Number(movement.amount_minor);
+    const subscription =
+      movement.subscription_invoice_id === null
+        ? {}
+        : { subscriptionInvoiceId: movement.subscription_invoice_id };
     if (!line) {
       lines.push({
         outcome: 'missing',
@@ -363,6 +391,7 @@ function compare(
         providerEventId: movement.provider_event_id,
         providerReference: movement.provider_reference,
         invoiceId: movement.invoice_id,
+        ...subscription,
         platformAmountMinor,
         providerAmountMinor: null,
         currency: movement.currency,
@@ -377,6 +406,7 @@ function compare(
       providerEventId: movement.provider_event_id,
       providerReference: movement.provider_reference,
       invoiceId: movement.invoice_id,
+      ...subscription,
       platformAmountMinor,
       providerAmountMinor: line.amountMinor,
       currency: movement.currency,

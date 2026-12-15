@@ -145,6 +145,14 @@ export const envSchema = z
     LISTING_FEE_REMINDER_DAYS: positiveInt.max(28).default(7),
     // PAY-052: an unresolved reconciliation item older than this alerts finance.
     FEE_RECONCILIATION_ALERT_DAYS: positiveInt.max(90).default(3),
+    // ADS-020: the staff seats an organization holds with no subscription in
+    // force: members plus open invitations. Unset: unlimited, as before
+    // subscriptions existed. Lowering it never removes anyone; it stops new
+    // invitations past it.
+    SUBSCRIPTION_BASELINE_STAFF_SEATS: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      positiveInt.max(100_000).optional(),
+    ),
 
     /* ------------------------------------------------------------ storage */
     /* `memory` keeps evidence in process, for the test suites only. */

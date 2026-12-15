@@ -219,7 +219,7 @@ describe('advertising rules', () => {
     const at = new Date('2027-05-15T12:00:00.000Z');
 
     it('names nothing while it delivers', () => {
-      expect(deliveryStops(facts, at, true)).toEqual([]);
+      expect(deliveryStops(facts, at, true, true)).toEqual([]);
     });
 
     it('names every reason at once, in a fixed order', () => {
@@ -228,26 +228,32 @@ describe('advertising rules', () => {
           { ...facts, state: AdCampaignState.Paused, spentMinor: 950n },
           new Date('2027-04-30T00:00:00.000Z'),
           false,
+          false,
         ),
       ).toEqual([
         AdDeliveryStop.PausedByAdvertiser,
         AdDeliveryStop.NotStarted,
         AdDeliveryStop.ListingNotEligible,
+        AdDeliveryStop.PlacementNotEntitled,
         AdDeliveryStop.BudgetSpent,
       ]);
-      expect(deliveryStops({ ...facts, state: AdCampaignState.Ended }, facts.endsAt, true)).toEqual(
-        [AdDeliveryStop.Ended, AdDeliveryStop.ScheduleOver],
-      );
+      expect(
+        deliveryStops({ ...facts, state: AdCampaignState.Ended }, facts.endsAt, true, true),
+      ).toEqual([AdDeliveryStop.Ended, AdDeliveryStop.ScheduleOver]);
     });
 
     it('is spent when what is left cannot pay for one more unit, not only at zero', () => {
-      expect(deliveryStops({ ...facts, spentMinor: 900n }, at, true)).toEqual([]);
-      expect(deliveryStops({ ...facts, spentMinor: 901n }, at, true)).toEqual([
+      expect(deliveryStops({ ...facts, spentMinor: 900n }, at, true, true)).toEqual([]);
+      expect(deliveryStops({ ...facts, spentMinor: 901n }, at, true, true)).toEqual([
         AdDeliveryStop.BudgetSpent,
       ]);
-      expect(deliveryStops({ ...facts, spentMinor: 1_000n }, at, true)).toEqual([
+      expect(deliveryStops({ ...facts, spentMinor: 1_000n }, at, true, true)).toEqual([
         AdDeliveryStop.BudgetSpent,
       ]);
+    });
+
+    it('ADS-021: stops, and says so, while the subscription includes none of its placements', () => {
+      expect(deliveryStops(facts, at, true, false)).toEqual([AdDeliveryStop.PlacementNotEntitled]);
     });
   });
 });

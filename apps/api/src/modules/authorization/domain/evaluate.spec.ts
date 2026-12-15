@@ -439,6 +439,10 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'fee_reconciliation.run': { type: 'platform_setting' },
     'fee_reconciliation.read': { type: 'platform_setting' },
     'fee_reconciliation.resolve': { type: 'platform_setting' },
+    'subscription_plan.manage': { type: 'platform_setting' },
+    'subscription.read': { type: 'organization', id: ORG_A },
+    'subscription.manage': { type: 'organization', id: ORG_A },
+    'subscription_invoice.pay': { type: 'organization', id: ORG_A },
   };
   return resources[action];
 }
@@ -823,7 +827,7 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry and setting a listing fee', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee and publishing a subscription plan', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
         Action.AccountClose,
@@ -838,6 +842,7 @@ describe('step-up freshness (ACC-029)', () => {
         Action.PlatformRoleRevoke,
         Action.PayoutBeneficiarySet,
         Action.ListingFeeSet,
+        Action.SubscriptionPlanManage,
         Action.SessionRevoke,
       ].sort(),
     );
@@ -852,7 +857,8 @@ describe('step-up freshness (ACC-029)', () => {
         concealExistence:
           !ADMINISTRATION_ACTIONS.includes(action) &&
           action !== Action.LedgerAdjust &&
-          action !== Action.ListingFeeSet,
+          action !== Action.ListingFeeSet &&
+          action !== Action.SubscriptionPlanManage,
       });
     }
   });

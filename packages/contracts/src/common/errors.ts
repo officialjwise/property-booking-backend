@@ -136,6 +136,26 @@ export const ErrorCode = {
    */
   ADVERTISING_BILLING_OFF: 'ADVERTISING_BILLING_OFF',
 
+  /* -------------------------------------------------------- subscriptions */
+  /**
+   * ADS-023: a subscription is billed through the platform's payment
+   * provider, which is switched off here, so nobody can subscribe.
+   */
+  SUBSCRIPTION_BILLING_OFF: 'SUBSCRIPTION_BILLING_OFF',
+  /** The plan version is not on offer now: not yet available, or its promotion has ended. */
+  SUBSCRIPTION_PLAN_NOT_OFFERED: 'SUBSCRIPTION_PLAN_NOT_OFFERED',
+  /** The organization already has a subscription pending or live. */
+  SUBSCRIPTION_EXISTS: 'SUBSCRIPTION_EXISTS',
+  /** The change is not open to the subscription as it stands, such as undoing a cancellation after its cover. */
+  SUBSCRIPTION_STATE_INVALID: 'SUBSCRIPTION_STATE_INVALID',
+  /**
+   * ADS-021, ADS-022: the organization's subscription does not grant what
+   * the request needs now. Each of `details` names an entitlement in
+   * `field`, and in `message` the route to a plan that grants it. Nothing
+   * was changed.
+   */
+  ENTITLEMENT_REQUIRED: 'ENTITLEMENT_REQUIRED',
+
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',
   CAPACITY_EXCEEDED: 'CAPACITY_EXCEEDED',

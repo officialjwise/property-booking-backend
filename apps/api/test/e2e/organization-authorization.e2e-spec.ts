@@ -102,6 +102,9 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     /^\/api\/v1\/organizations\/\{organizationId\}\/storefront\b/,
     // Phase 8: advertising.e2e-spec.ts, by prefix.
     /^\/api\/v1\/organizations\/\{organizationId\}\/ad-campaigns\b/,
+    // Phase 8 slice 3: subscriptions.e2e-spec.ts, by prefix, which also
+    // proves a signed-out caller refused and nothing written.
+    /^\/api\/v1\/organizations\/\{organizationId\}\/(subscription|subscription-invoices|entitlements)\b/,
   ];
 
   type Case = (w: World, as: string) => Test;

@@ -26,6 +26,8 @@ import {
   AdPricingModel,
   LedgerAccountType,
   LedgerPostingKind,
+  SubscriptionInvoiceStatus,
+  SubscriptionState,
 } from '@officialjwise/property-booking-contracts';
 import type { ObjectLiteral } from 'typeorm';
 import { OrganizationScope } from '../../src/modules/authorization/domain/organization-scope';
@@ -58,6 +60,7 @@ import { RateTables } from '../../src/modules/rates/infrastructure/rate-tables';
 import { BookingTables } from '../../src/modules/bookings/infrastructure/booking-tables';
 import { PayoutTables } from '../../src/modules/payouts/infrastructure/payout-tables';
 import { FeeTables } from '../../src/modules/fees/infrastructure/fee-tables';
+import { monthFrom, utcDateOf } from '../../src/modules/fees/domain/subscription-rules';
 import { StorefrontTables } from '../../src/modules/storefronts/infrastructure/storefront-tables';
 import { AdvertisingTables } from '../../src/modules/advertising/infrastructure/advertising-tables';
 import { Ledger } from '../../src/modules/ledger/application/ledger';
@@ -458,6 +461,18 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       repository: FeeTables.invoices,
       ownersOf: byOrganization,
       touch: { status: 'void', voidedAt: new Date(0) },
+    },
+    {
+      table: 'organization_subscriptions',
+      repository: FeeTables.subscriptions,
+      ownersOf: byOrganization,
+      touch: { cancelAtPeriodEnd: true, cancelRequestedAt: new Date(0), version: 2 },
+    },
+    {
+      table: 'subscription_invoices',
+      repository: FeeTables.subscriptionInvoices,
+      ownersOf: byOrganization,
+      touch: { status: 'void', voidedAt: new Date(0), voidReason: 'cancelled' },
     },
     {
       table: 'storefronts',
@@ -1240,6 +1255,73 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
           voidedAt: null,
         },
       );
+      // A subscription pending its first invoice, at the fixture plan's version.
+      await harness.dataSource.query(
+        `INSERT INTO subscription_plans (id, code, name, created_by, created_at)
+         SELECT $1, 'scoping-fixture', 'Scoping fixture', $2, '2000-01-01'
+          WHERE NOT EXISTS (SELECT 1 FROM subscription_plans WHERE code = 'scoping-fixture')`,
+        [crypto.randomUUID(), actorId],
+      );
+      await harness.dataSource.query(
+        `INSERT INTO subscription_plan_versions
+           (id, plan_id, version, price_minor, currency, tax_treatment, promoted_placements,
+            analytics_depth, feed_access, staff_seats, trial_days, terms, available_from, ends_at,
+            created_by, created_at)
+         SELECT $1, p.id, 1, 25000, 'GHS', 'none', ARRAY[]::text[], 'basic', false, NULL, 0,
+                'Scoping fixture terms, billed monthly.', '2000-01-01', NULL, $2, '2000-01-01'
+           FROM subscription_plans p
+          WHERE p.code = 'scoping-fixture'
+            AND NOT EXISTS (SELECT 1 FROM subscription_plan_versions v WHERE v.plan_id = p.id)`,
+        [crypto.randomUUID(), actorId],
+      );
+      const [fixtureVersion] = await harness.dataSource.query<Array<{ id: string }>>(
+        `SELECT v.id FROM subscription_plan_versions v
+           JOIN subscription_plans p ON p.id = v.plan_id WHERE p.code = 'scoping-fixture'`,
+      );
+      const subscriptionScope = OrganizationScope.forSystem('subscription-billing', [
+        organizationId,
+      ]);
+      const subscriptionId = crypto.randomUUID();
+      const subscribedAt = harness.clock.now();
+      const firstDay = utcDateOf(subscribedAt);
+      await FeeTables.subscriptions.insert(harness.dataSource.manager, subscriptionScope, {
+        id: subscriptionId,
+        organizationId,
+        planVersionId: fixtureVersion!.id,
+        scheduledPlanVersionId: null,
+        state: SubscriptionState.Pending,
+        trialPlanId: null,
+        cancelAtPeriodEnd: false,
+        cancelRequestedAt: null,
+        termsAcceptedAt: subscribedAt,
+        subscribeKey: `scoping-${organizationId}`,
+        startedBy: actorId,
+        startedAt: subscribedAt,
+        endedAt: null,
+        endReason: null,
+        version: 1,
+      });
+      await FeeTables.subscriptionInvoices.insert(harness.dataSource.manager, subscriptionScope, {
+        id: crypto.randomUUID(),
+        subscriptionId,
+        organizationId,
+        planVersionId: fixtureVersion!.id,
+        currency: 'GHS',
+        feeAmountMinor: '25000',
+        taxTreatment: FeeTaxTreatment.None,
+        taxAmountMinor: '0',
+        totalAmountMinor: '25000',
+        periodStart: firstDay,
+        periodEnd: monthFrom(firstDay).end,
+        status: SubscriptionInvoiceStatus.Issued,
+        provider: 'sandbox',
+        providerReference: `sbx_sub_${organizationId}`,
+        issuedAt: subscribedAt,
+        paidAt: null,
+        paidByEvent: null,
+        voidedAt: null,
+        voidReason: null,
+      });
       // A storefront with its slug, a scanned logo and a revision waiting for review.
       const storefrontScope = OrganizationScope.forSystem('scheduled-sweep', [organizationId]);
       const logoId = crypto.randomUUID();

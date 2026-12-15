@@ -51,6 +51,7 @@ import {
   ensureFeeCollectionEnabled,
   invoiceSource,
 } from './fee-support';
+import { isSubscriptionReference } from './subscriptions/subscription-support';
 import { money, presentInvoice } from './fee-views';
 
 export interface ListingFeeDisputeRow {
@@ -145,9 +146,9 @@ export interface DisputeReceipt {
 
 /**
  * A provider's dispute of a fee payment, verified and applied once
- * (PAY-053, FEE-019). This module claims every `dispute.*` event: one for a
- * reference it never issued has nowhere else to go, and goes to the finance
- * queue as `unmatched_dispute`.
+ * (PAY-053, FEE-019). This module claims every `dispute.*` event but one of
+ * a subscription payment: one for a reference nothing issued has nowhere
+ * else to go, and goes to the finance queue as `unmatched_dispute`.
  *
  * - `dispute.opened`: the dispute is recorded and finance is alerted.
  *   Nothing moves while it is open.
@@ -187,7 +188,15 @@ export class ApplyListingFeeDisputeUseCase implements OnModuleInit {
 
   onModuleInit(): void {
     this.router.claim({
-      claims: (event) => Promise.resolve(event.type.startsWith('dispute.')),
+      // Every dispute but one of a subscription payment, which subscriptions
+      // claim, whichever claimant the router asks first.
+      claims: async (event) =>
+        event.type.startsWith('dispute.') &&
+        !(await isSubscriptionReference(
+          this.dataSource.manager,
+          event.provider,
+          event.providerReference,
+        )),
       apply: (event) => this.apply(event),
     });
   }

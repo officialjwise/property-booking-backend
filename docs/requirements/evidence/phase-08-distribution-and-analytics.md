@@ -3,10 +3,11 @@
 Requirements: ADS-001 to ADS-030, PRT-001 to PRT-031, ANL-001 to ANL-025, ADM-012 to
 ADM-033. Invariants: INV-E1 to INV-E6.
 
-**Built: slice 1, storefronts (ADS-001 to ADS-006), and slice 2, advertising (ADS-008 to
-ADS-019).** Subscriptions, partners, referrals and analytics are not started. Neither
-slice closes an invariant item; ADS-014, the budget cap, is held to the invariants'
-standard all the same.
+**Built: slice 1, storefronts (ADS-001 to ADS-006); slice 2, advertising (ADS-008 to
+ADS-019); and slice 3, subscriptions (ADS-020 to ADS-026, ORG-027).** Partners, referrals
+and analytics are not started. No slice so far closes an invariant item. ADS-014, the
+budget cap, and slice 3's billing guards are held to the invariants' standard all the
+same.
 
 ## Progress of the unattended run of 2026-12-14 (slices 2 to 5)
 
@@ -28,9 +29,20 @@ Written as the run goes, so the morning review does not depend on its transcript
       campaign whose pause committed while the delivery waited.
   - A test now forces that interleaving, and another races eight clicks on one token.
     The second run, which adds M6a and M6b, is the one recorded.
-- **Slice 3, subscriptions: in progress** on `feat/subscriptions-entitlements`, migration
-  block `1797200000000`. Built from ADS-020 to ADS-026 and ORG-027 as CR-001 amends them;
-  ORG-028 is withdrawn.
+- **Slice 3, subscriptions: built, pull request open** on
+  `feat/subscriptions-entitlements`, migration `1797200000000-Subscriptions`. Built from
+  ADS-020 to ADS-026 and ORG-027 as CR-001 amends them; ORG-028 is withdrawn. The
+  [slice 3 section](#slice-3-subscriptions-ads-020-to-ads-026-org-027) holds the evidence.
+  - A subscription grants four named capabilities and never a number of listings. Three
+    proofs show that no subscription change touches a listing, its fee, who may see it
+    or what search finds.
+  - The mutation run removed 37 guards one at a time, and six survived it:
+    - S31 and S37 were guards no test reached directly. Each now has a direct test,
+      and a second run of the survivors shows both caught.
+    - S12 and S13 are a deliberate pair, each enough alone; removing both (S14) is
+      caught. S22 and S23 sit behind the period guard, which refuses the same rows
+      first.
+  - A new race sends six invitations at the last staff seat, in rounds: one is sent.
 - Slices 4 and 5: not started.
 
 Every ADS row is judged against SRS-PMTP-001's statement, read from the PDF. Slice 1's
@@ -800,3 +812,474 @@ All runs used this session's own databases: `pmtp_p8s2_test` and a scratch
 | `pnpm docs:api`, after formatting                | the OpenAPI document and Postman collection unchanged    | —                                                                                                                                                                                                                                                                                                                                                           |
 | `pnpm verify` 1                                  | stopped at the format check                              | Two causes. First, this evidence file, appended after the formatting pass: formatted. Second, three untracked files under `docs/testing/postman/` that this run did not write and did not touch. They are not in the commit, so CI's clean checkout does not see them. The remaining steps were then run here: lint, typecheck, build, and every test suite |
 | lint, typecheck, build, `pnpm test:all`          | **passed**                                               | unit 2,147 of 2,147; integration 1,077 of 1,077; e2e 321 of 321; realtime 6 of 6. The format check passes on every file in the commit                                                                                                                                                                                                                       |
+
+## Slice 3: subscriptions (ADS-020 to ADS-026, ORG-027)
+
+Branch `feat/subscriptions-entitlements`, migration `1797200000000-Subscriptions`, in the
+fees module (`src/modules/fees/application/subscriptions/`), beside the listing fee, so
+that one finance queue and one reconciliation read both. Built from section 18.3 of
+SRS-PMTP-001 (PDF page 73) as CR-001 amends ADS-020 to ADS-024 and ORG-027, not from the
+phase prompt. ORG-028 is withdrawn by CR-001.
+
+### Read this first: slice 3 before production
+
+- **Nobody can subscribe in production until `[GATE-PSP]`.**
+  - A subscription is billed through the payment provider, so subscribing, changing plan
+    and paying are refused `SUBSCRIPTION_BILLING_OFF` (409) while `FEATURE_PAYMENTS` is
+    off. This mirrors FEE-017; it was not asked for.
+  - Platform administrators can still publish plans, so the catalogue can be ready before
+    the gate clears.
+  - Cancelling is always allowed.
+- **Advertising now needs a subscription that grants the slot.**
+  - The baseline, which every organization holds without a subscription, grants no
+    promoted placement. So a campaign is created, resumed and delivered only for a slot
+    the organization's plan grants (ADS-020, ADS-021).
+  - Production has no advertising until `[GATE-PSP]` anyway (`ADVERTISING_BILLING_OFF`,
+    slice 2), so this changes nothing in production today. It changes the order once the
+    gate clears: subscribe first, then advertise.
+  - To reverse it, change two places together: `OrganizationEntitlements.baseline()` and
+    the delivery query in `ad-delivery.ts`. That query reads the database function, which
+    returns no row for the baseline.
+- **`SUBSCRIPTION_BASELINE_STAFF_SEATS` is unset, so seats are unlimited, as before.**
+  - Setting it limits organizations that hold no subscription granting more.
+  - Nobody already a member is ever removed. Lowered seats stop new invitations, and the
+    acceptance of an open invitation, until the organization is back within them.
+- **A plan change takes effect from the next month, in both directions.** There is no
+  immediate upgrade and no proration. An organization that upgrades mid-month waits for
+  the new month for its extra seats or slots. A product owner may want upgrades at once.
+- **Switching payments off while subscriptions are live would end them all.** Renewals
+  could not be paid, so each subscription would lapse 14 days after its cover ends. This
+  is FEE-017's corner again: switch `FEATURE_PAYMENTS` off only with no live
+  subscription.
+- **A lost dispute on a subscription payment reverses nothing.**
+  - It goes to the finance queue as `subscription_dispute`, and the months it paid for
+    stand.
+  - The product owner's chargeback rule, FEE-019, is for listing fees. It was not
+    extended to subscriptions by analogy, because ending a subscription early on a
+    chargeback is a commercial decision.
+- **Plan terms are whatever the platform administrator publishes.**
+  - Every version carries its own terms, 20 to 20,000 characters. Subscribing accepts
+    them, naming the version.
+  - Nothing screens the terms, and no counsel has reviewed any. Unlike the offer
+    wording, there is no placeholder for production to refuse.
+- **LEG-022 is `[GATE-LEGAL]` and not built.** Where the market gives a subscriber a
+  cooling-off right, the platform must honour it. Today cancellation ends a subscription
+  at the end of its cover, with no refund. A cooling-off refund needs counsel's answer,
+  and `[GATE-PSP]` to pay it back.
+
+### The specification against the phase prompt
+
+- **The prompt asks for ADS-020 to ADS-024 to be rewritten and marked `[DERIVED]`.**
+  CR-001 has since amended them formally (baseline 1.1). So the matrix keeps the PDF's
+  statements, states CR-001's amendment beside each, and marks nothing `[DERIVED]`.
+- **The prompt's section 3 leaves out ADS-025 and ADS-026.** Both are in the
+  specification and both are built:
+  - cancellation at the end of the paid period, with the terms shown before purchase;
+  - trials and promotions as plan versions with an end date.
+- **ADS-022's statement pauses "supply above the new quota".** The quota is withdrawn by
+  CR-001, so the clause has nothing to apply to. Built as CR-001 and the prompt's
+  re-pointed bullet read it:
+  - capability lost at a lower tier is switched off, with an explanation and a route to
+    restore;
+  - no listing is touched.
+- **ADS-020's statement lists "listing quota, storefront tier, advertising access, feed
+  access and staff seats".**
+  - The listing quota is withdrawn.
+  - Advertising access is built as promoted placements.
+  - Feed access and staff seats are built.
+  - Storefront tier is not built. Slice 1 built one storefront, with no tiers.
+  - CR-001's amended ORG-027 also names analytics depth, which is built, and advertising
+    credits, which are not.
+- **ADS-024's statement starts from "a failed recurring charge".**
+  - Nothing here charges a stored card. Each month is an invoice that the organization
+    pays through the provider's checkout, as listing fees are.
+  - So a failed charge is read as a month's invoice unpaid when the month begins. A
+    failed sandbox payment leaves the invoice unpaid, and so takes the same path.
+  - Storing a payment method needs a provider, behind `[GATE-PSP]`.
+- **LEG-022 names subscriptions.** The prompt does not. It is recorded above.
+
+### What a subscription grants (ADS-020, ORG-027)
+
+- **Four named entitlements, a closed set** (`Entitlements` in the contracts):
+  - `promotedPlacements`: the slots the organization's campaigns may deliver in;
+  - `analyticsDepth`: `basic` or `advanced`, for slice 5;
+  - `feedAccess`: whether its listings may be offered in partner feeds, for slice 4;
+  - `staffSeats`: members plus open invitations, or null for unlimited.
+- **Nothing counts, allows or meters listings.** Three tests check this:
+  - "grants four named capabilities…" reads every column of the seven subscription
+    tables. None names a listing, quota, allowance, overage or limit.
+  - The publish request has no field for a listing count. The e2e sends `listingQuota`
+    and `includedListings`, and each is refused 422 as an unknown field.
+  - The supply proof below.
+- **Without a subscription in force, the baseline applies:** no promoted placement,
+  basic analytics, no feed, and the operator's seats. A subscription never holds fewer
+  seats than the baseline.
+- **Feed access and analytics depth gate nothing yet.** Their consumers are slices 4
+  and 5. Until those are built, ADS-020 and ORG-027 are in progress for this reason too.
+
+### ADS-021: read on every request, checked in the use-case
+
+- **One reader.** `pmtp_organization_entitlements(organization, at)` decides what an
+  organization holds at an instant, from its paid months, its trial and the clock.
+  - Nothing is cached, and no job's progress changes the answer.
+  - `OrganizationEntitlements.of` is the only caller in TypeScript.
+- **Where it is read:**
+  - creating a campaign, and resuming one (the use-cases);
+  - choosing campaigns to deliver (the candidate query, in the same SQL statement);
+  - counting a click;
+  - inviting a member, and accepting an invitation, under the organization's row lock.
+- **The proof**, in "writes each step once, on days 0, 3 and 7…":
+  - At `2027-06-16T23:59:59.999Z` the organization is still entitled, standing
+    `dunning`, `entitledUntil` `2027-06-17T00:00:00.000Z`.
+  - One millisecond later it holds the baseline, with no job run. The campaign stops
+    `placement_not_entitled`, and search promotes nothing.
+  - The view's standing reads `none` before the billing job has lapsed anything.
+  - A downgrade shows the same thing at the start of its month ("a downgrade switches
+    capability off…").
+
+### ADS-022: a downgrade deletes nothing and touches no listing
+
+- **Campaigns.** Across a downgrade, every campaign row is unchanged.
+  - Delivery stops with the reason `placement_not_entitled`. The contract documents it:
+    nothing about the campaign is changed, and it delivers again by itself once a plan
+    that includes the slot is in force.
+  - Resuming, or creating a campaign, is refused `ENTITLEMENT_REQUIRED`. Each detail
+    names the entitlement and the route: "To restore: GET /subscription-plans, then POST
+    or PATCH /organizations/{id}/subscription."
+  - An upgrade in the following month restores delivery without anyone acting.
+- **Staff seats** (`subscription-seats.spec.ts`, booted with a baseline of two seats).
+  - After a downgrade, every member stays.
+  - A new invitation is refused with "5 of 2 seats in use", plus the route. Accepting an
+    open invitation is refused with "4 of 2 seats in use", and the invitation stays open.
+  - A snapshot of memberships and invitations is the same before and after.
+  - After the subscription lapses, members still stay and invitations are still refused.
+  - An upgrade restores both.
+
+### The supply line: no subscription change touches a listing
+
+The user's instruction named this the line most likely to be got wrong. The proof is in
+`subscriptions.spec.ts`, under "supply is the publish gate's and the listing fee's
+alone", in three parts.
+
+1. **Behaviour, before and after every transition.**
+   - One snapshot holds:
+     - every row of twelve supply tables (listings, publications, revisions, reviews,
+       the six listing-fee tables, search documents and search promotions);
+     - `ListingDirectory.publicAmong` for every listing;
+     - what a public search finds.
+   - It is taken before and after each subscription transition, with the outbox
+     delivered so each transition's notices are written. The two must be equal.
+   - The transitions are:
+     - subscribe, then pay the first month;
+     - schedule a downgrade;
+     - the job invoices the renewal;
+     - the downgrade's month begins unpaid;
+     - each of the three dunning steps;
+     - the sequence completes and the entitlements end by the clock;
+     - the job lapses the subscription;
+     - the listing fee lapse job runs;
+     - subscribe and cancel while pending;
+     - subscribe and never pay.
+   - A second organization, which never subscribes, lists too. Both listings are
+     published, public and found at the start and at the end.
+2. **The other direction.** "A subscription granting everything does not keep a listing
+   whose fee lapsed":
+   - an organization subscribed to every entitlement leaves its listing fee unpaid;
+   - the listing is withdrawn `fee_lapsed` all the same;
+   - every subscription table is unchanged by that lapse.
+3. **Structure.** "Nothing that decides a listing's visibility reads a subscription":
+   - no source file in the listings, search or properties modules mentions
+     subscriptions or entitlements;
+   - nor do the fee files for the gate, invoices, payments, schedule and standing;
+   - the database functions that do are exactly the eight subscription functions, and no
+     trigger on a supply table calls one.
+
+### ADS-023: recurring, once per month, posted, invoiced
+
+- **Each month is a UTC calendar month.** It is invoiced seven days before it begins, and
+  is due on its first day.
+- **The billing job.** `SubscriptionBillingJob` walks every open subscription by cursor.
+  Under each subscription's row lock it invoices, writes each dunning step that is due,
+  and ends what has ended. A late run changes when records are written, never what
+  anyone holds.
+- **One invoice per month, held by the database** (`subscription_invoices`):
+  - `subscription_invoices_one_per_period` and `subscription_invoices_one_open`, partial
+    unique indexes;
+  - a guard that locks the subscription, with these checks:
+    - `_next_period`: a month starts where the cover ends;
+    - `_subscription_matches`;
+    - `_subscription_renews`: not for a cancelled subscription;
+    - `_figures_fixed`;
+    - `_settled_once`: born `issued`, settled once.
+  - the composite foreign key `subscription_invoices_price_from_version`, which takes the
+    fee from the plan version;
+  - the deferred `subscription_invoices_paid_settled`: a paid invoice grants its month
+    and posts `subscription_paid`, by its total, in the transaction that pays it, or the
+    transaction fails at commit.
+- **Paid only by a verified provider event.**
+  - The event comes through phase 7's `PaymentEventRouter`, and is applied once
+    (`subscription_payment_events_once`, append-only).
+  - It posts `subscription_paid` to phase 7's ledger through `Ledger.post`: provider
+    clearing up, platform revenue earned. There is no second ledger.
+- **Concurrency, in rounds:**
+  - "invoices each next month seven days ahead, once, however many runs meet": three
+    concurrent job runs, three rounds, one invoice per month;
+  - "pays an invoice once when six distinct payments of it arrive at once": three
+    rounds. One payment, one month and one posting each time; the other five go to
+    finance as `invoice_already_paid`.
+- **Reconciliation.**
+  - The provider's settlement report is compared with listing-fee and subscription
+    payments together, so a subscription payment does not read as unknown money.
+  - A lost dispute on a subscription payment is matched and queued as
+    `subscription_dispute`, with no listing-fee dispute row ("matches a subscription
+    payment in the provider's settlement…").
+
+### ADS-024: the dunning sequence
+
+- **The sequence is documented in the contracts** (`DUNNING_SCHEDULE`,
+  `SUBSCRIPTION_DUNNING_DAYS`, `SubscriptionDunningView`) and in every notice. It counts
+  from the first day the cover does not reach:
+  - day 0: `overdue`;
+  - day 3: `reminder`;
+  - day 7: `final_notice`, naming the day the entitlements end;
+  - day 14: the sequence completes, and the entitlements end that day, on the next
+    request.
+- **Each step is written once per invoice** (`subscription_dunning_notices_once`,
+  append-only), with the day it was due. A late run writes the step's own day, not the
+  day the job ran.
+- **Entitlement lasts until the sequence completes, and no longer:**
+  - kept at `2027-06-16T23:59:59.999Z`;
+  - gone at `2027-06-17T00:00:00Z`, before any job runs.
+  - The job then lapses the subscription and voids the invoice as `lapsed`. The notice
+    says "Listings are not affected." and carries the route to restore.
+- **A payment within the sequence keeps everything.** A payment after it pays nothing.
+  - Paying first, the job first, or three of each at once all give the same result.
+  - The invoice is void, the subscription lapsed, there is no new month and no posting.
+  - The payment goes to finance as `invoice_void`.
+- **A first invoice never paid** ends the subscription `never_paid` at day 14, having
+  granted nothing.
+
+### ADS-025: cancellation at the end of the paid period, and the terms before purchase
+
+- **Cancelling** (`cancelAtPeriodEnd: true`):
+  - It ends the subscription when its cover ends. There is no dunning and no grace.
+  - Nothing is refunded. `partialPeriodRefund` is `false` on every version, and no
+    refund path exists.
+  - An unpaid invoice for a month not yet covered is voided `cancelled`.
+  - A pending subscription ends at once.
+  - Undoing works while the cover lasts. At the cover's end the undo is refused, and the
+    job ends the subscription `cancelled`.
+- **The terms before purchase:**
+  - every version's terms are in the public catalogue (`GET /subscription-plans`);
+  - subscribing names the version whose terms were shown, and must carry
+    `acceptTerms: true`, or it is refused 422;
+  - the acceptance time is stored with the subscription.
+  - Showing the terms is the frontend's half, so ADS-025 stays in progress for it.
+
+### ADS-026: trials and promotions end by themselves
+
+- **A promotion is a plan version with `endsAt`.**
+  - It can follow only a standard version of its plan
+    (`subscription_plan_versions_promotion_follows_standard`).
+  - Once it ends, a subscriber's next month is billed at the plan's newest standard
+    version, with nobody acting ("ends a promotion by itself").
+  - Standard versions are grandfathered: a subscriber stays on the version subscribed
+    to until the subscriber changes plan.
+- **A trial is a property of a plan version** (`trialDays`, 0 to 90).
+  - It is granted once per organization per plan
+    (`organization_subscriptions_one_trial_per_plan`).
+  - It is recorded as a trial period with an end date (`subscription_periods`, kind
+    `trial`).
+  - Its first invoice comes seven days before it ends, and after that the ordinary
+    sequence runs.
+  - **Recorded reading:** the statement says a trial is modelled "as a plan version with
+    an end date". Here the version carries the trial's length, and each subscription's
+    trial has its own end date. A reviewer who reads the clause as requiring a separate
+    trial version would mark this row in progress.
+
+### Who may see and change a subscription
+
+The rules are in `subscription.policies.ts`:
+
+- Platform administrators create plans and publish versions, in person, freshly
+  re-authenticated (`SubscriptionPlanManage` joins `STEP_UP_ACTIONS`).
+- An organization's administrators subscribe, cancel and change plan, in person.
+- Its administrators and finance members pay.
+- Its members, and platform administrators, finance operators and support agents, read
+  it.
+- Anyone else gets 404 on the organization's routes.
+
+The proof:
+
+- The integration test "lets members and subscription staff read; only an
+  administrator, in person, changes it…" ends with a database snapshot, unchanged by
+  every refused call.
+- The e2e drives its denial test off the generated OpenAPI document, so a subscription
+  route added later is covered.
+  - Its seven organization routes give a rival organization 404, an anonymous caller
+    401, and a plain member 403 on everything but reading.
+  - The two administration routes give a listing owner, an agent and a member 403.
+  - A snapshot shows that nothing was written.
+
+### Guards removed in slice 3: what fails
+
+Each mutation edits the migration once. The script asserts that every text it replaces
+occurs exactly once. It then runs `test/integration/subscriptions.spec.ts` (24 tests)
+against a schema rebuilt from the edited migration, restores the file, and checks the
+restore byte for byte against a backup.
+
+- Every restore matched, in both runs.
+- After both runs, the migration's SHA-256 was
+  `f80d1d50ee886caea4de73a6ca0cd745295af99623a2c8555414da19b46cec6f`, the same as before
+  them.
+- The unmutated spec: 24 of 24 passed, before and after the strengthening below.
+- **Two runs.**
+  - The first removed 37 guards, one at a time, and six survived it.
+  - Two of the six, S31 and S37, were guards no test reached directly. Each was given a
+    direct test, and the second run re-ran the six survivors against the strengthened
+    spec. S31 and S37 were caught; the other four survive as the table explains.
+  - The spec was strengthened in two more ways after the first run:
+    - the structural supply check now fails on a missing file instead of skipping it;
+    - the reconciliation test snapshots the supply tables around a lost subscription
+      dispute.
+  - The strengthening only adds assertions, so a mutation caught in the first run is
+    caught by the strengthened spec too.
+
+| Mutation | Removed                                                                               | Fails                 | Tests that fail                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Plan versions: drop the numbering check (_in_order)                                   | 1 of 24               | "shows each version’s terms before purchase, never changes a published one, and puts a promotion after a standard version"                                                                                                                                                                                                                                                                                    |
+| S2       | Plan versions: drop the promotion-follows-standard check                              | 1 of 24               | "shows each version’s terms before purchase, never changes a published one, and puts a promotion after a standard version"                                                                                                                                                                                                                                                                                    |
+| S3       | Plan versions: drop immutability (UPDATE and DELETE allowed)                          | 1 of 24               | "shows each version’s terms before purchase, never changes a published one, and puts a promotion after a standard version"                                                                                                                                                                                                                                                                                    |
+| S4       | Plans: drop the immutability trigger                                                  | 1 of 24               | "shows each version’s terms before purchase, never changes a published one, and puts a promotion after a standard version"                                                                                                                                                                                                                                                                                    |
+| S5       | Subscriptions: _one_live made non-unique                                              | 1 of 24               | "applies the same verified event once, and the same Idempotency-Key returns the same subscription"                                                                                                                                                                                                                                                                                                            |
+| S6       | Subscriptions: _one_trial_per_plan made non-unique                                    | 1 of 24               | "starts a trial live at once, once per plan; its first invoice comes seven days before it ends (ADS-026)"                                                                                                                                                                                                                                                                                                     |
+| S7       | Subscriptions: drop _subscribe_once                                                   | 1 of 24               | "starts one subscription when six requests race under different keys, in rounds"                                                                                                                                                                                                                                                                                                                              |
+| S8       | Subscriptions guard: drop the insert rule (pending, or live in a trial)               | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S9       | Subscriptions guard: drop who-and-when immutability                                   | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S10      | Subscriptions guard: drop the version count                                           | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S11      | Subscriptions guard: drop the transition rule                                         | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S12      | Invoices: _one_per_period made non-unique                                             | 0 of 24               | Survives both runs. `_one_open` refuses a second invoice for the month alone, and the billing job takes the subscription’s lock before it invoices. S14 shows the pair is needed                                                                                                                                                                                                                              |
+| S13      | Invoices: _one_open made non-unique                                                   | 0 of 24               | Survives both runs. `_one_per_period` refuses a second open invoice for the month alone. S14 shows the pair is needed                                                                                                                                                                                                                                                                                         |
+| S14      | Invoices: both _one_per_period and _one_open made non-unique                          | 1 of 24               | "refuses, in the database, a second invoice for a month, one for any other month, figures not the version’s, and another organization’s"                                                                                                                                                                                                                                                                      |
+| S15      | Invoices: drop the composite key to the version's price (_price_from_version)         | 1 of 24               | "refuses, in the database, a second invoice for a month, one for any other month, figures not the version’s, and another organization’s"                                                                                                                                                                                                                                                                      |
+| S16      | Invoice guard: drop issued-on-insert                                                  | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S17      | Invoice guard: drop _subscription_matches                                             | 1 of 24               | "refuses, in the database, a second invoice for a month, one for any other month, figures not the version’s, and another organization’s"                                                                                                                                                                                                                                                                      |
+| S18      | Invoice guard: drop _subscription_renews                                              | 1 of 24               | "ends with the month paid for: no dunning, no refund, undone while covered, and nothing after"                                                                                                                                                                                                                                                                                                                |
+| S19      | Invoice guard: drop _next_period                                                      | 1 of 24               | "refuses, in the database, a second invoice for a month, one for any other month, figures not the version’s, and another organization’s"                                                                                                                                                                                                                                                                      |
+| S20      | Invoice guard: drop _figures_fixed on update                                          | 1 of 24               | "refuses, in the database, a second invoice for a month, one for any other month, figures not the version’s, and another organization’s"                                                                                                                                                                                                                                                                      |
+| S21      | Invoice guard: drop _settled_once on update                                           | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S22      | Periods: drop the exclusion constraint _no_overlap                                    | 0 of 24               | Survives both runs. The period guard’s `_contiguous` refuses an overlapping period first, under the subscription’s lock                                                                                                                                                                                                                                                                                       |
+| S23      | Periods: drop _one_per_invoice                                                        | 0 of 24               | Survives both runs. A period comes only from a paid invoice (`_from_paid_invoice`), an invoice is paid once (`_settled_once`), and `_contiguous` refuses a second period at the same start                                                                                                                                                                                                                    |
+| S24      | Period guard: drop _contiguous                                                        | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S25      | Period guard: drop _from_paid_invoice                                                 | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S26      | Period guard: drop _trial_valid                                                       | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S27      | Period guard: drop immutability                                                       | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S28      | Drop the deferred subscription_invoices_paid_settled (grants and posts)               | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S29      | Drop the deferred organization_subscriptions_live_covered                             | 1 of 24               | "refuses at commit a paid invoice without its month or without its posting, and a live subscription with no period"                                                                                                                                                                                                                                                                                           |
+| S30      | Drop append-only on subscription_payment_events                                       | 1 of 24               | "applies the same verified event once, and the same Idempotency-Key returns the same subscription"                                                                                                                                                                                                                                                                                                            |
+| S31      | Drop subscription_payment_events_once                                                 | 0 of 24, then 1 of 24 | Survived the recorded run: the application finds a repeated event under the subscription’s lock before it applies anything. The test now writes a second row past the application, and fails: "applies the same verified event once, and the same Idempotency-Key returns the same subscription"                                                                                                              |
+| S32      | Drop append-only on subscription_dunning_notices                                      | 1 of 24               | "writes each step once, on days 0, 3 and 7, keeps every entitlement until the fourteenth day ends, then the baseline applies with no job run"                                                                                                                                                                                                                                                                 |
+| S33      | Drop subscription_dunning_notices_once                                                | 3 of 24               | "writes each step once, on days 0, 3 and 7, keeps every entitlement until the fourteenth day ends, then the baseline applies with no job run"; "a payment within the sequence keeps every entitlement; one after it pays nothing, whether the job ran first, after, or at once, in rounds"; "ends a subscription whose first invoice stays unpaid through the sequence as never_paid, having granted nothing" |
+| S34      | Entitlements: the dunning grace 14 days becomes 15                                    | 2 of 24               | "writes each step once, on days 0, 3 and 7, keeps every entitlement until the fourteenth day ends, then the baseline applies with no job run"; "no subscription transition changes a listing, its fee, who may see it or what search finds: subscribe, pay, downgrade, renew, dunning, the lapse by the clock and by the job, cancel and never paid"                                                          |
+| S35      | Entitlements: a cancelled subscription keeps the 14-day grace                         | 2 of 24               | "starts a trial live at once, once per plan; its first invoice comes seven days before it ends (ADS-026)"; "ends with the month paid for: no dunning, no refund, undone while covered, and nothing after"                                                                                                                                                                                                     |
+| S36      | Entitlements: the current version, not the month's (a paid downgrade applies at once) | 1 of 24               | "a downgrade switches capability off when its month begins, explains it with the route to restore, and deletes nothing; an upgrade restores delivery by itself"                                                                                                                                                                                                                                               |
+| S37      | Entitlements: any subscription's periods count, not only a live one's                 | 0 of 24, then 1 of 24 | Survived the recorded run: no path leaves a subscription that is not live inside a paid month, so the dates alone excluded every one. The test now ends a subscription inside its month by a direct write, and fails: "grants nothing while its first invoice is unpaid; the verified payment makes it live, grants the month and posts it to the ledger"                                                     |
+
+### Decisions a human might have made differently (slice 3)
+
+- **Subscriptions live in the fees module.** Their payments share the provider, the
+  event router, the finance queue and reconciliation with listing fees, so they sit
+  where those are.
+- **Entitlements are read from the database on every request**, by one SQL function.
+  There is no cache, so ADS-021 holds by construction rather than by invalidation.
+- **The baseline grants no promoted placement**, so advertising follows a subscription
+  (above).
+- **Seats are members plus open invitations.** An invitation holds a seat, so that
+  inviting cannot outrun the count. Accepting an open invitation past a lowered count
+  is refused, and the invitation stays open rather than being cancelled.
+- **Calendar months, invoiced seven days ahead, due on the first day.** The dunning
+  sequence runs on days 0, 3 and 7, and lapses at 14. These numbers are choices; the
+  specification asks only that the sequence be documented.
+- **No proration and no immediate change.** A change applies from the next month, up or
+  down. This is ADS-025's "no partial-period refund" applied to changes as well.
+- **A pending or cancelling subscription cannot change plan.** Cancel, then subscribe.
+- **Promotions bill at the newest standard version once they end. Standard versions are
+  grandfathered.** A price rise reaches new subscribers only.
+- **A payment after the sequence completes pays nothing.** It is judged by the platform's
+  clock at the moment the payment is applied, and goes to finance as `invoice_void`.
+  The alternative, reinstating a lapsed subscription on a late payment, would reopen a
+  closed period.
+- **Subscription disputes are queued, not reversed** (above).
+- **The plan price is `Money`**, `{ amountMinor, currency }`, and only the billing
+  currency is accepted. The money rule forbids a bare number, and FEE-018 settles the
+  currency.
+- **Changing a subscription requires an `Idempotency-Key`.** It can void an invoice and
+  issue another, so it is a money mutation.
+
+### Not built in slice 3, and owed
+
+- Storefront tiers and advertising credits, which ORG-027 and ADS-020 name.
+- Consumers for feed access (slice 4) and analytics depth (slice 5).
+- Showing the terms before purchase: the frontend's half of ADS-025.
+- A stored payment method and automatic charging, behind `[GATE-PSP]`.
+- A cooling-off right, LEG-022, behind `[GATE-LEGAL]`.
+- Reversing a subscription on a lost dispute, for the product owner to decide.
+- Upgrades that take effect at once, with proration, if the product owner wants them.
+
+### Slice 3 migration
+
+`1797200000000-Subscriptions`, the first of the block reserved for slice 3. It:
+
+- creates seven tables and their guards: `subscription_plans`,
+  `subscription_plan_versions`, `organization_subscriptions`, `subscription_invoices`,
+  `subscription_periods`, `subscription_payment_events` and
+  `subscription_dunning_notices`;
+- creates the function `pmtp_organization_entitlements`;
+- adds `subscription_invoice_id` and the `subscription_dispute` outcome to the finance
+  queue, `fee_reconciliation_items`;
+- adds five organization notice kinds.
+
+Every foreign key has an index. It was applied on the scratch database
+`pmtp_p8s3_scratch`, four ways (`migration-check3.sh` in the session's scratch
+directory):
+
+1. **Fresh.** All 35 migrations applied in order from an empty schema. Every integration
+   and e2e run also rebuilds its schema this way. The listing-fee e2e run then populated
+   the database: 5 users, 3 organizations, 3 memberships, a listing, a fee invoice and 5
+   notices.
+2. **Populated, reverted.** `migration:revert` dropped the seven tables, the function
+   and the finance queue's column, and restored the notice kinds. Every row counted in
+   step 1 was still there.
+3. **Populated, applied again.** The seven tables, the function and the column are back,
+   and every counted row is as it was.
+4. **Refused while subscription records exist.**
+   - The subscriptions e2e run left a plan, a version, a subscription, an invoice and a
+     subscription notice.
+   - `migration:revert` was refused with `55000`: "Cannot revert
+     Subscriptions1797200000000 while it holds records the earlier schema cannot: 1
+     plan(s), 1 subscription(s), 1 subscription notice(s)."
+   - The revert runs in one transaction, so nothing was dropped. The tables, the
+     function, the column and the migration's record all remain.
+
+No seed data for subscriptions was added.
+
+### Slice 3 recorded runs
+
+All runs used this session's own databases: `pmtp_p8s2_test` and a scratch
+`pmtp_p8s3_scratch`, with Redis index 7. None used the default test database.
+
+| Run                                                                    | Result                                                                                                                                                                | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscriptions.spec.ts`, first runs                                    | assertion and setup failures, none in the product                                                                                                                     | Test fixes: terms acceptance compared with the subscription's own start, not the suite's; notices sorted before they are compared; casts for parameters PostgreSQL could not infer; an invoice voided in its own transaction before a foreign-key case; the billing job run before asserting, because a refused request rolls back its own settling; a second between two plan changes; a support agent refused with `404`, as the policy conceals, not `403`; the raw trial insert made after the pending subscription is cancelled                                                                                                                                  |
+| `evaluate.spec.ts`                                                     | the step-up action list differed                                                                                                                                      | `SubscriptionPlanManage` joined `STEP_UP_ACTIONS` on purpose, and the test's list was extended to match                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `subscriptions.e2e-spec.ts`, first runs                                | `400` on several requests                                                                                                                                             | Idempotency keys under 8 characters, renamed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| lint                                                                   | `no-unsafe-return`, `require-await` and an unused import                                                                                                              | Fixed in the code, none suppressed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Mutation run 1, recorded above                                         | 37 mutations, 24 tests; S12, S13, S22, S23, S31 and S37 survive                                                                                                       | S31 and S37 given direct tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Mutation run 2, the six survivors                                      | S31 and S37 caught; S12, S13, S22 and S23 survive                                                                                                                     | A pair, and guards behind the period guard, as recorded above. Every restore byte for byte                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `subscriptions.spec.ts` and `subscription-seats.spec.ts`, strengthened | 27 of 27                                                                                                                                                              | The new race for the last seat among them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Migration, four ways                                                   | as recorded above                                                                                                                                                     | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `pnpm verify`, first full run                                          | unit: 1 of 2,197 failed, in `pay-boundaries.spec.ts`: the custody scan (FEE-013) found the word in a doc comment of this slice's, in `packages/contracts/src/fees.ts` | The comment was reworded. The scan was not changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Full run 2: lint, typecheck, build, unit, integration, e2e             | lint, typecheck and build pass; unit 2,197 of 2,197; integration 1,114 of 1,114 in 60 files; e2e 7 of 324 failed                                                      | Two route-wide e2e suites did not yet know this slice's routes. `identity-authorization.e2e-spec.ts` (six tests): the public plan list, `GET /subscription-plans`, was not on its allowlist of public routes. It joined the allowlist with its reason (ADS-025: terms are seen before purchase). `organization-authorization.e2e-spec.ts` (one test): the five organization subscription routes had no case. They joined its list of later phases' routes, each covered by prefix in `subscriptions.e2e-spec.ts`, which proves another organization's administrator refused, a signed-out caller refused and nothing written. This is the pattern slices 1 and 2 used |
+| Run 3: lint, typecheck, e2e, realtime                                  | lint and typecheck pass; e2e 324 of 324 in 34 files; realtime 6 of 6                                                                                                  | Unit and integration were not re-run: only two e2e test files changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm format:check`                                                    | fails on three files only, none of them this slice's                                                                                                                  | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm docs:api`                                                        | exit 0                                                                                                                                                                | The OpenAPI document and the Postman collection are regenerated in the same commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

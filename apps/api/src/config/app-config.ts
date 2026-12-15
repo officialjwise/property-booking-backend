@@ -96,6 +96,8 @@ export interface AppConfig {
     readonly reminderDays: number;
     /** PAY-052: days an unresolved reconciliation item waits before finance is alerted. */
     readonly reconciliationAlertDays: number;
+    /** ADS-020: staff seats with no subscription in force. Null: unlimited. */
+    readonly baselineStaffSeats: number | null;
   };
 
   readonly storage: {
@@ -282,6 +284,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       currency: env.LISTING_FEE_CURRENCY,
       reminderDays: env.LISTING_FEE_REMINDER_DAYS,
       reconciliationAlertDays: env.FEE_RECONCILIATION_ALERT_DAYS,
+      baselineStaffSeats: env.SUBSCRIPTION_BASELINE_STAFF_SEATS ?? null,
     },
     storage: {
       driver: env.STORAGE_DRIVER,

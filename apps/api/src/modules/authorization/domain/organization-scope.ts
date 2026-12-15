@@ -70,6 +70,15 @@ export type SystemTask =
    */
   | 'fee-billing'
   /**
+   * Subscriptions: an invoice reached by its id before the policy decides on
+   * the organization it bills, or by the provider reference a verified
+   * payment event names; the billing job walking every open subscription;
+   * and an organization's entitlements read for another module's decision.
+   * The organization comes from the row, never the request (ADS-020 to
+   * ADS-024).
+   */
+  | 'subscription-billing'
+  /**
    * Advertising: serving a campaign's listing on a public surface, counting
    * its impressions and clicks, and billing what it delivered. The
    * organization comes from the campaign row, never the request (ADS-013 to
