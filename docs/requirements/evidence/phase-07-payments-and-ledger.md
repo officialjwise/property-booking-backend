@@ -2775,6 +2775,10 @@ listing sat down until the next period arrived on its own.
   (`pmtp_listing_fee_period_live`). An unpaid invoice covers nothing.
 - **For a listing paid without a gap** this gives the same dates as before. The 25
   earlier cases in `fee-rules.spec.ts` keep their expectations.
+- **Later, on 2026-12-15:** an overdue listing's days before its payment are not
+  invoiced, on purpose, and must stay so if this rule changes. The reason is under "Why
+  an overdue listing's days are not invoiced", in "Listing fees pause while fee
+  collection is off" below.
 
 **An unpaid renewal when a chargeback uncovers earlier dates.** The renewal invoice is
 for later dates, so it is voided and replaced by an invoice from the chargeback's day.
@@ -3689,7 +3693,7 @@ Requirements: FEE-010, FEE-011, FEE-012, FEE-017, FEE-020 and INV-D8.
   - So up to a minute of the clock can run between the switch and the record.
   - A deployment that switches collection off with no job running keeps the clock
     going. Jobs run where `APP_ROLE` runs them.
-- **An overdue listing's days past its cover are not invoiced.**
+- **An overdue listing's days past its cover are not invoiced, on purpose.**
   - When it renews, FEE-021 invoices the earliest dates from today that nothing covers.
   - So the listing stayed public from the cover's end to the payment without paying
     for those days.
@@ -3697,8 +3701,10 @@ Requirements: FEE-010, FEE-011, FEE-012, FEE-017, FEE-020 and INV-D8.
     invoiced either.
   - A subscription differs. A month in dunning begins at the cover's end, so paying it
     pays for its dunning days.
-  - **Whether an overdue listing should pay for those days is the product owner's to
-    decide.** Nothing was changed without that decision.
+  - **Decided later still on 2026-12-15: those days are never invoiced.** No code
+    changed. The reason, and why it differs from FEE-021, stands beside the behaviour,
+    under
+    ["Why an overdue listing's days are not invoiced"](#why-an-overdue-listings-days-are-not-invoiced-fee-012-beside-fee-021).
 - **A listing taken down while overdue cannot come back without paying.** That is the
   response window's rule too: only `paid` and `not_owed` let a listing publish.
 
@@ -3776,6 +3782,42 @@ call it, as before.
     listing stays published until …", or "… off for part of the month before it …"
     for a period still running. Its details carry `lapsesAt`.
 
+### Why an overdue listing's days are not invoiced (FEE-012, beside FEE-021)
+
+**The behaviour, unchanged, and now decided.** A listing is `overdue` from the day its
+cover ends until it pays, or until its moved lapse. When it pays, its new period starts
+that day: FEE-021 invoices from today when nothing covers today. So the days between the
+cover's end and the payment are never invoiced. They are:
+
+- the days it stayed public while fee collection was off;
+- the time the pause took from its month to pay, which it gets back once collection
+  resumes.
+
+**The reason, recorded by the product owner later still on 2026-12-15:**
+
+- The listing was public on those days only because the platform could not take money.
+- Billing someone for the platform's own outage is the wrong way round.
+
+**It differs from FEE-021 on purpose.**
+
+- FEE-021 invoices a listing for the earliest dates nothing covers, so that dates a
+  customer left uncovered, as by charging its payment back, are billed when it pays
+  again.
+- Read that way, an overdue listing's days are the earliest dates nothing covered, and
+  the listing was public on them.
+- They are not billed, because a collection outage is not a customer leaving dates
+  uncovered. The customer could not pay, because the platform could not take the money.
+- As built, FEE-021 starts from today, so the overdue days fall before it. That is now
+  the rule, not a side effect of where FEE-021 starts.
+- **Do not make overdue days follow FEE-021.** A change that bills a listing from where
+  its cover ended must still leave out the days it was overdue.
+
+**Subscriptions are unchanged, and differ.** A subscription month paid after a pause is
+dated from the cover's end, as every month in dunning is. So a subscriber who pays once
+collection resumes pays for the days it held its entitlements while collection was off.
+The decision is about listing fees, and nothing changed for subscriptions. Phase 8's
+evidence asks whether the same reason applies to them.
+
 ### The contract
 
 The shape changes only by addition:
@@ -3838,8 +3880,9 @@ screen and the database's own refusals at each step.
   has never had a grace, and the product owner asked for the clock to stop, not for one
   to be added. With collection on throughout, every listing lapses exactly when it did
   before.
-- **The overdue days are not invoiced.** This is in "Read this first", for the product
-  owner.
+- **The overdue days are not invoiced.** This was in "Read this first", for the product
+  owner, who decided it later still on 2026-12-15: they are never invoiced. The reason
+  stands beside the behaviour, above.
 - **A pause before the month moves nothing.** A listing that renewed early, and whose
   next month began after collection resumed, had its whole month to pay in.
 - **One pause record for both kinds of fee.** `FEATURE_PAYMENTS` is one switch, so the
@@ -3996,3 +4039,54 @@ and replaces functions only, and creates no table, constraint or trigger.
 The runs of this change, with the upgrade rule's and the timing's, are recorded once,
 in phase 8's evidence, "Follow-ups to the close", under "Recorded runs (the
 follow-ups)".
+
+## Overdue days decided, and INV-D8 at the limit of one statement, 2026-12-15 (later still)
+
+Made in the same pull request as phase 8's carry rule (phase 8's evidence, "An upgrade is
+carried by one invoice before a downgrade takes effect"). No code of phase 7 changed.
+
+- **Overdue days.** The product owner answered the question the pause section's "Read
+  this first" raised: an overdue listing's days are never invoiced.
+  - The answer is in ADR-0010's "Settled after acceptance".
+  - Its reason stands beside the behaviour, under "Why an overdue listing's days are not
+    invoiced", and FEE-021's rule points to it.
+  - FEE-012's and FEE-021's matrix rows say so.
+  - No test changed: "Renews while overdue" already proves the behaviour.
+- **INV-D8.** A note on its statement, below. Nothing about its evidence changed.
+
+### INV-D8: four ways to stand, and the limit of one statement
+
+INV-D8's statement now names four ways for a listing to stand for its listing fee. Each
+traces to a decision of the product owner, so nothing is wrong:
+
+| Standing          | The clause                                                                                                      | Decided                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `not_owed`        | Nothing is owed for its intent                                                                                  | 2026-12-13: publication is gated on a fee being in force, not on `FEATURE_PAYMENTS` |
+| `paid`            | A paid period covers the present, as far as no chargeback ended it                                              | ADR-0010 itself, 2026-12-10; the chargeback clause on 2026-12-13 (FEE-019)          |
+| `response_window` | Published before the first fee for its intent took effect, until that fee's first period ends                   | 2026-12-13: scheduling the first fee never withdraws a listing                      |
+| `overdue`         | Published, for the time fee collection was off within the month before its cover ended, until that time has run | Later on 2026-12-15: listing fees pause while fee collection is off                 |
+
+**The statement is at the limit of what one statement can usefully say.** Each clause
+after the first two is an exception, with conditions of its own. A reader now has to
+hold all four to know whether a listing may be public. One more would make the
+invariant a list to check rather than a property to hold.
+
+**So a fifth exception is not a fifth clause.** It means restating INV-D8 around the
+property the four share, and then judging its evidence again against the new words.
+That changes an invariant's statement, so it goes to the product owner, and its pull
+request says so.
+
+**A candidate, for whoever restates it. It is not adopted here.**
+
+- _A listing is visible only while no fee is due for the present whose time to pay has
+  run, counting only time fee collection was on._
+- Nothing owed, and a paid period, are the cases where no fee is due for the present.
+- The response window and `overdue` are the time to pay:
+  - the first fee's first month, for a listing published before it;
+  - the month before the cover ended, for every other.
+- A chargeback leaves no time to pay: a cover it ended lapses at that end.
+- Before anyone relies on it, it must be checked against every test in INV-D8's matrix
+  row.
+
+**No evidence changed.** INV-D8's statement, its matrix row and its tests are as they
+were. This is a note.

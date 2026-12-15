@@ -20,7 +20,10 @@ cap, and slice 3's billing guards are held to the invariants' standard all the s
 states, for every ADS, PRT and ANL row, whether it is built and proven, withdrawn, not
 built or built in part, and what each open row waits for. The same pull request built
 the product owner's three subscription rules of that date:
-[phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15).
+[phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15). Two later rounds
+of answers that day are at the end:
+[the follow-ups](#follow-ups-to-the-close-later-on-2026-12-15) and
+[the carry rule](#the-carry-rule-later-still-on-2026-12-15).
 
 ## Progress of the unattended run of 2026-12-14 (slices 2 to 5)
 
@@ -2950,11 +2953,18 @@ The close's three questions for the product owner are answered:
   - The close changed what an upgrade means, and this changes it again.
   - The close was never released, so no frontend has built against its rule. The release
     note should describe only this one: in force at once, priced from the next invoice.
+  - **Later still, the final rule gained the carry rule**
+    ([at the end](#the-carry-rule-later-still-on-2026-12-15)). The release note
+    describes that one.
   - It must also say that a listing fee response window's `endsOn` and `endsAt` now
     move later while fee collection is off. Those fields shipped in v0.6.0 (phase 7's
     evidence, "Listing fees pause while fee collection is off").
 - **An upgrade can be repeated every month, and this goes further than the window the
   product owner accepted.** It is for the product owner to confirm.
+  - **Answered later still on 2026-12-15: closed.** An upgrade is now carried by one
+    invoice before a downgrade takes effect.
+    [The carry rule](#the-carry-rule-later-still-on-2026-12-15) also says what it leaves
+    open. The question as first raised follows.
   - The accepted window is that an organization upgrades, uses the better plan for up to
     about three weeks, and cancels before the next invoice.
   - But an organization need not cancel. It can upgrade, then at once change back to the
@@ -3013,19 +3023,19 @@ The close's three questions for the product owner are answered:
 - **The next month is invoiced at the new version**, seven days ahead, as every renewal
   is.
 
-| Case                                           | What happens                                                                                                                                             |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A month paid in advance                        | Raised too. It runs on the better plan, and nothing is refunded or given up                                                                              |
-| On the first day of a month paid in advance    | That month is raised. The month that ended the day before is not                                                                                         |
-| From a trial                                   | The trial runs out on the better plan. The first paid month is at the new price                                                                          |
-| In the dunning sequence of an unpaid month     | Nothing covers today, so no month is raised. The unpaid invoice is replaced at the new price, and its clock runs on: no reset, and no step written twice |
-| Raised twice                                   | Each upgrade raises the month again. The dearest in force wins                                                                                           |
-| An upgrade, then a change back                 | The change back waits for the next month. The month runs out on the better plan, and the next invoice is at the cheaper price. See "Read this first"     |
-| A chargeback of a raised month                 | It ends that month today, like any other, and the subscription lapses at once                                                                            |
-| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as before                                                                                                          |
-| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`, as before: there is no month in force to raise                                                                     |
-| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as before                                                                                                            |
-| A version the same price or cheaper            | Waits for the next month, as before                                                                                                                      |
+| Case                                           | What happens                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A month paid in advance                        | Raised too. It runs on the better plan, and nothing is refunded or given up                                                                                                                                                                                                    |
+| On the first day of a month paid in advance    | That month is raised. The month that ended the day before is not                                                                                                                                                                                                               |
+| From a trial                                   | The trial runs out on the better plan. The first paid month is at the new price                                                                                                                                                                                                |
+| In the dunning sequence of an unpaid month     | Nothing covers today, so no month is raised. The unpaid invoice is replaced at the new price, and its clock runs on: no reset, and no step written twice                                                                                                                       |
+| Raised twice                                   | Each upgrade raises the month again. The dearest in force wins                                                                                                                                                                                                                 |
+| An upgrade, then a change back                 | The change back waits for the next month. The month runs out on the better plan, and the next invoice is at the cheaper price. See "Read this first". **Changed by the carry rule:** the next invoice is at the upgraded price, and the change applies from the month after it |
+| A chargeback of a raised month                 | It ends that month today, like any other, and the subscription lapses at once                                                                                                                                                                                                  |
+| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as before                                                                                                                                                                                                                                |
+| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`, as before: there is no month in force to raise                                                                                                                                                                                           |
+| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as before                                                                                                                                                                                                                                  |
+| A version the same price or cheaper            | Waits for the next month, as before                                                                                                                                                                                                                                            |
 
 **Two readings where the answer is silent.** ADR-0010 records both.
 
@@ -3293,3 +3303,418 @@ Every run used this session's own databases, never the default test database:
 | gitleaks 8.30.1, over the branch's commits and the changed files                 | No leaks                                                                                                                                                                               | —                                                                                                                                                                                                                                             |
 | Full run on the branch, on the final code: lint, typecheck, build, every suite   | All pass: unit 2,359 of 2,359 in 81 files; integration 1,227 of 1,227 in 67 files, in 27 minutes with no restart; e2e 338 of 338 in 38 files; realtime 6 of 6, against the rebuilt app | Each suite ran alone                                                                                                                                                                                                                          |
 | `pnpm format:check`                                                              | Fails only on the untracked `docs/testing/` files                                                                                                                                      | Not this session's work, and not committed. CI checks a clean checkout. Every changed file passes prettier                                                                                                                                    |
+
+## The carry rule, later still on 2026-12-15
+
+Branch `feat/fees-upgrade-carried-by-an-invoice`, from `main` at `66c41ab`, where the
+follow-ups merged. The product owner answered the follow-ups' two questions and added a
+third item, all for one pull request. The answers are in ADR-0010's "Settled after
+acceptance", recorded in a commit of their own (`88502f2`) before any code.
+
+| Item                                    | What changed                                                                                                                                     | Evidence                                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| 1. Close the repeated upgrade           | An upgrade is carried by one invoice at its price before a downgrade takes effect. Migration `1797530000000`, and `nextPlanFrom` in the contract | [Below](#an-upgrade-is-carried-by-one-invoice-before-a-downgrade-takes-effect-ads-021-ads-022-ads-023-ads-025) |
+| 2. Overdue days are not billed          | No code. The reason stands beside the behaviour                                                                                                  | Phase 7's evidence, "Why an overdue listing's days are not invoiced"                                           |
+| 3. INV-D8 at the limit of one statement | No code. A note                                                                                                                                  | Phase 7's evidence, at its end                                                                                 |
+
+The follow-ups' question is answered: the repeated upgrade is closed, in the form the
+question described it. Their "Read this first" now says so.
+
+### Read this first: the carry rule before production
+
+- **The next release note must describe the final upgrade rule, and only that one.**
+  Neither earlier rule was released.
+  - An upgrade is in force at once, and priced from the next invoice.
+  - A downgrade asked for before an invoice at the upgraded price has been paid takes
+    effect from the month after the next invoice, not from the next one. So an upgrade
+    always costs at least one month at the dearer rate.
+  - `SubscriptionView.nextPlanFrom` is new, and says from when `nextPlan` applies.
+  - The note must also carry the follow-ups' change of meaning: a listing fee response
+    window's `endsOn` and `endsAt` move later while fee collection is off. Those fields
+    shipped in v0.6.0.
+- **The loop the product owner described is closed. A slower one remains, and so does a
+  different one.** Both are for the product owner, under "What the rule leaves open"
+  below.
+  - Upgrading every other month still holds the dearer plan nearly always, paying the
+    two prices in turn: half the difference, without bound.
+  - Cancelling after an upgrade and subscribing again repeats the accepted window every
+    month, at the full difference.
+- **Nothing here reaches production before `[GATE-PSP]`.** Nobody can subscribe or change
+  plan while fee collection is off (`SUBSCRIPTION_BILLING_OFF`).
+
+### An upgrade is carried by one invoice before a downgrade takes effect (ADS-021, ADS-022, ADS-023, ADS-025)
+
+**The rule, as the product owner gave it:**
+
+> An upgrade must be carried by at least one invoice before a downgrade takes effect. A
+> downgrade requested in the same period applies from the invoice after the one that
+> first charges the upgraded price, not the next one. An upgrade therefore always costs
+> at least one month at the dearer rate.
+
+**The window and the loop look alike in a changelog, and are not the same.**
+
+- **The window, accepted and unchanged:** one partial month of the difference, once. An
+  organization upgrades, uses the better plan until the next invoice, and cancels. No
+  guard is built against it.
+- **The loop, never accepted:** upgrading and changing back, repeated monthly. Under the
+  follow-ups' rule each repeat bought another partial month of the difference, with no
+  bound, and every invoice was at the cheaper price.
+- So this is not a change of mind about the window. Cancelling is unchanged.
+
+**When an upgrade is carried.** An upgrade is not yet carried while the subscription
+stands at a version dearer per month, in the same currency, than the one its latest
+month or trial was granted at. An upgrade raises months already granted, and a paid
+invoice grants the next month at its own version. So that is exactly the time from an
+upgrade to the payment of the first invoice at its price.
+
+**What a change of plan does now** (`changeAppliesFrom` in `subscription-rules.ts`, called
+by the subscription use-cases):
+
+- **To a cheaper version, while an upgrade is not carried:** it waits until the month
+  after the next one invoiced. `organization_subscriptions.scheduled_from` holds that
+  month, and `nextPlanFrom` reports it.
+- **Any other change,** a cheaper version once the upgrade is carried included, applies
+  from the next month, as before. `scheduled_from` stays null, which means "the next
+  month".
+- **The next invoice, at the upgraded price, carries the upgrade.** An unpaid one is left
+  as it is, because the change does not move the version its month is invoiced at.
+- **Paying it keeps the change waiting,** since its month comes before the one the change
+  applies to. The invoice after it is at the cheaper version, and paying that puts the
+  change in force.
+- **An upgrade while a change back waits clears it,** as an upgrade clears any scheduled
+  change. Nothing waits, and the next invoice is at the new upgrade's price.
+- **Cancelling is unchanged.** A subscription cancelled with a change waiting ends with
+  its cover.
+
+| Case                                                          | What happens                                                                                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Changed back before any invoice at the upgraded price         | The next invoice is at the upgraded price. The change applies from the month after it                                                |
+| Changed back while that invoice is open                       | It is left as it is. Clearing the change leaves it too                                                                               |
+| In the dunning sequence of the month that carries the upgrade | That month stays at the upgraded price, and so do the entitlements it grants while unpaid. Upgraded there and changed back, the same |
+| Cancelled and resumed after changing back                     | The month is invoiced again at the upgraded price                                                                                    |
+| Upgraded twice, then changed back to the version between      | Still cheaper than the standing version, so it waits. The next invoice is at the dearest, the latest upgrade's                       |
+| A version as dear as the upgrade                              | Not a downgrade: it applies from the next month, and that invoice carries the upgrade                                                |
+| From a trial                                                  | The first invoice, at the trial's end, is at the upgraded price. The change applies from the month after it                          |
+| Upgraded to a promotion that ends before the next month       | That month is invoiced at the plan's standard version, whatever it costs (ADS-026), and that invoice carries the upgrade             |
+| Kept                                                          | Invoiced exactly as before                                                                                                           |
+| Changed back after paying an invoice at the upgraded price    | Applies from the next month, exactly as before                                                                                       |
+
+**Someone genuinely upgrading notices no difference.**
+
+- An organization that keeps the plan is invoiced month by month at the upgraded price,
+  as before.
+- One that changes back after paying an invoice at that price sees the change apply from
+  the next month, as before.
+- The test "A genuine upgrade" asserts both, invoice by invoice, and that
+  `scheduled_from` stays null.
+
+**The database holds it** (migration `1797530000000-SubscriptionUpgradesCarried`):
+
+- **`organization_subscriptions.scheduled_from`**, a date, null on every row the
+  migration finds. `_scheduled_from_names_a_change` refuses a month to wait for with no
+  change named.
+- **`subscription_invoices_upgrade_carried`**, before an invoice is inserted. It runs
+  under the subscription's row lock, which `subscription_invoices_guarded` takes first.
+  While an upgrade is not carried, it refuses an invoice at a version cheaper than the
+  standing one, in the same currency.
+  - **One exception, ADS-026's:** a promotion that has ended by the month's first day is
+    invoiced at its plan's standard version, whatever that costs. That is not a
+    downgrade, so it is let through.
+  - Amounts in two currencies are not compared.
+- **`pmtp_organization_entitlements`** keeps its signature. In the dunning sequence of an
+  unpaid month, nothing covers the present, and the entitlements are that month's: a
+  scheduled change only from the month it applies to, and otherwise the subscription's
+  own version. Before, the scheduled change was read at once, so a change back waiting
+  for July would have shown in June's dunning.
+- **`down` refuses while any downgrade waits,** naming the count. Reverting would apply
+  it a month early, to an invoice the organization has not been charged the upgrade by.
+
+**The contract:**
+
+- **Added:** `SubscriptionView.nextPlanFrom`, the first day of the month `nextPlan`
+  applies from, and null with no change. It is usually the next month invoiced,
+  `coveredUntil`.
+- **Changed in meaning:** `PATCH …/subscription` naming a cheaper version, after an
+  upgrade not yet carried, answers with `nextPlanFrom` a month after `coveredUntil`, and
+  leaves `openInvoiceId` as it was. The commit is marked breaking for that reason.
+- No route was added or removed. The OpenAPI document and the Postman collection are
+  regenerated.
+
+**A behaviour change beside it.** A change of plan now replaces an unpaid invoice only
+when the change moves the version that month is invoiced at.
+
+- Before, it voided and reissued the invoice on every change, even when the reissue came
+  out at the same version.
+- The two differed for a promotion that had ended, whose month is invoiced at the
+  standard version either way, and now differ for the invoice that carries an upgrade.
+- `subscriptions.spec.ts`'s "replaces an unpaid invoice for the month a change applies
+  to" still asserts a replacement whenever the version moves.
+
+### Proof of the carry rule
+
+`subscription-endings.spec.ts` gains a block of 16 tests, "an upgrade is carried by one
+invoice at its price before a downgrade takes effect". The spec holds 54 tests, against
+the follow-ups' 38.
+
+| Test                                        | What it proves                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Changed back before the upgrade was carried | Upgraded on 4 May and changed back the next day: `nextPlanFrom` is 3 July, and the audit records the month. June is invoiced and paid at the upgraded price, and the change still waits. July is at the cheaper price, and paying it puts the change in force: the dearer plan until 3 July, the cheaper from its first instant                  |
+| A genuine upgrade                           | Kept, May to July are invoiced as before. Changed back after paying July at the upgraded price, the change applies from August, the next month, with `scheduled_from` null. August is at the cheaper price, and its dunning holds the cheaper version                                                                                            |
+| Changed back with the carrying invoice open | June, already issued at the upgraded price, is left: the same invoice, and nothing voided. Cleared and changed back again, the same. Paid, the change waits for July                                                                                                                                                                             |
+| In the dunning of the carrying month        | Two organizations: one changed back in June's dunning, the other upgraded there and changed back. June stays at the upgraded price, and so do the entitlements it grants while unpaid. Once June is paid, July's dunning holds the cheaper version, the change being in force from July                                                          |
+| Cancelled and resumed                       | The carrying invoice, voided by the cancellation, is issued again at the upgraded price on resuming, and the change still waits for July                                                                                                                                                                                                         |
+| Upgraded twice, back to the version between | The middle version is still cheaper than the standing one, so the change waits: June is at the dearest, and July at the middle                                                                                                                                                                                                                   |
+| An upgrade over a waiting change            | It clears the change: `nextPlan` and `scheduled_from` are null, and June is at the new upgrade's price                                                                                                                                                                                                                                           |
+| A version as dear is no downgrade           | A twin at the upgraded price applies from June, and June carries the upgrade                                                                                                                                                                                                                                                                     |
+| From a trial, changed back                  | The first invoice, at the trial's end on 17 May, is at the upgraded price. The change applies from 17 June                                                                                                                                                                                                                                       |
+| A promotion ending before the next month    | Upgraded to a promotion ending on 31 May, and changed back: June is invoiced at the plan's standard version, which the guard lets through, and it carries the upgrade. Another organization on the promotion, with a change to standard waiting, pays June at standard, and its change is cleared                                                |
+| Repeated                                    | Upgraded and changed back in May, and again in July: invoices of 5,000, 25,000, 5,000, 25,000 and 5,000 from May to September. The loop the question described, every month at the cheaper price, is closed. What stays open is pinned: July runs on the dearer plan                                                                             |
+| Racing the carrying invoice's payment       | Six rounds of a change back and June's payment at once. Either way June is paid at the upgraded price, and the change applies from July                                                                                                                                                                                                          |
+| Racing the billing job, forced both ways    | The change first, holding the subscription's row: the job invoices June after it, at the upgraded price. The job first, stopped after writing the invoice: the change leaves that invoice and waits for the month after it                                                                                                                       |
+| The database on its own                     | A cheaper June invoice written past the use-cases is refused (`subscription_invoices_upgrade_carried`). One at the upgraded price, and one in another currency, are accepted. A month to wait for with no change named is refused. Once June is paid at the upgraded price, a cheaper July is accepted                                           |
+| The promotion exception, on its own         | Written past the use-cases. A promotion's month is let through at its plan's standard version once the promotion has ended. Refused: another plan's standard version, another promotion of the plan, and the standard version while the promotion still runs. A month granted in one currency is not compared with a version standing in another |
+| The revert refusal                          | The migration reverts with nothing waiting, and refuses by name with one downgrade waiting                                                                                                                                                                                                                                                       |
+
+**Elsewhere:**
+
+- **`subscription-rules.spec.ts`** gains three unit tests of `changeAppliesFrom`:
+  - the month a change waits for, including from 31 January to 28 February, and amounts
+    beyond 2^53;
+  - any other change from the next month;
+  - nothing judged across currencies.
+- **`subscriptions.e2e-spec.ts`**, over HTTP: `nextPlanFrom` is null at subscribing and
+  at the upgrade. A change back in the upgrade's month reads 3 July, clearing it reads
+  null, and a later downgrade, once June is paid at the upgraded price, reads the next month.
+- **The accepted window's test,** from the follow-ups, asserted the rule it replaces: the
+  change back applied from June. It now asserts the window's outcome, unchanged, and the
+  change back waiting for July:
+  - `nextPlanFrom` is 3 July;
+  - June is issued at the upgraded price, and voided by the cancellation;
+  - nothing is charged beyond May.
+
+  No assertion of the window was loosened.
+
+- **`subscriptions.spec.ts`** lists every database function whose source names a
+  subscription. It gains `pmtp_subscription_invoices_upgrade_carried`. Its check that no
+  trigger on a supply table calls one is unchanged.
+- **`tenant-scoping-tables.spec.ts`** writes a subscription entity, which now has
+  `scheduledFrom`.
+
+**The races went both ways:**
+
+| Race                                                           | Rounds               | One way              | The other           |
+| -------------------------------------------------------------- | -------------------- | -------------------- | ------------------- |
+| A change back and the payment of the carrying invoice          | 6, free-running      | the payment first: 3 | the change first: 3 |
+| A change back and the billing job invoicing the carrying month | 2, one in each order | the change first     | the job first       |
+
+**A lock cycle, noted and not changed.**
+
+- A change of plan locks its organization's row, then the subscription's. The billing job
+  and a payment lock the subscription's row first. Writing an invoice takes a share of
+  the organization's row, through its foreign key.
+- So a change of plan racing the billing job on one subscription can deadlock.
+  PostgreSQL ends one side with 40P01, and the use-cases retry it (`isRetryableConflict`).
+  The retry runs alone and succeeds.
+- This predates the carry rule: any change racing the job had it.
+- The forced test's first version hit it once, in the job-first order. It now holds the
+  job at the outbox, after its invoice, and the database's count of deadlocks did not
+  move across the run.
+
+### What the rule leaves open: three questions for the product owner
+
+The rule is built as given, and the loop it was given for is closed. Three things remain
+that the product owner may not mean to accept. None is guarded, and none should be
+without a decision.
+
+**1. An upgrade every other month.** The carry rule makes each upgrade cost one month at
+the dearer price. It does not limit how often an organization upgrades.
+
+- Take two versions, A and B, with B the dearer.
+- The month a change back takes effect is invoiced at A. Upgrading on its first day
+  raises it to B for free, as the upgrade rule says. Changing back again waits for the
+  month after next.
+- So the months run: B at A's price, then B at B's price, and again.
+- The organization holds B nearly all the time and pays the average of A and B: half the
+  difference, every month, without bound.
+- This is not "one partial month of the difference, once". "Repeated" exhibits it, and
+  pins it: July runs on B, invoiced at A.
+- **Options:**
+  - accept it, because each upgrade does cost a month at the dearer price, which is the
+    rule as given;
+  - make an upgrade within some months of changing back from that version wait for the
+    next month, as a downgrade does;
+  - price such an upgrade from the month in force.
+
+**2. Cancelling and subscribing again.** The accepted window is "once", and nothing stops
+it being repeated through a new subscription.
+
+- Upgrade early in the month, and cancel before the next invoice, as the window allows.
+  The subscription ends with its cover.
+- Subscribe again, to the cheaper version. There is no second trial, so the first month
+  is paid at once. Upgrade again, and cancel again.
+- Each month runs on the dearer plan at the cheaper price, with a gap of minutes at each
+  renewal: the full difference, without bound.
+- This builds on the window the product owner said to build no guard against, so nothing
+  guards it.
+- **Options:**
+  - accept it;
+  - allow the window once per organization, so a later subscription's upgrade is priced
+    from the month in force;
+  - carry an upgrade that a cancellation left uncarried into the organization's next
+    subscription, so its first month is at the upgraded price.
+
+**3. A subscription's pause days.** The overdue-days reason, "billing someone for the
+platform's own outage is the wrong way round", was given for listing fees.
+
+- A subscription month paid after a collection pause is dated from the cover's end, as
+  every month in dunning is.
+- So a subscriber who pays once collection resumes pays for days it held its
+  entitlements while collection was off.
+- Unlike the listing, the subscriber pays for days it used, and gets nothing free. But the
+  dunning that kept those days going ran long only because of the outage.
+- **Options:**
+  - leave it: months stay whole and back to back, and the subscriber pays for capability
+    it held;
+  - date a month paid after a pause from its payment, and invoice none of the pause, as
+    for listing fees.
+
+### Mutation run over the carry rule
+
+**How it ran,** as the follow-ups' runs did (phase 7's evidence, "Listing fees pause while
+fee collection is off", under "Mutation run"):
+
+- Each mutation edits the migration or the code in a separate worktree. It runs the specs
+  that should catch it with `--bail=1`, then restores the file.
+- Every restore was checked byte for byte against a copy taken before the run.
+- A mutation of the migration runs against a schema the integration setup rebuilds from
+  the edited migration.
+- The rule's own mutations ran `subscription-rules.spec.ts` first, then
+  `subscription-endings.spec.ts`. The rest ran `subscription-endings.spec.ts`, and C6
+  `subscriptions.spec.ts` after it.
+- Both runs used their own database and Redis index, apart from the branch's. Neither
+  needed a retry for the infrastructure.
+
+**Run 1, at `995f79f`: 28 of 32 killed.**
+
+- The baseline passed first, at `1b2407d`: unit 9 of 9, integration 83 of 83 over the
+  four subscription specs, and e2e 4 of 4.
+- `995f79f` adds one assertion to "Repeated", which passed on its own before the run.
+- Each row names the first test that failed.
+
+| ID   | Mutation                                                                               | Killed by                                                                      |
+| ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| C1   | Rule: a change never waits (no carry rule)                                             | Unit: waits a month more while not carried                                     |
+| C2   | Rule: a change waits only for the next month, so no month is at the upgraded price     | Unit: waits a month more while not carried                                     |
+| C3   | Rule: the target is compared with the version granted, not the one standing            | Unit: waits a month more while not carried                                     |
+| C18  | Rule: "cheaper" includes as dear (< to <=)                                             | Unit: any other change from the next month                                     |
+| C23  | Rule: amounts in two currencies compare                                                | Unit: nothing judged across currencies                                         |
+| C4   | Change: reads the earliest month granted, not the latest                               | A genuine upgrade                                                              |
+| C5   | Change: always replaces the open invoice                                               | Changed back with the carrying invoice open                                    |
+| C6   | Change: never replaces the open invoice                                                | "Moves nothing for a dispute…", whose voided invoice a change of plan replaced |
+| C19  | Reader: the next plan is reported from the next month, ignoring the month it waits for | The accepted window                                                            |
+| C22  | Upgrade: leaves a waiting change in place                                              | An upgrade over a waiting change                                               |
+| C22b | Upgrade: clears the waiting change but not its month                                   | An upgrade over a waiting change                                               |
+| C7   | Invoicing: a waiting change applies to the next month invoiced                         | The accepted window                                                            |
+| C8   | Invoicing: a waiting change applies from the month after its own (>= to >)             | Changed back before the upgrade was carried                                    |
+| C9   | Payment: paying the invoice that carries the upgrade clears the waiting change         | Changed back before the upgrade was carried                                    |
+| C9b  | Payment: paying never clears a change                                                  | Changed back before the upgrade was carried                                    |
+| C10  | Payment: a month invoiced at the waiting version keeps it waiting                      | A promotion ending before the next month                                       |
+| C11  | Entitlements: the scheduled version whatever month it waits for (the earlier coalesce) | In the dunning of the carrying month                                           |
+| C12  | Entitlements: never the scheduled version                                              | A genuine upgrade                                                              |
+| C12b | Entitlements: the waiting version only after the month it waits for (<= to <)          | In the dunning of the carrying month                                           |
+| C12c | Entitlements: a change with no month to wait for is never the unpaid month's version   | A genuine upgrade                                                              |
+| C13  | Guard: subscription_invoices_upgrade_carried dropped                                   | The database on its own                                                        |
+| C14  | Guard: no exception for a promotion that has ended (ADS-026)                           | A promotion ending before the next month                                       |
+| C14a | Guard: the exception lets through a standard version of another plan                   | **Survived**, all 53 tests passing                                             |
+| C14b | Guard: the exception lets through another promotion of the plan                        | **Survived**, all 53 tests passing                                             |
+| C14c | Guard: the exception lets through before the promotion has ended                       | **Survived**, all 53 tests passing                                             |
+| C15  | Guard: reads the earliest month granted, not the latest                                | Changed back before the upgrade was carried                                    |
+| C16  | Guard: an invoice in another currency is compared by amount                            | The database on its own                                                        |
+| C16b | Guard: a month granted in another currency is compared by amount                       | **Survived**, all 53 tests passing                                             |
+| C17  | Guard: a month granted at the standing price counts as not carried (>= to >)           | Changed back before the upgrade was carried                                    |
+| C25  | Guard: refuses an invoice as dear as the upgrade (< to <=)                             | The upgrade itself                                                             |
+| C20  | Constraint: organization_subscriptions_scheduled_from_names_a_change dropped           | The database on its own                                                        |
+| C21  | Revert: no refusal while a downgrade waits                                             | The revert refusal                                                             |
+
+**The four survivors are clauses no application path reaches.** Each guards a state only a
+write past the use-cases can make, so no test had made one.
+
+- **C14a, C14b and C14c** each drop one condition of the promotion exception:
+  - that the version billed is of the promotion's own plan;
+  - that it is a standard version;
+  - that the promotion has ended by the month's first day.
+
+  The use-cases invoice an ended promotion's month at its own plan's standard version,
+  and nothing else, so no invoice they write changed.
+
+- **C16b** compares a month granted in one currency with a version standing in another.
+  The use-cases price every plan in the billing currency, and an upgrade compares
+  versions in one currency, so the two never differ.
+
+As for U8 in the follow-ups' run, the database accepts such writes all the same. So a new
+test, "The promotion exception, on its own", writes each case past the use-cases.
+
+**Run 2, at `49f5dab`: all 4 killed.** The baseline passed first, 54 of 54. Each failed at
+its own assertion: "accepted" where the guard must refuse, for the three conditions, and a
+refusal where nothing may be judged, for the currency.
+
+| ID   | Mutation                                                             | Killed by                           |
+| ---- | -------------------------------------------------------------------- | ----------------------------------- |
+| C14a | Guard: the exception lets through a standard version of another plan | The promotion exception, on its own |
+| C14b | Guard: the exception lets through another promotion of the plan      | The promotion exception, on its own |
+| C14c | Guard: the exception lets through before the promotion has ended     | The promotion exception, on its own |
+| C16b | Guard: a month granted in another currency is compared by amount     | The promotion exception, on its own |
+
+### Migration `1797530000000-SubscriptionUpgradesCarried`
+
+Hand-written, forward-only, and reviewed line by line. It adds a column, a check, a
+trigger and its function, and replaces one function, keeping its signature. It writes no
+row.
+
+**Applied to a fresh database and to populated ones, on 2026-12-15,** on one scratch
+database, through the migration CLI and the test setups:
+
+| Step                                                                                                                                                                                                        | Result                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Fresh, through the migration CLI                                                                                                                                                                         | All 41 migrations applied, exit 0                                                                                                                                                                                                                                                                                            |
+| 1. Fresh through the e2e setup, then populated by the upgrade journey of `subscriptions.e2e-spec.ts`: an upgrade, its renewal paid at the new price, and a downgrade scheduled once the upgrade was carried | 1 subscription, 2 invoices, 2 months, 1 raise, 2 ledger postings and 95 audit events. The column, the check, the trigger and its function are present, and the entitlements read `scheduled_from`. Nothing waits. The entitlements read `paid` at the dearer version on 10 June, and `dunning` at the cheaper one on 10 July |
+| 2. Reverted over that data, then applied again                                                                                                                                                              | Exit 0 both ways. Every count and both answers about the entitlements are unchanged                                                                                                                                                                                                                                          |
+| 3. Fresh, populated by a downgrade waiting for an upgrade to be carried, then reverted                                                                                                                      | Refused: "Cannot revert SubscriptionUpgradesCarried1797530000000 while it holds records the earlier schema cannot: 1 downgrade(s) waiting for an upgrade to be carried." Nothing dropped: 41 migrations still applied, and every count and object unchanged                                                                  |
+
+CI's "Migrations are reversible" step reverts the latest migration and applies it again
+on an empty database.
+
+### The matrix (the carry rule)
+
+This pull request changes the text of ADS-021, ADS-022, ADS-024, ADS-025, FEE-012 and
+FEE-021. It changes no status, and adds or removes no row.
+
+- INV-D8's row is unchanged. Its note is in phase 7's evidence.
+- Each edited cell kept its table's width, so no other row moved.
+
+### Recorded runs (the carry rule)
+
+Every run used this session's own databases, never the default test database:
+
+- `pmtp_p8s2_test` with Redis index 7, for the branch;
+- `pmtp_p8s4wt_test` with Redis index 8, for the mutation worktree and both mutation runs;
+- `pmtp_p8s4_scratch` with Redis index 9, for the migration check.
+
+| Run                                                                            | Result                                                                                                                                                                                 | Cause and fix                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscription-rules.spec.ts`                                                   | 9 of 9                                                                                                                                                                                 | —                                                                                                                                                                                                   |
+| The carry rule's block, as first written                                       | 14 of 14                                                                                                                                                                               | —                                                                                                                                                                                                   |
+| The forced race with the billing job, job first, as first written              | Passed, but in 3.3 seconds: the deadlock between a change of plan and the job, ended and retried                                                                                       | The lock cycle above, which predates this change. The job is now held at the outbox, after its invoice. The database's count of deadlocks was 4 before the next run and 4 after it                  |
+| The five subscription specs, with `tenant-scoping-tables.spec.ts`              | 347 of 348 passed, 1 failed                                                                                                                                                            | The supply test lists every database function whose source names a subscription, and the new guard's was not on it. It is added. Its check that no trigger on a supply table calls one is unchanged |
+| `subscriptions.e2e-spec.ts`                                                    | 3 of 4 passed, 1 failed                                                                                                                                                                | The new requests' `Idempotency-Key` values were shorter than the eight characters a key needs, and were refused 400. Renamed; 4 of 4 on the next run                                                |
+| The carry rule's block, with the upgrade over a waiting change                 | 15 of 15                                                                                                                                                                               | —                                                                                                                                                                                                   |
+| `pnpm docs:api`                                                                | Exit 0: 34 folders, 295 requests                                                                                                                                                       | The OpenAPI document and the Postman collection changed only by `nextPlanFrom`                                                                                                                      |
+| The migration check                                                            | Four steps, as recorded above: fresh, populated, reverted and applied again over data, and the refusal while a downgrade waits                                                         | —                                                                                                                                                                                                   |
+| The mutation worktree's baseline, at `1b2407d`                                 | Unit 9 of 9; integration 83 of 83 over `subscription-endings.spec.ts`, `subscriptions.spec.ts`, `subscription-seats.spec.ts` and `subscription-billing-off.spec.ts`; e2e 4 of 4        | —                                                                                                                                                                                                   |
+| "Repeated", with the assertion that pins what stays open                       | 1 of 1                                                                                                                                                                                 | —                                                                                                                                                                                                   |
+| Mutation run 1, at `995f79f`                                                   | 32 mutations: 28 killed, 4 survived                                                                                                                                                    | Each survivor now has a test: "The promotion exception, on its own"                                                                                                                                 |
+| "The promotion exception, on its own"                                          | 1 of 1                                                                                                                                                                                 | —                                                                                                                                                                                                   |
+| Mutation run 2, at `49f5dab`                                                   | Baseline 54 of 54. 4 mutations: all killed                                                                                                                                             | —                                                                                                                                                                                                   |
+| Full run on the branch, on the final code: lint, typecheck, build, every suite | All pass: unit 2,362 of 2,362 in 81 files; integration 1,243 of 1,243 in 67 files, in 39 minutes with no restart; e2e 338 of 338 in 38 files; realtime 6 of 6, against the rebuilt app | Each suite ran alone                                                                                                                                                                                |
+| gitleaks 8.30.1, over the branch's commits                                     | No leaks                                                                                                                                                                               | —                                                                                                                                                                                                   |
+| `pnpm format:check`                                                            | Fails only on the untracked `docs/testing/` files                                                                                                                                      | Not this session's work, and not committed. CI checks a clean checkout. Every changed file passes prettier                                                                                          |

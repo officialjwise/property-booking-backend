@@ -445,8 +445,14 @@ listing, set by platform administrators. Build from
   - **`fee_collection_pauses` and `pmtp_fee_clock_reaches` are one clock for both fee
     kinds.** The lapse, billing and reminder jobs record the pause first; billing
     invoices nothing while it is off, and no longer fails its run.
-  - **An overdue listing's days past its cover are not invoiced** (FEE-021 bills from
-    today). Whether they should be is the product owner's question.
+  - **An overdue listing's days past its cover are not invoiced, on purpose** (the
+    product owner, later still on 2026-12-15). FEE-021 bills from today. The listing was
+    public on those days only because the platform could not take money. FEE-021 bills
+    dates a customer left uncovered, and an outage is not that. Never make overdue days
+    follow FEE-021; the evidence file has the reason.
+  - **INV-D8 is at the limit of one statement.** It names four ways to stand, each a
+    product-owner decision. A fifth exception means restating it around the property
+    they share, never adding a clause (phase 7's evidence, at its end).
 - Evidence and close-out: `docs/requirements/evidence/phase-07-payments-and-ledger.md`,
   with the CR-001 follow-up and the listing fee pause at its end. Each row's judgement
   against its statement, and what blocks it:
@@ -508,12 +514,22 @@ PRT-021, and most of ANL-013 to ANL-025.
       dearer per month raises each month still covering a later date, by a row beside it
       (`subscription_period_upgrades`), a month paid in advance and a trial included. No
       month starts or ends, and nothing is invoiced, prorated, refunded or forfeited. Any
-      other plan change waits for the next month.
+      other plan change waits for the next month, or longer under the carry rule below.
       - The close's rule, a fresh month at the full price, penalised spending more, and
         is gone. Its `subscription_period_endings` stays: nothing writes it, and readers
         honour its rows.
       - Upgrading and cancelling before the next invoice is a window the product owner
-        accepted. Build no guard against it.
+        accepted: one partial month of the difference, once. Build no guard against it.
+      - **An upgrade is carried by one invoice before a downgrade takes effect** (later
+        still on 2026-12-15). A cheaper version asked for before an invoice at the
+        upgraded price is paid applies from the month after the next invoice, so an
+        upgrade always costs at least one month at the dearer rate.
+        `organization_subscriptions.scheduled_from` holds that month (`nextPlanFrom`), and
+        `subscription_invoices_upgrade_carried` refuses a cheaper invoice before it.
+      - **That is not a change of mind about the window.** Upgrading and changing back,
+        repeated monthly, was never accepted, and is closed. Keep the two apart in any
+        changelog. An upgrade kept, or changed back after paying an invoice at its price,
+        is invoiced exactly as before.
     - **A lost dispute is a chargeback**, in FEE-019's shape: the payment reversed once,
       the month it bought ended by `subscription_chargebacks`, and the entitlements ending
       with it, with no dunning. Proven by concurrent transactions in both orders and a
@@ -627,9 +643,15 @@ PRT-021, and most of ANL-013 to ANL-025.
       plan;
     - an upgrade creates no invoice, so nothing lapses 14 days after one;
     - a chargeback's gap is deliberately not invoiced.
-  - **One question is new, for the product owner:** an upgrade followed at once by a
-    change back holds the dearer plan for the rest of the month, and the next invoice is
-    at the cheaper price. Repeated monthly, it holds the dearer plan indefinitely at the
-    cheaper price. Is that part of the accepted window?
+  - **The repeated upgrade is closed** (later still on 2026-12-15): an upgrade is carried
+    by one invoice before a downgrade takes effect. Three questions remain for the
+    product owner, in phase 8's evidence at its end:
+    - upgrading every other month still holds the dearer plan nearly always, paying the
+      two prices in turn, without bound;
+    - cancelling after an upgrade and subscribing again repeats the accepted window every
+      month, at the full difference;
+    - a subscription month paid after a collection pause is dated from the cover's end,
+      so the subscriber pays for its pause days. The overdue-days reason says a listing
+      should not. Should a subscriber?
 - Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`,
   with the follow-ups of later on 2026-12-15 at its end.

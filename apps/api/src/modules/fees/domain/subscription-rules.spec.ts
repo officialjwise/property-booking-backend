@@ -5,6 +5,7 @@ import {
 import {
   SUBSCRIPTION_INVOICE_LEAD_DAYS,
   addDays,
+  changeAppliesFrom,
   dunningStepsDue,
   lapsesOn,
   monthFrom,
@@ -103,6 +104,65 @@ describe('subscription rules (ADS-023 to ADS-026)', () => {
       expect(() => versionForMonth(promotion, [promotion], '2027-07-01')).toThrow(
         /no standard version/,
       );
+    });
+  });
+
+  describe('an upgrade carried by one invoice before a downgrade (ADR-0010, later still on 2026-12-15)', () => {
+    const ghs = (priceMinor: number) => ({ priceMinor, currency: 'GHS' });
+    const usd = (priceMinor: number) => ({ priceMinor, currency: 'USD' });
+
+    it('waits until the month after the next one invoiced for a cheaper version, while the subscription stands dearer than its latest month was granted at', () => {
+      const change = { nextMonth: '2027-06-03', standing: ghs(250_00), granted: ghs(50_00) };
+      expect(changeAppliesFrom({ ...change, target: ghs(50_00) })).toBe('2027-07-03');
+      expect(changeAppliesFrom({ ...change, target: ghs(249_99) })).toBe('2027-07-03');
+      // One month on by the calendar, as every invoice's month is.
+      expect(changeAppliesFrom({ ...change, nextMonth: '2027-01-31', target: ghs(50_00) })).toBe(
+        '2027-02-28',
+      );
+      // Amounts compare as integers, however many digits.
+      expect(
+        changeAppliesFrom({
+          nextMonth: '2027-06-03',
+          standing: { priceMinor: '100000000000', currency: 'GHS' },
+          granted: { priceMinor: '99999999999', currency: 'GHS' },
+          target: { priceMinor: '9', currency: 'GHS' },
+        }),
+      ).toBe('2027-07-03');
+    });
+
+    it('applies any other change from the next month, as before: once carried, with no upgrade behind it, before anything was granted, or to a version as dear', () => {
+      const target = ghs(50_00);
+      const at = { nextMonth: '2027-06-03', target };
+      expect(changeAppliesFrom({ ...at, standing: ghs(250_00), granted: ghs(250_00) })).toBeNull();
+      expect(changeAppliesFrom({ ...at, standing: ghs(250_00), granted: ghs(300_00) })).toBeNull();
+      expect(changeAppliesFrom({ ...at, standing: ghs(250_00), granted: null })).toBeNull();
+      expect(
+        changeAppliesFrom({
+          nextMonth: '2027-06-03',
+          standing: ghs(250_00),
+          granted: ghs(50_00),
+          target: ghs(250_00),
+        }),
+      ).toBeNull();
+    });
+
+    it('judges nothing across currencies: amounts in two do not compare', () => {
+      expect(
+        changeAppliesFrom({
+          nextMonth: '2027-06-03',
+          standing: ghs(250_00),
+          granted: usd(1),
+          target: ghs(50_00),
+        }),
+      ).toBeNull();
+      expect(
+        changeAppliesFrom({
+          nextMonth: '2027-06-03',
+          standing: ghs(250_00),
+          granted: ghs(50_00),
+          target: usd(1),
+        }),
+      ).toBeNull();
     });
   });
 });

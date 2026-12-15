@@ -274,6 +274,14 @@ export interface SubscribeRequest {
  *   - Any other version, the same price or cheaper, applies from the next
  *     month, as before (ADS-022). Null clears a change not yet in force. An
  *     unpaid invoice for that month is replaced by one for the new version.
+ *   - **An upgrade is carried by one invoice before a downgrade takes
+ *     effect** (the product owner's rule, later still on 2026-12-15). After
+ *     an upgrade no invoice has charged yet, a cheaper version applies from
+ *     the invoice after the one that first charges the upgraded price, not
+ *     from the next one. That invoice, issued or unpaid, is left as it is.
+ *     `nextPlanFrom` says when the change applies. An upgrade therefore
+ *     always costs at least one month at the dearer rate. Cancelling is
+ *     unchanged.
  *   - Refused `SUBSCRIPTION_STATE_INVALID` while pending or cancelling, and
  *     for an upgrade while a chargeback has left the subscription without
  *     cover until a later month begins.
@@ -327,8 +335,16 @@ export interface SubscriptionView {
   readonly state: SubscriptionState;
   readonly standing: SubscriptionStanding;
   readonly plan: SubscriptionPlanVersionView;
-  /** The version a plan change moves to from the next month. */
+  /** The version a plan change moves to, from `nextPlanFrom`. */
   readonly nextPlan: SubscriptionPlanVersionView | null;
+  /**
+   * The first day of the month `nextPlan` applies from; null with no change.
+   * Usually the next month invoiced, `coveredUntil`. After an upgrade no
+   * invoice has charged yet, a cheaper version waits one month more: the
+   * next invoice is at the upgraded price, and the change applies from the
+   * one after (ADR-0010, later still on 2026-12-15).
+   */
+  readonly nextPlanFrom: IsoDate | null;
   readonly cancelAtPeriodEnd: boolean;
   /**
    * The first day no paid month or trial still covers; null while pending.

@@ -433,11 +433,17 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       await this.reverse(manager, invoice.id);
     }
     // The month is at the version it was billed at; a change scheduled for
-    // it is now in force. A pending subscription goes live.
+    // it is now in force. A downgrade waiting for a later month stays
+    // scheduled: this is the invoice that carries the upgrade (ADR-0010). A
+    // pending subscription goes live.
+    const waits =
+      subscription.scheduledFrom !== null &&
+      invoice.periodStart < subscription.scheduledFrom &&
+      subscription.scheduledPlanVersionId !== invoice.planVersionId;
     const written = await this.lifecycle.write(manager, subscription, {
       state: SubscriptionState.Live,
       planVersionId: invoice.planVersionId,
-      scheduledPlanVersionId: null,
+      ...(waits ? {} : { scheduledPlanVersionId: null, scheduledFrom: null }),
     });
     await this.audit.record(
       {
