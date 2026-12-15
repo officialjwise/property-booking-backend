@@ -3650,3 +3650,349 @@ This change adds:
   - `feat/payouts-approval-execution`;
   - the RATE-002 constraint;
   - the open Dependabot pull requests.
+
+## Listing fees pause while fee collection is off, 2026-12-15 (later)
+
+This is a follow-up to phase 8's close, made in the same pull request as phase 8's revised
+upgrade rule. Its migration is `1797510000000-ListingFeeCollectionPauses`.
+
+The product owner answered on 2026-12-15, after phase 8 closed, and the answer is in
+ADR-0010's "Settled after acceptance", recorded before any code:
+
+- **Listing fees pause their clock while fee collection is off, as subscriptions do.**
+  The clock stops when collection stops, and resumes without resetting when it comes
+  back.
+- **A listing already lapsed stays lapsed.**
+- **Why.** The argument is stronger here than for subscriptions:
+  - a lapsed subscription removes capability;
+  - a lapsed listing fee withdraws listings from the public catalogue;
+  - switching payments off must never take down the catalogue.
+
+It closes the corner that slice 5's "For the product owner" raised and FEE-017 narrowed.
+FEE-017 already refuses to schedule a fee while collection is off. Until now, though,
+switching collection off once a fee was in force still withdrew every listing whose
+cover ended, from the day it ended, because nobody could pay.
+
+Requirements: FEE-010, FEE-011, FEE-012, FEE-017, FEE-020 and INV-D8.
+
+### Read this first: the pause before production
+
+- **No listing owes a fee in production before `[GATE-PSP]`.** FEE-017 refuses to
+  schedule one while collection is off. So the pause matters only once collection has
+  been on and is switched off again.
+- **Switching `FEATURE_PAYMENTS` off no longer takes down the catalogue.** A listing
+  whose cover ends while collection is off stays public, and so does one in a response
+  window.
+- **The pause is recorded by the jobs, as the subscriptions' is.**
+  - Each run of the lapse, billing and reminder jobs records whether collection is on,
+    before it reads anything.
+  - So up to a minute of the clock can run between the switch and the record.
+  - A deployment that switches collection off with no job running keeps the clock
+    going. Jobs run where `APP_ROLE` runs them.
+- **An overdue listing's days past its cover are not invoiced.**
+  - When it renews, FEE-021 invoices the earliest dates from today that nothing covers.
+  - So the listing stayed public from the cover's end to the payment without paying
+    for those days.
+  - A response window works the same way: the days before its first payment are not
+    invoiced either.
+  - A subscription differs. A month in dunning begins at the cover's end, so paying it
+    pays for its dunning days.
+  - **Whether an overdue listing should pay for those days is the product owner's to
+    decide.** Nothing was changed without that decision.
+- **A listing taken down while overdue cannot come back without paying.** That is the
+  response window's rule too: only `paid` and `not_owed` let a listing publish.
+
+### The clock
+
+`fee_collection_pauses` is now one record for both kinds of fee. It is the subscriptions'
+record from phase 8's close, unchanged. `FeeCollectionPauses` moved from the subscription
+code to `fee-collection-pauses.ts`, unchanged.
+
+`pmtp_fee_clock_reaches(from, due, at)` answers one question: when does a clock that
+started at `from`, and was due at `due`, actually fall due?
+
+- **Time collection was off does not count.** It counts in seconds, so no time zone or
+  daylight saving moves it.
+- **A pause still open is taken to end at `at`.** While collection is off, every answer
+  reads "if it resumed now". So nothing lapses while it is off.
+- **A clock that ran out before collection stopped has lapsed.** A pause after that
+  moves nothing.
+- **`pmtp_dunning_clock_reaches` is now this function, counted in days.** Subscriptions'
+  dunning and listing fees' lapses read one timeline.
+
+A listing fee has no grace after its cover: the listing lapses on the first day nothing
+covers. So the clock that stops is the time a listing has to pay before that day:
+
+| Clock                | Runs                                                                                                  | Due                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------- |
+| After a paid period  | The calendar month before the cover ends, in the property's calendar, in which the next period is due | When the cover ends             |
+| In a response window | The first fee's first month, from the fee's instant                                                   | When the window ends, as before |
+
+A listing lapses later by exactly the time collection was off within that month. A
+pause before the month moves nothing. A cover that a chargeback ended has no clock,
+paused or not. The money was taken back, and collection being off did not cause that.
+
+### The standing
+
+`pmtp_listing_fee_position(listing, at)` answers the standing, the instant the listing
+lapses unless it pays, and the date its cover ended. `pmtp_listing_fee_standing` returns
+its standing. The publish gate, the public read, search, the jobs and the triggers all
+call it, as before.
+
+| Standing          | When                                                                                                                                                    | Public | May publish |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------- |
+| `not_owed`        | No fee in force for the listing's intent                                                                                                                | Yes    | Yes         |
+| `paid`            | A paid period covers today, as far as no chargeback ended it                                                                                            | Yes    | Yes         |
+| `response_window` | Published before the first fee for its intent, and that fee's first month has not run on the clock, with no chargeback                                  | Yes    | No          |
+| `overdue` (new)   | Published, the cover ended, and the month before that end has not run on the clock, because collection was off for part of it. Never after a chargeback | Yes    | No          |
+| `unpaid`          | None of these                                                                                                                                           | No     | No          |
+
+**The database's existing guards decide the rest, unchanged.**
+
+- `listings_fee_lapse_only_when_unpaid` refuses a fee lapse while the listing is
+  overdue, whoever writes it.
+- `listings_published_with_fee_paid` refuses a publication unless the listing is `paid`
+  or `not_owed`.
+
+### The jobs
+
+- **The lapse job** records the pause first, then withdraws only `unpaid` listings, as
+  before. An overdue listing is in standing, so it is left alone.
+- **The billing job** records the pause first. While collection is off it invoices
+  nothing, and the run succeeds.
+  - **This changes slice 5's behaviour.** Until now a run with collection off and a
+    listing to bill failed, and was recorded as failed in `job_runs`.
+  - The pause record now shows that collection was off.
+- **The reminder job** records the pause first. While collection is off it reminds
+  nobody, because nothing can be paid.
+  - A reminder falls due `LISTING_FEE_REMINDER_DAYS` (7) before the lapse on the clock,
+    not before the cover's end.
+  - A lapse that moved later is reminded later.
+  - A listing whose period ended while collection was off is reminded once collection
+    resumes. The reminder carries the instant it lapses.
+  - A cover that a chargeback ended has no clock. It is reminded a week before that end,
+    as before the pause existed, and not after it.
+  - Where the lapse moved, the reminder says so: "Fee collection was off, so the
+    listing stays published until …", or "… off for part of the month before it …"
+    for a period still running. Its details carry `lapsesAt`.
+
+### The contract
+
+The shape changes only by addition:
+
+- `ListingFeeStandingState.Overdue` (`overdue`). A frontend switch over the standing must
+  handle it;
+- `ListingFeeStandingView.overdue`, set only while overdue: `ListingFeeOverdueView`, with
+  `coverEndedOn`, `lapsesAt`, `secondsLeft`, `paused` and `timeZone`;
+- `ListingFeeResponseWindowView.paused`;
+- `lapsesAt` in a `listing_fee_period_ending` notice's details, where the lapse moved.
+
+**One meaning changes.** A response window's `endsOn` and `endsAt` move later by the time
+collection was off. While collection is off they read as if it resumed now, and
+`secondsLeft` stands still. No route was added or removed.
+
+These fields shipped in v0.6.0, so the next release note must say that their meaning
+changed.
+
+### Proof
+
+`test/integration/listing-fee-pauses.spec.ts` holds 15 tests, all passing. Each moves the
+clock through a pause and its end, then reads the public surface, the jobs, the billing
+screen and the database's own refusals at each step.
+
+| Test                                                   | What it proves                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stops the clock and resumes it without resetting       | The cover ends on 14 April. Collection is off from 10 April, noon, to 25 April, noon, with three and a half days of the month left. The listing stays public and `overdue`, and lapses on 29 April at 00:00, not at once, and not a month after the resume                                           |
+| Counts only off-time within the month before the end   | A three-day pause moves the lapse of a cover ending that month by three days. It does not move one whose month began after the pause                                                                                                                                                                 |
+| Renews while overdue                                   | The listing never leaves the public surface. The renewal runs from the day it is paid, and the overdue days are not invoiced                                                                                                                                                                         |
+| A response window's clock stops too                    | Nothing is invoiced while collection is off. The window ends five days and a second late, not a month after the resume                                                                                                                                                                               |
+| No revival                                             | A listing whose cover ended 30 seconds before collection stopped stays lapsed. It is not reminded, is withdrawn by the job while collection is off, cannot publish unpaid, and comes back only by paying                                                                                             |
+| A chargeback lapses at once, paused or not             | The month in force: unpaid that day, and withdrawn while collection is off. A month paid in advance: the month in force runs to its end, then the listing lapses with no clock                                                                                                                       |
+| A chargeback, the clock and the reminder               | A cover a chargeback ended has no clock. It is still reminded a week before that end, in the plain wording. A chargeback of a month that had already run out, on the day it ended, leaves the listing overdue and its lapse where it was                                                             |
+| A month charged back once it had run out, while off    | Its clock is untouched: the listing stays overdue, is reminded once collection resumes with the moved instant, and lapses then                                                                                                                                                                       |
+| An overdue listing taken down stays down until it pays | Withdrawn by its organization while overdue, it reads `unpaid`, and cannot publish again until it pays                                                                                                                                                                                               |
+| Reminders, period ended while off                      | Nobody is reminded while collection is off. Once it resumes, the listing is reminded a week before its moved lapse, with that instant                                                                                                                                                                |
+| Reminders, period still running                        | A three-day pause moves the reminder from the 7th to the 10th, and the text says until when the listing stays published                                                                                                                                                                              |
+| Reminders, collection stopping inside the week         | A listing never reminded, whose collection stops four days before its cover ends, is not reminded while collection is off. Once it resumes, it is reminded at once, with the moved instant                                                                                                           |
+| The database refuses an early lapse                    | A raw fee-lapse write is refused (`listings_fee_lapse_only_when_unpaid`) one second before the moved lapse, and allowed at it                                                                                                                                                                        |
+| The clock on its own                                   | `pmtp_fee_clock_reaches` read directly. Off-time within the clock counts. A clock that started inside a pause runs from its end. A pause after the clock ran out moves nothing, to the second at the boundary. An open pause ends at the instant asked about. The dunning clock is the same function |
+| Three jobs at once, in rounds                          | The lapse, billing and reminder jobs seeing collection off together open one pause, and seeing it back on close it once, three rounds                                                                                                                                                                |
+
+**Elsewhere:**
+
+- `fee-publication-journey.e2e-spec.ts` gains one test: over HTTP, the listing stays at
+  `GET /published-listings/{id}` while collection is off, and its billing screen reads
+  `overdue` and `paused`. It comes down only once the time it had left has run.
+- The subscription specs still pass unchanged: `subscription-endings.spec.ts`'s seven
+  dunning-pause tests read the shared clock through `pmtp_dunning_clock_reaches`.
+
+**No existing assertion was loosened.**
+
+- `listing-fee-standing.spec.ts` now also asserts `overdue: null` and the response
+  window's `paused: false`.
+- Two specs changed only the path they import `FeeCollectionPauses` from.
+
+### Decisions a human might have made differently
+
+- **The clock is the month before the cover ends, not a grace after it.** A listing fee
+  has never had a grace, and the product owner asked for the clock to stop, not for one
+  to be added. With collection on throughout, every listing lapses exactly when it did
+  before.
+- **The overdue days are not invoiced.** This is in "Read this first", for the product
+  owner.
+- **A pause before the month moves nothing.** A listing that renewed early, and whose
+  next month began after collection resumed, had its whole month to pay in.
+- **One pause record for both kinds of fee.** `FEATURE_PAYMENTS` is one switch, so the
+  record of it is one timeline.
+- **The reminder is due by the clock, not by the calendar.** A reminder that said "ends
+  on 14 April" while the listing would stay public until the 29th would mislead.
+
+### Found by the mutation run: a reminder this branch had stopped sending
+
+The first version of this change rewrote `pmtp_listing_fee_periods_ending` to remind by
+the clock. It also left out any cover whose end a chargeback had caused, so that no
+reminder would promise a moved lapse that such a cover does not have.
+
+**That went too far.** Take a listing whose month paid in advance is charged back before
+it begins. Its cover now ends with the month in force, and nothing is paid after it.
+
+- The earlier function reminded it a week before that end, which is right. The month in
+  force still covers today, and paying the next period keeps the listing up.
+- The rewritten one never did.
+
+No test covered the case, so nothing failed. The mutation run showed it: P15, which
+removed the exclusion, survived. Reading why it survived found the gap.
+
+**The fix.** A cover a chargeback ended now has no clock, rather than no reminder. Its
+lapse is its end.
+
+- It is reminded a week before that end, in the plain wording, as it was before this
+  change.
+- It is not reminded once the end has passed: the listing has lapsed, and the chargeback
+  notice already told the organization.
+
+`1797510000000` has not shipped, so the migration was corrected in place.
+
+**The proof.**
+
+- The test "gives a cover a chargeback ended no clock, but still reminds it before that
+  end" covers the case.
+- Run 2 below puts the regression's effect back as mutation R1, and that test fails
+  on it.
+
+### Mutation run
+
+**How it ran.**
+
+- Each mutation edits the migration or the code in a separate worktree. It then runs
+  `listing-fee-pauses.spec.ts` with `--bail=1`, and restores the file.
+- Every restore was checked byte for byte against a copy taken before the run.
+- A mutation of the migration runs against a schema the integration setup rebuilds from
+  the edited migration.
+- Run 1 was at `de59632`, when the spec held 11 tests. Run 2 was at `4b73e6b`, with
+  its 15.
+- Both ran on their own database and Redis index, apart from the branch's. Neither
+  needed a retry for the infrastructure.
+
+**Run 1: 20 of 26 killed.** Each row names the first test that failed.
+
+| ID  | Mutation                                                                                         | Killed by                                              |
+| --- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| P1  | Clock: ignores every pause (due at the instant it was due)                                       | Stops the clock and resumes it without resetting       |
+| P2  | Clock: a pause still open counts no time until it is closed                                      | Stops the clock and resumes it without resetting       |
+| P3  | Clock: resets when collection resumes (the whole month again)                                    | Stops the clock and resumes it without resetting       |
+| P4  | Clock: a clock that ran out before collection stopped is revived (drop the ran-out return)       | **Survived**, all 11 tests passing                     |
+| P5  | Clock: a pause starting the instant the clock runs out revives it (>= to >)                      | **Survived**, all 11 tests passing                     |
+| P6  | Cover clock: no time before the cover ends (a pause moves nothing)                               | Stops the clock and resumes it without resetting       |
+| P7  | Cover clock: two months before the cover ends (a pause before its month counts)                  | Counts only off-time within the month before the end   |
+| P8  | Position: never overdue (a cover ending while collection is off lapses at once)                  | Stops the clock and resumes it without resetting       |
+| P9  | Position: a cover a chargeback ended keeps a clock                                               | A chargeback lapses at once, paused or not             |
+| P10 | Position: a chargeback of a month already run out also stops the clock (drop "< upper")          | **Survived**, all 11 tests passing                     |
+| P11 | Position: a listing taken down is overdue too (drop the status check)                            | An overdue listing taken down stays down until it pays |
+| P12 | Response window: its clock ignores pauses                                                        | A response window's clock stops too                    |
+| P13 | Reminders: due a week before the cover ends, not the moved lapse                                 | Reminders, period ended while off                      |
+| P14 | Reminders: also once the listing has lapsed (drop p_at < lapses_at)                              | **Survived**, all 11 tests passing                     |
+| P15 | Reminders: a cover a chargeback ended is reminded too                                            | **Survived**, all 11 tests passing                     |
+| P16 | Reminders: only while the period still covers today (a period ended while off is never reminded) | Reminders, period ended while off                      |
+| A1  | Lapse job: does not record whether collection is on                                              | Stops the clock and resumes it without resetting       |
+| A2  | Billing job: does not record whether collection is on                                            | A response window's clock stops too                    |
+| A3  | Billing job: tries to invoice while collection is off                                            | A response window's clock stops too                    |
+| A4  | Reminder job: reminds while collection is off                                                    | **Survived**, all 11 tests passing                     |
+| A5  | Reminder job: does not record whether collection is on                                           | Reminders, period ended while off                      |
+| A6  | Reminder: never says the lapse moved                                                             | Reminders, period ended while off                      |
+| A7  | Reminder: the wording for an ended period and a running one swapped                              | Reminders, period ended while off                      |
+| A8  | Billing screen: never says the clock is paused                                                   | Stops the clock and resumes it without resetting       |
+| A9  | Lapse job: overdue is out of standing                                                            | Stops the clock and resumes it without resetting       |
+| A10 | Pauses: collection back on never closes the open pause                                           | Stops the clock and resumes it without resetting       |
+
+**The six survivors, and what was done about each:**
+
+- **P4 and P5, the clock's "ran out" rule and its boundary.**
+  - For any question about the present they change nothing. A clock that ran out has
+    lapsed either way, and every standing reads the same.
+  - They show only in the instant the clock reports.
+  - "The clock on its own" now reads the clock directly, to the second at the boundary.
+- **P10, a chargeback of a month that had already run out.** No test charged back such a
+  month. "A month charged back once it had run out, while off" does now, and so does the
+  second half of "A chargeback, the clock and the reminder".
+- **P14, reminding a listing once it has lapsed.** "No revival" now also asserts that a
+  listing past its lapse is not reminded.
+- **P15, reminding a cover a chargeback ended.** It survived because no test reached the
+  case, and that exposed the regression above. Its code is gone, so run 2 replaces it
+  with P15b and R1.
+- **A4, reminding while collection is off.** Every scenario's pause began more than a
+  week before the lapse, so no reminder was due while collection was off.
+  "Reminders, collection stopping inside the week" stops collection inside that week.
+
+**Run 2: all 8 killed.** It ran the five survivors whose code is unchanged, and three
+new mutations of the corrected reminder:
+
+- P10r carries P10 over to the reminder;
+- P15b gives a cover a chargeback ended the clock again;
+- R1 puts the regression's effect back.
+
+The baseline passed first, 53 of 53: the 15 tests here, and the 38 of
+`subscription-endings.spec.ts`.
+
+| ID   | Mutation                                                                                   | Killed by                                           |
+| ---- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| P4   | Clock: a clock that ran out before collection stopped is revived (drop the ran-out return) | The clock on its own                                |
+| P5   | Clock: a pause starting the instant the clock runs out revives it (>= to >)                | The clock on its own                                |
+| P10  | Position: a chargeback of a month already run out also stops the clock (drop "< upper")    | A chargeback, the clock and the reminder            |
+| P10r | Reminders: a chargeback of a month already run out also stops the clock (drop "< upper")   | A month charged back once it had run out, while off |
+| P14  | Reminders: also once the listing has lapsed (drop p_at < lapses_at)                        | No revival                                          |
+| P15b | Reminders: a cover a chargeback ended runs on the clock                                    | A chargeback, the clock and the reminder            |
+| R1   | Reminders: a cover a chargeback ended is never reminded (the regression's effect)          | A chargeback, the clock and the reminder            |
+| A4   | Reminder job: reminds while collection is off                                              | Reminders, collection stopping inside the week      |
+
+### Migration `1797510000000-ListingFeeCollectionPauses`
+
+Hand-written, forward-only, and reviewed line by line. **It holds no records:** it adds
+and replaces functions only, and creates no table, constraint or trigger.
+
+- **It adds** `pmtp_fee_clock_reaches`, `pmtp_listing_fee_cover_lapses_at` and
+  `pmtp_listing_fee_position`.
+- **It replaces two functions, keeping each signature:**
+  - `pmtp_dunning_clock_reaches`, now the shared clock counted in days;
+  - `pmtp_listing_fee_standing`, now the standing `pmtp_listing_fee_position` answers.
+    Every trigger and reader that calls it reads the new rule, unchanged.
+- **It recreates `pmtp_listing_fee_periods_ending`**, which returns two more columns: the
+  instant the listing lapses, and whether its period has ended.
+- **Its `down` restores the three earlier functions, verbatim, and drops the new ones.**
+  With no records of its own it reverts over any data. The earlier rule then reads an
+  overdue listing as `unpaid`.
+
+**Applied to a fresh database and to a populated one, on 2026-12-15.**
+
+- It was applied fresh, through the migration CLI.
+- It was then populated by the e2e pause journey, reverted over that data and applied
+  again, with every count unchanged.
+- One check ran both of this pull request's migrations. Its steps and results are in
+  phase 8's evidence, "Follow-ups to the close", under "Migrations `1797510000000` and
+  `1797520000000`".
+
+### Recorded runs
+
+The runs of this change, with the upgrade rule's and the timing's, are recorded once,
+in phase 8's evidence, "Follow-ups to the close", under "Recorded runs (the
+follow-ups)".

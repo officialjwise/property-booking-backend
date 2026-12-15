@@ -23,4 +23,12 @@ export interface FeeEventPayload {
   readonly periodEnd: string;
   /** For a chargeback, the date the period stopped covering; for a reminder, the date it ends. */
   readonly endsOn?: string;
+  /**
+   * For a reminder whose listing lapses later than its period ends, because
+   * fee collection was off: the instant it lapses unless the next period is
+   * paid (settled later on 2026-12-15).
+   */
+  readonly lapsesAt?: string;
+  /** For a reminder: true when the period has already ended and the listing is overdue. */
+  readonly periodEnded?: boolean;
 }

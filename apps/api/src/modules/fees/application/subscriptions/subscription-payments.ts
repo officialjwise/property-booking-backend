@@ -36,7 +36,7 @@ import {
 import { utcDateOf } from '../../domain/subscription-rules';
 import { databaseRefusal } from '../fee-support';
 import { FeeReconciliationQueue } from '../fee-reconciliation.use-cases';
-import { FeeCollectionPauses } from './subscription-cover';
+import { FeeCollectionPauses } from '../fee-collection-pauses';
 import { SubscriptionLifecycle } from './subscription-lifecycle';
 import {
   SUBSCRIPTION_ATTEMPTS,
@@ -263,7 +263,10 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
    * payment bought, ending it today or before it began; reverses the
    * payment if the invoice was paid; tells the organization; and settles the
    * subscription, which lapses at once if no later month covers it. A month
-   * an upgrade had already ended loses nothing more, and the notice says so.
+   * an upgrade had already ended loses nothing more, and the notice says so:
+   * an ending the earlier upgrade rule recorded (ADR-0010). An upgrade no
+   * longer ends a month; one it raised to a dearer version ends here like
+   * any other.
    */
   private async chargeBack(
     manager: EntityManager,
@@ -275,7 +278,8 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
   ): Promise<void> {
     const today = utcDateOf(now);
     const endsOn = today > invoice.periodStart ? today : invoice.periodStart;
-    // An upgrade may have ended the month already, by a record beside it.
+    // An upgrade under the earlier rule may have ended the month already, by
+    // a record beside it. None is written now, but those written stand.
     const [upgraded] = await manager.query<Array<{ ends_on: string }>>(
       `SELECT to_char(e.ends_on, 'YYYY-MM-DD') AS ends_on
          FROM subscription_period_endings e

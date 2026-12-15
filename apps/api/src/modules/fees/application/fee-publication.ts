@@ -9,6 +9,7 @@ import { AppError } from '@/common/errors/app-error';
 import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { ListingConditionProviders, ListingLifecycle } from '@/modules/listings/public';
+import { FeeCollectionPauses } from './fee-collection-pauses';
 import { IssueListingFeeInvoiceUseCase } from './fee-invoice.use-cases';
 import { databaseRefusal } from './fee-support';
 
@@ -32,13 +33,32 @@ const TICK_MS = 60_000;
  * - `paid`: a paid period covers the present, in its property's calendar;
  * - `response_window`: published before the first fee for its intent took
  *   effect, and within that fee's first period, unless a fee payment of its
- *   was charged back (FEE-019);
+ *   was charged back (FEE-019). The period's clock counts no time while fee
+ *   collection was off (settled later on 2026-12-15);
+ * - `overdue`: published, its paid cover over, and the month before the
+ *   cover ended not yet run on the same clock, because collection was off
+ *   for part of it. Never after a cover a chargeback ended;
  * - `unpaid`: none of these. A charged-back period covers nothing from the
  *   day it was charged back.
+ *
+ * Only `paid` and `not_owed` let a listing publish; the database's trigger
+ * says so (`listings_published_with_fee_paid`).
  */
-export type FeeStandingValue = 'not_owed' | 'paid' | 'response_window' | 'unpaid';
+export type FeeStandingValue = 'not_owed' | 'paid' | 'response_window' | 'overdue' | 'unpaid';
 
-const IN_STANDING: readonly FeeStandingValue[] = ['not_owed', 'paid', 'response_window'];
+const IN_STANDING: readonly FeeStandingValue[] = ['not_owed', 'paid', 'response_window', 'overdue'];
+
+/**
+ * Where a listing stands, with the instant it lapses unless it pays while in
+ * a response window or overdue, and the first date no paid period covered
+ * while overdue (`pmtp_listing_fee_position`). While collection is off, the
+ * instant assumes it resumes at `at`.
+ */
+export interface FeePosition {
+  readonly standing: FeeStandingValue;
+  readonly lapsesAt: Date | null;
+  readonly coverEndedOn: string | null;
+}
 
 /**
  * FEE-010, INV-D8: answers the publish gate's fee condition and every public
@@ -60,6 +80,19 @@ export class ListingFeeStanding implements OnModuleInit {
       [listingId, at],
     );
     return row?.standing ?? null;
+  }
+
+  async position(manager: EntityManager, listingId: string, at: Date): Promise<FeePosition | null> {
+    const [row] = await manager.query<
+      Array<{ standing: FeeStandingValue; lapses_at: Date | null; cover_ended_on: string | null }>
+    >(
+      `SELECT standing, lapses_at, to_char(cover_ended_on, 'YYYY-MM-DD') AS cover_ended_on
+         FROM pmtp_listing_fee_position($1, $2)`,
+      [listingId, at],
+    );
+    return row
+      ? { standing: row.standing, lapsesAt: row.lapses_at, coverEndedOn: row.cover_ended_on }
+      : null;
   }
 
   async inStanding(
@@ -92,6 +125,13 @@ function workerDue(config: AppConfig): boolean {
  * after this job read the listing as unpaid, and before it wrote, is caught
  * by the database (`listings_fee_lapse_only_when_unpaid`) and the listing
  * stays published. Every run is recorded.
+ *
+ * Settled later on 2026-12-15: each run first records whether fee
+ * collection is on (`fee_collection_pauses`). While it is off the clock that
+ * lapses a listing stands still, so a listing whose cover ends is `overdue`,
+ * not `unpaid`, and nothing is withdrawn; when collection resumes, the clock
+ * runs on from where it stopped. A listing that lapsed before collection
+ * stopped stays lapsed.
  */
 @Injectable()
 export class ListingFeeLapseJob {
@@ -106,6 +146,7 @@ export class ListingFeeLapseJob {
     private readonly runs: JobRuns,
     private readonly lifecycle: ListingLifecycle,
     private readonly standing: ListingFeeStanding,
+    private readonly pauses: FeeCollectionPauses,
   ) {}
 
   @Interval('listing-fee-lapse', TICK_MS)
@@ -135,6 +176,10 @@ export class ListingFeeLapseJob {
   run(): Promise<JobRunRecord> {
     return this.runs.record('listing-fee-lapse', async (runId) => {
       const now = this.clock.now();
+      // Settled later on 2026-12-15: whether the platform can collect,
+      // recorded first, so the clock this run reads stops or resumes from
+      // now and nothing lapses while collection is off.
+      await this.pauses.observe(this.dataSource.manager, this.config.features.payments, now);
       const pageSize = this.config.catalogue.jobBatch;
       let after: string | null = null;
       let examined = 0;
@@ -190,8 +235,12 @@ export class ListingFeeLapseJob {
  * invoice for its next period, as the system. It never withdraws anything:
  * that is the lapse job's, once the window has ended unpaid.
  *
- * Invoicing needs `FEATURE_PAYMENTS`. With it off and a listing to bill,
- * the run fails and is recorded as failed, rather than skipping in silence.
+ * Invoicing needs `FEATURE_PAYMENTS`. Each run first records whether it is
+ * on (`fee_collection_pauses`); while it is off the run invoices nothing,
+ * and the response windows' clocks stand still until it resumes (settled
+ * later on 2026-12-15). Until then a
+ * run with collection off and a listing to bill failed, and was recorded as
+ * failed: the pause is that record now.
  */
 @Injectable()
 export class ListingFeeBillingJob {
@@ -203,6 +252,7 @@ export class ListingFeeBillingJob {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRuns,
     private readonly invoices: IssueListingFeeInvoiceUseCase,
+    private readonly pauses: FeeCollectionPauses,
   ) {}
 
   @Interval('listing-fee-billing', TICK_MS)
@@ -227,6 +277,9 @@ export class ListingFeeBillingJob {
   run(): Promise<JobRunRecord> {
     return this.runs.record('listing-fee-billing', async () => {
       const now = this.clock.now();
+      const collecting = this.config.features.payments;
+      await this.pauses.observe(this.dataSource.manager, collecting, now);
+      if (!collecting) return { examined: 0, affected: 0 };
       const pageSize = this.config.catalogue.jobBatch;
       let after: string | null = null;
       let examined = 0;
@@ -246,7 +299,7 @@ export class ListingFeeBillingJob {
             if (!replayed) affected += 1;
           } catch (error) {
             // Its organization invoiced it first, or it changed under this run:
-            // the next run looks again. Collection switched off is not skipped.
+            // the next run looks again. Any other refusal fails the run.
             if (error instanceof AppError && LEFT_FOR_THE_NEXT_RUN.has(error.code)) continue;
             throw error;
           }

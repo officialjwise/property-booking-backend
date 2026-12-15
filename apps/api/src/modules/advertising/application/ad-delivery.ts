@@ -7,7 +7,7 @@ import {
   AdPricingModel,
   ErrorCode,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
@@ -22,6 +22,7 @@ import {
   viewerDigest,
   type Viewer,
 } from '../domain/advertising-rules';
+import type { AdCampaignEntity } from '../infrastructure/advertising.entities';
 import { AdvertisingTables } from '../infrastructure/advertising-tables';
 
 /** Every campaign that can deliver: serving reads across advertisers, never for one. */
@@ -105,10 +106,14 @@ export class AdDelivery {
    * naming `localities` (null: none), most of their budget left first, so a
    * campaign that has spent least is shown first. A campaign that targets
    * localities is shown only where one is named; one that targets none, everywhere.
+   *
    * Only an organization whose subscription includes the placement at `at`
-   * is a candidate (ADS-021): the entitlements are read from the database
-   * in the same query, so a lapse or a downgrade stops delivery on the next
-   * request, whatever any job has done.
+   * is a candidate (ADS-021). Its entitlements are read from the database at
+   * this request, so a lapse or a downgrade stops delivery on the next one,
+   * whatever any job has done. They are read once per advertiser, not once
+   * per campaign: first the organizations with a campaign that could deliver
+   * here, then which of them hold the placement, then their campaigns. Nothing
+   * read here outlives the request.
    */
   async candidates(
     placement: AdPlacement,
@@ -116,28 +121,21 @@ export class AdDelivery {
     localities: readonly string[] | null,
   ): Promise<DeliveryCandidate[]> {
     const manager = this.dataSource.manager;
-    const builder = AdvertisingTables.campaigns
-      .createQueryBuilder(manager, SERVING, 'campaign')
-      .andWhere(`campaign.state = 'active'`)
-      .andWhere('campaign.starts_at <= :at AND campaign.ends_at > :at', { at })
-      .andWhere(':placement = ANY (campaign.placements)', { placement })
-      .andWhere('campaign.spent_minor < campaign.budget_minor')
-      .andWhere(
-        `EXISTS (SELECT 1 FROM pmtp_organization_entitlements(campaign.organization_id, :at) held
-                  WHERE :placement = ANY (held.promoted_placements))`,
-        { at, placement },
-      );
-    if (localities === null || localities.length === 0) {
-      builder.andWhere('cardinality(campaign.target_localities) = 0');
-    } else {
-      builder.andWhere(
-        `(cardinality(campaign.target_localities) = 0 OR EXISTS (
-           SELECT 1 FROM unnest(campaign.target_localities) AS target
-            WHERE lower(target) = ANY (:names)))`,
-        { names: localities.map((name) => name.trim().toLowerCase()) },
-      );
+    const advertisers = await this.deliverable(manager, placement, at, localities)
+      .select('campaign.organization_id', 'organization_id')
+      .distinct(true)
+      .getRawMany<{ organization_id: string }>();
+    const entitled = await this.entitlements.holdingPlacement(
+      manager,
+      advertisers.map((row) => row.organization_id),
+      placement,
+      at,
+    );
+    if (entitled.length === 0) {
+      return [];
     }
-    const campaigns = await builder
+    const campaigns = await this.deliverable(manager, placement, at, localities)
+      .andWhere('campaign.organization_id IN (:...entitled)', { entitled })
       .orderBy('campaign.spent_minor::numeric / campaign.budget_minor', 'ASC')
       .addOrderBy('campaign.created_at', 'ASC')
       .addOrderBy('campaign.id', 'ASC')
@@ -162,6 +160,36 @@ export class AdDelivery {
         organizationId: campaign.organizationId,
         listingId: campaign.listingId,
       }));
+  }
+
+  /**
+   * Campaigns active and in schedule at `at`, targeting `placement` and the
+   * surface's localities, with budget left: everything but the advertiser's
+   * entitlements, which `candidates` reads once per advertiser.
+   */
+  private deliverable(
+    manager: EntityManager,
+    placement: AdPlacement,
+    at: Date,
+    localities: readonly string[] | null,
+  ): SelectQueryBuilder<AdCampaignEntity> {
+    const builder = AdvertisingTables.campaigns
+      .createQueryBuilder(manager, SERVING, 'campaign')
+      .andWhere(`campaign.state = 'active'`)
+      .andWhere('campaign.starts_at <= :at AND campaign.ends_at > :at', { at })
+      .andWhere(':placement = ANY (campaign.placements)', { placement })
+      .andWhere('campaign.spent_minor < campaign.budget_minor');
+    if (localities === null || localities.length === 0) {
+      builder.andWhere('cardinality(campaign.target_localities) = 0');
+    } else {
+      builder.andWhere(
+        `(cardinality(campaign.target_localities) = 0 OR EXISTS (
+           SELECT 1 FROM unnest(campaign.target_localities) AS target
+            WHERE lower(target) = ANY (:names)))`,
+        { names: localities.map((name) => name.trim().toLowerCase()) },
+      );
+    }
+    return builder;
   }
 
   /**

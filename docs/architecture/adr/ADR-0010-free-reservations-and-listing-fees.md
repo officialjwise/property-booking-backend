@@ -9,11 +9,15 @@
   is off, the billing currency, and a charged-back fee payment. 2026-12-14: an invoice is
   for the earliest dates a listing does not cover. 2026-12-15: phase 8's answers, on the
   booking-money figures, a referral commission, the custody reading, collection being off,
-  and three subscription rules
+  and three subscription rules. 2026-12-15, later: an upgrade keeps the month already paid
+  for, replacing that day's first upgrade rule; listing fees pause while collection is
+  off; and why a subscription's chargeback gap is not invoiced
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
-  phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15
+  phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15;
+  ADS-021 to ADS-025 revised, and FEE-010 to FEE-012, FEE-020 and INV-D8 settled, later
+  that day
 
 ## Context
 
@@ -333,6 +337,9 @@ and now gates listing-fee collection.
       part-month charges, no proration"). The two do not differ.
     - Built in the pull request that closes phase 8. Requirements ADS-021, ADS-023 and
       ADS-025.
+    - **Replaced later the same day** by "A subscription upgrade keeps the month already
+      paid for", below. The product owner withdrew this rule, and its reason. Both stay
+      here so that the reason for the change can be read beside what it changed.
   - **A lost dispute on a subscription payment ends the period it paid for.** Decided by
     the product owner on 2026-12-15.
     - Until now it was queued for finance and reversed nothing. That contradicted
@@ -352,3 +359,48 @@ and now gates listing-fee collection.
       does not reset.
     - A subscription already past day 14 when collection stops is not revived.
     - Built in the pull request that closes phase 8. Requirements ADS-024 and FEE-017.
+  - **A subscription upgrade keeps the month already paid for.** Decided by the product
+    owner later on 2026-12-15. It replaces "A subscription upgrade takes effect at once",
+    above, which the pull request closing phase 8 built.
+    - An upgrade grants the new version's entitlements at once.
+    - The new price applies from the next invoice.
+    - There is no fresh period, no proration and no refund. The month already paid for
+      runs out on the better plan.
+    - **Why the first rule was wrong.** It was borrowed from listing fees.
+      - There, no refund on withdrawal is right, because it penalises leaving.
+      - Applied to an upgrade, it penalises spending more. An organization that upgrades
+        on a month's second day would lose the twenty-eight days it had already bought.
+    - **This removes one consequence the phase 8 close raised.** An upgrade no longer
+      creates an invoice, so nothing lapses fourteen days after one.
+    - **A downgrade is unchanged.** It takes effect from the next month.
+    - **An accepted window.** An organization can upgrade, use the difference for up to
+      about three weeks, and cancel before the next invoice.
+      - The product owner accepts this deliberately.
+      - No guard is built against it.
+    - Where the answer is silent, phase 8's evidence records how it is read: a month
+      already paid in advance, and a trial, also run out on the better plan.
+    - Requirements ADS-021, ADS-022, ADS-023 and ADS-025.
+  - **Listing fees pause while fee collection is off, as subscriptions do.** Decided by
+    the product owner later on 2026-12-15.
+    - The clock that lapses a listing stops while collection is off. It resumes when
+      collection is back, without resetting.
+    - A listing already lapsed when collection stops stays lapsed.
+    - **Why. The argument is stronger here than for subscriptions.**
+      - A lapsed subscription removes capability.
+      - A lapsed listing fee withdraws listings from the public catalogue.
+      - Switching payments off must never take down the catalogue.
+    - The pause and the resume are proven as they were for subscriptions.
+    - Requirements FEE-010 to FEE-012, FEE-017, FEE-020 and INV-D8.
+  - **A subscription's chargeback gap is not invoiced, unlike a listing fee's. This is
+    deliberate.** Recorded by the product owner later on 2026-12-15. Nothing changes.
+    - Subscriptions do not follow FEE-021.
+    - **A listing fee's gap matters.** An uncovered listing goes dark, and the platform
+      is owed for something that was published.
+    - **A subscription is capability over time.**
+      - When a chargeback ends it, the capability stops.
+      - A returning customer starts a new period from then.
+      - There is nothing to invoice for weeks nobody had access during.
+    - Read without this reason, the difference looks like the inconsistency fixed earlier
+      that day, when subscriptions were made to follow FEE-019. It is not one. Do not
+      make subscriptions follow FEE-021.
+    - Requirements ADS-023 and FEE-019, beside FEE-021.

@@ -183,17 +183,27 @@ describe('staff seats (ADS-020 to ADS-022)', () => {
     expect(accepted.details![0]!.message).toContain('4 of 2 seats in use.');
     expect(await people()).toEqual(before);
 
-    // More seats again at once: an upgrade takes effect when it is made (the
-    // product owner's answer of 2026-12-15), so the invitation refused a
-    // place, still open, is accepted before the fresh month is even paid.
+    // More seats again at once: an upgrade is in force when it is made, and
+    // the month already paid for runs out on it (the product owner's rule of
+    // 2026-12-15, as revised that day). The invitation refused a place, still
+    // open, is accepted at once, with nothing new to pay until the next month.
     harness.clock.set('2027-06-10T09:00:00.000Z');
     const upgraded = await changeSubscription(harness, await administrator(), world.agency, {
       nextPlanVersionId: top.version.id,
     });
+    expect(upgraded.openInvoiceId).toBeNull();
     await accept(late, lateInvitation.id);
     expect(await members()).toBe(5);
     await invite('another@agency.test');
-    await paySubscription(harness, await administrator(), upgraded.openInvoiceId!);
+    harness.clock.set('2027-06-26T09:00:00.000Z');
+    await runSubscriptionBilling(harness);
+    const [higher] = await harness.dataSource.query<Array<{ id: string; total: string }>>(
+      `SELECT id, total_amount_minor::text AS total FROM subscription_invoices
+        WHERE subscription_id = $1 AND status = 'issued'`,
+      [record.subscription.id],
+    );
+    expect(higher!.total).toBe('25000');
+    await paySubscription(harness, await administrator(), higher!.id);
     harness.clock.set('2027-07-03T00:00:00.000Z');
     expect(await members()).toBe(5);
 

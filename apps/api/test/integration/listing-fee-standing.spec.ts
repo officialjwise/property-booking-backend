@@ -96,6 +96,7 @@ describe('a listing’s fee standing (FEE-020) and the billing currency (FEE-018
       currentPeriod: null,
       paidUntil: null,
       responseWindow: null,
+      overdue: null,
       openInvoice: null,
     });
   });
@@ -118,8 +119,10 @@ describe('a listing’s fee standing (FEE-020) and the billing currency (FEE-018
         endsOn: '2027-04-14',
         endsAt: '2027-04-14T00:00:00.000Z',
         secondsLeft: 60,
+        paused: false,
         timeZone: 'Africa/Accra',
       },
+      overdue: null,
       openInvoice: {
         id: invoice.id,
         total: { amountMinor: 150_00, currency: 'GHS' },

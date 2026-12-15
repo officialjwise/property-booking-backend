@@ -11,10 +11,18 @@ import {
   type BookingView,
   type HoldView,
   type ListingFeeInvoiceView,
+  type ListingFeeStandingView,
   type ListingView,
   type QuoteView,
 } from '@officialjwise/property-booking-contracts';
-import { ListingFeeLapseJob } from '../../src/modules/fees/application/fee-publication';
+import { JobRuns } from '../../src/common/jobs/job-runs';
+import type { AppConfig } from '../../src/config/app-config';
+import { FeeCollectionPauses } from '../../src/modules/fees/application/fee-collection-pauses';
+import {
+  ListingFeeLapseJob,
+  ListingFeeStanding,
+} from '../../src/modules/fees/application/fee-publication';
+import { ListingLifecycle } from '../../src/modules/listings/public';
 import { truncateAll } from '../database-harness';
 import { feeAdministrator, scheduleFee, signedInAgain } from '../support/fee-flows';
 import { api } from '../support/http-harness';
@@ -27,6 +35,8 @@ import { STAY_START, localDay, stayWorld, type StayWorld } from '../support/stay
  * the sandbox, and publishes; a guest reserves for free and the agency
  * accepts; the paid period ends unpaid, the listing leaves the public
  * surface at once, and the lapse job withdraws it. The guest's stay stands.
+ * And, settled later on 2026-12-15, a period ending while fee collection is
+ * off leaves the listing up until the time it had left has run.
  */
 describe('an agency pays its listing fee, publishes, takes a free reservation, and lapses (phase 7 slice 5, e2e)', () => {
   let harness: HttpApplicationHarness;
@@ -169,5 +179,90 @@ describe('an agency pays its listing fee, publishes, takes a free reservation, a
         .expect(200)
     ).body as BookingView;
     expect(stay.status).toBe(BookingStatus.Confirmed);
+  });
+
+  it('keeps the listing up while fee collection is off: its billing screen reads it overdue and paused, and it comes down only once the time it had left has run (settled 2026-12-15)', async () => {
+    const agent = await bearer(world.agent);
+    const invoice = (
+      await http()
+        .post(api(`/listings/${world.listingId}/fee-invoices`))
+        .set('Authorization', agent)
+        .set('Idempotency-Key', key())
+        .send({})
+        .expect(201)
+    ).body as ListingFeeInvoiceView;
+    await http()
+      .post(api(`/listing-fee-invoices/${invoice.id}/sandbox-payments`))
+      .set('Authorization', agent)
+      .set('Idempotency-Key', key())
+      .send({ outcome: 'succeeded' })
+      .expect(201);
+    await http()
+      .post(api(`/listings/${world.listingId}/publications`))
+      .set('Authorization', agent)
+      .expect(201);
+
+    // A worker deployed with fee collection off, and one with it on.
+    const lapse = (collecting: boolean): ListingFeeLapseJob => {
+      if (collecting) return harness.moduleRef.get(ListingFeeLapseJob);
+      const off: AppConfig = {
+        ...harness.config,
+        features: { ...harness.config.features, payments: false },
+      };
+      return new ListingFeeLapseJob(
+        harness.dataSource,
+        harness.clock,
+        off,
+        harness.moduleRef.get(JobRuns),
+        harness.moduleRef.get(ListingLifecycle),
+        harness.moduleRef.get(ListingFeeStanding),
+        harness.moduleRef.get(FeeCollectionPauses),
+      );
+    };
+    const standing = async () =>
+      (
+        await http()
+          .get(api(`/listings/${world.listingId}/fee-standing`))
+          .set('Authorization', await bearer(world.agent))
+          .expect(200)
+      ).body as ListingFeeStandingView;
+    const published = api(`/published-listings/${world.listingId}`);
+
+    // Off from 29 March: three days of the month before the cover ends on 1 April are left.
+    harness.clock.set('2027-03-29T00:00:00.000Z');
+    expect(await lapse(false).run()).toMatchObject({ outcome: 'succeeded', affected: 0 });
+
+    // The period ends. The listing stays on the public surface, and the job leaves it.
+    harness.clock.set('2027-04-01T00:00:00.000Z');
+    await http().get(published).expect(200);
+    expect(await lapse(false).run()).toMatchObject({ outcome: 'succeeded', affected: 0 });
+    expect(await standing()).toMatchObject({
+      standing: 'overdue',
+      owed: true,
+      currentPeriod: null,
+      paidUntil: null,
+      responseWindow: null,
+      overdue: {
+        coverEndedOn: '2027-04-01',
+        lapsesAt: '2027-04-04T00:00:00.000Z',
+        secondsLeft: 3 * 86_400,
+        paused: true,
+        timeZone: 'Africa/Accra',
+      },
+    });
+
+    // On again on 6 April: eight days off, so it comes down on 9 April, not 4 April.
+    harness.clock.set('2027-04-06T00:00:00.000Z');
+    expect(await lapse(true).run()).toMatchObject({ outcome: 'succeeded', affected: 0 });
+    expect((await standing()).overdue).toMatchObject({
+      lapsesAt: '2027-04-09T00:00:00.000Z',
+      paused: false,
+    });
+    harness.clock.set('2027-04-08T23:59:59.000Z');
+    await http().get(published).expect(200);
+    harness.clock.set('2027-04-09T00:00:00.000Z');
+    await http().get(published).expect(404);
+    expect(await lapse(true).run()).toMatchObject({ outcome: 'succeeded', affected: 1 });
+    expect(await standing()).toMatchObject({ standing: 'unpaid', overdue: null });
   });
 });

@@ -13293,7 +13293,7 @@
         ]
       },
       "patch": {
-        "description": "ADS-021, ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ends, with no refund of part of a month and no dunning; a pending one ends now. An upgrade, to a version dearer per month, takes effect at once (settled 2026-12-15): a fresh month starts today, invoiced at the new price and due today, and every month covering a date from today on, one paid in advance included, stops covering today, with no proration and no refund. In the dunning sequence of an unpaid month, an upgrade reprices that month and its clock runs on. Any other plan change takes effect from the next month, with no proration: an unpaid invoice for that month is replaced by one for the new version. A downgrade deletes nothing: a capability the new version lacks is switched off when its month begins, every refusal it causes names the capability and the route to restore it, and an upgrade switches it back on. No listing is paused, hidden or withdrawn by any change. An administrator, in person.",
+        "description": "ADS-021, ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ends, with no refund of part of a month and no dunning; a pending one ends now. An upgrade, to a version dearer per month, is in force at once and priced from the next invoice (the product owner's rule of 2026-12-15, as revised that day): every month covering a date from today on, one paid in advance and a trial included, runs out on the new version, with no fresh month, no proration and no refund, and the cover's end does not move. An unpaid invoice is replaced by one at the new price. In the dunning sequence of an unpaid month, an upgrade reprices that month and its clock runs on. Any other plan change takes effect from the next month, with no proration: an unpaid invoice for that month is replaced by one for the new version. A downgrade deletes nothing: a capability the new version lacks is switched off when its month begins, every refusal it causes names the capability and the route to restore it, and an upgrade switches it back on. No listing is paused, hidden or withdrawn by any change. An administrator, in person.",
         "operationId": "OrganizationSubscription_change",
         "parameters": [
           {
@@ -30995,17 +30995,21 @@
           "endsOn": {
             "type": "string",
             "format": "date",
-            "description": "The first date it is no longer in its window, in the property’s calendar."
+            "description": "The date its window ends, in the property’s calendar: a calendar month after the first fee’s day, at its start, unless fee collection was off during the window, which moves it later."
           },
           "endsAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When that date begins where the property is."
+            "description": "The instant the window ends: the start of `endsOn` where the property is, later by the time collection was off. While collection is off, as if it resumed now."
           },
           "secondsLeft": {
             "type": "number",
             "minimum": 0,
             "description": "Whole seconds left, never negative."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "True while fee collection is off: the clock is stopped, and nothing can be paid."
           },
           "timeZone": {
             "type": "string",
@@ -31016,6 +31020,42 @@
           "endsOn",
           "endsAt",
           "secondsLeft",
+          "paused",
+          "timeZone"
+        ]
+      },
+      "ListingFeeOverdueViewDto": {
+        "type": "object",
+        "properties": {
+          "coverEndedOn": {
+            "type": "string",
+            "format": "date",
+            "description": "The first date no paid period covered, in the property’s calendar."
+          },
+          "lapsesAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it lapses unless the next period is paid: the start of `coverEndedOn`, later by the time fee collection was off during the month before it. While collection is off, as if it resumed now."
+          },
+          "secondsLeft": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Whole seconds left, never negative."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "True while fee collection is off: the clock is stopped, and nothing can be paid."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Accra"
+          }
+        },
+        "required": [
+          "coverEndedOn",
+          "lapsesAt",
+          "secondsLeft",
+          "paused",
           "timeZone"
         ]
       },
@@ -31083,9 +31123,10 @@
               "not_owed",
               "paid",
               "response_window",
+              "overdue",
               "unpaid"
             ],
-            "description": "`not_owed`: no fee for its intent. `paid`: a paid period covers today. `response_window`: published before the first fee and still within that fee’s first month. `unpaid`: none of these; it may not publish, and lapses if published."
+            "description": "`not_owed`: no fee for its intent. `paid`: a paid period covers today. `response_window`: published before the first fee and still within that fee’s first month. `overdue`: published, its paid period over, and not yet lapsed because fee collection was off during the month before it ended. `unpaid`: none of these; it may not publish, and lapses if published. Time collection is off never counts towards a lapse."
           },
           "owed": {
             "type": "boolean",
@@ -31125,6 +31166,16 @@
               }
             ]
           },
+          "overdue": {
+            "nullable": true,
+            "description": "Set only while `standing` is `overdue`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingFeeOverdueViewDto"
+              }
+            ]
+          },
           "openInvoice": {
             "nullable": true,
             "type": "object",
@@ -31144,6 +31195,7 @@
           "currentPeriod",
           "paidUntil",
           "responseWindow",
+          "overdue",
           "openInvoice"
         ]
       },
@@ -32479,7 +32531,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Change the plan. A version dearer per month is an upgrade and takes effect at once: a fresh month starts today, invoiced at its price, with no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force."
+            "description": "Change the plan. A version dearer per month is an upgrade: its entitlements apply at once, the month already paid for runs out on it, and its price applies from the next invoice, with no fresh month, no proration and no refund. Any other version applies from the next month. Null clears a change not yet in force."
           }
         }
       },

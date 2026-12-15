@@ -217,7 +217,13 @@ export const OrganizationNoticeKind = {
   ListingFeeInvoiceIssued: 'listing_fee_invoice_issued',
   /** A verified payment paid a listing's invoice; its receipt is ready (MSG, fees). */
   ListingFeeInvoicePaid: 'listing_fee_invoice_paid',
-  /** A listing's paid period ends soon and nothing is paid after it (MSG, fees). */
+  /**
+   * A listing's paid period ends soon and nothing is paid after it (MSG,
+   * fees). `details.endsOn` is the date it ends. Where fee collection being
+   * off moved the lapse past that date, `details.lapsesAt` is the instant
+   * the listing lapses unless the next period is paid; such a reminder may
+   * come after the period ended, once collection resumes.
+   */
   ListingFeePeriodEnding: 'listing_fee_period_ending',
   /** A listing's fee payment was charged back: its period ended, and it lapses (FEE-019). */
   ListingFeeChargedBack: 'listing_fee_charged_back',
@@ -238,8 +244,10 @@ export const OrganizationNoticeKind = {
    * FEE-019, as the product owner extended it to subscriptions on 2026-12-15:
    * a subscription payment was charged back. The month it paid for stopped
    * covering, with its entitlements; `details.endsOn` names the day. Where
-   * an upgrade had already ended that month, `details.upgradedOn` names that
-   * earlier day, and the chargeback ended nothing more.
+   * an upgrade had already ended that month, under the upgrade rule first
+   * set on 2026-12-15 and since replaced, `details.upgradedOn` names that
+   * earlier day, and the chargeback ended nothing more. An upgrade no longer
+   * ends a month, so only a month that rule ended carries it.
    */
   SubscriptionChargedBack: 'subscription_charged_back',
 } as const;
