@@ -15,7 +15,12 @@ Slice 4 closed INV-E1 to INV-E4 and INV-D4, and slice 5 closed INV-E6. INV-E5 st
 progress for the admin interface, which is outside this repository. ADS-014, the budget
 cap, and slice 3's billing guards are held to the invariants' standard all the same.
 
-**The phase is not closed.** Every row that is not `verified` names what it waits for.
+**The phase closed on 2026-12-15, with items left open.** The
+[close against the specification](#phase-8-closed-against-the-specification-on-2026-12-15)
+states, for every ADS, PRT and ANL row, whether it is built and proven, withdrawn, not
+built or built in part, and what each open row waits for. The same pull request built
+the product owner's three subscription rules of that date:
+[phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15).
 
 ## Progress of the unattended run of 2026-12-14 (slices 2 to 5)
 
@@ -2179,7 +2184,9 @@ acceptance":
 - a lost dispute ends the month it paid for, as FEE-019 does for a listing fee;
 - dunning stops while fee collection is off.
 
-This section is the evidence for all three.
+This section is the evidence for all three. The
+[close against the specification](#phase-8-closed-against-the-specification-on-2026-12-15)
+follows it.
 
 ### Read this first: the three rules before production
 
@@ -2664,3 +2671,208 @@ Every run used this session's own databases, never the default test database:
 | gitleaks 8.30.1, over the 24 changed files and the branch's first commit                     | No leaks                                                                                                                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Full run on the branch, on the final code: lint, typecheck, build, every suite               | All pass: unit 2,359 of 2,359 in 81 files; integration 1,207 of 1,207 in 66 files, in 23 minutes with no restart; e2e 337 of 337 in 38 files; realtime 6 of 6, against the rebuilt app                                                                                                                                                             | Each suite ran alone                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `pnpm format:check`                                                                          | Fails only on the untracked `docs/testing/` files                                                                                                                                                                                                                                                                                                  | Not this session's work, and not committed. CI checks a clean checkout. Every changed file passes prettier                                                                                                                                                                                                                                                                                                                                                |
+
+## Phase 8 closed against the specification on 2026-12-15
+
+**Coverage.** Phase 8 covers:
+
+- 86 rows of SRS-PMTP-001: ADS-001 to ADS-030, PRT-001 to PRT-031 and ANL-001 to ANL-025;
+- INV-E1 to INV-E6.
+
+Every row was judged against its statement in the specification, not against the phase
+prompt, which predates the specification. All 86 statements in the matrix are the
+specification's: the reconciliation of 2026-12-14 set them against the PDF, and for this
+close a script compared each again with the rendering in `docs/specs/`. The six
+differences it found are the rendering's own:
+
+- three gates cut short at "[GATE-";
+- the spellings "usecase" and "gatepassing";
+- ANL-025 running into the next section.
+
+The PDF gives ANL-025's priority, which the rendering lost: P0.
+
+**The outcome, in one line: of the 86 rows, 57 are built and proven, none is withdrawn
+whole, 11 are not built, and 18 are built in part.** Each of the 29 that are not proven
+names below what it waits for: a gate, missing text, the product owner, the frontend, or
+a build. Of the invariants:
+
+- INV-E1 to INV-E4 and INV-E6 are verified;
+- INV-E5 is in progress, for the admin interface's screens and marketing copy, which are
+  outside this repository.
+
+| Family | Rows | Built and proven | Withdrawn | Not built | Built in part |
+| ------ | ---- | ---------------- | --------- | --------- | ------------- |
+| ADS    | 30   | 20               | 0         | 3         | 7             |
+| PRT    | 31   | 22               | 0         | 4         | 5             |
+| ANL    | 25   | 15               | 0         | 4         | 6             |
+| Total  | 86   | 57               | 0         | 11        | 18            |
+
+The phase prompt also lists **ADM-012 to ADM-033**: risk, enforcement, support and
+configuration. No slice took them up, none is built, and the matrix has no row for any of
+them. They are [below](#adm-012-to-adm-033).
+
+### Built and proven (57)
+
+Each of these rows reads `verified`, and its named test has run and its output is
+recorded:
+
+- **ADS (20):** ADS-002, ADS-003, ADS-005, ADS-006, ADS-008 to ADS-011, ADS-013 to
+  ADS-019, ADS-021 to ADS-024 and ADS-026;
+- **PRT (22):** PRT-001 to PRT-019, PRT-022, PRT-023 and PRT-031;
+- **ANL (15):** ANL-001 to ANL-010, ANL-012, ANL-013, ANL-016, ANL-019 and ANL-024.
+
+Seven of them are proven in this repository but wait on a gate, or a missing period,
+before production uses them:
+
+| ID      | Proven                                                                                                     | Before production                                                                                                                           |
+| ------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADS-006 | Storefront text is screened against a versioned content standard and moderated                             | `[GATE-LEGAL]`: the standard ships as a marked placeholder, refused in production at boot and at run time, until counsel's wording is added |
+| ADS-019 | Nothing third-party is embedded                                                                            | `[GATE-DPIA]`: `FEATURE_THIRD_PARTY_AD_TRACKING` is refused in production at boot, and nothing reads it                                     |
+| ADS-021 | Entitlements read on every request, never cached; proven again on the rules of 2026-12-15                  | `[GATE-PSP]`, as for all subscription billing                                                                                               |
+| ADS-023 | Recurring, once per month, posted, invoiced; an upgrade's fresh month included                             | `[GATE-PSP]`                                                                                                                                |
+| ADS-024 | The documented sequence, entitlement lost only after it completes; its clock stops while collection is off | `[GATE-PSP]`                                                                                                                                |
+| PRT-004 | Every partner request authenticated, attributed, limited and logged; the log is never purged               | The audit period is not defined. Purging the log is owed once counsel sets it (`[GATE-LEGAL]`)                                              |
+| ANL-024 | No analytics leaves the platform; an import that could send it anywhere fails a test                       | `[GATE-DPIA]` decides whether any ever does                                                                                                 |
+
+PRT-023 and the partner rows are also refused in production at boot until
+`[GATE-PARTNER]`; see [what is owed](#owed-before-a-partner-or-an-advertiser-is-real).
+
+### Withdrawn (0)
+
+No row is withdrawn whole. Three clauses are, each by a recorded decision:
+
+- **ADS-020's listing quota and ADS-022's "supply above the new quota"**, by CR-001
+  (baseline 1.1). A subscription grants capability, never listings.
+- **ANL-011's platform commission and host earnings**, by the product owner on 2026-12-15
+  (ADR-0010). They are guest money.
+- **ANL-014's payouts** have nothing to report under ADR-0010, which dropped payouts. This
+  is a reading, not a recorded withdrawal of the clause.
+
+### Not built (11)
+
+| ID                 | Priority | What it asks                                                                                                 | What it waits for                                                                                                                                                                                 |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADS-007            | P1       | Agent profile pages within a storefront, with professional information only                                  | A build. Nothing blocks it, and no slice took it up                                                                                                                                               |
+| ADS-027            | P0       | A published advertising policy, enforced through moderation                                                  | **Missing text**: no advertising policy is written. Its prohibited claims, required disclosures and consequences of breach are the product owner's and counsel's. Moderation exists to enforce it |
+| ADS-029            | P0       | Discriminatory preference in a listing or advertisement prohibited, and detectable in moderation             | **Missing text**: which preferences are discriminatory in each market, from counsel. Then a screen like the storefront standard's                                                                 |
+| PRT-027 to PRT-030 | P2       | Channel mappings, sync attempts, inbound external bookings, and conflict precedence                          | **`[GATE-PARTNER]`**, and PRT-026's written verification. No channel adapter exists, and none is planned                                                                                          |
+| ANL-017            | P1       | Platform staff dashboards                                                                                    | A build. Platform staff see revenue alone                                                                                                                                                         |
+| ANL-018            | P0       | Operational dashboards separate from commercial ones, with alerts independent of either                      | A build, and the deployment's monitoring. The health endpoints are not dashboards                                                                                                                 |
+| ANL-021, ANL-022   | P1       | An organization's reports exported in a documented format, asynchronously, through a short-lived signed link | A build. The figures are served as JSON with their definitions, but there is no export                                                                                                            |
+
+### Built in part (18), and what the rest waits for
+
+**A gate (3)**
+
+| ID      | Built                                                                                  | Waits for                                                                                         |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ADS-028 | A moderator's takedown withdraws a listing for any reason (TRU-029)                    | `[GATE-LEGAL]`: the consumer-protection rules on price, availability and material characteristics |
+| PRT-020 | Attribution with no cookie and no cross-site identifier, refused in production at boot | `[GATE-DPIA]`: the lawful basis, the assessment, and the cookie and privacy notice                |
+| ANL-023 | A person appears in analytics only as a random pseudonym                               | `[GATE-LEGAL]`: the retention schedule, and then its purge                                        |
+
+**The product owner (2)**
+
+| ID      | Built                                                                                      | Waits for                                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PRT-021 | Each partner's own referred arrivals, exclusions and credits; `earnedCommission` is `null` | The commission, deferred on 2026-12-15. Its basis, if ever built, is the listing-fee revenue of the organizations a partner referred, never reservations. Paying it needs `[GATE-PSP]` |
+| PRT-026 | No connector work is scheduled, and none is built                                          | The written verification of a marketplace's partner programme, owed before any connector work is scheduled                                                                             |
+
+**Missing text (2)**
+
+| ID      | Built                                                                                      | Waits for                                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADS-020 | Four named entitlements: promoted placements, analytics depth, feed access and staff seats | ADS-020 names a storefront tier, and CR-001's ORG-027 names advertising credits. Neither is defined: what a tier changes, or what a credit buys. The product owner's |
+| ANL-025 | Platform revenue for any past period, reproduced from the append-only ledger               | No statutory or audit report is defined. Its content is finance's and counsel's                                                                                      |
+
+**The frontend's half, outside this repository (5)**
+
+| ID      | Built here                                                                                 | The frontend's half                |
+| ------- | ------------------------------------------------------------------------------------------ | ---------------------------------- |
+| ADS-004 | The licence's number, class, authority and expiry on the public storefront, where required | Displaying it                      |
+| ADS-012 | One `placement: "promoted"` label on every promoted result, which no parameter removes     | Showing it, not dismissible        |
+| ADS-025 | Cancellation at the end of the cover with no refund; the terms accepted by version         | Showing the terms before purchase  |
+| PRT-024 | The one channel slot reports `unconfigured`, the contract's only status                    | The back office's display          |
+| PRT-025 | No marketplace named anywhere the API serves or documents, enforced by a test              | The screens and the marketing copy |
+
+**A build in this repository, with nothing blocking it (6)**
+
+| ID      | Built                                                                                                   | Not built                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| ADS-001 | The public storefront: name, logo, banner, description, trust signals, licences and published supply    | Branches, coverage areas and a contact route. Branches wait on ORG-007: a branch has no address, staff or hours |
+| ADS-030 | Such a listing can be reported and taken down (TRU-029)                                                 | A risk score that repeat breach affects (TRU-032, ADM-012)                                                      |
+| ANL-011 | Platform revenue, per currency and kind, from the ledger                                                | The value of stays reserved, from each reservation's `StayPriceSnapshot`, never summed into revenue             |
+| ANL-014 | An organization's own listings published, enquiries, viewings, booking requests, acceptances and nights | Listing views, response times, occupancy and its own revenue                                                    |
+| ANL-015 | An administrator sees the whole organization                                                            | The agent's own view                                                                                            |
+| ANL-020 | No figure shown to an organization includes another party's activity                                    | A suppression rule, owed before the first benchmark or market figure                                            |
+
+### ADS-007, ADS-010, ADS-011 and ADS-025 to ADS-030
+
+The phase prompt names none of these nine. Slices 2 and 3 built four of them anyway,
+from the specification. The other five stand as follows:
+
+| ID      | Priority | What it asks                                                                                                                                  | Whether anything built meets it                                                                                                                                                                                            | Status        |
+| ------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| ADS-007 | P1       | Agent profile pages within a storefront, carrying only professional information, and no personal address or phone without the agent's consent | No. The storefront shows its members' licences (ADS-004), from phase 2's agent profiles, but has no page per agent                                                                                                         | `not-started` |
+| ADS-010 | P1       | Pricing either a fixed-price slot or an auction, the model recorded on every delivered impression                                             | Yes, slice 2. Fixed price from a rate card. Every impression and click records its pricing model and unit price                                                                                                            | `verified`    |
+| ADS-011 | P2       | Where an auction is used: its rules documented, its clearing basis stated, and the platform never bidding in it                               | Yes, by having none. An auction is refused by name in the use-case and by the CHECK `ad_campaigns_pricing_valid`, so the clauses have nothing to apply to. Building one would need its rules written first                 | `verified`    |
+| ADS-025 | P1       | Cancellation at the end of the paid period, no partial-period refund unless the plan states one, and the terms shown before purchase          | The backend half, slice 3. Showing the terms is the frontend's                                                                                                                                                             | `in-progress` |
+| ADS-026 | P2       | Trials and promotional pricing as plan versions with an end date, ending with no manual step                                                  | Yes, slice 3                                                                                                                                                                                                               | `verified`    |
+| ADS-027 | P0       | A published advertising policy, defining prohibited claims, required disclosures and the consequences of breach, enforced through moderation  | No policy is written. A campaign carries no text of its own: what it shows the public is the listing it promotes, under the promoted label, and listings are moderated. But no policy says what an advertisement may claim | `not-started` |
+| ADS-028 | P0       | Listing content accurate on price, availability and material characteristics; a materially misleading listing withdrawn, `[GATE-LEGAL]`       | In part. A moderator's takedown withdraws any listing (TRU-029). The consumer-protection rules are counsel's                                                                                                               | `in-progress` |
+| ADS-029 | P0       | Discriminatory preference in a listing or advertisement prohibited, and detectable in moderation                                              | No. Campaign targeting refuses protected attributes (ADS-018), but nothing screens listing text                                                                                                                            | `not-started` |
+| ADS-030 | P1       | A bait listing, one already sold or let, or one at a price not honoured, removable as a breach; repeat breach raising the risk score          | In part. Such a listing can be reported and taken down (TRU-029). No risk score exists (TRU-032)                                                                                                                           | `in-progress` |
+
+### Owed before a partner or an advertiser is real
+
+**Before the first production partner**
+
+| What                                               | Why                                                                                                                                                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[GATE-PARTNER]`: a signed partner agreement       | Production refuses `FEATURE_PARTNER_FEED` and `FEATURE_CHANNEL_SYNC` at boot until it closes                                                                                                  |
+| A database role for partner reads                  | ADR-0008's revisit kept row-level security deferred, and owes this defence in depth before the first production partner credential is issued                                                  |
+| The access log's audit period                      | PRT-004 keeps the log "for the audit period", which the specification does not define: its retention periods wait on counsel, `[GATE-LEGAL]`. The log is never purged until the period is set |
+| `[GATE-DPIA]` for referral tracking                | Production refuses `FEATURE_REFERRAL_TRACKING` at boot. PRT-020's lawful basis, the assessment, and the cookie and privacy notice come first, then a real `REFERRAL_SIGNING_SECRET`           |
+| PRT-026's written verification                     | Before any connector work for a named marketplace is scheduled                                                                                                                                |
+| A commission agreement, if partners are to be paid | PRT-021's commission is deferred. Its basis is recorded, and paying it needs `[GATE-PSP]`                                                                                                     |
+
+**Before the first production advertiser**
+
+| What                                      | Why                                                                                                                                                                                                                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[GATE-PSP]`                              | No campaign starts while fee collection is off (`ADVERTISING_BILLING_OFF`), and advertising needs a subscription that grants the slot, which nobody can buy until then (`SUBSCRIPTION_BILLING_OFF`). Collecting advertising receivables is not built |
+| `[GATE-DPIA]` for third-party ad tracking | `FEATURE_THIRD_PARTY_AD_TRACKING` is refused in production at boot, and nothing reads it (ADS-019)                                                                                                                                                   |
+| The advertising policy                    | ADS-027: not written                                                                                                                                                                                                                                 |
+| The promoted label in the user interface  | ADS-012's frontend half                                                                                                                                                                                                                              |
+
+**Before an organization relies on its storefront or its subscription**
+
+| What                                                          | Why                                                                                                                                                 |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[GATE-LEGAL]` for the storefront content standard            | ADS-006's standard is a marked placeholder that production refuses. Counsel's wording goes in as a new version, with no code change                 |
+| A malware scanner                                             | Storefront images stay quarantined in production without one                                                                                        |
+| `[GATE-LEGAL]` for LEG-022                                    | Where the market gives a subscriber a distance-selling or cooling-off right, the platform must implement it. It is not built, and has no matrix row |
+| The product owner's three confirmations of 2026-12-15's rules | [Above](#read-this-first-the-three-rules-before-production): the month paid in advance, the unpaid upgrade and the chargeback's gap                 |
+
+### ADM-012 to ADM-033
+
+The phase prompt lists "the remaining ADM-012 to ADM-033 (risk, enforcement, support,
+configuration)" among the requirements to satisfy, and its "done when" asks for those rows
+to read `verified`. None of its five slices builds them. The matrix has no row for any of
+the 22, and none is built.
+
+Three things already built touch them, without meeting any:
+
+- **Gated feature flags (ADM-030 and ADM-031).** Production refuses each gated flag at
+  boot. But a flag is an environment variable, so it does not record who enabled it, and
+  no gate evidence is recorded against it.
+- **The risk score (ADM-012).** None exists, as TRU-032 records.
+- **Operational parameters (ADM-028).** Several are configurable, but by environment and
+  deployment, not without one.
+
+**The phase closes with these 22 not built.** Each needs a row from the PDF and a phase
+of its own.
+
+### The matrix
+
+The rows above are the matrix's as of this commit. This pull request adds the three rules
+to the rows for ADS-021 to ADS-025, FEE-017 and FEE-019. It changes no row's status.

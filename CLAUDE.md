@@ -432,10 +432,10 @@ listing, set by platform administrators. Build from
   with the CR-001 follow-up at its end. Each row's judgement against its statement, and
   what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
-**Phase 8 in progress.** Slices 1 to 5 are merged; every slice of the prompt is built, and
-the phase is not closed. Judge every row against the specification, not the prompt,
-which predates it and leaves out ADS-007, ADS-010, ADS-011, ADS-025, ADS-026, ADS-027 to
-ADS-030, PRT-019, PRT-021, and most of ANL-013 to ANL-025.
+**Phase 8 closed, with items left open.** All five slices are merged, and the close of
+2026-12-15 judged every row against the specification, not the prompt, which predates it
+and leaves out ADS-007, ADS-010, ADS-011, ADS-025, ADS-026, ADS-027 to ADS-030, PRT-019,
+PRT-021, and most of ANL-013 to ANL-025.
 
 - **Slice 1, storefronts (ADS-001 to ADS-006).**
   - **A storefront is public only while the publish gate's organization conditions
@@ -480,8 +480,21 @@ ADS-030, PRT-019, PRT-021, and most of ANL-013 to ANL-025.
   - **Nobody subscribes while fee collection is off** (`SUBSCRIPTION_BILLING_OFF`), so
     production has no subscriptions until [GATE-PSP].
   - Calendar months, invoiced seven days ahead; dunning on days 0, 3 and 7, and the
-    entitlements end on day 14. A plan change applies from the next month, with no
-    proration. A lost dispute is queued for finance and reverses nothing.
+    entitlements end on day 14. No proration and no refund, ever.
+  - **Three rules the product owner set on 2026-12-15** (ADR-0010), built at the close:
+    - **An upgrade takes effect at once.** A version dearer per month starts a fresh month
+      that day at its full price. Every month still covering a later date ends that day,
+      a month paid in advance included. Any other plan change waits for the next month.
+    - **A lost dispute is a chargeback**, in FEE-019's shape: the payment reversed once,
+      the month it bought ended by `subscription_chargebacks`, and the entitlements ending
+      with it, with no dunning. Proven by concurrent transactions in both orders and a
+      mutation run; `subscription_chargebacks_reversed` holds the reversal at commit.
+    - **Dunning stops while fee collection is off.** The billing job records each stretch
+      in `fee_collection_pauses`, and `pmtp_dunning_clock_reaches` counts only the time
+      collection was on. It resumes without resetting, and never revives a lapse.
+  - **A period's row is never edited.** An upgrade's ending and a chargeback are rows
+    beside it. Read what a period still covers through `pmtp_subscription_live_periods`
+    and `pmtp_subscription_cover`, never its granted range.
   - Not built: storefront tiers and advertising credits (ORG-027 and ADS-020 stay
     `in-progress`), the frontend's half of ADS-025, and LEG-022 (`[GATE-LEGAL]`).
 - **Slice 4, partners and the feed (PRT-001 to PRT-014, PRT-023 to PRT-031, INV-E1 to
@@ -536,4 +549,48 @@ ADS-030, PRT-019, PRT-021, and most of ANL-013 to ANL-025.
   - Not built: commission, the agent's own view, staff and operational dashboards,
     exports, suppression (owed before any benchmark figure), and the retention purge
     (`[GATE-LEGAL]`).
-- Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.
+- **Closed against the specification on 2026-12-15.** Phase 8 covers 86 rows: ADS-001 to
+  ADS-030, PRT-001 to PRT-031 and ANL-001 to ANL-025, with INV-E1 to INV-E6.
+  - **Built and proven (57):**
+    - ADS-002, ADS-003, ADS-005, ADS-006, ADS-008 to ADS-011, ADS-013 to ADS-019,
+      ADS-021 to ADS-024 and ADS-026;
+    - PRT-001 to PRT-019, PRT-022, PRT-023 and PRT-031;
+    - ANL-001 to ANL-010, ANL-012, ANL-013, ANL-016, ANL-019 and ANL-024.
+  - **Withdrawn (0 whole rows).** Three clauses are withdrawn:
+    - ADS-020's listing quota and ADS-022's, by CR-001;
+    - ANL-011's commission and host earnings, by the product owner.
+  - **Not built (11):**
+    - ADS-007;
+    - ADS-027 and ADS-029, for missing text: no advertising policy, and no list of which
+      preferences are discriminatory;
+    - PRT-027 to PRT-030, behind `[GATE-PARTNER]`;
+    - ANL-017, ANL-018, ANL-021 and ANL-022.
+  - **Built in part (18).** Each waits on:
+    - a gate: ADS-028 and ANL-023 on `[GATE-LEGAL]`, PRT-020 on `[GATE-DPIA]`;
+    - the product owner: PRT-021's commission, which is deferred, and PRT-026's written
+      verification;
+    - missing text: ADS-020's storefront tier and advertising credits, and ANL-025's
+      statutory report;
+    - the frontend's half: ADS-004, ADS-012, ADS-025, PRT-024 and PRT-025;
+    - a build: ADS-001, ADS-030, ANL-011 (the value of stays reserved), ANL-014, ANL-015
+      and ANL-020.
+  - INV-E5 stays `in-progress`, for the admin interface and marketing copy, which are
+    outside this repository.
+  - **ADM-012 to ADM-033**, which the prompt also lists, are in no slice, have no matrix
+    row, and are not built.
+  - **Owed before a partner is real:**
+    - `[GATE-PARTNER]`;
+    - a database role for partner reads;
+    - the access log's audit period, `[GATE-LEGAL]`;
+    - `[GATE-DPIA]` for referral tracking;
+    - PRT-026's written verification.
+  - **Owed before an advertiser is real:** `[GATE-PSP]`, `[GATE-DPIA]` for third-party ad
+    tracking, and ADS-027's policy.
+  - **Owed before an organization relies on a storefront or a subscription:**
+    `[GATE-LEGAL]` for the storefront content standard and for LEG-022.
+  - **Three consequences of 2026-12-15's rules wait for the product owner's
+    confirmation:**
+    - an upgrade gives up a month paid in advance;
+    - an unpaid upgrade lapses 14 days after it is made;
+    - a chargeback's gap before a paid month is not invoiced, unlike FEE-021's.
+- Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.
