@@ -1732,6 +1732,26 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       expect(await refusal(raise({ to: cheaper.version.id }))).toBe(
         '23514:subscription_period_upgrades_dearer',
       );
+      // The use-cases price every plan in the billing currency, so only a
+      // version written past them can be in another. However large its
+      // amount, it is not dearer: amounts in two currencies do not compare.
+      const foreign = randomUUID();
+      await query(
+        `INSERT INTO subscription_plan_versions (id, plan_id, version, price_minor, currency,
+           tax_treatment, promoted_placements, analytics_depth, feed_access, staff_seats,
+           trial_days, terms, available_from, ends_at, created_by, created_at)
+         SELECT $1, v.plan_id,
+                (SELECT max(version) + 1 FROM subscription_plan_versions WHERE plan_id = v.plan_id),
+                v.price_minor * 10, CASE WHEN v.currency = 'USD' THEN 'GHS' ELSE 'USD' END,
+                v.tax_treatment, v.promoted_placements, v.analytics_depth, v.feed_access,
+                v.staff_seats, v.trial_days, v.terms, v.available_from, NULL, v.created_by,
+                v.created_at
+           FROM subscription_plan_versions v WHERE v.id = $2`,
+        [foreign, twin.version.id],
+      );
+      expect(await refusal(raise({ to: foreign }))).toBe(
+        '23514:subscription_period_upgrades_dearer',
+      );
       expect(await refusal(raise())).toBe('23514:subscription_period_upgrades_moved');
       expect(await upgradesOf(subscription)).toEqual([]);
 
