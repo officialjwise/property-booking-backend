@@ -29,8 +29,11 @@ Written as the run goes, so the morning review does not depend on its transcript
       campaign whose pause committed while the delivery waited.
   - A test now forces that interleaving, and another races eight clicks on one token.
     The second run, which adds M6a and M6b, is the one recorded.
-- **Slice 3, subscriptions: built, pull request open** on
-  `feat/subscriptions-entitlements`, migration `1797200000000-Subscriptions`. Built from
+- **Slice 3, subscriptions: merged** as pull request #52, squash commit `f49a2ac`, after all
+  five CI checks passed on the second run. The first was cancelled by the `Tests` job's
+  25-minute limit, in its last step, with every test that had run passing: its runner was
+  about 1.4 times slower than slice 2's. The limit is now 40 minutes, with the reason in
+  `ci.yml`. Migration `1797200000000-Subscriptions`. Built from
   ADS-020 to ADS-026 and ORG-027 as CR-001 amends them; ORG-028 is withdrawn. The
   [slice 3 section](#slice-3-subscriptions-ads-020-to-ads-026-org-027) holds the evidence.
   - A subscription grants four named capabilities and never a number of listings. Three
@@ -43,7 +46,12 @@ Written as the run goes, so the morning review does not depend on its transcript
       caught. S22 and S23 sit behind the period guard, which refuses the same rows
       first.
   - A new race sends six invitations at the last staff seat, in rounds: one is sent.
-- Slices 4 and 5: not started.
+- **Slice 4, partners, the feed and no channel sync: in progress** on
+  `feat/partners-feed`, migration `1797300000000-Partners`. ADR-0008 was revisited
+  first, before any partner code: row-level security stays deferred, for the reasons
+  the [slice 4 section](#slice-4-partners-the-feed-and-no-channel-sync-prt-001-to-prt-014-prt-023-to-prt-031-inv-e1-to-inv-e5)
+  gives.
+- Slice 5: not started.
 
 Every ADS row is judged against SRS-PMTP-001's statement, read from the PDF. Slice 1's
 rows were reconstructed from the phase prompt until the reconciliation of 2026-12-14
@@ -1283,3 +1291,4 @@ All runs used this session's own databases: `pmtp_p8s2_test` and a scratch
 | Run 3: lint, typecheck, e2e, realtime                                  | lint and typecheck pass; e2e 324 of 324 in 34 files; realtime 6 of 6                                                                                                  | Unit and integration were not re-run: only two e2e test files changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `pnpm format:check`                                                    | fails on three files only, none of them this slice's                                                                                                                  | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `pnpm docs:api`                                                        | exit 0                                                                                                                                                                | The OpenAPI document and the Postman collection are regenerated in the same commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| CI, first run on the pull request                                      | four checks pass; `Tests` cancelled at its 25-minute limit during the realtime step, every test that had run passing                                                  | The 57 integration files slice 2's run also had took 1,008 seconds on this runner against 703 on slice 2's, with the same tests passing. The job's limit was raised to 40 minutes, with the reason beside it in `ci.yml`. The second run passed all five checks                                                                                                                                                                                                                                                                                                                                                                                                       |
