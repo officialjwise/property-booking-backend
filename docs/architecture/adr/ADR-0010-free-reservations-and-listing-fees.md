@@ -11,13 +11,15 @@
   booking-money figures, a referral commission, the custody reading, collection being off,
   and three subscription rules. 2026-12-15, later: an upgrade keeps the month already paid
   for, replacing that day's first upgrade rule; listing fees pause while collection is
-  off; and why a subscription's chargeback gap is not invoiced
+  off; and why a subscription's chargeback gap is not invoiced. 2026-12-15, later
+  still: an upgrade is carried by one invoice before a downgrade takes effect, and an
+  overdue listing's days are not invoiced
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
   phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15;
   ADS-021 to ADS-025 revised, and FEE-010 to FEE-012, FEE-020 and INV-D8 settled, later
-  that day
+  that day; ADS-021 to ADS-023 and ADS-025 amended, and FEE-012 settled, later still
 
 ## Context
 
@@ -373,6 +375,9 @@ and now gates listing-fee collection.
     - **This removes one consequence the phase 8 close raised.** An upgrade no longer
       creates an invoice, so nothing lapses fourteen days after one.
     - **A downgrade is unchanged.** It takes effect from the next month.
+      - **Amended later the same day.** After an upgrade, a downgrade waits until one
+        invoice has charged the upgraded price. See "An upgrade is carried by one invoice
+        before a downgrade takes effect", below.
     - **An accepted window.** An organization can upgrade, use the difference for up to
       about three weeks, and cancel before the next invoice.
       - The product owner accepts this deliberately.
@@ -404,3 +409,32 @@ and now gates listing-fee collection.
       that day, when subscriptions were made to follow FEE-019. It is not one. Do not
       make subscriptions follow FEE-021.
     - Requirements ADS-023 and FEE-019, beside FEE-021.
+  - **An upgrade is carried by one invoice before a downgrade takes effect.** Decided by
+    the product owner later on 2026-12-15, answering the question phase 8's follow-ups
+    raised: an upgrade followed at once by a change back held the dearer plan for the rest
+    of the month at the cheaper price, and repeated monthly it held it indefinitely.
+    - A downgrade requested before an invoice has charged the upgraded price applies from
+      the invoice after the one that first charges it, not from the next one.
+    - **An upgrade therefore always costs at least one month at the dearer rate.**
+    - **This is not a change of mind about the accepted window.** The two look alike in a
+      changelog, so the distinction is recorded here.
+      - **The window accepted** is one partial month of the difference, once: an
+        organization upgrades, uses the difference until the next invoice, and cancels.
+        It stands, and no guard is built against it.
+      - **What was never accepted** is upgrading and changing back, repeated monthly.
+        Each repeat bought another partial month of the difference, with no bound.
+    - **Someone genuinely upgrading notices no difference.** An organization that
+      upgrades and keeps the plan is invoiced as before. So is one that changes back
+      after the upgraded price has been invoiced.
+    - Requirements ADS-021, ADS-022, ADS-023 and ADS-025.
+  - **An overdue listing's days are not invoiced. This is deliberate.** Decided by the
+    product owner later on 2026-12-15, answering the question phase 7's evidence raised
+    when listing fees were made to pause. Nothing changes.
+    - When an overdue listing pays, its new period starts that day. The days it stayed
+      public while fee collection was off are never invoiced.
+    - **Why.** The listing was public only because the platform could not take money.
+      Billing someone for the platform's own outage is the wrong way round.
+    - **It differs from FEE-021 on purpose.** FEE-021 bills dates a customer left
+      uncovered. A collection outage is not that. Do not make overdue days follow
+      FEE-021.
+    - Requirements FEE-012 and FEE-021.
