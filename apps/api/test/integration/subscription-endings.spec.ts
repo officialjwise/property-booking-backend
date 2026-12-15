@@ -1435,6 +1435,12 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       expect(await versionAt('2027-07-04T08:59:59.999Z')).toBe(cheap.version.id);
       expect(await versionAt('2027-08-15T09:00:00.000Z')).toBe(dear.version.id);
       expect(await versionAt('2027-09-03T00:00:00.000Z')).toBe(cheap.version.id);
+      // What the rule leaves open, pinned so that closing it is a decision:
+      // July, invoiced at the cheaper price, runs on the dearer plan from its
+      // upgrade, as May did. Upgraded every other month, an organization
+      // holds the dearer plan nearly always, paying the two prices in turn.
+      // That is for the product owner (phase 8's evidence, "The carry rule").
+      expect(await versionAt('2027-07-15T09:00:00.000Z')).toBe(dear.version.id);
     });
 
     it('a change back and the payment of the invoice that carries the upgrade, at once, in rounds: either way that invoice is paid at the upgraded price, and the change applies from the month after it', async () => {
