@@ -1,4 +1,5 @@
 import { IdempotencyRecordEntity } from '@/common/idempotency/idempotency-record.entity';
+import { ANALYTICS_ENTITIES } from '@/modules/analytics/public';
 import { AuditEventEntity } from '@/modules/audit/public';
 import { IDENTITY_ENTITIES } from '@/modules/identity/public';
 import { LEADS_ENTITIES } from '@/modules/leads/public';
@@ -54,4 +55,5 @@ export const ENTITIES = [
   ...STOREFRONTS_ENTITIES,
   ...ADVERTISING_ENTITIES,
   ...PARTNER_ENTITIES,
+  ...ANALYTICS_ENTITIES,
 ];

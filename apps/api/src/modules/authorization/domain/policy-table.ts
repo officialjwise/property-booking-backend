@@ -1,4 +1,5 @@
 import { ACCOUNT_POLICIES } from './policies/account.policies';
+import { ANALYTICS_POLICIES } from './policies/analytics.policies';
 import { ADVERTISING_POLICIES } from './policies/advertising.policies';
 import { ADMINISTRATION_POLICIES } from './policies/administration.policies';
 import { AUTHORITY_POLICIES } from './policies/authority.policies';
@@ -39,4 +40,5 @@ export const POLICIES: PolicyTable = {
   ...FEE_POLICIES,
   ...SUBSCRIPTION_POLICIES,
   ...PARTNER_POLICIES,
+  ...ANALYTICS_POLICIES,
 };

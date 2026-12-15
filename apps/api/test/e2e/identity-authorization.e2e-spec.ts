@@ -116,6 +116,11 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     // the same for everyone, naming no subscriber (ADS-020, ADS-025).
     // subscriptions.e2e-spec.ts.
     'GET /api/v1/subscription-plans',
+    // An arrival by a partner's link, from the link's signature: a link this
+    // API did not sign answers 422 and records nothing; a bot, staff or the
+    // listing's own organization is recorded and counted for nobody
+    // (PRT-016, PRT-017, PRT-022). referrals.spec.ts, referrals.e2e-spec.ts.
+    'POST /api/v1/referral-arrivals',
   ]);
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';

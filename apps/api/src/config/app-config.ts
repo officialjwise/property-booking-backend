@@ -108,6 +108,14 @@ export interface AppConfig {
     readonly credentialOverlapHours: number;
   };
 
+  /** Referrals (PRT-015 to PRT-022). */
+  readonly referrals: {
+    /** PRT-016: the HMAC secret links are signed with. Never logged, never served. */
+    readonly signingSecret: string;
+    /** PRT-017: days from a counted arrival in which a conversion can be credited to it. */
+    readonly attributionDays: number;
+  };
+
   readonly storage: {
     readonly driver: Env['STORAGE_DRIVER'];
     readonly localPath: string;
@@ -223,6 +231,8 @@ export interface AppConfig {
      * built; production refuses the switch until [GATE-DPIA] clears.
      */
     readonly thirdPartyAdTracking: boolean;
+    /** PRT-020, [GATE-DPIA]: referral arrivals, claims and attribution. Production refuses it. */
+    readonly referralTracking: boolean;
   };
 }
 
@@ -299,6 +309,10 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
     partners: {
       feedSyncSeconds: env.PARTNER_FEED_SYNC_SECONDS,
       credentialOverlapHours: env.PARTNER_CREDENTIAL_OVERLAP_HOURS,
+    },
+    referrals: {
+      signingSecret: env.REFERRAL_SIGNING_SECRET,
+      attributionDays: env.REFERRAL_ATTRIBUTION_DAYS,
     },
     storage: {
       driver: env.STORAGE_DRIVER,
@@ -378,6 +392,7 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       partnerFeed: env.FEATURE_PARTNER_FEED,
       channelSync: env.FEATURE_CHANNEL_SYNC,
       thirdPartyAdTracking: env.FEATURE_THIRD_PARTY_AD_TRACKING,
+      referralTracking: env.FEATURE_REFERRAL_TRACKING,
     },
   };
 }

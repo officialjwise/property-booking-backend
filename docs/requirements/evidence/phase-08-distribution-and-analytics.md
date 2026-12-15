@@ -3,11 +3,19 @@
 Requirements: ADS-001 to ADS-030, PRT-001 to PRT-031, ANL-001 to ANL-025, ADM-012 to
 ADM-033. Invariants: INV-E1 to INV-E6.
 
-**Built: slice 1, storefronts (ADS-001 to ADS-006); slice 2, advertising (ADS-008 to
-ADS-019); and slice 3, subscriptions (ADS-020 to ADS-026, ORG-027).** Partners, referrals
-and analytics are not started. No slice so far closes an invariant item. ADS-014, the
-budget cap, and slice 3's billing guards are held to the invariants' standard all the
-same.
+**Built: every slice of the phase prompt.** They are:
+
+- slice 1, storefronts (ADS-001 to ADS-006);
+- slice 2, advertising (ADS-008 to ADS-019);
+- slice 3, subscriptions (ADS-020 to ADS-026, ORG-027);
+- slice 4, partners and the feed (PRT-001 to PRT-014, PRT-023 to PRT-031);
+- slice 5, referrals and analytics (PRT-015 to PRT-022, ANL-001 to ANL-025).
+
+Slice 4 closed INV-E1 to INV-E4 and INV-D4, and slice 5 closed INV-E6. INV-E5 stays in
+progress for the admin interface, which is outside this repository. ADS-014, the budget
+cap, and slice 3's billing guards are held to the invariants' standard all the same.
+
+**The phase is not closed.** Every row that is not `verified` names what it waits for.
 
 ## Progress of the unattended run of 2026-12-14 (slices 2 to 5)
 
@@ -46,9 +54,9 @@ Written as the run goes, so the morning review does not depend on its transcript
       caught. S22 and S23 sit behind the period guard, which refuses the same rows
       first.
   - A new race sends six invitations at the last staff seat, in rounds: one is sent.
-- **Slice 4, partners, the feed and no channel sync: built and proven locally; pull request
-  open** on `feat/partners-feed`, migration `1797300000000-Partners`. Its CI run and merge
-  are recorded by the next slice's first commit. The
+- **Slice 4, partners, the feed and no channel sync: merged** as pull request #53, squash
+  commit `7d70fb3`, after all five CI checks passed. The `Tests` job took 28 minutes 20
+  seconds, within its 40-minute limit. Migration `1797300000000-Partners`. The
   [slice 4 section](#slice-4-partners-the-feed-and-no-channel-sync-prt-001-to-prt-014-prt-023-to-prt-031-inv-e1-to-inv-e5)
   holds the evidence.
   - ADR-0008 was revisited first, before any partner code. Row-level security stays
@@ -63,7 +71,36 @@ Written as the run goes, so the morning review does not depend on its transcript
     the second run caught all four.
   - The full local run passed: lint, typecheck, build, and 3,755 tests over unit,
     integration, e2e and realtime.
-- Slice 5: not started.
+- **Slice 5, referrals and analytics: built and proven locally; pull request open** on
+  `feat/referrals-analytics`, migration `1797400000000-ReferralsAndAnalytics`. This is the
+  run's last slice. Its CI run and merge are recorded in the pull request and the run's
+  final report, not by a later commit here. The
+  [slice 5 section](#slice-5-referrals-and-analytics-prt-015-to-prt-022-inv-e6-anl-001-to-anl-025)
+  holds the evidence.
+  - INV-E6 is the database's. Both race tests fail with `referral_attributions_once`
+    dropped, and pass with the use-case's own look removed.
+  - The first test runs found four faults, all in the tests:
+    - two read the clock before a staff sign-in moved it;
+    - a helper's default parameter sent "no user agent" as a browser;
+    - one asked for a conversion the platform forbids, an agency's agent enquiring about
+      its own listing. Self-referral at the conversion is now proven on a path that can
+      happen.
+  - Planning the mutation run found nine constraints that no test named, and two tests
+    that could not catch what they claimed. Seven constraints now have direct tests. The
+    other two sit behind the trigger, which refuses the same rows first. The two tests
+    now cover an administrator of two organizations and one fee kind in two currencies.
+  - The mutation run removed 51 guards and rules, then one more:
+    - three survived by design;
+    - one survived as a gap, a staff member claiming a visitor's arrival. It now has a
+      test, and the second run caught it and the rule's other half.
+  - The full local run passed: lint, typecheck, build, and 3,874 tests over unit,
+    integration, e2e and realtime.
+  - CI's first run failed one check, the secret scan; Tests and the other three checks
+    passed. gitleaks' generic rule took the new `REFERRAL_SIGNING_SECRET` placeholder in
+    `.env.example` for a key, because it held digits. The placeholder now follows the
+    wording of the access-token and MFA placeholders, and the scanner's configuration is
+    unchanged. The commit was amended, because the scan reads every commit of a pull
+    request.
 
 Every ADS row is judged against SRS-PMTP-001's statement, read from the PDF. Slice 1's
 rows were reconstructed from the phase prompt until the reconciliation of 2026-12-14
@@ -1658,3 +1695,440 @@ Every run used this session's own databases, never the default test database:
 | `pnpm docs:api`                                             | exit 0                                                                                                                         | The OpenAPI document and the Postman collection (33 folders, 288 requests) are regenerated in the same commit                                                                                                                                                                                                          |
 | Full run on the branch: lint, typecheck, build, every suite | all pass: unit 2,272 of 2,272 in 77 files; integration 1,144 of 1,144 in 63 files; e2e 333 of 333 in 36 files; realtime 6 of 6 | The volume, profile and append-only tests above were already in it                                                                                                                                                                                                                                                     |
 | `pnpm format:check`                                         | fails on three files only, none of them this slice's                                                                           | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                  |
+
+## Slice 5: referrals and analytics (PRT-015 to PRT-022, INV-E6, ANL-001 to ANL-025)
+
+Built from the PRT family's referral rows and section 21 of SRS-PMTP-001, read from the
+PDF, with DEC-21 for the attribution model. Branch `feat/referrals-analytics`, migration
+`1797400000000-ReferralsAndAnalytics`. Referrals live in `src/modules/partners`, beside the
+registry, because a referral is a partner's. Analytics is a new module,
+`src/modules/analytics`. INV-E6 closes here. The matrix gives each PRT and ANL row its
+implementation and its test. ANL had no rows before this slice.
+
+### Read this first: slice 5 before production
+
+- **Production refuses referral tracking at boot** (`FEATURE_REFERRAL_TRACKING`,
+  `[GATE-DPIA]`). It is on in development and tests only, like `FEATURE_LIVE_TRACKING`.
+  A placeholder `REFERRAL_SIGNING_SECRET` is refused whenever tracking is on. The lawful
+  basis, the assessment, and the cookie and privacy notice are owed before anyone lifts
+  it (PRT-020).
+- **No referral commission is computed.** PRT-021 asks the partner report for "earned
+  commission ... computed from the ledger". The ledger holds no partner commission, and
+  ADR-0010 dropped commission on stays. Whether an affiliate is paid, how much, and from
+  what, is the product owner's decision. The report's `earnedCommission` is `null`, not
+  zero, and PRT-021 stays `in-progress`.
+- **Analytics goes to no one outside the platform.** There is no third-party processor,
+  SDK, tag or pixel. `analytics-boundary.spec.ts` fails on any import that could send
+  analytics anywhere (ANL-024).
+- **Nothing in analytics is purged yet.** ANL-023's retention schedule waits on counsel
+  (`[GATE-LEGAL]`). A person appears in analytics only as a random pseudonym, and deleting
+  their `analytics_subjects` row leaves their events anonymous. No job does that yet.
+- **Three modules now publish facts to the outbox,** each in the transaction that makes
+  the change: `lead.enquiry_received` (leads), `viewing.confirmed` (viewings), and
+  `booking.requested`, `booking.accepted`, `booking.declined` and `booking.expired`
+  (bookings), once per booking, beside the existing notices, which go once per
+  recipient. Analytics and attribution read them; nothing else changed in those modules.
+
+### The specification against the phase prompt
+
+The prompt's sections 5 and 7 summarise the rows. Built from the specification, which
+asks for more and in places for something else:
+
+- **PRT-019 and PRT-021 are in no part of the prompt.** PRT-019 is built: each partner's
+  terms say what counts as a conversion, and each credit records the version in force.
+  PRT-021 is built except its commission, above.
+- **The prompt says "last touch within 30 days".** PRT-018 asks for the model to be
+  documented as either last touch or first touch; DEC-21 chose last touch within a 30-day
+  window. PRT-017 makes the window configurable: `REFERRAL_ATTRIBUTION_DAYS`, 30 by
+  default, at most 90, kept on each arrival so a change applies only to later arrivals.
+- **The prompt says "lawful basis recorded".** PRT-020 asks that attribution be stored only
+  with a lawful basis and be covered by the cookie and privacy notice, behind
+  `[GATE-DPIA]`. The code relies on no cookie and no cross-site identifier, and production
+  refuses it until the gate closes. Recording the basis is the product owner's and
+  counsel's, so PRT-020 stays `in-progress`.
+- **The prompt's analytics section leaves out ANL-003, ANL-005, ANL-006, ANL-013 to
+  ANL-018 and ANL-021 to ANL-025.** Built: the event envelope (ANL-003), versioning
+  (ANL-005), idempotency (ANL-006), settling times (ANL-013), the partner's report
+  (ANL-016) and no third party (ANL-024). Partly built: the organization's figures
+  (ANL-014, ANL-015), pseudonymisation (ANL-023) and reproducible revenue (ANL-025). Not
+  built: staff and operational dashboards (ANL-017, ANL-018) and exports (ANL-021,
+  ANL-022).
+- **The prompt asks for "small-cell suppression" (ANL-020).** The specification asks for
+  suppression "where they could reveal another party's figures". No figure shown to an
+  organization includes another party's activity: each counts its own listings, leads
+  and bookings. So nothing is suppressed, and the rule is owed before any benchmark or
+  market figure is shown. ANL-020 stays `in-progress`.
+- **ANL-011 asks for gross booking value, net revenue, platform commission and host
+  earnings.** Under ADR-0010 the platform takes no money for stays, so three of the four
+  have nothing to be computed from. Platform revenue is defined and reported. Whether the
+  other three are withdrawn under ADR-0010's rule is the product owner's call; the row
+  stays `in-progress`.
+- **The prompt's "done when" is not met by this slice,** and phase 8 does not close with
+  it: INV-E5 waits on the admin interface, outside this repository, and the rows above
+  that are not `verified` name what they wait for.
+
+### Referrals: the link, the arrival, the claim (PRT-015 to PRT-017)
+
+`docs/partners/referral-attribution.md` is the written rule a partner is shown. In short:
+
+- **The link.** A platform administrator, in a step-up session, records a partner's terms
+  and issues links (`POST /admin/partners/{partnerId}/referral-terms` and
+  `/referral-links`), both audited. A link names the partner, the target (a listing, a
+  search or a storefront), an optional campaign, and an HMAC-SHA256 signature over a
+  versioned message of all of them, compared in constant time. Issuing one stores
+  nothing: the signature is the record.
+- **The arrival.** `POST /referral-arrivals` takes the link's values, with or without a
+  session. A broken signature, or a partner not active with its contract in force, is
+  refused `422 REFERRAL_LINK_INVALID`, with the rule that failed, and writes nothing. A
+  counted arrival by someone signed in is theirs at once. A counted arrival by someone
+  signed out answers a one-time token, stored only as its hash.
+- **The claim.** `POST /referral-arrivals/claims`, signed in, binds that arrival to the
+  person, once, while its window is open. The database lets an arrival change in that
+  one way only (`referral_arrivals_claimed_once`), and never be deleted.
+- **No cookie.** The platform sets nothing in the browser. The frontend keeps the token and
+  sends it back once.
+
+### PRT-022: exclusions, at the arrival and again at the conversion
+
+Recorded with their rule, counted for nobody, and given no token, in this order:
+
+1. **`bot`**: no user agent, or one matching `BOT_USER_AGENTS` (crawlers, link previewers,
+   monitors, headless browsers and scripted clients);
+2. **`internal`**: the caller holds a platform role, or a support agent acts as them;
+3. **`self_referral`**: the caller belongs to the organization owning the link's listing
+   or storefront.
+
+The same rules are applied again when a conversion happens, to who the converter is by
+then. An organization's members may neither enquire about nor ask to view its listings, so
+a self-referral at conversion is someone who joined after asking. The test proves both
+rules on paths the application allows, each beside a control that is credited:
+
+- a seeker arrives, enquires and asks for a viewing as a stranger, then joins the agency,
+  and their viewing is confirmed: nobody is credited;
+- a visitor arrives, is given a platform role, and enquires: nobody is credited, while a
+  second visitor doing the same without the role is.
+
+### PRT-018, PRT-019 and INV-E6: last touch, the terms in force, one credit
+
+When a conversion's fact is delivered (`lead.enquiry_received`, `viewing.confirmed`,
+`booking.accepted`), `ReferralAttribution` finds the person's last touch:
+
+- of their arrivals that are counted, claimed by then, before the conversion, and inside
+  their window, the latest;
+- ties on the instant go to the greater id.
+
+The last touch's partner is credited only when, at the conversion, it is active with its
+contract in force and its terms then in force count this kind. Otherwise nobody is
+credited, and an earlier partner never inherits it.
+
+**INV-E6 is the database's.** `referral_attributions_once`, a unique constraint on the
+conversion, holds one credit per conversion. The use-case also looks first, but the
+mutation run shows the look is not what holds it:
+
+- with the constraint dropped and the look kept, both INV-E6 tests fail;
+- with the look removed and the constraint kept, every test passes.
+
+The tests:
+
+- **Eight rounds of eight concurrent deliveries of one conversion,** each on its own
+  connection, after the seeker touched two partners: one credit each round, to the last
+  touch.
+- **Six rounds of two partners' credits for one conversion, raced in raw transactions:** one
+  lands and the other is refused `23505` by `referral_attributions_once`.
+
+The database also refuses a credit that does not follow from its arrival
+(`referral_attributions_from_arrival`), which means any of these:
+
+- another partner's arrival;
+- an excluded arrival;
+- an unclaimed arrival;
+- an arrival claimed after the conversion;
+- a conversion at or before the arrival, or after its window.
+
+It refuses a credit under terms that do not count its kind
+(`referral_attributions_terms_count`), and any change to a credit
+(`referral_attributions_append_only`). Terms are numbered in order and never change.
+
+### PRT-021 and ANL-016: the partner's own report
+
+`GET /partner/referral-report`, with the partner's own key, gives these counts over a
+period, logged in the partner access log:
+
+- its counted arrivals;
+- its excluded arrivals, by rule;
+- its credits, by kind.
+
+It needs referral tracking on and the contract in force, not the feed or a scope: a
+referral partner may never be offered a listing. The test gives two partners arrivals and
+credits, and shows each one only its own. A suspended partner is refused.
+
+### Analytics: the closed taxonomy (ANL-001 to ANL-006)
+
+`analytics-taxonomy.ts`, `docs/analytics/event-taxonomy.md` and the database's list of
+names and versions are one list. A test fails if any of the three disagree.
+
+- **Eight events,** each derived from one outbox event: `listing_published`,
+  `listing_unpublished`, `enquiry_received`, `viewing_confirmed`, `booking_requested`,
+  `booking_accepted`, `booking_declined` and `booking_expired`.
+- **Payments are not events.** Money reaches the figures from the ledger alone, which
+  also reflects a lost dispute.
+- **ANL-002:** an event is written only when its trigger, committed with the change, is
+  delivered. The test rolls a change back and finds nothing recorded.
+- **ANL-003:** each event carries an id, the instant, the version, the correlation id and
+  the subject. A person is a random pseudonym, which only `analytics_subjects` links to
+  an account, and one pseudonym names one person (`analytics_subjects_pseudonym_once`).
+- **ANL-004:** an event takes its declared properties, one at a time by name and type. A
+  payload carrying an email, phone, message, coordinates, password, token, secret,
+  provider reference, account holder, account ending, storage key, free-text reason and
+  more yields none of them.
+- **ANL-005:** a digest of each released schema is pinned: its subject's kind, and each
+  property's name, type and values. Editing a released entry fails the test. The change
+  goes in as a new version beside the old one, and two versions may share a trigger. A
+  second test shows the digest moves for every change a consumer would feel: an added,
+  removed or renamed property, a changed type, an added or removed value, a changed
+  subject. It also shows the digest stays for a change no consumer sees: the owner, the
+  prose, or where a property is read from.
+- **ANL-006:** an event's id is derived from its name, version and the fact it records. A
+  redelivery records nothing new, and eight deliveries racing in eight rounds record one
+  event each round.
+
+### Analytics: metrics (ANL-007 to ANL-013)
+
+`metric-definitions.ts` defines nine metrics. Each definition names its numerator,
+denominator, filters, time basis, time zone, period boundary (`[from, until)`),
+transaction types and settling time, and is served beside every figure.
+
+- **ANL-008:** each count is one stage of one family. There are two conversions, each
+  between two named stages within one transaction type:
+  - lead to viewing, per long-term intent;
+  - booking request to acceptance, for short stays.
+
+  Both stage counts are served beside the share. No figure adds leads, viewings,
+  bookings or payments together.
+
+- **ANL-009 and ANL-010:** `GET /admin/analytics/revenue`, for platform administrators and
+  finance, reads the platform revenue account in the ledger. It reports one figure per
+  currency and kind, net of reversals, and never adds currencies. The test posts one
+  kind in two currencies and gets two figures, nets a reversed fee out, and matches a
+  subscription invoice's total.
+- **ANL-012:** nights accepted are counted on the property's local stay dates, split at the
+  period boundary. Every other figure is on UTC instants, and says so.
+- **ANL-013:** a figure is `provisional` until its metric's settling time after the period
+  ends.
+
+### ANL-014, ANL-015 and ANL-019: an organization's own figures
+
+`GET /organizations/{organizationId}/analytics` serves one organization's figures to its
+administrators. Basic figures are shown to every plan. Conversions are shown at the
+advanced analytics depth, and at the basic depth they are withheld with the reason and
+the route to a plan that shows them (ADS-022).
+
+**ANL-019:** `analytics_events` is organization-owned. It is read only through
+`TenantScopedRepository`, in the scope of the caller's administrator memberships narrowed
+to the organization asked about. The lint rule refuses it otherwise, and the scoping
+proof (`tenant-scoping-tables.spec.ts`) covers it. Authorization is in the use-case.
+
+What each caller gets:
+
+- **someone who is not a member**, platform staff included: told the organization does
+  not exist;
+- **a member who is not an administrator:** refused;
+- **an administrator of two organizations:** each organization's figures, apart.
+
+ANL-015's agent view is not built, so an agent is refused. ANL-014's listing views,
+response times, occupancy and revenue are not built, and payouts do not exist under
+ADR-0010.
+
+### Slice 5 mutation runs
+
+Every database guard of the migration, and every application rule the referral and
+analytics rows rest on, was removed or changed one at a time. The specs that prove it were
+run against each change, and the file was then restored byte for byte. The script is
+`mutate5.py`; it was run in the scratch worktree on `pmtp_p8s4wt_test` and Redis
+database 8. The worktree held the branch's code, and the branch's copies of the mutated
+files were taken from the run's own pristine backups.
+
+**Run 1, 51 mutations: 47 caught, 4 survived.**
+
+- **R23 and R24 survive by design.** They remove the attributions' kind CHECK and the
+  foreign key to the terms version. The attribution trigger refuses the same rows first,
+  under `referral_attributions_terms_count`: an uncounted kind, or a version that does
+  not exist and so counts nothing. Terms are never deleted. Both stay as a second line
+  behind the trigger.
+- **A3 survives, as it should.** It removes the use-case's look for an existing credit, and
+  every test still passes, because the unique constraint holds INV-E6. R14 is the
+  converse: the constraint dropped and the look kept, and both INV-E6 tests fail.
+- **A14 was a gap.** It let a platform-role holder claim an arrival, and no test tried. A
+  test now has a support agent and the agency's own agent try to claim a signed-out
+  visitor's token. Both are refused, and the visitor then claims it.
+- **A23 was added in run 2** for the same rule's other half: the target organization's own
+  member.
+
+**Run 2, A14 and A23: both caught.**
+
+Two of the caught changes were caught only because the tests were strengthened while the
+run was planned:
+
+- **A19**, the scope no longer narrowed to the organization asked about, is caught by an
+  administrator of two organizations.
+- **A22**, revenue summed across currencies, is caught by one fee kind posted in two
+  currencies.
+
+The seven constraints R3, R9 to R13 and R29 are caught by direct tests written for them
+then.
+
+| ID  | Removed or changed                                                  | Failed / run                 | Caught by                                                                                                                         |
+| --- | ------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Terms: drop immutability (UPDATE and DELETE allowed)                | 1 / 15                       | "terms are numbered in order, count a kind of conversion, and never change"                                                       |
+| R2  | Terms: drop the numbering check (_in_order)                         | 1 / 15                       | "terms are numbered in order, count a kind of conversion, and never change"                                                       |
+| R3  | Terms: drop _kind_valid                                             | 1 / 15                       | "terms are numbered in order, count a kind of conversion, and never change"                                                       |
+| R4  | Arrivals: drop the refusal to delete                                | 1 / 15                       | "an arrival is never deleted, and changes only by its one claim"                                                                  |
+| R5  | Arrivals: drop _claimed_once (any change allowed)                   | 1 / 15                       | "an arrival is never deleted, and changes only by its one claim"                                                                  |
+| R6  | Arrivals: a claimed arrival may be claimed again                    | 1 / 15                       | "an arrival is never deleted, and changes only by its one claim"                                                                  |
+| R7  | Arrivals: drop _window_valid                                        | 1 / 15                       | "an arrival is never deleted, and changes only by its one claim"                                                                  |
+| R8  | Arrivals: drop _token_valid                                         | 2 / 15                       | "an arrival is never deleted, and changes only by its one claim", and 1 more                                                      |
+| R9  | Arrivals: drop _token_once                                          | 1 / 15                       | "an arrival is well formed: its target, campaign, rule, claim and token"                                                          |
+| R10 | Arrivals: drop _claim_complete                                      | 1 / 15                       | "an arrival is well formed: its target, campaign, rule, claim and token"                                                          |
+| R11 | Arrivals: drop _exclusion_valid                                     | 1 / 15                       | "an arrival is well formed: its target, campaign, rule, claim and token"                                                          |
+| R12 | Arrivals: drop _target_valid                                        | 1 / 15                       | "an arrival is well formed: its target, campaign, rule, claim and token"                                                          |
+| R13 | Arrivals: drop _campaign_valid                                      | 1 / 15                       | "an arrival is well formed: its target, campaign, rule, claim and token"                                                          |
+| R14 | INV-E6: drop referral_attributions_once (the app pre-check stays)   | 2 / 15                       | "credits one conversion once, when its deliveries race on separate connections, in rounds", and 1 more                            |
+| R15 | Attributions: drop append-only                                      | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R16 | Attributions: drop _from_arrival entirely                           | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R17 | Attributions: credit an excluded arrival                            | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R18 | Attributions: credit past the window                                | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R19 | Attributions: credit a claim made after the conversion              | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R20 | Attributions: credit another partner’s arrival                      | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R21 | Attributions: credit at the arrival instant                         | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R22 | Attributions: drop _terms_count                                     | 1 / 15                       | "a credit comes only from a counted, claimed arrival of that partner, within its window, under te…"                               |
+| R23 | Attributions: drop _kind_valid (the trigger refuses first)          | 0 / 15                       | Survives, as expected: the attribution trigger refuses an uncounted kind first (`_terms_count`), so no insert reaches this CHECK  |
+| R24 | Attributions: drop _terms_fk (the trigger refuses first)            | 0 / 15                       | Survives, as expected: a version that does not exist counts no kind, so `_terms_count` refuses first, and terms are never deleted |
+| R25 | Analytics: drop _in_taxonomy                                        | 1 / 9                        | "records nothing the database did not commit, and nothing outside the taxonomy, which the databas…"                               |
+| R26 | Analytics: drop _subject_valid                                      | 1 / 9                        | "records nothing the database did not commit, and nothing outside the taxonomy, which the databas…"                               |
+| R27 | Analytics: drop _properties_object                                  | 1 / 9                        | "records nothing the database did not commit, and nothing outside the taxonomy, which the databas…"                               |
+| R28 | Analytics: drop append-only                                         | 1 / 9                        | "records nothing the database did not commit, and nothing outside the taxonomy, which the databas…"                               |
+| R29 | Analytics: drop _pseudonym_once                                     | 1 / 9                        | "records one event for each committed fact of the taxonomy, built from its declared properties al…"                               |
+| A1  | At conversion: a platform role is not asked                         | 1 / 15                       | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…"                               |
+| A2  | At conversion: membership of the organization is not asked          | 1 / 15                       | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…"                               |
+| A3  | INV-E6: no pre-check before crediting (the unique constraint stays) | 0 / 15                       | Survives, as it should: the unique constraint holds INV-E6 without it (R14 is the converse)                                       |
+| A4  | First touch instead of last                                         | 5 / 58                       | "credits a conversion to the last touch within the window, once, under the terms in force, which …", and 4 more                   |
+| A5  | The first terms instead of the terms in force                       | 2 / 58                       | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…", and 1 more                   |
+| A6  | An arrival’s signature is not checked                               | 2 / 16                       | "records nothing for a forged or altered link, or for a partner whose contract is not in force (P…", and 1 more                   |
+| A7  | No bot is recognised                                                | 11 / 58                      | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…", and 10 more                  |
+| A8  | At arrival: internal traffic is counted                             | 2 / 58                       | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…", and 1 more                   |
+| A9  | At arrival: the organization’s own members are counted              | 2 / 58                       | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…", and 1 more                   |
+| A10 | An arrival is recorded for a partner not in force                   | 1 / 15                       | "records nothing for a forged or altered link, or for a partner whose contract is not in force (P…"                               |
+| A11 | A token claims past its window                                      | 1 / 15                       | "records an arrival with its partner, campaign, target and instant for the window, and an anonymo…"                               |
+| A12 | The report counts every partner’s arrivals                          | 1 / 16                       | "reports to each partner its own arrivals and credits alone, logged, and refuses a partner not in…"                               |
+| A13 | The report counts every partner’s conversions                       | 1 / 16                       | "reports to each partner its own arrivals and credits alone, logged, and refuses a partner not in…"                               |
+| A14 | A platform-role holder may claim an arrival                         | run 1: 0 / 15; run 2: 1 / 15 | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…"                               |
+| A15 | An event takes the whole payload (spread)                           | 9 / 27                       | "records one event for each committed fact of the taxonomy, built from its declared properties al…", and 8 more                   |
+| A16 | An event’s id is random, not derived from its fact                  | 3 / 27                       | "records a fact once, however often it is delivered and whatever races, and never in part (ANL-00…", and 2 more                   |
+| A17 | The pseudonym is the account id                                     | 1 / 9                        | "records one event for each committed fact of the taxonomy, built from its declared properties al…"                               |
+| A18 | Conversions shown whatever the plan’s depth                         | 2 / 9                        | "shows an organization its own figures, each one metric of one transaction type with its written …", and 1 more                   |
+| A19 | The scope is not narrowed to the organization asked about           | 1 / 9                        | "never shows one organization another’s figures, and shows an organization’s to its administrator…"                               |
+| A20 | No authorization on an organization’s figures                       | 1 / 9                        | "never shows one organization another’s figures, and shows an organization’s to its administrator…"                               |
+| A21 | Revenue: reversals not netted                                       | 1 / 9                        | "reports the platform’s revenue from the ledger, per currency and kind, net of reversals, and nev…"                               |
+| A22 | Revenue: summed across currencies                                   | 1 / 9                        | "reports the platform’s revenue from the ledger, per currency and kind, net of reversals, and nev…"                               |
+| A23 | The target organization’s own member may claim an arrival           | run 2: 1 / 15                | "records known bots, staff and the linked organization’s own members as excluded, with the rule a…"                               |
+
+### Decisions a human might have made differently (slice 5)
+
+Recorded rather than asked, because the run was unattended:
+
+1. **Last touch only** (DEC-21). If the last touch's terms do not count a conversion,
+   nobody is credited; an earlier partner never inherits it.
+2. **A partner not in force at the conversion earns nothing,** even for an arrival made
+   while it was.
+3. **Exclusions are applied twice,** at the arrival and at the conversion. The second
+   catches someone who joined the organization or gained a platform role in between.
+4. **INV-E6 is held by a unique constraint;** the use-case's look first is an optimisation.
+5. **The report needs referral tracking on and the contract in force,** not the feed or a
+   scope, and is logged in the partner access log.
+6. **`earnedCommission` is `null`,** until the product owner decides what an affiliate earns.
+7. **No cookie.** The token goes to the frontend, which sends it back once; the notice is
+   `[GATE-DPIA]`'s.
+8. **A link is not stored.** The signature is the record; revoking a link means ending the
+   partner's contract or rotating the signing secret, which voids every link.
+9. **Analytics is derived from outbox events alone,** with ids derived from the facts. The
+   recorder keeps no state of its own beyond the events and the pseudonyms.
+10. **Payment facts are not analytics events.** Money is read from the ledger.
+11. **Conversions are shown at the advanced depth only,** withheld with a reason at the
+    basic depth.
+12. **Nights are counted as accepted,** not as occupancy, which needs a capacity this slice
+    does not model.
+13. **The lead-to-viewing conversion counts a viewing within 30 days of its lead.**
+14. **The period is `[from, until)` in UTC, at most 366 days;** a stay-date metric reads the
+    same dates on the property's calendar.
+15. **The report's period is optional,** defaulting to the 30 days before tomorrow, so a
+    missing period is not a validation error ahead of the key check.
+16. **The taxonomy's owners are named "X module",** because the tenant-scoping lint rule
+    refuses a string equal to an organization-owned table's name.
+17. **Three new error codes:**
+    - `REFERRAL_LINK_INVALID` (422, with the rule);
+    - `REFERRAL_TERMS_REQUIRED` (409);
+    - `REFERRAL_TOKEN_INVALID` (422).
+
+### Not built in slice 5, and owed
+
+- PRT-020's lawful basis and notice, `[GATE-DPIA]`; PRT-021's commission, the product
+  owner's.
+- ANL-011's booking-money figures, if the product owner keeps them under ADR-0010.
+- ANL-014's listing views, response times, occupancy and revenue; ANL-015's agent view.
+- ANL-017 and ANL-018, staff and operational dashboards.
+- ANL-020's suppression rule, before any benchmark figure.
+- ANL-021 and ANL-022, exports.
+- ANL-023's retention schedule and purge, `[GATE-LEGAL]`; ANL-025's statutory report.
+
+### Slice 5 migration
+
+`1797400000000-ReferralsAndAnalytics`, hand-written and read line by line. Applied four ways on
+a scratch database, `pmtp_p8s4_scratch`, with Redis index 9:
+
+| Step                                       | What was done                                                                                                         | Result                                                                                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Fresh                                   | Every migration from an empty schema; the subscriptions e2e run then populated it, and it triggers no analytics event | 37 migrations, the last `ReferralsAndAnalytics1797400000000`; the 5 new tables and 4 functions; 5 users, 2 organizations, a subscription, an invoice and 79 audit events; no referral or analytics record      |
+| 2. Revert over it, with no slice 5 record  | `migration:revert`, exit 0                                                                                            | The 5 tables and 4 functions gone; 36 migrations, the last `Partners1797300000000`; every count above unchanged                                                                                                |
+| 3. Apply again over the populated database | `migration:run`, exit 0, one migration applied                                                                        | The tables and functions back; every count unchanged                                                                                                                                                           |
+| 4. Revert with records                     | The referrals e2e run left one version of referral terms, two arrivals and two analytics events                       | Refused as a whole: `Cannot revert ReferralsAndAnalytics1797400000000 while referral or analytics records exist`. The records, the 5 tables, the 4 functions and all 37 migrations were still there afterwards |
+
+The first attempt populated step 1 with the partners e2e run. That run publishes a listing,
+which analytics records, so step 2's revert was refused, as the migration's down step
+requires while any record exists. Step 1 now uses a run that triggers no analytics event,
+and the refusal is shown where it belongs, in step 4.
+
+### Slice 5 recorded runs
+
+Every run used this session's own databases, never the default test database:
+
+- `pmtp_p8s2_test` with Redis index 7, for the branch;
+- `pmtp_p8s4wt_test` with Redis index 8, for the scratch worktree and the mutation run;
+- a scratch `pmtp_p8s4_scratch` with Redis index 9, for the migration check and the
+  worktree's e2e run.
+
+The slice was built in the scratch worktree while slice 4's CI ran, and copied to the
+branch once slice 4 was merged. The files under mutation were copied from the run's
+pristine backups, and every copied file was compared byte for byte.
+
+| Run                                                                       | Result                                                                                                                                                                                                                | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck and lint, first runs                                            | the configuration's type lacked the referral settings; a refusal that did not narrow its type; a branded id in a spec; owner names equal to table names; an unnecessary assertion; a type-only import                 | Fixed in the code, none suppressed. The taxonomy's owners are named "X module" (decision 16)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `referrals.spec.ts`, first run                                            | 3 of 14 failed                                                                                                                                                                                                        | Three faults in the tests. Two compared with `START`, though issuing terms and a link signs a staff member in, which moves the test clock: they read the arrival's own instant. The third sent "no user agent" as a browser, because the helper's default parameter replaced `undefined`: the helper now takes `null` for none                                                                                                                                                                                                                                                                    |
+| `referrals.spec.ts`, second run                                           | 1 failed: the agency's own agent could not enquire about the agency's listing                                                                                                                                         | The test asked for a conversion the platform forbids. Self-referral and internal traffic at the conversion are now proven on paths the application allows, each beside a credited control (PRT-022 above)                                                                                                                                                                                                                                                                                                                                                                                         |
+| `referrals.spec.ts`, third run                                            | 1 failed: "a platform role needs an active second factor"                                                                                                                                                             | The visitor given a platform role is enrolled in a second factor first, as any staff member is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `referrals.spec.ts`, fourth run                                           | 14 of 14                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ANL-005's pins, first run                                                 | failed against placeholder pins, as intended                                                                                                                                                                          | The digests of the eight schemas as released in this slice are pinned                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `analytics-taxonomy.spec.ts` and `analytics-boundary.spec.ts`             | 23 of 23                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Full integration suite, scratch worktree                                  | 1,172 of 1,172 in 65 files                                                                                                                                                                                            | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Full e2e suite, scratch worktree                                          | 336 of 336 in 38 files                                                                                                                                                                                                | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The constraints against the tests, read while planning the mutation run   | nine constraints had no test naming them; two tests could not catch a lost tenancy narrowing or a sum across currencies                                                                                               | Direct tests for the seven constraints an insert can reach. An administrator of two organizations, and one fee kind posted in two currencies. The other two constraints sit behind the trigger: see the mutation run                                                                                                                                                                                                                                                                                                                                                                              |
+| `referrals.spec.ts` and `analytics.spec.ts`, strengthened                 | 24 of 24                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Mutation run 1, recorded above                                            | 51 mutations; R23, R24, A3 and A14 survive                                                                                                                                                                            | R23, R24 and A3 by design; a test added for A14                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Mutation run 2, A14 and the new A23                                       | both caught; every restore byte for byte                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Migration, first attempt                                                  | step 2's revert refused                                                                                                                                                                                               | Correctly: the partners e2e run had left an analytics event. Step 1 now uses a run that triggers none (above)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Migration, four ways                                                      | as recorded above                                                                                                                                                                                                     | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm docs:api`                                                           | exit 0                                                                                                                                                                                                                | The OpenAPI document and the Postman collection (34 folders, 295 requests) are regenerated in the same commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Full run on the branch: lint, typecheck, build, every suite               | all pass: unit 2,359 of 2,359 in 81 files; integration 1,173 of 1,173 in 65 files; e2e 336 of 336 in 38 files; realtime 6 of 6                                                                                        | The claim test that catches A14 was added after this run, inside an existing test; `referrals.spec.ts` with it passed 15 of 15 on the branch                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `pnpm format:check`                                                       | fails on three files only, none of them this slice's                                                                                                                                                                  | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Final check, after the evidence and the claim test, every new file staged | format fails on the same three untracked files only; lint clean; unit 2,359 of 2,359 in 81 files                                                                                                                      | Staged first, because the INV-E5 scan reads tracked files, so the two new documents were scanned too                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| CI run 49468323279, the pull request's first                              | Tests passed in 24 minutes 49 seconds, as did the contract, lint and latency checks. The secret scan failed: gitleaks' `generic-api-key` rule flagged the new `REFERRAL_SIGNING_SECRET` placeholder in `.env.example` | A false positive, but the check is the gate. The rule exempts a value of letters and dashes, and this placeholder held digits. It is now `replace-me-with-a-fourth-48-byte-random-string`, in the wording of the access-token and MFA placeholders, and the spec's production refusal tests that value. Production still refuses it, since it starts `replace-me`. gitleaks 8.24.3, the version CI runs, and 8.28.0 and 8.30.1 pass it and still flag the old value. No allowlist entry was added. The commit was amended and force-pushed, because the scan reads every commit of a pull request |

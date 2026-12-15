@@ -161,6 +161,15 @@ export const envSchema = z
     PARTNER_FEED_SYNC_SECONDS: positiveInt.min(30).max(3600).default(300),
     /* PRT-003: how long a replaced partner credential keeps working. */
     PARTNER_CREDENTIAL_OVERLAP_HOURS: positiveInt.max(168).default(24),
+    /* PRT-016: the secret referral links are signed with. The placeholder is
+       readable here, so anyone could forge attribution with it: production
+       refuses it. */
+    REFERRAL_SIGNING_SECRET: z
+      .string()
+      .min(32)
+      .default('referral-signing-secret-placeholder-not-for-production'),
+    /* PRT-017: the attribution window, in days from a counted arrival. */
+    REFERRAL_ATTRIBUTION_DAYS: positiveInt.max(90).default(30),
 
     /* ------------------------------------------------------------ storage */
     /* `memory` keeps evidence in process, for the test suites only. */
@@ -316,6 +325,10 @@ export const envSchema = z
     /* ADS-019, [GATE-DPIA]: the switch any third-party advertising network,
        tracker or pixel would sit behind. Nothing is built behind it. */
     FEATURE_THIRD_PARTY_AD_TRACKING: booleanish.default(false),
+    /* PRT-020, [GATE-DPIA]: referral tracking: arrivals, claims and
+       attribution. On in development and tests; production refuses it until
+       the impact assessment is signed off and the notices cover it. */
+    FEATURE_REFERRAL_TRACKING: booleanish.default(false),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_IDLE_TIMEOUT > env.JWT_REFRESH_TTL) {
@@ -439,6 +452,16 @@ export const envSchema = z
           'FEATURE_PARTNER_FEED must never be enabled in production before [GATE-PARTNER] closes: a signed partner agreement, and the database role ADR-0008 owes for partner reads',
       });
     }
+    // PRT-020: attribution is stored only with a lawful basis, under a
+    // cookie and privacy notice that covers it. Neither exists yet.
+    if (env.FEATURE_REFERRAL_TRACKING) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_REFERRAL_TRACKING'],
+        message:
+          'FEATURE_REFERRAL_TRACKING must never be enabled in production before [GATE-DPIA] closes: a signed-off impact assessment, a lawful basis, and a cookie and privacy notice that cover referral attribution (PRT-020)',
+      });
+    }
     if (env.FEATURE_CHANNEL_SYNC) {
       ctx.addIssue({
         code: 'custom',
@@ -509,6 +532,20 @@ export const envSchema = z
         path: ['PAYMENT_WEBHOOK_SECRET'],
         message:
           'PAYMENT_WEBHOOK_SECRET is a placeholder, which must never verify a payment in production',
+      });
+    }
+    // A link signed with a secret anyone can read in this repository is
+    // forged by anyone: no attribution is taken on its word.
+    if (
+      env.FEATURE_REFERRAL_TRACKING &&
+      (env.REFERRAL_SIGNING_SECRET.includes('placeholder') ||
+        env.REFERRAL_SIGNING_SECRET.startsWith('replace-me'))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REFERRAL_SIGNING_SECRET'],
+        message:
+          'REFERRAL_SIGNING_SECRET is a placeholder, which must never sign a referral link in production',
       });
     }
   });

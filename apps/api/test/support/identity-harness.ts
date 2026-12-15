@@ -63,6 +63,11 @@ export interface BootOptions {
   readonly partnerFeed?: boolean;
   /** `FEATURE_CHANNEL_SYNC`. Off, as everywhere; a suite proving the status is unchanged turns it on. */
   readonly channelSync?: boolean;
+  /**
+   * `FEATURE_REFERRAL_TRACKING`. On in tests, as in development; production
+   * refuses it until [GATE-DPIA]. A suite proving the switch turns it off.
+   */
+  readonly referralTracking?: boolean;
 }
 
 function configFor(options: BootOptions): AppConfig {
@@ -75,6 +80,7 @@ function configFor(options: BootOptions): AppConfig {
       payments: options.payments ?? config.features.payments,
       partnerFeed: options.partnerFeed ?? true,
       channelSync: options.channelSync ?? false,
+      referralTracking: options.referralTracking ?? true,
     },
     catalogue: {
       ...config.catalogue,

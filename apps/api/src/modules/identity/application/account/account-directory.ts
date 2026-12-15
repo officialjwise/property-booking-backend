@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UserStatus } from '@officialjwise/property-booking-contracts';
 import { In, type EntityManager } from 'typeorm';
+import { UserPlatformRoleEntity } from '../../infrastructure/entities/user-platform-role.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
 
 /**
@@ -34,6 +35,14 @@ export class AccountDirectory {
       select: { id: true },
     });
     return new Set(users.map((user) => user.id));
+  }
+
+  /**
+   * Whether the account holds a platform role: staff, whose own traffic and
+   * conversions no partner is credited for (PRT-022). Says nothing of which.
+   */
+  async holdsPlatformRole(manager: EntityManager, userId: string): Promise<boolean> {
+    return (await manager.getRepository(UserPlatformRoleEntity).count({ where: { userId } })) > 0;
   }
 
   /** Display names by account id. A closed account has none, and is absent. */

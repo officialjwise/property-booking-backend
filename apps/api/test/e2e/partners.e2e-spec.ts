@@ -255,6 +255,7 @@ describe('partners over HTTP (PRT-001 to PRT-014, INV-E2)', () => {
     expect(surface.map(({ key }) => key).sort()).toEqual([
       'GET /api/v1/partner/listing-changes',
       'GET /api/v1/partner/profile',
+      'GET /api/v1/partner/referral-report',
     ]);
     for (const { method, path } of surface) {
       const withoutKey: ReadonlyArray<Record<string, string>> = [
@@ -288,6 +289,8 @@ describe('partners over HTTP (PRT-001 to PRT-014, INV-E2)', () => {
       'PATCH /api/v1/admin/partners/{partnerId}',
       'POST /api/v1/admin/partners',
       'POST /api/v1/admin/partners/{partnerId}/credentials',
+      'POST /api/v1/admin/partners/{partnerId}/referral-links',
+      'POST /api/v1/admin/partners/{partnerId}/referral-terms',
       'POST /api/v1/admin/partners/{partnerId}/scopes',
     ]);
     const support = `Bearer ${(await staffPerson(harness, 'support@platform.test', [PlatformRole.SupportAgent])).accessToken}`;

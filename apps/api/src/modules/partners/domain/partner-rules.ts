@@ -74,6 +74,23 @@ export function partnerAccessRefusal(
   now: Date,
 ): PartnerAccessRefusal | null {
   if (!feedOn) return PartnerAccessRefusal.FeedOff;
+  const standing = partnerStandingRefusal(partner, now);
+  if (standing !== null) return standing;
+  if (scope === null || scope.fields.length === 0 || scope.intents.length === 0) {
+    return PartnerAccessRefusal.NoScope;
+  }
+  return null;
+}
+
+/**
+ * Whether the partner itself may act now: active, with its contract
+ * recorded and in force at this instant. The feed asks this and a scope
+ * besides; the referral report asks this alone (PRT-015, PRT-021).
+ */
+export function partnerStandingRefusal(
+  partner: PartnerFacts,
+  now: Date,
+): PartnerAccessRefusal | null {
   if (partner.state !== PartnerState.Active) return PartnerAccessRefusal.Suspended;
   if (
     partner.contractReference === null ||
@@ -87,9 +104,6 @@ export function partnerAccessRefusal(
   }
   if (now.getTime() >= partner.contractEndsAt.getTime()) {
     return PartnerAccessRefusal.ContractEnded;
-  }
-  if (scope === null || scope.fields.length === 0 || scope.intents.length === 0) {
-    return PartnerAccessRefusal.NoScope;
   }
   return null;
 }

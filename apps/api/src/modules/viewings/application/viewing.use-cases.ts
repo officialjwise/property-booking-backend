@@ -22,6 +22,7 @@ import { Action, AuthorizationService, type UserSubject } from '@/modules/author
 import { LeadDirectory } from '@/modules/leads/public';
 import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
 import { scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
+import { OutboxService } from '@/modules/outbox/public';
 import {
   confirmingSide,
   isLiveViewing,
@@ -640,6 +641,11 @@ export class ProposeViewingTimeUseCase {
  * two. Confirming moves the lead along and releases the precise address to
  * the person (PROP-037).
  */
+/** A confirmed viewing as a fact, for analytics and referral attribution. */
+export const ViewingFactEvent = {
+  Confirmed: 'viewing.confirmed',
+} as const;
+
 @Injectable()
 export class ConfirmViewingUseCase {
   constructor(
@@ -651,6 +657,7 @@ export class ConfirmViewingUseCase {
     private readonly leads: LeadDirectory,
     private readonly hooks: ViewingTaskHooks,
     private readonly names: ViewingNames,
+    private readonly outbox: OutboxService,
   ) {}
 
   async execute(subject: UserSubject, viewingId: string): Promise<ViewingRecord> {
@@ -704,6 +711,26 @@ export class ConfirmViewingUseCase {
         organizationId: viewing.organizationId,
         at: now,
       });
+      // The confirmation as a fact, for analytics and referral attribution
+      // (ANL-002, PRT-019): the seeker's, whichever side agreed last.
+      const lead = await this.leads.facts(manager, viewing.leadId);
+      await this.outbox.publish(
+        {
+          aggregateType: 'viewing',
+          aggregateId: viewing.id,
+          eventType: ViewingFactEvent.Confirmed,
+          payload: {
+            viewingId: viewing.id,
+            leadId: viewing.leadId,
+            listingId: viewing.listingId,
+            organizationId: viewing.organizationId,
+            seekerUserId: viewing.seekerUserId,
+            intent: lead!.intent,
+            at: now.toISOString(),
+          },
+        },
+        manager,
+      );
       return this.names.one(manager, await reload(manager, viewing), actor);
     });
   }

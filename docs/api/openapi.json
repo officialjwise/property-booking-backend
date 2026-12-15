@@ -23745,6 +23745,581 @@
         ]
       }
     },
+    "/api/v1/admin/partners/{partnerId}/referral-terms": {
+      "post": {
+        "description": "PRT-019: an enquiry, a confirmed viewing or an accepted reservation. A new version, in force from now; earlier versions stay, and each credit records the version it was made under. Audited.",
+        "operationId": "ReferralsAdmin_approve",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveReferralTermsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralTermsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old; FEATURE_DISABLED while referral tracking is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record what a partner’s agreement counts as a conversion",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/referral-links": {
+      "post": {
+        "description": "PRT-015, PRT-016: the partner, an optional campaign and the target, signed so that changing any of them, or making one up, records nothing on arrival. For a partner whose contract is in force and whose referral terms are recorded. Audited.",
+        "operationId": "ReferralsAdmin_issue",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueReferralLinkRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralLinkViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old; FEATURE_DISABLED while referral tracking is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REFERRAL_TERMS_REQUIRED when the partner is not active with its contract in force, or has no referral terms",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue a partner a signed link to a listing, a search or a storefront",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/referral-arrivals": {
+      "post": {
+        "description": "PRT-016, PRT-017, PRT-022: send the link’s parameters as the visitor lands. A forged or altered link, or one for a partner whose contract is not in force, records nothing. An arrival from a known bot, from someone holding a platform role, or from a member of the organization the link leads to is recorded and excluded. A counted arrival by a signed-in visitor is theirs at once; otherwise it returns a token to keep in first-party storage and claim after sign-in.",
+        "operationId": "ReferralArrivals_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReferralArrivalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralArrivalViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An access token was sent but is not valid\n\nUNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while referral tracking is switched off ([GATE-DPIA])",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "REFERRAL_LINK_INVALID when the signature does not match the parameters or the partner may not refer now; VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record an arrival by a partner’s link",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/referral-arrivals/claims": {
+      "post": {
+        "description": "PRT-017: binds a counted arrival to the account, once, within its window. The token is spent by the claim.",
+        "operationId": "ReferralArrivals_claim",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimReferralArrivalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralClaimViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED while referral tracking is switched off ([GATE-DPIA])",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "REFERRAL_TOKEN_INVALID when the token is unknown, claimed already or past its window, or the claimant is excluded; VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim an arrival for the signed-in visitor",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/partner/referral-report": {
+      "get": {
+        "description": "PRT-021: counted arrivals, excluded arrivals by rule, and conversions credited to this partner alone, by kind. Earned commission is null: none is modelled. Needs referral tracking on and the partner active with its contract in force; not the feed, nor a scope. Logged.",
+        "operationId": "PartnerReferralReport_read",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "The first day, UTC. Without it, thirty days before `until`.",
+            "schema": {
+              "example": "2027-05-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": false,
+            "in": "query",
+            "description": "The day after the last, UTC, at most 366 days after `from`. Without it, tomorrow: the period ends with today.",
+            "schema": {
+              "example": "2027-06-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerReferralReportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a partner key that is live",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PARTNER_ACCESS_REFUSED when the partner is suspended or its contract is not in force; FEATURE_DISABLED while referral tracking is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED past the partner’s requests a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "partnerKey": []
+          }
+        ],
+        "summary": "The calling partner’s referrals and conversions over a period",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/analytics": {
+      "get": {
+        "description": "ANL-007, ANL-008, ANL-012, ANL-014, ANL-019: the organization’s administrators only. Each figure is one metric of one transaction type, and every metric’s written definition is served beside it. Counts never add stages together, and a conversion is from one named stage to the next, within one transaction type. Conversions need the advanced analytics depth of a plan; at the basic depth they are listed in `withheld` with the reason and the route to a plan that shows them. Figures come from analytics events derived from committed domain events, never from another organization’s.",
+        "operationId": "Analytics_organization",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "The first day, inclusive. Instants are read from its start in UTC; a stay-date figure reads it as the property’s local date.",
+            "schema": {
+              "example": "2027-05-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": true,
+            "in": "query",
+            "description": "The day after the last, exclusive. At most 366 days after from.",
+            "schema": {
+              "example": "2027-06-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationAnalyticsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such organization, or not yours to see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: from or until is not a calendar date, until is not after from, or the period is over 366 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The organization’s own figures for a period",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/revenue": {
+      "get": {
+        "description": "ANL-009, ANL-010: platform administrators and finance. One figure per currency and per kind of payment (listing fees, subscriptions, advertising), net of reversals, read from the ledger’s platform revenue account. Never summed across currencies.",
+        "operationId": "Analytics_revenue",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "The first day, inclusive. Instants are read from its start in UTC; a stay-date figure reads it as the property’s local date.",
+            "schema": {
+              "example": "2027-05-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": true,
+            "in": "query",
+            "description": "The day after the last, exclusive. At most 366 days after from.",
+            "schema": {
+              "example": "2027-06-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformRevenueViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator or finance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: from or until is not a calendar date, until is not after from, or the period is over 366 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The platform’s revenue for a period, from the ledger",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -24039,6 +24614,9 @@
               "PARTNER_SURFACE_ONLY",
               "PARTNER_VOLUME_EXCEEDED",
               "PARTNER_CREDENTIAL_STATE_INVALID",
+              "REFERRAL_LINK_INVALID",
+              "REFERRAL_TERMS_REQUIRED",
+              "REFERRAL_TOKEN_INVALID",
               "UNIT_UNAVAILABLE",
               "CAPACITY_EXCEEDED",
               "RESTRICTION_VIOLATED",
@@ -38313,6 +38891,638 @@
         "required": [
           "items",
           "pageInfo"
+        ]
+      },
+      "ApproveReferralTermsRequestDto": {
+        "type": "object",
+        "properties": {
+          "conversionKind": {
+            "type": "string",
+            "enum": [
+              "enquiry",
+              "viewing",
+              "booking"
+            ],
+            "description": "What the partner’s agreement counts as a conversion: an enquiry, a viewing both sides confirmed, or a reservation the listing organization accepted."
+          }
+        },
+        "required": [
+          "conversionKind"
+        ]
+      },
+      "ReferralTermsViewDto": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "example": 1,
+            "description": "Numbered from 1; a version is never changed."
+          },
+          "conversionKind": {
+            "type": "string",
+            "enum": [
+              "enquiry",
+              "viewing",
+              "booking"
+            ]
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "In force from this instant."
+          }
+        },
+        "required": [
+          "partnerId",
+          "version",
+          "conversionKind",
+          "approvedAt"
+        ]
+      },
+      "IssueReferralLinkRequestDto": {
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "search",
+              "storefront"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "example": "3b1f8a52-6c1d-4e0a-9f2b-7d8e9a0b1c2d",
+            "description": "A listing’s id, or an organization’s for its storefront; for a search, the query string the link reproduces, without `?`, at most 500 characters."
+          },
+          "campaign": {
+            "type": "string",
+            "example": "spring-2027",
+            "description": "lower-case letters, digits, `-` and `_`, at most 40, starting with a letter or digit"
+          }
+        },
+        "required": [
+          "targetKind",
+          "target"
+        ]
+      },
+      "ReferralLinkViewDto": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetKind": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "search",
+              "storefront"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": "string",
+            "nullable": true
+          },
+          "signature": {
+            "type": "string",
+            "description": "HMAC-SHA256, hex, over the partner, target kind, target and campaign."
+          },
+          "query": {
+            "type": "string",
+            "example": "ref=0b3c3c1e-5f6a-4d8e-9a1b-2c3d4e5f6a7b&rt=listing&rtk=3b1f8a52-6c1d-4e0a-9f2b-7d8e9a0b1c2d&sig=…",
+            "description": "Appended to the target’s URL. Sent back unchanged on arrival."
+          }
+        },
+        "required": [
+          "partnerId",
+          "targetKind",
+          "target",
+          "campaign",
+          "signature",
+          "query"
+        ]
+      },
+      "RecordReferralArrivalRequestDto": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link’s `ref`."
+          },
+          "targetKind": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "search",
+              "storefront"
+            ],
+            "description": "The link’s `rt`."
+          },
+          "target": {
+            "type": "string",
+            "description": "The link’s `rtk`."
+          },
+          "campaign": {
+            "type": "string",
+            "description": "The link’s `cmp`, when it has one."
+          },
+          "signature": {
+            "type": "string",
+            "description": "The link’s `sig`."
+          }
+        },
+        "required": [
+          "partnerId",
+          "targetKind",
+          "target",
+          "signature"
+        ]
+      },
+      "ReferralArrivalViewDto": {
+        "type": "object",
+        "properties": {
+          "counted": {
+            "type": "boolean",
+            "description": "False when an exclusion applied: nothing will be credited from it."
+          },
+          "exclusion": {
+            "type": "string",
+            "enum": [
+              "bot",
+              "internal",
+              "self_referral"
+            ],
+            "nullable": true
+          },
+          "attributionToken": {
+            "type": "string",
+            "nullable": true,
+            "description": "Keep in first-party storage and claim once the visitor is signed in. Null when not counted, or when the visitor was signed in already."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "counted",
+          "exclusion",
+          "attributionToken",
+          "expiresAt"
+        ]
+      },
+      "ClaimReferralArrivalRequestDto": {
+        "type": "object",
+        "properties": {
+          "attributionToken": {
+            "type": "string",
+            "description": "The token `POST /referral-arrivals` returned."
+          }
+        },
+        "required": [
+          "attributionToken"
+        ]
+      },
+      "ReferralClaimViewDto": {
+        "type": "object",
+        "properties": {
+          "claimed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "claimed",
+          "expiresAt"
+        ]
+      },
+      "ReferralExclusionCountsDto": {
+        "type": "object",
+        "properties": {
+          "bot": {
+            "type": "number"
+          },
+          "internal": {
+            "type": "number"
+          },
+          "self_referral": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "bot",
+          "internal",
+          "self_referral"
+        ]
+      },
+      "ReferralConversionCountsDto": {
+        "type": "object",
+        "properties": {
+          "enquiry": {
+            "type": "number"
+          },
+          "viewing": {
+            "type": "number"
+          },
+          "booking": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "enquiry",
+          "viewing",
+          "booking"
+        ]
+      },
+      "PartnerReferralReportDto": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "arrivalsCounted": {
+            "type": "number",
+            "description": "Arrivals counted for attribution: the referred sessions."
+          },
+          "arrivalsExcluded": {
+            "description": "Arrivals recorded and excluded.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferralExclusionCountsDto"
+              }
+            ]
+          },
+          "conversions": {
+            "description": "Conversions credited, by kind.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferralConversionCountsDto"
+              }
+            ]
+          },
+          "earnedCommission": {
+            "type": "null",
+            "nullable": true,
+            "description": "Always null: no commission agreement is modelled and no referral money passes through the ledger, so none is reported."
+          },
+          "attributionModel": {
+            "type": "string",
+            "enum": [
+              "last_touch"
+            ]
+          },
+          "attributionWindowDays": {
+            "type": "number",
+            "example": 30
+          }
+        },
+        "required": [
+          "partnerId",
+          "from",
+          "until",
+          "arrivalsCounted",
+          "arrivalsExcluded",
+          "conversions",
+          "earnedCommission",
+          "attributionModel",
+          "attributionWindowDays"
+        ]
+      },
+      "ConversionStagesDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "description": "The earlier stage’s count: the cohort."
+          },
+          "to": {
+            "type": "number",
+            "description": "Of the cohort, how many reached the later stage."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "MetricAmountDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "number",
+            "example": 25000,
+            "description": "Integer minor units."
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS",
+            "description": "ISO 4217."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "MetricFigureDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "listings_published",
+              "enquiries_received",
+              "viewings_confirmed",
+              "lead_to_viewing_conversion",
+              "booking_requests_received",
+              "bookings_accepted",
+              "booking_request_to_acceptance_conversion",
+              "nights_accepted_by_stay_date",
+              "platform_revenue"
+            ]
+          },
+          "transactionType": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay",
+              "catalogue",
+              "listing_fee",
+              "subscription",
+              "advertising"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "A count, or a share between 0 and 1. Null for a share of nothing, and for money."
+          },
+          "stages": {
+            "$ref": "#/components/schemas/ConversionStagesDto"
+          },
+          "amount": {
+            "description": "For money only: one currency, never summed across currencies (ANL-009).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricAmountDto"
+              }
+            ]
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "True while the period is within its metric’s settling time (ANL-013)."
+          }
+        },
+        "required": [
+          "metric",
+          "transactionType",
+          "value",
+          "provisional"
+        ]
+      },
+      "MetricDefinitionViewDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "listings_published",
+              "enquiries_received",
+              "viewings_confirmed",
+              "lead_to_viewing_conversion",
+              "booking_requests_received",
+              "bookings_accepted",
+              "booking_request_to_acceptance_conversion",
+              "nights_accepted_by_stay_date",
+              "platform_revenue"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "count",
+              "ratio",
+              "money"
+            ]
+          },
+          "numerator": {
+            "type": "string",
+            "description": "What is counted or summed; for a conversion, the later stage."
+          },
+          "denominator": {
+            "type": "string",
+            "nullable": true,
+            "description": "For a conversion, the earlier stage. Null for a count or a sum."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeBasis": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "UTC",
+              "property_local"
+            ]
+          },
+          "periodBoundary": {
+            "type": "string"
+          },
+          "transactionTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay",
+                "catalogue",
+                "listing_fee",
+                "subscription",
+                "advertising"
+              ]
+            }
+          },
+          "settlingHours": {
+            "type": "number",
+            "description": "ANL-013: hours after the period ends during which its figure may still change because a later event lands in it."
+          },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "advanced"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "unit",
+          "numerator",
+          "denominator",
+          "filters",
+          "timeBasis",
+          "timeZone",
+          "periodBoundary",
+          "transactionTypes",
+          "settlingHours",
+          "depth"
+        ]
+      },
+      "WithheldMetricDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "listings_published",
+              "enquiries_received",
+              "viewings_confirmed",
+              "lead_to_viewing_conversion",
+              "booking_requests_received",
+              "bookings_accepted",
+              "booking_request_to_acceptance_conversion",
+              "nights_accepted_by_stay_date",
+              "platform_revenue"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, and the route to a plan that shows it."
+          }
+        },
+        "required": [
+          "metric",
+          "reason"
+        ]
+      },
+      "OrganizationAnalyticsViewDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "advanced"
+            ]
+          },
+          "figures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricFigureDto"
+            }
+          },
+          "definitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinitionViewDto"
+            }
+          },
+          "withheld": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithheldMetricDto"
+            }
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "organizationId",
+          "from",
+          "until",
+          "depth",
+          "figures",
+          "definitions",
+          "withheld",
+          "computedAt"
+        ]
+      },
+      "PlatformRevenueViewDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "figures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricFigureDto"
+            }
+          },
+          "definitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinitionViewDto"
+            }
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "figures",
+          "definitions",
+          "computedAt"
         ]
       },
       "LivenessResponseDto": {

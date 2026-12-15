@@ -26,6 +26,7 @@ import {
 import { AccountDirectory } from '@/modules/identity/public';
 import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
+import { OutboxService } from '@/modules/outbox/public';
 import { ENQUIRY_INTENTS, isOpenLead } from '../domain/lead-rules';
 import type {
   EnquiryEntity,
@@ -79,6 +80,11 @@ export async function publicListing(
  *
  * An enquiry sets nothing aside and promises nothing (LEAD-005).
  */
+/** An enquiry as a fact, for analytics and referral attribution. */
+export const LeadFactEvent = {
+  EnquiryReceived: 'lead.enquiry_received',
+} as const;
+
 @Injectable()
 export class CreateEnquiryUseCase {
   constructor(
@@ -91,6 +97,7 @@ export class CreateEnquiryUseCase {
     private readonly accounts: AccountDirectory,
     private readonly contact: ContactPolicies,
     private readonly workers: LeadWorkers,
+    private readonly outbox: OutboxService,
   ) {}
 
   execute(subject: UserSubject, input: CreateEnquiryInput): Promise<EnquiryRecord> {
@@ -155,6 +162,27 @@ export class CreateEnquiryUseCase {
         contactDetected: check.detected,
         createdAt: now,
       });
+      // The enquiry as a fact, once: what analytics counts and referral
+      // attribution credits (ANL-002, PRT-019). In this transaction, so an
+      // enquiry that rolls back was never announced.
+      await this.outbox.publish(
+        {
+          aggregateType: 'lead',
+          aggregateId: lead.id,
+          eventType: LeadFactEvent.EnquiryReceived,
+          payload: {
+            enquiryId: enquiry.id,
+            leadId: lead.id,
+            listingId: listing.id,
+            organizationId: listing.organizationId,
+            seekerUserId: subject.userId,
+            intent: listing.intent,
+            newLead: !joins,
+            at: now.toISOString(),
+          },
+        },
+        manager,
+      );
       const conversation = await LeadTables.conversations.findOne(manager, scope, {
         leadId: lead.id,
       });
