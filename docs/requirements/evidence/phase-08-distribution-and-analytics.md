@@ -20,7 +20,10 @@ cap, and slice 3's billing guards are held to the invariants' standard all the s
 states, for every ADS, PRT and ANL row, whether it is built and proven, withdrawn, not
 built or built in part, and what each open row waits for. The same pull request built
 the product owner's three subscription rules of that date:
-[phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15).
+[phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15). Two later rounds
+of answers that day are at the end:
+[the follow-ups](#follow-ups-to-the-close-later-on-2026-12-15) and
+[the carry rule](#the-carry-rule-later-still-on-2026-12-15).
 
 ## Progress of the unattended run of 2026-12-14 (slices 2 to 5)
 
@@ -2950,11 +2953,18 @@ The close's three questions for the product owner are answered:
   - The close changed what an upgrade means, and this changes it again.
   - The close was never released, so no frontend has built against its rule. The release
     note should describe only this one: in force at once, priced from the next invoice.
+  - **Later still, the final rule gained the carry rule**
+    ([at the end](#the-carry-rule-later-still-on-2026-12-15)). The release note
+    describes that one.
   - It must also say that a listing fee response window's `endsOn` and `endsAt` now
     move later while fee collection is off. Those fields shipped in v0.6.0 (phase 7's
     evidence, "Listing fees pause while fee collection is off").
 - **An upgrade can be repeated every month, and this goes further than the window the
   product owner accepted.** It is for the product owner to confirm.
+  - **Answered later still on 2026-12-15: closed.** An upgrade is now carried by one
+    invoice before a downgrade takes effect.
+    [The carry rule](#the-carry-rule-later-still-on-2026-12-15) also says what it leaves
+    open. The question as first raised follows.
   - The accepted window is that an organization upgrades, uses the better plan for up to
     about three weeks, and cancels before the next invoice.
   - But an organization need not cancel. It can upgrade, then at once change back to the
@@ -3013,19 +3023,19 @@ The close's three questions for the product owner are answered:
 - **The next month is invoiced at the new version**, seven days ahead, as every renewal
   is.
 
-| Case                                           | What happens                                                                                                                                             |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A month paid in advance                        | Raised too. It runs on the better plan, and nothing is refunded or given up                                                                              |
-| On the first day of a month paid in advance    | That month is raised. The month that ended the day before is not                                                                                         |
-| From a trial                                   | The trial runs out on the better plan. The first paid month is at the new price                                                                          |
-| In the dunning sequence of an unpaid month     | Nothing covers today, so no month is raised. The unpaid invoice is replaced at the new price, and its clock runs on: no reset, and no step written twice |
-| Raised twice                                   | Each upgrade raises the month again. The dearest in force wins                                                                                           |
-| An upgrade, then a change back                 | The change back waits for the next month. The month runs out on the better plan, and the next invoice is at the cheaper price. See "Read this first"     |
-| A chargeback of a raised month                 | It ends that month today, like any other, and the subscription lapses at once                                                                            |
-| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as before                                                                                                          |
-| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`, as before: there is no month in force to raise                                                                     |
-| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as before                                                                                                            |
-| A version the same price or cheaper            | Waits for the next month, as before                                                                                                                      |
+| Case                                           | What happens                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A month paid in advance                        | Raised too. It runs on the better plan, and nothing is refunded or given up                                                                                                                                                                                                    |
+| On the first day of a month paid in advance    | That month is raised. The month that ended the day before is not                                                                                                                                                                                                               |
+| From a trial                                   | The trial runs out on the better plan. The first paid month is at the new price                                                                                                                                                                                                |
+| In the dunning sequence of an unpaid month     | Nothing covers today, so no month is raised. The unpaid invoice is replaced at the new price, and its clock runs on: no reset, and no step written twice                                                                                                                       |
+| Raised twice                                   | Each upgrade raises the month again. The dearest in force wins                                                                                                                                                                                                                 |
+| An upgrade, then a change back                 | The change back waits for the next month. The month runs out on the better plan, and the next invoice is at the cheaper price. See "Read this first". **Changed by the carry rule:** the next invoice is at the upgraded price, and the change applies from the month after it |
+| A chargeback of a raised month                 | It ends that month today, like any other, and the subscription lapses at once                                                                                                                                                                                                  |
+| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as before                                                                                                                                                                                                                                |
+| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`, as before: there is no month in force to raise                                                                                                                                                                                           |
+| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as before                                                                                                                                                                                                                                  |
+| A version the same price or cheaper            | Waits for the next month, as before                                                                                                                                                                                                                                            |
 
 **Two readings where the answer is silent.** ADR-0010 records both.
 

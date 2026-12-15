@@ -425,7 +425,7 @@ and now gates listing-fee collection.
         Each repeat bought another partial month of the difference, with no bound.
     - **Someone genuinely upgrading notices no difference.** An organization that
       upgrades and keeps the plan is invoiced as before. So is one that changes back
-      after the upgraded price has been invoiced.
+      after paying an invoice at the upgraded price.
     - Requirements ADS-021, ADS-022, ADS-023 and ADS-025.
   - **An overdue listing's days are not invoiced. This is deliberate.** Decided by the
     product owner later on 2026-12-15, answering the question phase 7's evidence raised
