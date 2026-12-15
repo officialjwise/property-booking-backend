@@ -8,6 +8,7 @@ import { FEE_POLICIES } from './policies/fee.policies';
 import { FINANCE_POLICIES } from './policies/finance.policies';
 import { MODERATION_POLICIES } from './policies/moderation.policies';
 import { ORGANIZATION_POLICIES } from './policies/organization.policies';
+import { PARTNER_POLICIES } from './policies/partner.policies';
 import { PAYOUT_POLICIES } from './policies/payout.policies';
 import { SEARCH_POLICIES } from './policies/search.policies';
 import { STAY_POLICIES } from './policies/stay.policies';
@@ -37,4 +38,5 @@ export const POLICIES: PolicyTable = {
   ...PAYOUT_POLICIES,
   ...FEE_POLICIES,
   ...SUBSCRIPTION_POLICIES,
+  ...PARTNER_POLICIES,
 };

@@ -33,6 +33,12 @@ export type SystemTask =
   /** What anyone may see of an organization: its public profile. */
   | 'public-read'
   /**
+   * The partner feed: which published listings, across organizations, a
+   * contracted partner may be offered. What a partner is given is the
+   * public read's, through the feed's allowlist.
+   */
+  | 'partner-feed'
+  /**
    * Describing a listing's property and unit: to the organization that lists
    * it, which may hold a mandate rather than own it, or to the public as the
    * listing's display policy allows. Never the land title reference.

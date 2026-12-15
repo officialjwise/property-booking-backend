@@ -36,6 +36,7 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'payout_beneficiary.set',
   'listing_fee.set',
   'subscription_plan.manage',
+  'partner.manage',
 ]);
 
 function lastProofMs(subject: UserSubject): number {

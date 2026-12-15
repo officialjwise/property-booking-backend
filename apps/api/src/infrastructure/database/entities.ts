@@ -20,6 +20,7 @@ import { FEE_ENTITIES } from '@/modules/fees/public';
 import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
 import { STOREFRONTS_ENTITIES } from '@/modules/storefronts/public';
 import { ADVERTISING_ENTITIES } from '@/modules/advertising/public';
+import { PARTNER_ENTITIES } from '@/modules/partners/public';
 
 /**
  * Explicit entity registration.
@@ -52,4 +53,5 @@ export const ENTITIES = [
   ...FEE_ENTITIES,
   ...STOREFRONTS_ENTITIES,
   ...ADVERTISING_ENTITIES,
+  ...PARTNER_ENTITIES,
 ];

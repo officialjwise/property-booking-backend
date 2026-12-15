@@ -156,6 +156,23 @@ export const ErrorCode = {
    */
   ENTITLEMENT_REQUIRED: 'ENTITLEMENT_REQUIRED',
 
+  /* ------------------------------------------------------------- partners */
+  /**
+   * PRT-005, PRT-007: the partner's key is live, but the partner may not
+   * read now. `details[0].rule` says why: `suspended`, `no_contract`,
+   * `contract_not_started`, `contract_ended` or `no_scope`.
+   */
+  PARTNER_ACCESS_REFUSED: 'PARTNER_ACCESS_REFUSED',
+  /** INV-E2: a partner key was sent to a route outside the partner surface. */
+  PARTNER_SURFACE_ONLY: 'PARTNER_SURFACE_ONLY',
+  /** PRT-013: the partner has read its agreed volume for the day. An alert was raised. */
+  PARTNER_VOLUME_EXCEEDED: 'PARTNER_VOLUME_EXCEEDED',
+  /**
+   * A live credential exists for the environment and integration and was
+   * not named as replaced, or the credential named is not live.
+   */
+  PARTNER_CREDENTIAL_STATE_INVALID: 'PARTNER_CREDENTIAL_STATE_INVALID',
+
   /* -------------------------------------------------- rates and inventory */
   UNIT_UNAVAILABLE: 'UNIT_UNAVAILABLE',
   CAPACITY_EXCEEDED: 'CAPACITY_EXCEEDED',

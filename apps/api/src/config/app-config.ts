@@ -100,6 +100,14 @@ export interface AppConfig {
     readonly baselineStaffSeats: number | null;
   };
 
+  /** Partners (PRT-001 to PRT-014). */
+  readonly partners: {
+    /** PRT-011: seconds between runs of the feed's sync job: the stated bound for a delete. */
+    readonly feedSyncSeconds: number;
+    /** PRT-003: hours a replaced credential keeps working. */
+    readonly credentialOverlapHours: number;
+  };
+
   readonly storage: {
     readonly driver: Env['STORAGE_DRIVER'];
     readonly localPath: string;
@@ -206,7 +214,9 @@ export interface AppConfig {
     readonly payments: boolean;
     /** The dormant guest-payment path. Off everywhere but its own specs; production refuses it. */
     readonly guestPayments: boolean;
+    /** PRT-005, [GATE-PARTNER]: the partner feed. Production refuses it. */
     readonly partnerFeed: boolean;
+    /** PRT-023, [GATE-PARTNER]: nothing is built behind it. Production refuses it. */
     readonly channelSync: boolean;
     /**
      * ADS-019: a third-party advertising network, tracker or pixel. None is
@@ -285,6 +295,10 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
       reminderDays: env.LISTING_FEE_REMINDER_DAYS,
       reconciliationAlertDays: env.FEE_RECONCILIATION_ALERT_DAYS,
       baselineStaffSeats: env.SUBSCRIPTION_BASELINE_STAFF_SEATS ?? null,
+    },
+    partners: {
+      feedSyncSeconds: env.PARTNER_FEED_SYNC_SECONDS,
+      credentialOverlapHours: env.PARTNER_CREDENTIAL_OVERLAP_HOURS,
     },
     storage: {
       driver: env.STORAGE_DRIVER,

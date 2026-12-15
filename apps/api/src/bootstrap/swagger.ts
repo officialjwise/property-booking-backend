@@ -38,6 +38,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'bearer',
     )
     .addApiKey({ type: 'apiKey', name: Header.IdempotencyKey, in: 'header' }, 'idempotencyKey')
+    .addApiKey({ type: 'apiKey', name: Header.PartnerKey, in: 'header' }, 'partnerKey')
     .addTag('Health', 'Liveness, readiness and build information')
     .addTag('Authentication', 'Registration, sign-in, token rotation and multi-factor')
     .addTag('Accounts', 'The signed-in person: profile, sessions, factors and consents')

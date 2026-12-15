@@ -443,6 +443,8 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'subscription.read': { type: 'organization', id: ORG_A },
     'subscription.manage': { type: 'organization', id: ORG_A },
     'subscription_invoice.pay': { type: 'organization', id: ORG_A },
+    'partner.manage': { type: 'platform_setting' },
+    'partner.read': { type: 'platform_setting' },
   };
   return resources[action];
 }
@@ -827,7 +829,7 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee and publishing a subscription plan', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee, publishing a subscription plan and managing a partner', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
         Action.AccountClose,
@@ -843,6 +845,8 @@ describe('step-up freshness (ACC-029)', () => {
         Action.PayoutBeneficiarySet,
         Action.ListingFeeSet,
         Action.SubscriptionPlanManage,
+        // PRT-006: partner credentials, scopes and revocation.
+        Action.PartnerManage,
         Action.SessionRevoke,
       ].sort(),
     );
@@ -858,7 +862,8 @@ describe('step-up freshness (ACC-029)', () => {
           !ADMINISTRATION_ACTIONS.includes(action) &&
           action !== Action.LedgerAdjust &&
           action !== Action.ListingFeeSet &&
-          action !== Action.SubscriptionPlanManage,
+          action !== Action.SubscriptionPlanManage &&
+          action !== Action.PartnerManage,
       });
     }
   });

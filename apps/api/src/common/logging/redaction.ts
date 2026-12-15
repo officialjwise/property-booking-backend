@@ -33,6 +33,10 @@ const SENSITIVE_KEYS = [
   'clientSecret',
   'privateKey',
   'signature',
+  // A partner's key (PRT-002, PRT-003): sent as a header the request log never
+  // records, and named here so an object carrying it is redacted too.
+  'partnerKey',
+  'secretHash',
 
   // one-time and recovery
   'otp',

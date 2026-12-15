@@ -228,6 +228,11 @@ export const Action = {
   SubscriptionManage: 'subscription.manage',
   /** ADS-023: pay a subscription invoice. */
   SubscriptionInvoicePay: 'subscription_invoice.pay',
+
+  /** PRT-001 to PRT-007: register a partner, record its contract, approve its scope, issue or revoke its credentials. Platform administrators, in person, freshly re-authenticated. */
+  PartnerManage: 'partner.manage',
+  /** PRT-001, PRT-004, PRT-024: read the partner registry, credentials (never a secret), access log and channel adapters. Platform administrators. */
+  PartnerRead: 'partner.read',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

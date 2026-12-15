@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-02
 - **Accepted:** 2026-12-02
+- **Revisited:** 2026-12-15, before partners read the data (phase 8 slice 4). Still Accepted;
+  see the last section
 - **Requirements:** ORG-006, INV-E2, NFR-026
 
 ## Context
@@ -116,3 +118,63 @@ which needs deployment to provide a non-owner application role so that tests exe
 the same path as production. The repository and its tests stay as they are; RLS then
 catches both the raw SQL the lint rule cannot see and anything the rule is later made to
 permit.
+
+## Revisited, 2026-12-15: before partners read the data (phase 8 slice 4)
+
+The status is unchanged: Accepted. This section records the revisit the Consequences
+above asked for before Phase 8, made before the first outside party reads anything.
+
+**The question.** Now that a partner, an outside party, reads the catalogue, is row-level
+security the right call: either under the scoped repository, as defence in depth, or for
+the partner's reads alone?
+
+**What changed.** A cross-tenant read by a partner is a breach, not a bug, and the
+consequence of a forgotten filter is now a disclosure to a third party. That raises the
+value of a guard the engine enforces.
+
+**What did not change, and why it decides the answer.**
+
+- **Partner scope is not organization scope.** A partner reads the published listings
+  of every organization whose plan grants feed access. A policy keyed on
+  `organization_id` has nothing to compare for it. Expressing a partner's scope in a
+  policy would mean writing the publish gate in SQL policies: authority, verification,
+  moderation, the listing fee, the entitlement. That is the "second language in the
+  schema" this record rejected, now for the most complex rule in the system.
+- **The leak INV-E1 guards against is a field, not a row.** Row-level security does not
+  decide which columns a reader sees. Column privileges do, but only per database role,
+  not per partner.
+- **The costs above still stand for the member paths.** CI and local databases connect
+  as the owning superuser, so a policy would prove nothing in a test unless every
+  transaction switched to a non-owner role. Deployment has not provided one, and the
+  migrations cannot create one on a managed database without a privilege it may not
+  grant.
+
+**Decision.**
+
+1. **Organization-keyed row-level security stays deferred**, for the reasons above,
+   which this revisit did not change.
+2. **Partner reads are isolated structurally, not by policy.**
+   - A partner request reads only its own rows of `partner_feed_changes`. The partner's
+     id comes from its authenticated credential, never from the request.
+   - Every item is built from the public view of a listing, the same answer the public
+     listing page gives. That view is gate-checked and cut to the listing's address
+     policy at the moment of the read, then built through a closed allowlist of fields
+     (`PARTNER_FEED_FIELDS`). No entity is ever serialised, and no object is spread.
+   - A partner key is refused everywhere but the partner surface, by a global guard.
+   - INV-E1 is proven by adding columns to the catalogue's tables and fields to the
+     public view, and showing that neither reaches a partner payload.
+3. **A database role for partner reads is the defence in depth still owed.** It would
+   hold column grants on a feed table and a policy on the partner's id. It needs
+   deployment to provide a non-owner application role and the privilege to create one.
+   It is owed before the first production partner is given a credential, and is
+   recorded as such in the phase 8 evidence.
+4. **Production refuses the partner feed at boot until `[GATE-PARTNER]` closes**, as
+   `docs/requirements/srs-reference.md` maps the gate to `FEATURE_PARTNER_FEED`. So no
+   outside party reads production data before a human lifts that refusal. Whoever lifts
+   it has this owed item in front of them.
+
+**What would change this answer.** Any of these would make row-level security due:
+
+- a partner path that writes;
+- a partner path that reads a table other than the feed's;
+- deployment providing a non-owner role, which makes the test path the production path.
