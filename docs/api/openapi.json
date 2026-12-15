@@ -22763,6 +22763,988 @@
         ]
       }
     },
+    "/api/v1/partner/listing-changes": {
+      "get": {
+        "description": "PRT-008 to PRT-013. Read-only. The partner’s own changes, oldest first, at most 100 a page and never more than is left of its agreed daily volume. An upsert carries the listing as it is at this read, with exactly the fields of the partner’s approved scope; a listing no longer offered is a delete, never an omission, and an upsert no longer offered at this read is served as a delete. Only published listings that pass the publish gate are offered, from organizations whose plan grants feed access, and never personal data, evidence, notes, lead data or a precise location the listing’s policy withholds. `nextCursor` is always set: poll again from it. Every request is logged against the partner.",
+        "operationId": "PartnerFeed_read",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerFeedPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a partner key that is live: unknown, wrong, revoked or retired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PARTNER_ACCESS_REFUSED when the partner may not read now: suspended, no contract, a contract not started or ended, or an empty scope; FEATURE_DISABLED while the partner feed is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, including a cursor this API did not issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED past the partner’s requests a minute; PARTNER_VOLUME_EXCEEDED past its agreed listings a day, which also raises an alert. Both carry retryAfterSeconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "partnerKey": []
+          }
+        ],
+        "summary": "The calling partner’s listing changes, after its cursor",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/partner/profile": {
+      "get": {
+        "description": "PRT-001, PRT-005: its approved fields and intents, its limits and its contract’s end. Logged.",
+        "operationId": "PartnerFeed_profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerProfileViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a partner key that is live: unknown, wrong, revoked or retired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PARTNER_ACCESS_REFUSED when the partner may not read now: suspended, no contract, a contract not started or ended, or an empty scope; FEATURE_DISABLED while the partner feed is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED past the partner’s requests a minute; PARTNER_VOLUME_EXCEEDED past its agreed listings a day, which also raises an alert. Both carry retryAfterSeconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "partnerKey": []
+          }
+        ],
+        "summary": "What the calling partner holds now",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners": {
+      "post": {
+        "description": "PRT-001, PRT-005: legal name, type, contact and limits. Born with no contract and an empty scope, so it can read nothing until both are recorded. Audited.",
+        "operationId": "PartnersAdmin_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePartnerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register a partner",
+        "tags": [
+          "Partners"
+        ]
+      },
+      "get": {
+        "description": "PRT-001.",
+        "operationId": "PartnersAdmin_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every partner, newest first",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}": {
+      "get": {
+        "description": "PRT-001, PRT-005, PRT-007.",
+        "operationId": "PartnersAdmin_one",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One partner, its scope, and whether it may read now",
+        "tags": [
+          "Partners"
+        ]
+      },
+      "patch": {
+        "description": "PRT-001, PRT-007: the contract is a reference and two instants, together. From its end, every credential of the partner is refused, with nobody acting. `suspended` refuses them from the next request. Against the version last read. Audited.",
+        "operationId": "PartnersAdmin_update",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePartnerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a partner’s contract, limits, contact or state",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/scopes": {
+      "post": {
+        "description": "PRT-005, PRT-006, PRT-008: the listing fields, from the closed catalogue, and the intents it may read. A new version replacing the last; empty lists take everything away. Takes effect at the partner’s next read. Audited with the reason.",
+        "operationId": "PartnersAdmin_approve",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePartnerScopeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerScopeViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a partner’s scope",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/credentials": {
+      "post": {
+        "description": "PRT-002, PRT-003, PRT-006: for one environment and one integration, belonging to no user account. The key is in this response alone and is stored only as a hash. To rotate, name the live credential replaced: it keeps working for the overlap, then stops. Not replayed by `Idempotency-Key`, so no copy of the key is kept. Audited with the key id.",
+        "operationId": "PartnersAdmin_issue",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssuePartnerCredentialRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedPartnerCredentialDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PARTNER_CREDENTIAL_STATE_INVALID when a live credential exists for the environment and integration and is not named as replaced, or the one named is not live",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue a partner credential",
+        "tags": [
+          "Partners"
+        ]
+      },
+      "get": {
+        "description": "PRT-002, PRT-003: newest first, with each one’s state.",
+        "operationId": "PartnersAdmin_credentials",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerCredentialPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A partner’s credentials, never a secret",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/credentials/{credentialId}": {
+      "delete": {
+        "description": "PRT-002, PRT-006: refused from the next request. The record is kept, never deleted. Revoking a revoked credential changes nothing. Audited.",
+        "operationId": "PartnersAdmin_revoke",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "credentialId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such credential of this partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a partner credential",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/access-log": {
+      "get": {
+        "description": "PRT-004: served and refused, newest first. Kept for the audit period: nothing purges it.",
+        "operationId": "PartnersAdmin_accessLog",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerAccessLogPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such partner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every request the partner was identified on",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
+    "/api/v1/admin/channel-adapters": {
+      "get": {
+        "description": "PRT-023, PRT-024, INV-E4: no adapter for any external marketplace is built. Every slot reports `unconfigured`, with the switch on or off, and nothing here can report connected, pending or syncing.",
+        "operationId": "PartnersAdmin_channelAdapters",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAdapterPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN for anyone but a platform administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Channel adapters, and their state",
+        "tags": [
+          "Partners"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -22913,6 +23895,11 @@
         "type": "apiKey",
         "in": "header",
         "name": "idempotency-key"
+      },
+      "partnerKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-partner-key"
       }
     },
     "schemas": {
@@ -23048,6 +24035,10 @@
               "SUBSCRIPTION_EXISTS",
               "SUBSCRIPTION_STATE_INVALID",
               "ENTITLEMENT_REQUIRED",
+              "PARTNER_ACCESS_REFUSED",
+              "PARTNER_SURFACE_ONLY",
+              "PARTNER_VOLUME_EXCEEDED",
+              "PARTNER_CREDENTIAL_STATE_INVALID",
               "UNIT_UNAVAILABLE",
               "CAPACITY_EXCEEDED",
               "RESTRICTION_VIOLATED",
@@ -36505,6 +37496,823 @@
           "version",
           "text",
           "screenedPhrases"
+        ]
+      },
+      "PartnerFeedListingDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "$ref": "#/components/schemas/ListingPriceViewDto"
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": [
+              "residential_building",
+              "apartment_block",
+              "single_dwelling",
+              "land",
+              "retail",
+              "office",
+              "industrial",
+              "mixed_use"
+            ],
+            "nullable": true
+          },
+          "unit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicUnitDto"
+              }
+            ]
+          },
+          "land": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicLandDto"
+              }
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FullAddressLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/StreetOnlyLocationDto"
+              },
+              {
+                "$ref": "#/components/schemas/ApproximateAreaLocationDto"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "precision"
+            },
+            "description": "At the precision the listing’s address policy allows; only full_address has coordinates."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMediaItemDto"
+            }
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "listingId"
+        ]
+      },
+      "PartnerFeedChangeDto": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "string",
+            "description": "Opaque, increasing."
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "upsert",
+              "delete"
+            ]
+          },
+          "listing": {
+            "description": "On an `upsert` only: the listing as it is at this read, with its id and exactly the fields of the partner’s scope. A field outside the scope is absent, not null.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartnerFeedListingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sequence",
+          "listingId",
+          "change"
+        ]
+      },
+      "PartnerFeedPageInfoDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Always set: poll again from it."
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNextPage",
+          "limit"
+        ]
+      },
+      "PartnerFeedPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerFeedChangeDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PartnerFeedPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "PartnerProfileViewDto": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "intent",
+                "title",
+                "description",
+                "price",
+                "propertyType",
+                "unit",
+                "land",
+                "location",
+                "media",
+                "publishedAt",
+                "expiresAt"
+              ]
+            }
+          },
+          "intents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          "rateLimitPerMinute": {
+            "type": "number"
+          },
+          "dailyItemVolume": {
+            "type": "number"
+          },
+          "contractEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ]
+          }
+        },
+        "required": [
+          "partnerId",
+          "legalName",
+          "fields",
+          "intents",
+          "rateLimitPerMinute",
+          "dailyItemVolume",
+          "contractEndsAt",
+          "environment"
+        ]
+      },
+      "CreatePartnerRequestDto": {
+        "type": "object",
+        "properties": {
+          "legalName": {
+            "type": "string",
+            "example": "Example Distribution Ltd",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sister_site",
+              "distribution",
+              "affiliate"
+            ]
+          },
+          "contactName": {
+            "type": "string",
+            "example": "A. Contact",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "contactEmail": {
+            "type": "string",
+            "example": "partnerships@example.com"
+          },
+          "rateLimitPerMinute": {
+            "type": "number",
+            "example": 60,
+            "minimum": 1,
+            "maximum": 6000,
+            "description": "Requests a minute."
+          },
+          "dailyItemVolume": {
+            "type": "number",
+            "example": 50000,
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Listings a UTC day: the agreed volume (PRT-013). Past it, reads are refused and an alert is raised."
+          }
+        },
+        "required": [
+          "legalName",
+          "type",
+          "contactName",
+          "contactEmail",
+          "rateLimitPerMinute",
+          "dailyItemVolume"
+        ]
+      },
+      "PartnerScopeViewDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "intent",
+                "title",
+                "description",
+                "price",
+                "propertyType",
+                "unit",
+                "land",
+                "location",
+                "media",
+                "publishedAt",
+                "expiresAt"
+              ]
+            }
+          },
+          "intents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "fields",
+          "intents",
+          "approvedAt",
+          "reason"
+        ]
+      },
+      "PartnerViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sister_site",
+              "distribution",
+              "affiliate"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "contractReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "contractStartsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "contractEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "scope": {
+            "nullable": true,
+            "description": "Null until a scope is approved: the default scope is empty (PRT-005).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartnerScopeViewDto"
+              }
+            ]
+          },
+          "rateLimitPerMinute": {
+            "type": "number"
+          },
+          "dailyItemVolume": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended"
+            ]
+          },
+          "accessRefusal": {
+            "type": "string",
+            "enum": [
+              "feed_off",
+              "suspended",
+              "no_contract",
+              "contract_not_started",
+              "contract_ended",
+              "no_scope"
+            ],
+            "nullable": true,
+            "description": "Why it may not read now; null when it may."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "legalName",
+          "type",
+          "contactName",
+          "contactEmail",
+          "contractReference",
+          "contractStartsAt",
+          "contractEndsAt",
+          "scope",
+          "rateLimitPerMinute",
+          "dailyItemVolume",
+          "state",
+          "accessRefusal",
+          "createdAt",
+          "version"
+        ]
+      },
+      "PartnerPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "PartnerContractDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "example": "AGR-2027-014",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After `startsAt`. From this instant every credential of the partner is refused, with nobody acting (PRT-007)."
+          }
+        },
+        "required": [
+          "reference",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "UpdatePartnerRequestDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/PartnerContractDto"
+          },
+          "rateLimitPerMinute": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 6000
+          },
+          "dailyItemVolume": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "description": "`suspended` refuses every credential of the partner from the next request."
+          },
+          "version": {
+            "type": "number",
+            "description": "The `version` last read. A change since is refused `STALE_VERSION`."
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "ApprovePartnerScopeRequestDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "description": "Listing fields from the closed catalogue. Empty takes every field away.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "intent",
+                "title",
+                "description",
+                "price",
+                "propertyType",
+                "unit",
+                "land",
+                "location",
+                "media",
+                "publishedAt",
+                "expiresAt"
+              ]
+            }
+          },
+          "intents": {
+            "type": "array",
+            "description": "Which listings: by intent. Empty offers none.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "example": "Agreement AGR-2027-014, schedule 2",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "fields",
+          "intents",
+          "reason"
+        ]
+      },
+      "IssuePartnerCredentialRequestDto": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ]
+          },
+          "integration": {
+            "type": "string",
+            "example": "listing-sync",
+            "description": "2 to 60 of a-z, 0-9 and hyphens."
+          },
+          "replacesCredentialId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "To rotate: the live credential replaced. It keeps working for the overlap, then stops."
+          }
+        },
+        "required": [
+          "environment",
+          "integration"
+        ]
+      },
+      "PartnerCredentialViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ]
+          },
+          "integration": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string",
+            "description": "The public half of the key. The secret is never shown again."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live",
+              "retiring",
+              "retired",
+              "revoked"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "replacesCredentialId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "partnerId",
+          "environment",
+          "integration",
+          "keyId",
+          "status",
+          "createdAt",
+          "retiresAt",
+          "revokedAt",
+          "replacesCredentialId"
+        ]
+      },
+      "IssuedPartnerCredentialDto": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/PartnerCredentialViewDto"
+          },
+          "key": {
+            "type": "string",
+            "description": "Send as `X-Partner-Key`. Shown in this response alone and stored only as a hash: keep it in a secret manager (PRT-003)."
+          }
+        },
+        "required": [
+          "credential",
+          "key"
+        ]
+      },
+      "PartnerCredentialPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerCredentialViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "PartnerAccessLogEntryViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credentialKeyId": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": "number"
+          },
+          "refusal": {
+            "type": "string",
+            "nullable": true,
+            "description": "The error code of a refused request."
+          },
+          "itemsServed": {
+            "type": "number"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "credentialKeyId",
+          "method",
+          "route",
+          "statusCode",
+          "refusal",
+          "itemsServed",
+          "correlationId",
+          "at"
+        ]
+      },
+      "PartnerAccessLogPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerAccessLogEntryViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "ChannelAdapterViewDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unconfigured"
+            ],
+            "description": "The only state there is. Never connected, pending or syncing (PRT-024, INV-E4)."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "featureEnabled": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "reason",
+          "featureEnabled",
+          "checkedAt"
+        ]
+      },
+      "ChannelAdapterPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelAdapterViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "LivenessResponseDto": {

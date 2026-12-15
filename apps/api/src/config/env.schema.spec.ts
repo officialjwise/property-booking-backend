@@ -20,6 +20,41 @@ describe('environment schema', () => {
     expect(env.RESERVATION_RESPONSE_HOURS).toBe(24);
     // ADS-019 [GATE-DPIA]: no third-party ad network, tracker or pixel unless switched on.
     expect(env.FEATURE_THIRD_PARTY_AD_TRACKING).toBe(false);
+    // PRT-005, PRT-023 [GATE-PARTNER]: no partner reads and no channel syncs unless switched on.
+    expect(env.FEATURE_PARTNER_FEED).toBe(false);
+    expect(env.FEATURE_CHANNEL_SYNC).toBe(false);
+    // PRT-011: a withdrawal reaches a partner's feed as a delete within this, plus the run.
+    expect(env.PARTNER_FEED_SYNC_SECONDS).toBe(300);
+    // PRT-003: a replaced partner credential keeps working this long.
+    expect(env.PARTNER_CREDENTIAL_OVERLAP_HOURS).toBe(24);
+  });
+
+  it('bounds the partner feed sync to between half a minute and an hour, and the credential overlap to between an hour and a week (PRT-003, PRT-011)', () => {
+    expect(
+      parseEnv({ ...MINIMUM, PARTNER_FEED_SYNC_SECONDS: '30' }).PARTNER_FEED_SYNC_SECONDS,
+    ).toBe(30);
+    expect(
+      parseEnv({ ...MINIMUM, PARTNER_FEED_SYNC_SECONDS: '3600' }).PARTNER_FEED_SYNC_SECONDS,
+    ).toBe(3600);
+    for (const seconds of ['29', '3601', '1.5']) {
+      expect(() => parseEnv({ ...MINIMUM, PARTNER_FEED_SYNC_SECONDS: seconds })).toThrow(
+        /PARTNER_FEED_SYNC_SECONDS/,
+      );
+    }
+    // An overlap of nothing would be no overlap: PRT-003 asks for one.
+    expect(
+      parseEnv({ ...MINIMUM, PARTNER_CREDENTIAL_OVERLAP_HOURS: '1' })
+        .PARTNER_CREDENTIAL_OVERLAP_HOURS,
+    ).toBe(1);
+    expect(
+      parseEnv({ ...MINIMUM, PARTNER_CREDENTIAL_OVERLAP_HOURS: '168' })
+        .PARTNER_CREDENTIAL_OVERLAP_HOURS,
+    ).toBe(168);
+    for (const hours of ['0', '169', '1.5']) {
+      expect(() => parseEnv({ ...MINIMUM, PARTNER_CREDENTIAL_OVERLAP_HOURS: hours })).toThrow(
+        /PARTNER_CREDENTIAL_OVERLAP_HOURS/,
+      );
+    }
   });
 
   it('bounds the time a host has to answer a request to a week (BOOK-045)', () => {
@@ -182,6 +217,17 @@ describe('environment schema', () => {
       expect(parseEnv(production).FEATURE_THIRD_PARTY_AD_TRACKING).toBe(false);
     });
 
+    it('refuses the partner feed and channel sync in production until a partner agreement clears them (PRT-023, ADR-0008)', () => {
+      expect(() => parseEnv({ ...production, FEATURE_PARTNER_FEED: 'true' })).toThrow(
+        /FEATURE_PARTNER_FEED must never be enabled in production/,
+      );
+      expect(() => parseEnv({ ...production, FEATURE_CHANNEL_SYNC: 'true' })).toThrow(
+        /FEATURE_CHANNEL_SYNC must never be enabled in production/,
+      );
+      expect(parseEnv(production).FEATURE_PARTNER_FEED).toBe(false);
+      expect(parseEnv(production).FEATURE_CHANNEL_SYNC).toBe(false);
+    });
+
     it('refuses placeholder offer wording in production (LEAD-018)', () => {
       expect(() =>
         parseEnv({ ...production, OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12' }),
@@ -215,6 +261,8 @@ describe('environment schema', () => {
           FEATURE_LIVE_TRACKING: 'true',
           FEATURE_GUEST_PAYMENTS: 'true',
           FEATURE_THIRD_PARTY_AD_TRACKING: 'true',
+          FEATURE_PARTNER_FEED: 'true',
+          FEATURE_CHANNEL_SYNC: 'true',
           MALWARE_SCANNER: 'signature_fake',
           OFFER_ACCEPTANCE_NOTICE_VERSION: 'placeholder-2026-12',
           STOREFRONT_CONTENT_STANDARD_VERSION: 'placeholder-2026-12',

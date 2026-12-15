@@ -5,7 +5,15 @@ describe('log redaction', () => {
     const keys = new Set(SENSITIVE_KEY_LIST);
 
     // Credentials and tokens
-    for (const key of ['password', 'token', 'refreshToken', 'authorization', 'privateKey']) {
+    for (const key of [
+      'password',
+      'token',
+      'refreshToken',
+      'authorization',
+      'privateKey',
+      'partnerKey',
+      'secretHash',
+    ]) {
       expect(keys.has(key)).toBe(true);
     }
     // One-time and recovery values

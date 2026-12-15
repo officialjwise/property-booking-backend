@@ -154,6 +154,14 @@ export const envSchema = z
       positiveInt.max(100_000).optional(),
     ),
 
+    /* ------------------------------------------------------------ partners */
+    /* PRT-011: how often each partner's feed is brought up to date. A
+       listing that stops being offered is a delete in the feed within one
+       period. */
+    PARTNER_FEED_SYNC_SECONDS: positiveInt.min(30).max(3600).default(300),
+    /* PRT-003: how long a replaced partner credential keeps working. */
+    PARTNER_CREDENTIAL_OVERLAP_HOURS: positiveInt.max(168).default(24),
+
     /* ------------------------------------------------------------ storage */
     /* `memory` keeps evidence in process, for the test suites only. */
     STORAGE_DRIVER: z.enum(['local', 's3', 'memory']).default('local'),
@@ -299,7 +307,11 @@ export const envSchema = z
        confirmation by payment, commission, guest refunds and payout details.
        Off everywhere; only the specs that prove the dormant path turn it on. */
     FEATURE_GUEST_PAYMENTS: booleanish.default(false),
+    /* PRT-005, [GATE-PARTNER]: the partner feed. On in development and tests;
+       production refuses it until a partner agreement is signed. */
     FEATURE_PARTNER_FEED: booleanish.default(false),
+    /* PRT-023, [GATE-PARTNER]: channel synchronization with an external
+       marketplace. No adapter is built behind it; production refuses it. */
     FEATURE_CHANNEL_SYNC: booleanish.default(false),
     /* ADS-019, [GATE-DPIA]: the switch any third-party advertising network,
        tracker or pixel would sit behind. Nothing is built behind it. */
@@ -413,6 +425,26 @@ export const envSchema = z
         path: ['FEATURE_THIRD_PARTY_AD_TRACKING'],
         message:
           'FEATURE_THIRD_PARTY_AD_TRACKING must never be enabled in production before a privacy assessment is completed and a lawful basis recorded (ADS-019)',
+      });
+    }
+    // PRT-023, PRT-025, [GATE-PARTNER]: no outside party reads production
+    // data, and no marketplace is synchronized, before a signed agreement,
+    // issued credentials and passing end-to-end tests. Lifting either is a
+    // reviewed change, made with the gate's evidence.
+    if (env.FEATURE_PARTNER_FEED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_PARTNER_FEED'],
+        message:
+          'FEATURE_PARTNER_FEED must never be enabled in production before [GATE-PARTNER] closes: a signed partner agreement, and the database role ADR-0008 owes for partner reads',
+      });
+    }
+    if (env.FEATURE_CHANNEL_SYNC) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FEATURE_CHANNEL_SYNC'],
+        message:
+          'FEATURE_CHANNEL_SYNC must never be enabled in production before [GATE-PARTNER] closes: a signed marketplace agreement, issued credentials and passing end-to-end adapter tests (PRT-023)',
       });
     }
     // The placeholder acceptance wording was never reviewed by counsel and

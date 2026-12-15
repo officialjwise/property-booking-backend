@@ -167,6 +167,18 @@ be run against a future production server by accident.
   before subscriptions. Setting it limits every organization without a
   subscription, removes nobody, and stops new invitations past it; with
   payments off, nobody can buy more. Set it only with that in view.
+- `FEATURE_PARTNER_FEED` and `FEATURE_CHANNEL_SYNC` stay off (`[GATE-PARTNER]`).
+  The schema refuses both in production. The feed waits on a signed partner
+  agreement and on the database role for partner reads that ADR-0008's revisit
+  owes. Channel sync has nothing built behind it, and no adapter is configured.
+  Lifting either refusal is a code change, as above.
+- `PARTNER_FEED_SYNC_SECONDS` (300) is the stated bound within which a
+  withdrawal reaches a partner's feed as a delete, plus the length of a sync
+  run (PRT-011). A partner reading in between already sees the delete.
+- `PARTNER_CREDENTIAL_OVERLAP_HOURS` (24) is how long a partner credential keeps
+  working after its replacement is issued (PRT-003).
+- The partner access log is never purged until the audit period is set
+  (`[GATE-LEGAL]`).
 - A restore tested from an actual backup.
 
 ---

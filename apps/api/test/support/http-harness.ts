@@ -48,17 +48,23 @@ export interface HttpBootOptions {
    * variable is set only for that moment and put back.
    */
   readonly guestPayments?: boolean;
+  /** `FEATURE_PARTNER_FEED`: on unless a suite turns it off, whatever the local `.env` says. */
+  readonly partnerFeed?: boolean;
 }
 
 export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarness> {
   const previous = process.env.FEATURE_GUEST_PAYMENTS;
+  const previousFeed = process.env.FEATURE_PARTNER_FEED;
   process.env.FEATURE_GUEST_PAYMENTS = options.guestPayments === true ? 'true' : 'false';
+  process.env.FEATURE_PARTNER_FEED = options.partnerFeed === false ? 'false' : 'true';
   let created: Awaited<ReturnType<typeof createApp>>;
   try {
     created = await createApp();
   } finally {
     if (previous === undefined) delete process.env.FEATURE_GUEST_PAYMENTS;
     else process.env.FEATURE_GUEST_PAYMENTS = previous;
+    if (previousFeed === undefined) delete process.env.FEATURE_PARTNER_FEED;
+    else process.env.FEATURE_PARTNER_FEED = previousFeed;
   }
   const { app } = created;
   await app.init();

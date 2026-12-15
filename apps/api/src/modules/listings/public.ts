@@ -26,8 +26,13 @@ export { LISTINGS_ENTITIES } from './infrastructure/listing.entities';
 export { ListingMoneyViewDto, ListingPriceViewDto } from './api/listing.dto';
 export {
   ApproximateAreaDto,
+  ApproximateAreaLocationDto,
+  FullAddressLocationDto,
   PublicCoordinatesDto,
   PublicFloorAreaDto,
   PublicLandDto,
   PublicListingDto,
+  PublicMediaItemDto,
+  PublicUnitDto,
+  StreetOnlyLocationDto,
 } from './api/public-listing.dto';

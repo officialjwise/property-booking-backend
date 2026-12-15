@@ -751,6 +751,16 @@ export const AuditAction = {
   SubscriptionInvoiceVoided: 'subscription_invoice.voided',
   /** ADS-023: a verified provider event paid a subscription invoice and granted its month. */
   SubscriptionInvoicePaid: 'subscription_invoice.paid',
+  /** PRT-001: a platform administrator registered a partner. */
+  PartnerCreated: 'partner.created',
+  /** PRT-001, PRT-007: a partner's contract, limits, contact or state changed. */
+  PartnerUpdated: 'partner.updated',
+  /** PRT-005, PRT-006: a scope was approved for a partner. */
+  PartnerScopeApproved: 'partner.scope_approved',
+  /** PRT-002, PRT-006: a credential was issued to a partner. Its key id, never its secret. */
+  PartnerCredentialIssued: 'partner.credential_issued',
+  /** PRT-002, PRT-006: a partner credential was revoked. */
+  PartnerCredentialRevoked: 'partner.credential_revoked',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

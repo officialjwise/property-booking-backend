@@ -36,6 +36,7 @@ import { PayoutsModule } from './modules/payouts/public';
 import { FeesModule } from './modules/fees/public';
 import { StorefrontsModule } from './modules/storefronts/public';
 import { AdvertisingModule } from './modules/advertising/public';
+import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
 
 /**
  * The composition root.
@@ -108,6 +109,7 @@ import { AdvertisingModule } from './modules/advertising/public';
     FeesModule,
     StorefrontsModule,
     AdvertisingModule,
+    PartnersModule,
     HealthModule,
   ],
   providers: [
@@ -121,6 +123,8 @@ import { AdvertisingModule } from './modules/advertising/public';
      * is made in each use-case against the specific resource.
      */
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // INV-E2: a partner key reaches the partner surface and nothing else.
+    { provide: APP_GUARD, useExisting: PartnerSurfaceGuard },
     { provide: APP_GUARD, useExisting: AccessTokenGuard },
     { provide: APP_GUARD, useExisting: RolesGuard },
     { provide: APP_GUARD, useExisting: StepUpGuard },

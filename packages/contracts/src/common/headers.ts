@@ -20,6 +20,11 @@ export const Header = {
   /** Provider signature over the raw webhook body. */
   WebhookSignature: 'x-webhook-signature',
   WebhookTimestamp: 'x-webhook-timestamp',
+  /**
+   * A partner's own key (PRT-002). Accepted on the partner surface,
+   * `/api/v1/partner/`, and refused everywhere else.
+   */
+  PartnerKey: 'x-partner-key',
   /** Returned on every response so a client can pin the contract version. */
   ApiVersion: 'x-api-version',
 } as const;

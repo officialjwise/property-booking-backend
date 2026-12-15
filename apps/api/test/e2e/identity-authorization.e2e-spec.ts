@@ -120,6 +120,9 @@ describe('authorization on every route (NFR-026, e2e)', () => {
 
   type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
+  /** The partner surface: authenticated by a partner key, never a session (PRT-002). */
+  const PARTNER_SURFACE = /^\/api\/v1\/partner\//;
+
   function operations(): Array<{ method: Method; path: string; key: string }> {
     const document = buildOpenApiDocument(harness.app);
     const found: Array<{ method: Method; path: string; key: string }> = [];
@@ -245,7 +248,14 @@ describe('authorization on every route (NFR-026, e2e)', () => {
       for (const { method, path } of protectedOperations()) {
         const response = await send(method, path, `Bearer ${expired}`);
         expect(response.status).toBe(401);
-        expect(response.body.error.code).toBe(ErrorCode.TOKEN_EXPIRED);
+        // The partner surface takes a partner key and never a session
+        // (PRT-002), so a session token there, live or expired, is no
+        // credential at all, and refreshing it would not help: it answers
+        // as for a missing key. Every other route says the token expired.
+        expect({ path, code: response.body.error.code }).toEqual({
+          path,
+          code: PARTNER_SURFACE.test(path) ? ErrorCode.UNAUTHENTICATED : ErrorCode.TOKEN_EXPIRED,
+        });
       }
     });
 

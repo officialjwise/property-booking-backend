@@ -46,11 +46,23 @@ Written as the run goes, so the morning review does not depend on its transcript
       caught. S22 and S23 sit behind the period guard, which refuses the same rows
       first.
   - A new race sends six invitations at the last staff seat, in rounds: one is sent.
-- **Slice 4, partners, the feed and no channel sync: in progress** on
-  `feat/partners-feed`, migration `1797300000000-Partners`. ADR-0008 was revisited
-  first, before any partner code: row-level security stays deferred, for the reasons
-  the [slice 4 section](#slice-4-partners-the-feed-and-no-channel-sync-prt-001-to-prt-014-prt-023-to-prt-031-inv-e1-to-inv-e5)
-  gives.
+- **Slice 4, partners, the feed and no channel sync: built and proven locally; pull request
+  open** on `feat/partners-feed`, migration `1797300000000-Partners`. Its CI run and merge
+  are recorded by the next slice's first commit. The
+  [slice 4 section](#slice-4-partners-the-feed-and-no-channel-sync-prt-001-to-prt-014-prt-023-to-prt-031-inv-e1-to-inv-e5)
+  holds the evidence.
+  - ADR-0008 was revisited first, before any partner code. Row-level security stays
+    deferred, and a database role for partner reads is owed before the first production
+    partner credential.
+  - INV-E1's tests add a column, an entity property and a view field, and none reaches
+    a partner.
+  - The first test run found one design gap: the profile was refused once the daily
+    volume was read. It is no longer metered.
+  - The mutation run removed 31 guards and rules one at a time. Four database guards
+    survived, because no test wrote past them directly. Each now has a direct test, and
+    the second run caught all four.
+  - The full local run passed: lint, typecheck, build, and 3,755 tests over unit,
+    integration, e2e and realtime.
 - Slice 5: not started.
 
 Every ADS row is judged against SRS-PMTP-001's statement, read from the PDF. Slice 1's
@@ -61,8 +73,10 @@ section lists each difference.
 
 ## Read this first: what a human should know before this reaches production
 
-This list is slice 1's. Slice 2 has its own, at the head of its section:
-[slice 2 before production](#read-this-first-slice-2-before-production).
+This list is slice 1's. Each later slice has its own, at the head of its section:
+[slice 2](#read-this-first-slice-2-before-production),
+[slice 3](#read-this-first-slice-3-before-production) and
+[slice 4](#read-this-first-slice-4-before-production).
 
 - **ADS-006 is behind `[GATE-LEGAL]`.**
   - The content standard that storefront text is screened against ships as a marked
@@ -1292,3 +1306,355 @@ All runs used this session's own databases: `pmtp_p8s2_test` and a scratch
 | `pnpm format:check`                                                    | fails on three files only, none of them this slice's                                                                                                                  | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `pnpm docs:api`                                                        | exit 0                                                                                                                                                                | The OpenAPI document and the Postman collection are regenerated in the same commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | CI, first run on the pull request                                      | four checks pass; `Tests` cancelled at its 25-minute limit during the realtime step, every test that had run passing                                                  | The 57 integration files slice 2's run also had took 1,008 seconds on this runner against 703 on slice 2's, with the same tests passing. The job's limit was raised to 40 minutes, with the reason beside it in `ci.yml`. The second run passed all five checks                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+## Slice 4: partners, the feed and no channel sync (PRT-001 to PRT-014, PRT-023 to PRT-031, INV-E1 to INV-E5)
+
+Built from the PRT family of SRS-PMTP-001, read from the PDF, and the INV-E statements in
+its section 24.5. Branch `feat/partners-feed`, migration `1797300000000-Partners`, module
+`src/modules/partners`. INV-D4 closes here, and INV-D7 is proven for payment details. The
+matrix's new PRT section gives each row its implementation and its test.
+
+### Read this first: slice 4 before production
+
+- **Production refuses the partner feed and channel sync at boot** (`FEATURE_PARTNER_FEED`,
+  `FEATURE_CHANNEL_SYNC`), until `[GATE-PARTNER]` closes: a signed partner agreement, and
+  for the feed, the database role ADR-0008's revisit owes. Both are on in development and
+  tests only, like `FEATURE_LIVE_TRACKING`. So no outside party reads production data
+  until a human lifts that refusal, and whoever lifts it reads why first.
+- **A partner sees an organization's listings only while its plan grants feed access**
+  (`feedAccess`, slice 3). The baseline grants none. That decides what a partner is
+  offered, never what anyone else sees: no feed change touches a listing, its fee, its
+  search entry or its public page.
+- **No integration with any marketplace exists, is configured, or is claimed.** The one
+  channel slot reports `unconfigured`, the only value its contract admits. No connector
+  work is scheduled. PRT-026's written verification is owed before any is, and is the
+  product owner's.
+- **The access log is never purged.** PRT-004 asks for it to be kept "for the audit
+  period", which the specification does not define: its retention periods are proposals
+  waiting for counsel (`[GATE-LEGAL]`). Purging it is owed when that period is set.
+
+### ADR-0008 revisited
+
+Recorded in the ADR itself, as a dated section; its status is unchanged, Accepted. In
+short:
+
+- **What changed:** an outside party now reads, so a forgotten filter is a disclosure to
+  a third party, not a bug.
+- **What did not:** a partner's scope is not an organization's. A partner reads the
+  published listings of every organization whose plan grants feed access, so a policy
+  keyed on `organization_id` has nothing to compare, and writing the publish gate as SQL
+  policies is the second language in the schema the ADR rejected. The leak INV-E1 guards
+  against is a field, which row-level security does not decide. And CI still connects as
+  the owner, so a policy would prove nothing in a test.
+- **Decision:** organization-keyed row-level security stays deferred. Partner reads are
+  isolated by construction: the partner comes from its credential, never the request;
+  every item is built from the public view through a closed allowlist; a partner key is
+  refused off the partner surface. A database role for partner reads is the defence in
+  depth still owed, before the first production credential is issued.
+
+### The specification against the phase prompt
+
+The prompt's section 4 lists PRT-001 to PRT-012, and its section 6 PRT-023 to PRT-031.
+Built from the specification, which asks for more:
+
+- **PRT-004, PRT-006, PRT-013 and PRT-014 are in no part of the prompt.** Each is built:
+  every partner request authenticated, attributed, rate limited and logged; credential,
+  scope and revocation changes by a platform administrator under step-up, audited; pages
+  capped and the agreed daily volume enforced with an alert; and the negative tests.
+- **The prompt says the adapter interface and a `ChannelMapping` shape "may exist"**
+  behind `FEATURE_CHANNEL_SYNC`. Neither is built: an interface with no implementation
+  and no planned one is what `CLAUDE.md` says to skip, and PRT-027 to PRT-030, which
+  would use them, are P2 and gated. What is built is what PRT-024 and INV-E4 require: a
+  status that can only say `unconfigured`.
+- **INV-D7's row named identity evidence and title documents only.** The statement read
+  from the PDF names payment details too. The row now carries the real statement, and
+  the proof below covers it.
+- **The prompt's INV-E5 test "greps the built output".** The specification's INV-E5
+  covers "the product, admin interface or documentation". The scan reads both: the built
+  contracts, the API's build when present, every string in the API's source, the
+  OpenAPI document, the Postman collection, the operations documents and every other
+  tracked file. The admin interface's screens and marketing copy are outside this
+  repository, so INV-E5, PRT-024 and PRT-025 stay `in-progress` for those halves.
+
+### INV-E1: the allowlist, and adding a field
+
+`partner-feed-fields.ts` is the only place a partner item is made. It has one builder per
+field in a closed catalogue of eleven (`PartnerFeedField`). Each builder names every part
+it copies and makes a new value. None returns, spreads or copies an object it was given.
+The input is the public view of the listing, `PublishedListingReader.read`: the same
+answer the public listing page gives, already gate-checked and cut to the listing's
+address policy. No entity reaches the feed, and the type requires a builder for every
+catalogued field and admits no other.
+
+The evidence is the test the prompt asks for, three ways, in `partner-feed.spec.ts`:
+
+1. **A column added to the database.** Seven tables a listing is read from
+   (`listings`, `properties`, `units`, `media_items`, `media_variants`, `organizations`,
+   `users`) each gain a column holding a canary value, set on every row. The whole feed
+   of a full-scope partner holds none, then the columns are dropped.
+2. **A field added to every entity as it loads.** A TypeORM subscriber puts a canary
+   property on every entity the application loads. If the feed were switched to entity
+   serialisation, the canary would be in it.
+3. **A field added to the public view, at every depth.** The reader is wrapped so that
+   the view it returns carries a canary key on itself and on every object inside it. The
+   feed holds none.
+
+And the exact keys: for a partner of full scope and one of a narrow scope, every item's
+keys, at every depth, are exactly the catalogue's for those fields. The unit test
+(`partner-feed-fields.spec.ts`) does the same on fixtures under each address policy.
+
+The mutation run (below) replaces one builder with a spread of its input, and replaces
+the whole item with the view: both are caught.
+
+### INV-E2, INV-E3: one partner, its own scope, no person
+
+- **INV-E2.** Two partners with different scopes read the feed from every cursor
+  position each could send, the other's included: each gets its own changes and its own
+  fields, and nothing of the other's. The partner's id comes from its credential, never
+  from the request: a cursor carries a position only. The access log holds each partner's
+  requests against that partner. A partner key on any other route in the generated API
+  document, with or without a user's session beside it, is refused
+  `403 PARTNER_SURFACE_ONLY` by a global guard before authentication, and a fingerprint
+  of every table shows nothing written (`partners.e2e-spec.ts`). A route added later is
+  covered without anyone remembering to.
+- **INV-E3.** Every person in the world, seeker, owner, agent and staff, has their id,
+  email, name and phone looked for in the whole feed of a full-scope partner, with an
+  agent's licence number, an enquiry's text and a moderator's internal note on the
+  listing's review. None is there. Guests are people: their account data is in the same
+  sweep, and the feed reads no booking.
+
+### INV-E4, INV-E5: no integration, and none claimed
+
+- **INV-E4, PRT-024.** `GET /admin/channel-adapters` reports its one slot
+  `unconfigured`, with the feature flag's state beside it. The contract's
+  `ChannelAdapterStatus` has that one value, and the e2e reads the OpenAPI document to
+  prove the enum is exactly `['unconfigured']`. With `FEATURE_CHANNEL_SYNC` on, it still
+  says `unconfigured`, because nothing is configured.
+- **INV-E5, PRT-025.** `integration-claims.spec.ts` names sixteen marketplaces, the
+  specification's four and twelve more, spelled backwards in the test so that it is not
+  itself a hit. None may appear anywhere a user reads, the built output, or any tracked
+  file except three that state the rule: the specification, the phase prompt and the
+  traceability matrix. This follows the product owner's decision for FEE-013's scan: the
+  rule is for what users read, and a document stating the rule would otherwise fail it.
+  A new file naming a marketplace fails the test until it is reviewed.
+- **PRT-031.** The same spec reads the lockfile for any package that fetches, drives or
+  parses other sites, directly or transitively, and the API's syntax tree for any HTTP
+  client import or `fetch()` call. There are none, and no file is allowed one.
+
+### Access: credentials, contract, limits (PRT-002 to PRT-007, PRT-013)
+
+- **A key is not a session.** `ppk_<key id>_<secret>`, sent as `X-Partner-Key`. Issuing
+  one makes no user, session or membership. The secret is 32 random bytes, stored as its
+  SHA-256 alone (`partner_credentials_hash_only`), compared in constant time, and shown in
+  the issuing response only. A scan of every table after issuing finds the secret in
+  none.
+- **Issuing is not idempotent, on purpose.** A replay would have to return the secret
+  again, which means keeping it. So no copy is kept, and a second live credential for the
+  same environment and integration, not named as the one replaced, is refused
+  `409 PARTNER_CREDENTIAL_STATE_INVALID` (`partner_credentials_one_current` beneath it).
+- **Rotation overlaps.** A new credential names the one it replaces, which keeps working
+  for `PARTNER_CREDENTIAL_OVERLAP_HOURS` (24), then authenticates nothing. Revocation is
+  at once, one credential at a time.
+- **The contract's end ends access, with nobody acting.** Whether a partner may read is
+  decided at every request from its records and the clock: active, a contract reference
+  and both instants recorded, the contract in force, a scope approved. No job revokes
+  anything. The test reads at the contract's last millisecond and at its end.
+- **The default scope is empty.** A partner is born with no contract and no scope, and a
+  scope naming no field or no intent is no scope.
+- **Administration.** Creating a partner, changing it, approving a scope, issuing and
+  revoking a credential are `partner.manage`: platform administrators, in a session with a
+  second factor, re-authenticated within five minutes, each change audited. The secret is
+  never in the audit record; the key id is.
+- **Rate and volume.** A per-minute limit per partner in Redis: a limit only, which fails
+  open if Redis cannot answer, because the daily volume behind it is held in PostgreSQL.
+  The agreed daily volume of items is counted from the access log under the partner's
+  advisory lock, so concurrent reads cannot together exceed it: three rounds of eight
+  concurrent reads at a volume of four serve exactly four and refuse four. Past it, `429
+PARTNER_VOLUME_EXCEEDED` with the seconds to midnight UTC, one `partner_alerts` row a
+  day, and an error-level log line. The profile serves no listing, so the volume never
+  refuses it; it is still authenticated, rate limited and logged.
+- **The access log.** Every request attributable to a partner, served or refused, is a
+  row: partner, credential, route pattern (never the URL, so never a cursor), status,
+  items served, correlation id. Append-only by trigger. A request whose key names no
+  credential is attributable to no partner, and goes to the application log only,
+  without the key.
+
+### The feed (PRT-008, PRT-011, PRT-012)
+
+- **Read-only.** Two `GET` routes on the partner surface, `/partner/listing-changes` and
+  `/partner/profile`.
+- **A change cursor, deletes explicit.** `partner_feed_changes` is append-only and
+  numbered. A listing that stops being offered is a `delete` row, never an omission. The
+  cursor is opaque, always set, and always resumes, so a partner polls from it.
+- **Only what the publish gate passes, re-checked at the read.** An upsert is offered
+  again when it is read: the public read, the organization's feed access and the
+  partner's intents, and is served as a delete if any fails. So a withdrawal reaches a
+  partner at its next read, before any job. `PartnerFeedSyncJob` writes the delete row
+  within `PARTNER_FEED_SYNC_SECONDS` (300) and the length of its run: that is the stated
+  bound PRT-011 asks for.
+- **Proven for every way out:** withdrawal, takedown, a listing fee lapsing, the
+  organization's suspension (INV-D4) and the end of its feed access. Each is a delete at
+  the next read and a delete row after the next sync. The end of feed access changes
+  nothing else: the listing stays published, public and in search.
+
+### INV-D4 closes
+
+"Organization suspension removes its listings from search, feeds and direct links while
+preserving existing bookings." Search, direct links and bookings were proven in phases 3,
+4 and 6. The feed is proven here: a suspended organization's listing is a delete at the
+partner's next read, before any reaction or job, and in the feed after the sync.
+
+### INV-D7: payment details, and the partner and index surfaces
+
+Phase 2's sweep holds every kind of evidence but no listing, so the index and the feed had
+nothing to leak into, and it did not look for payment details.
+`restricted-data-exposure.e2e-spec.ts` holds both: evidence and a title deed, a listing
+published in the index and in a partner's feed, a subscription paid in the sandbox, and a
+payout destination as the dormant guest-payment path stored them. What would show a leak
+is read from the database, not listed by hand: every value of every column a payment
+detail lives in (`provider_reference`, `provider_event_id`, `account_holder`), every
+evidence record's id, hash and storage key, and the field names only those records carry.
+Every read in the API document is made anonymously and as a moderator, the partner surface
+is read with a live key of full scope, and the outbox, the search documents and the
+partner feed's own tables are read whole. None holds any of it.
+
+### Slice 4 mutation runs
+
+Every database guard of the migration, and every application rule the invariants rest on,
+was removed one at a time. The specs that prove it were run against each removal, and the
+file was then restored byte for byte. The script is `mutate4.py`; it was run in a scratch
+worktree on `pmtp_p8s4wt_test` and Redis database 8. The worktree held the same code as the
+branch before Prettier reformatted it, so its behaviour was the same.
+
+The first run caught 27 of 31. Four guards survived, because no test wrote to the database
+directly past them:
+
+- `partner_credentials_revocation_complete` (P15);
+- `partner_credentials_retires_after_issue` (P16);
+- `partner_feed_changes_change_valid` (P21);
+- `partners_type_valid` and `partners_state_valid` (P24).
+
+The application never writes those rows wrongly, so nothing else reached the guards. Direct
+tests were added for each: a revocation without its author, a credential retiring at its
+own issue, a feed change of an unknown kind, and a partner of an unknown type or state.
+The four were then run again, and each was caught.
+
+| ID  | Removed                                             | Specs                        | Failed / run        | Caught by                                                                                         |
+| --- | --------------------------------------------------- | ---------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
+| P1  | Scopes: immutability (UPDATE and DELETE allowed)    | partners, partner-feed       | 1 / 28              | a scope names only catalogued fields and intents, in order, and never changes                     |
+| P2  | Scopes: the numbering check, `_in_order`            | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P3  | Scopes: `_fields_catalogued`                        | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P4  | Scopes: `_intents_valid`                            | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P5  | Partners: `_contract_complete`                      | partners, partner-feed       | 1 / 28              | a contract is a reference and two ordered instants, all or none                                   |
+| P6  | Partners: `_limits_valid`                           | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P7  | Credentials: the refusal to delete                  | partners, partner-feed       | 1 / 28              | a credential is a hash, issued live, revoked once, retired once, … and never deleted              |
+| P8  | Credentials: `_issued_live`                         | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P9  | Credentials: identity and hash immutability         | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P10 | Credentials: `_revoked_once`                        | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P11 | Credentials: `_retired_once`                        | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P12 | Credentials: `_hash_only`                           | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P13 | Credentials: `_one_current` made non-unique         | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P14 | Credentials: `_key_once`                            | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P15 | Credentials: `_revocation_complete`                 | partners, partner-feed       | 0 / 28, then 1 / 29 | survived; caught by the credential test once it revoked without an author                         |
+| P16 | Credentials: `_retires_after_issue`                 | partners, partner-feed       | 0 / 28, then 1 / 29 | survived; caught by the credential test once it retired a credential at its issue                 |
+| P17 | Access log: append-only                             | partners, partner-feed       | 1 / 28              | logs every request it can attribute, served or refused, … and keeps the log unaltered             |
+| P18 | Access log: `_refusal_valid`                        | partners, partner-feed       | 1 / 28              | the feed's changes and the access log are append-only, and an alert is raised once a day          |
+| P19 | Access log: `_items_valid`                          | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P20 | Feed changes: append-only                           | partners, partner-feed       | 1 / 28              | the same                                                                                          |
+| P21 | Feed changes: `_change_valid`                       | partners, partner-feed       | 0 / 28, then 1 / 29 | survived; caught by the same test once it wrote a change of an unknown kind                       |
+| P22 | Feed items: `_hash_when_present`                    | partners, partner-feed       | 1 / 28              | the feed's changes and the access log are append-only, and an alert is raised once a day          |
+| P23 | Alerts: `_once`                                     | partners, partner-feed       | 3 / 28              | the volume tests, sequential and in rounds, and the append-only test                              |
+| P24 | Partners: `_state_valid` and `_type_valid`          | partners, partner-feed       | 0 / 28, then 1 / 29 | survived; caught by a new test, a partner is one of the catalogued types, and active or suspended |
+| A1  | The whole item is the public view, spread           | integration and field unit   | 21 / 45             | INV-E1's tests: exactly the scope's fields, no added column, entity property or view field        |
+| A2  | One builder spreads its input (location)            | integration and field unit   | 5 / 45              | INV-E1's view-field tests, at every address policy                                                |
+| A3  | No advisory lock around the daily volume            | partners                     | 1 / 14              | holds the agreed volume when reads race for the last of it, in rounds                             |
+| A4  | Feed access is not asked                            | partner-feed                 | 2 / 14              | offers only … organizations whose plan grants feed access; stops offering when it ends            |
+| A5  | A contract that has ended still gives access        | partners and the rules' unit | 2 / 43              | ends every credential's access at the contract's end; refuses at the end, to the millisecond      |
+| A6  | A partner key is let through on every route         | partners e2e                 | 1 / 4               | refuses a partner key on every route outside the partner surface, and writes nothing              |
+| A7  | A listing is offered whatever the partner's intents | partner-feed                 | 2 / 14              | offers only …; keeps each partner to its own changes and its own scope                            |
+
+The application mutations are the ones INV-E1 to INV-E3 rest on:
+
+- **A1 and A2 are INV-E1.** Serialising the public view whole, which is what "return the
+  entity" amounts to, fails 21 tests. Spreading only the location fails 5.
+- **A6 is INV-E2's surface.** Letting a partner key past the guard fails the denial test
+  that drives every route in the API document.
+
+### Decisions a human might have made differently (slice 4)
+
+Recorded rather than asked, because the run was unattended:
+
+1. **No row-level security yet** (ADR-0008's revisit, above), with a database role for
+   partner reads owed before the first production credential, and production refusing
+   the feed until then.
+2. **The feed follows feed access, a subscription capability.** An organization on the
+   baseline is in no partner's feed. The alternative, every published listing in every
+   feed, would make a partner agreement a decision about every organization's listings.
+3. **An upsert is checked again at the read**, so a withdrawal reaches a partner at its
+   next read, not only after the sync job. The job's period is still the stated bound.
+4. **Expiry is computed, not executed.** No job ends a contract or revokes a credential:
+   the instant decides at every request.
+5. **The per-minute limit fails open** when Redis cannot answer, and the daily volume,
+   held in PostgreSQL, fails closed.
+6. **Issuing a credential is not idempotent**, so that no copy of a secret is ever kept.
+7. **The access log is kept forever** until the audit period is set (`[GATE-LEGAL]`).
+8. **A request with an unknown key is logged by the application only**, since it names no
+   partner to attribute it to.
+9. **One channel slot, always unconfigured; no adapter interface.** PRT-027 to PRT-030
+   build the rest when `[GATE-PARTNER]` closes.
+10. **The matrix is a design document for the INV-E5 scan,** beside the specification
+    and the phase prompt, because it quotes PRT-025.
+11. **Four new error codes:** `PARTNER_SURFACE_ONLY` (403), `PARTNER_ACCESS_REFUSED`
+    (403, with the reason), `PARTNER_VOLUME_EXCEEDED` (429) and
+    `PARTNER_CREDENTIAL_STATE_INVALID` (409).
+12. **A session token on the partner surface is answered as a missing key**, not as an
+    expired token, since refreshing it would not help.
+    `identity-authorization.e2e-spec.ts` asserts that per route; it never accepted one.
+13. **The profile is never refused for the daily volume.** It serves no listing, and a
+    partner that has read its volume can still see what it holds. It is still
+    authenticated, rate limited and logged.
+
+### Not built in slice 4, and owed
+
+- PRT-015 to PRT-022, referrals: slice 5.
+- PRT-027 to PRT-030: P2, behind `[GATE-PARTNER]`.
+- The database role for partner reads (ADR-0008's revisit), before a production partner.
+- The admin interface's half of PRT-024 and INV-E5, and marketing copy's half of PRT-025.
+- PRT-026's written verification, before any connector work is scheduled.
+- Purging the access log when the audit period is set.
+
+### Slice 4 migration
+
+`1797300000000-Partners`, hand-written and read line by line. Applied four ways on a
+scratch database, `pmtp_p8s4_scratch`:
+
+| Step                                       | What was done                                                                                                                                                         | Result                                                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Fresh                                   | Every migration from an empty schema; the subscriptions e2e run then populated it                                                                                     | 36 migrations, the last `Partners1797300000000`; 7 partner tables and 3 functions; 5 users, 2 organizations, a subscription, an invoice and 79 audit events            |
+| 2. Revert over it, with no partner         | `migration:revert`, exit 0                                                                                                                                            | The 7 tables and 3 functions gone; every count above unchanged                                                                                                         |
+| 3. Apply again over the populated database | `migration:run`, exit 0, one migration applied                                                                                                                        | The tables and functions back; every count unchanged                                                                                                                   |
+| 4. Revert with a partner recorded          | The partners e2e run left no partner behind, because it cleans up after itself, so its revert succeeded, correctly. A partner and a scope were then inserted directly | Refused as a whole: `Cannot revert Partners1797300000000 while partners exist`. The partner, its scope, the 7 tables and all 36 migrations were still there afterwards |
+
+### Slice 4 recorded runs
+
+Every run used this session's own databases, never the default test database:
+
+- `pmtp_p8s2_test` with Redis index 7, for the branch;
+- `pmtp_p8s4wt_test` with Redis index 8, for the mutation worktree;
+- a scratch `pmtp_p8s4_scratch` with Redis index 9.
+
+| Run                                                         | Result                                                                                                                         | Cause and fix                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck and lint, first runs                              | implicit `any`, untyped header arrays, a union narrowed on the wrong field, an unbound method spy and unnecessary assertions   | Fixed in the code, none suppressed                                                                                                                                                                                                                                                                                     |
+| `evaluate.spec.ts`                                          | the step-up and open-refusal lists differed                                                                                    | `PartnerManage` joined `STEP_UP_ACTIONS` on purpose, as a staff operation whose refusal is open, and the test's lists were extended to match                                                                                                                                                                           |
+| `partners_contract_complete`, first test run                | a contract with a reference and a start but no end was accepted                                                                | `contract_ends_at > contract_starts_at` is unknown when the end is NULL, and PostgreSQL passes a CHECK that is unknown. The end is now required by name, and the contract test writes a contract without one. In the same pass the scope CHECKs were relaxed to accept an empty list, which restates the empty default |
+| `partners.spec.ts`, the volume test                         | 1 failed: the profile was refused once the volume was read                                                                     | A design gap, not a test fault: the profile serves no listing. It is no longer metered (decision 13), and is still authenticated, rate limited and logged                                                                                                                                                              |
+| `partner-feed-off.spec.ts`                                  | 1 of 2 failed                                                                                                                  | `checkedAt` was compared with the instant before an administrator's sign-in moved the test clock. The test reads the clock after it                                                                                                                                                                                    |
+| Prettier                                                    | the branch's new files were not formatted                                                                                      | Formatted; CI's format check would have failed                                                                                                                                                                                                                                                                         |
+| Mutation run 1, recorded above                              | 31 mutations; P15, P16, P21 and P24 survive                                                                                    | Direct tests added for the four                                                                                                                                                                                                                                                                                        |
+| Mutation run 2, the four survivors                          | all four caught; every restore byte for byte                                                                                   | —                                                                                                                                                                                                                                                                                                                      |
+| `partners.spec.ts`, strengthened                            | 15 of 15                                                                                                                       | —                                                                                                                                                                                                                                                                                                                      |
+| Migration, four ways                                        | as recorded above                                                                                                              | —                                                                                                                                                                                                                                                                                                                      |
+| `pnpm docs:api`                                             | exit 0                                                                                                                         | The OpenAPI document and the Postman collection (33 folders, 288 requests) are regenerated in the same commit                                                                                                                                                                                                          |
+| Full run on the branch: lint, typecheck, build, every suite | all pass: unit 2,272 of 2,272 in 77 files; integration 1,144 of 1,144 in 63 files; e2e 333 of 333 in 36 files; realtime 6 of 6 | The volume, profile and append-only tests above were already in it                                                                                                                                                                                                                                                     |
+| `pnpm format:check`                                         | fails on three files only, none of them this slice's                                                                           | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                  |

@@ -38,3 +38,4 @@ export * from './fees';
 export * from './storefronts';
 export * from './advertising';
 export * from './subscriptions';
+export * from './partners';

@@ -432,7 +432,7 @@ listing, set by platform administrators. Build from
   with the CR-001 follow-up at its end. Each row's judgement against its statement, and
   what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
-**Phase 8 in progress.** Slices 1 to 3 are merged. Build the rest from
+**Phase 8 in progress.** Slices 1 to 4 are merged. Build the rest from
 `docs/prompts/phase-08-distribution-and-analytics.md`, but judge every row against the
 specification. The prompt predates it, and leaves out ADS-007, ADS-010, ADS-011, ADS-025,
 ADS-026 and ADS-027 to ADS-030.
@@ -484,5 +484,30 @@ ADS-026 and ADS-027 to ADS-030.
     proration. A lost dispute is queued for finance and reverses nothing.
   - Not built: storefront tiers and advertising credits (ORG-027 and ADS-020 stay
     `in-progress`), the frontend's half of ADS-025, and LEG-022 (`[GATE-LEGAL]`).
-- **ADR-0008 (row-level security) is owed a revisit before slice 4 adds partners.**
+- **Slice 4, partners and the feed (PRT-001 to PRT-014, PRT-023 to PRT-031, INV-E1 to
+  INV-E5).**
+  - **A partner item is built in `partner-feed-fields.ts` and nowhere else,** from the
+    public view, one catalogued field at a time. Never spread, return or serialise an
+    object into a partner payload. INV-E1's tests add a column, an entity property and a
+    view field, and fail if any reaches the feed.
+  - **A partner key works on `/api/v1/partner/` alone.** `PartnerSurfaceGuard` refuses it
+    on every other route (`PARTNER_SURFACE_ONLY`), and the partner surface takes no
+    session.
+  - **Access is decided at every request** from the contract's instants and the clock. No
+    job revokes anything (PRT-007), and the default scope is empty.
+  - **A partner is offered an organization's listings only while its plan grants
+    `feedAccess`.** That never changes who sees a listing. An upsert is offered again at
+    the read, so a withdrawal is a delete at the next read. The sync job writes it within
+    `PARTNER_FEED_SYNC_SECONDS`.
+  - **Production refuses `FEATURE_PARTNER_FEED` and `FEATURE_CHANNEL_SYNC` at boot**
+    ([GATE-PARTNER]). The one channel slot reports `unconfigured`, and no adapter exists.
+  - **No marketplace is named anywhere a user reads** (INV-E5).
+    `integration-claims.spec.ts` fails on any new file that names one. Only the
+    specification, the phase prompt and the matrix are exempt, because they state the
+    rule.
+  - INV-D4 is verified. INV-D7 is proven for payment details, on the partner and index
+    surfaces too.
+  - **ADR-0008 was revisited, and stays Accepted.** Row-level security stays deferred. A
+    database role for partner reads is owed before the first production partner
+    credential.
 - Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.

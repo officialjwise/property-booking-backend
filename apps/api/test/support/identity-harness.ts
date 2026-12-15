@@ -56,6 +56,13 @@ export interface BootOptions {
    * production until an operator sets it: unlimited.
    */
   readonly baselineStaffSeats?: number | null;
+  /**
+   * `FEATURE_PARTNER_FEED`. On in tests, as in development; production
+   * refuses it until [GATE-PARTNER]. A suite proving the switch turns it off.
+   */
+  readonly partnerFeed?: boolean;
+  /** `FEATURE_CHANNEL_SYNC`. Off, as everywhere; a suite proving the status is unchanged turns it on. */
+  readonly channelSync?: boolean;
 }
 
 function configFor(options: BootOptions): AppConfig {
@@ -66,6 +73,8 @@ function configFor(options: BootOptions): AppConfig {
       ...config.features,
       guestPayments: options.guestPayments ?? false,
       payments: options.payments ?? config.features.payments,
+      partnerFeed: options.partnerFeed ?? true,
+      channelSync: options.channelSync ?? false,
     },
     catalogue: {
       ...config.catalogue,

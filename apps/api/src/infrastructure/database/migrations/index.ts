@@ -34,6 +34,7 @@ import { ListingFeeJobCursors1796510000000 } from './1796510000000-ListingFeeJob
 import { Storefronts1797000000000 } from './1797000000000-Storefronts';
 import { Advertising1797100000000 } from './1797100000000-Advertising';
 import { Subscriptions1797200000000 } from './1797200000000-Subscriptions';
+import { Partners1797300000000 } from './1797300000000-Partners';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -78,4 +79,5 @@ export const MIGRATIONS = [
   Storefronts1797000000000,
   Advertising1797100000000,
   Subscriptions1797200000000,
+  Partners1797300000000,
 ];

@@ -151,6 +151,27 @@ export class ListingDirectory {
   }
 
   /**
+   * One page of published listings across every organization, in id order
+   * after `afterId`, for the partner feed's sync (PRT-011). Whether each is
+   * public at this instant is `isPublic`'s, asked by the caller.
+   */
+  async publishedAfter(
+    manager: EntityManager,
+    afterId: string | null,
+    limit: number,
+  ): Promise<ReadonlyArray<{ readonly id: string }>> {
+    const builder = ListingTables.listings
+      .createQueryBuilder(manager, OrganizationScope.forSystem('partner-feed'), 'listing')
+      .select(['listing.id'])
+      .andWhere('listing.status = :pmtpPublished', { pmtpPublished: ListingStatus.Published });
+    if (afterId !== null) {
+      builder.andWhere('listing.id > :pmtpAfter', { pmtpAfter: afterId });
+    }
+    const rows = await builder.orderBy('listing.id', 'ASC').limit(limit).getMany();
+    return rows.map((row) => ({ id: row.id }));
+  }
+
+  /**
    * Whether anyone may see the listing right now: published, its
    * organization active, not taken down, and in standing for its listing
    * fee. Read at the moment of asking, so a suspension, a takedown or a
