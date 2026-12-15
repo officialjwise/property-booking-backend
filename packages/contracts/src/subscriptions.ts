@@ -68,7 +68,15 @@ export type EntitlementName = (typeof EntitlementName)[keyof typeof EntitlementN
  *   next request, and the subscription lapses. The unpaid invoice is void.
  *
  * Until day 14 the entitlements stay in force. A cancelled subscription has
- * no sequence: it ends with its cover (ADS-025).
+ * no sequence: it ends with its cover (ADS-025). Nor has a cover a
+ * chargeback cut short: the entitlements end with the month it paid for
+ * (FEE-019, settled for subscriptions on 2026-12-15).
+ *
+ * **The days are counted only while fee collection is on** (settled
+ * 2026-12-15). While the platform cannot collect, the clock stops: no step
+ * is written and nothing lapses. It resumes where it stopped, without
+ * resetting, so each step and the end come later by the time collection was
+ * off. A sequence that completed before collection stopped stays completed.
  */
 export const SUBSCRIPTION_DUNNING_DAYS = 14;
 export const DunningStep = {
@@ -107,9 +115,17 @@ export const SubscriptionStanding = {
   Trial: 'trial',
   /** In a paid month. */
   Paid: 'paid',
-  /** Its cover has ended and the next month is unpaid: still granted, until the sequence completes. */
+  /**
+   * Its cover has ended and the next month is unpaid: still granted, until
+   * the sequence completes. Also right after an upgrade, until the fresh
+   * month it started is paid.
+   */
   Dunning: 'dunning',
-  /** Nothing is granted: lapsed, ended, or cancelled and past its cover. */
+  /**
+   * Nothing is granted: lapsed, ended, or cancelled and past its cover. Also
+   * a live subscription between a month a chargeback ended and a later month
+   * already paid for.
+   */
   None: 'none',
 } as const;
 export type SubscriptionStanding = (typeof SubscriptionStanding)[keyof typeof SubscriptionStanding];
@@ -138,7 +154,7 @@ export const SubscriptionInvoiceVoidReason = {
   Cancelled: 'cancelled',
   /** The first invoice was still unpaid when the sequence would complete. */
   NeverPaid: 'never_paid',
-  /** A plan change replaced it with an invoice for the new version. */
+  /** A plan change, or an upgrade taking effect at once, replaced it with an invoice for the new version. */
   Replaced: 'replaced',
 } as const;
 export type SubscriptionInvoiceVoidReason =
@@ -239,9 +255,23 @@ export interface SubscribeRequest {
  *   and no dunning (ADS-025). A pending subscription ends at once. An
  *   unpaid invoice for a month not yet covered is voided.
  * - `cancelAtPeriodEnd: false` undoes that while the cover lasts.
- * - `nextPlanVersionId` changes the plan from the next month, up or down:
- *   there is no proration (ADS-025). Null clears a change not yet in force.
- *   An unpaid invoice for that month is replaced by one for the new version.
+ * - `nextPlanVersionId` changes the plan.
+ *   - **An upgrade takes effect at once** (settled 2026-12-15): a version
+ *     dearer per month than the current one starts a fresh month today,
+ *     invoiced at its price and due today. Every month already covering a
+ *     date from today on, a month paid in advance included, stops covering
+ *     today. Nothing is prorated and nothing is refunded. The new version's
+ *     entitlements apply from this request, and the fresh month's dunning
+ *     sequence runs from today until it is paid. In the dunning sequence of
+ *     an unpaid month, an upgrade reprices that month and its clock runs on.
+ *     The response shows the new version as `plan`, and the fresh invoice as
+ *     `openInvoiceId`.
+ *   - Any other version, the same price or cheaper, applies from the next
+ *     month, as before (ADS-022). Null clears a change not yet in force. An
+ *     unpaid invoice for that month is replaced by one for the new version.
+ *   - Refused `SUBSCRIPTION_STATE_INVALID` while pending or cancelling, and
+ *     for an upgrade while a chargeback has left the subscription without
+ *     cover until a later month begins.
  */
 export interface ChangeSubscriptionRequest {
   readonly cancelAtPeriodEnd?: boolean;
@@ -270,8 +300,15 @@ export interface SubscriptionDunningView {
   readonly startedOn: IsoDate;
   /** The steps written so far, in order. */
   readonly stepsTaken: readonly DunningStep[];
-  /** Day 14: the entitlements end at the start of this day unless it is paid. */
+  /**
+   * Day 14: the entitlements end on this day unless it is paid, at its start
+   * unless fee collection was off during the sequence. Time collection was
+   * off moves it later; while it is off, it assumes collection resumes now.
+   * The exact instant is `entitlements.entitledUntil`.
+   */
   readonly lapsesOn: IsoDate;
+  /** True while fee collection is off: the sequence's clock is stopped, and nothing can be paid. */
+  readonly paused: boolean;
 }
 
 /**
@@ -288,7 +325,11 @@ export interface SubscriptionView {
   /** The version a plan change moves to from the next month. */
   readonly nextPlan: SubscriptionPlanVersionView | null;
   readonly cancelAtPeriodEnd: boolean;
-  /** The first day no paid month or trial covers; null while pending. */
+  /**
+   * The first day no paid month or trial still covers; null while pending.
+   * An upgrade, or a chargeback, ends a month early, and this moves back to
+   * that day.
+   */
   readonly coveredUntil: IsoDate | null;
   readonly dunning: SubscriptionDunningView | null;
   readonly openInvoiceId: Uuid | null;

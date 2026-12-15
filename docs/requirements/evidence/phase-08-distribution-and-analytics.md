@@ -134,8 +134,10 @@ stands unchanged.
 
 This list is slice 1's. Each later slice has its own, at the head of its section:
 [slice 2](#read-this-first-slice-2-before-production),
-[slice 3](#read-this-first-slice-3-before-production) and
-[slice 4](#read-this-first-slice-4-before-production).
+[slice 3](#read-this-first-slice-3-before-production),
+[slice 4](#read-this-first-slice-4-before-production),
+[slice 5](#read-this-first-slice-5-before-production) and
+[the close](#read-this-first-the-three-rules-before-production).
 
 - **ADS-006 is behind `[GATE-LEGAL]`.**
   - The content standard that storefront text is screened against ships as a marked
@@ -925,14 +927,20 @@ phase prompt. ORG-028 is withdrawn by CR-001.
   - Setting it limits organizations that hold no subscription granting more.
   - Nobody already a member is ever removed. Lowered seats stop new invitations, and the
     acceptance of an open invitation, until the organization is back within them.
-- **A plan change takes effect from the next month, in both directions.** There is no
+- _Superseded on 2026-12-15 for upgrades, which now take effect at once, still without
+  proration: see [phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15)._
+  **A plan change takes effect from the next month, in both directions.** There is no
   immediate upgrade and no proration. An organization that upgrades mid-month waits for
   the new month for its extra seats or slots. A product owner may want upgrades at once.
-- **Switching payments off while subscriptions are live would end them all.** Renewals
+- _Superseded on 2026-12-15: the dunning clock now stops while fee collection is off,
+  so this no longer happens. See [phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15)._
+  **Switching payments off while subscriptions are live would end them all.** Renewals
   could not be paid, so each subscription would lapse 14 days after its cover ends. This
   is FEE-017's corner again: switch `FEATURE_PAYMENTS` off only with no live
   subscription.
-- **A lost dispute on a subscription payment reverses nothing.**
+- _Superseded on 2026-12-15: a lost dispute is now a chargeback, in FEE-019's shape.
+  See [phase 8's close](#phase-8s-close-three-subscription-rules-2026-12-15)._
+  **A lost dispute on a subscription payment reverses nothing.**
   - It goes to the finance queue as `subscription_dispute`, and the months it paid for
     stand.
   - The product owner's chargeback rule, FEE-019, is for listing fees. It was not
@@ -1126,7 +1134,9 @@ alone", in three parts.
   - day 14: the sequence completes, and the entitlements end that day, on the next
     request.
 - **Each step is written once per invoice** (`subscription_dunning_notices_once`,
-  append-only), with the day it was due. A late run writes the step's own day, not the
+  append-only), with the day it was due. _Since 2026-12-15, once per month, across
+  invoices that replaced one another, and on a clock that stops while fee collection is
+  off._ A late run writes the step's own day, not the
   day the job ran.
 - **Entitlement lasts until the sequence completes, and no longer:**
   - kept at `2027-06-16T23:59:59.999Z`;
@@ -1281,7 +1291,8 @@ restore byte for byte against a backup.
 - **Calendar months, invoiced seven days ahead, due on the first day.** The dunning
   sequence runs on days 0, 3 and 7, and lapses at 14. These numbers are choices; the
   specification asks only that the sequence be documented.
-- **No proration and no immediate change.** A change applies from the next month, up or
+- **No proration and no immediate change.** _Superseded on 2026-12-15 for upgrades, which
+  take effect at once, still with no proration._ A change applies from the next month, up or
   down. This is ADS-025's "no partial-period refund" applied to changes as well.
 - **A pending or cancelling subscription cannot change plan.** Cancel, then subscribe.
 - **Promotions bill at the newest standard version once they end. Standard versions are
@@ -1290,7 +1301,7 @@ restore byte for byte against a backup.
   clock at the moment the payment is applied, and goes to finance as `invoice_void`.
   The alternative, reinstating a lapsed subscription on a late payment, would reopen a
   closed period.
-- **Subscription disputes are queued, not reversed** (above).
+- **Subscription disputes are queued, not reversed** (above). _Superseded on 2026-12-15._
 - **The plan price is `Money`**, `{ amountMinor, currency }`, and only the billing
   currency is accepted. The money rule forbids a bare number, and FEE-018 settles the
   currency.
@@ -1304,8 +1315,10 @@ restore byte for byte against a backup.
 - Showing the terms before purchase: the frontend's half of ADS-025.
 - A stored payment method and automatic charging, behind `[GATE-PSP]`.
 - A cooling-off right, LEG-022, behind `[GATE-LEGAL]`.
-- Reversing a subscription on a lost dispute, for the product owner to decide.
+- Reversing a subscription on a lost dispute, for the product owner to decide. _Built on
+  2026-12-15, at the product owner's answer._
 - Upgrades that take effect at once, with proration, if the product owner wants them.
+  _Built on 2026-12-15, at once and without proration, at the product owner's answer._
 
 ### Slice 3 migration
 
@@ -2154,3 +2167,500 @@ pristine backups, and every copied file was compared byte for byte.
 | `pnpm format:check`                                                       | fails on three files only, none of them this slice's                                                                                                                                                                  | The untracked `docs/testing/` files, which are not this session's work and are not committed. CI checks a clean checkout without them                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Final check, after the evidence and the claim test, every new file staged | format fails on the same three untracked files only; lint clean; unit 2,359 of 2,359 in 81 files                                                                                                                      | Staged first, because the INV-E5 scan reads tracked files, so the two new documents were scanned too                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | CI run 49468323279, the pull request's first                              | Tests passed in 24 minutes 49 seconds, as did the contract, lint and latency checks. The secret scan failed: gitleaks' `generic-api-key` rule flagged the new `REFERRAL_SIGNING_SECRET` placeholder in `.env.example` | A false positive, but the check is the gate. The rule exempts a value of letters and dashes, and this placeholder held digits. It is now `replace-me-with-a-fourth-48-byte-random-string`, in the wording of the access-token and MFA placeholders, and the spec's production refusal tests that value. Production still refuses it, since it starts `replace-me`. gitleaks 8.24.3, the version CI runs, and 8.28.0 and 8.30.1 pass it and still flag the old value. No allowlist entry was added. The commit was amended and force-pushed, because the scan reads every commit of a pull request |
+
+## Phase 8's close: three subscription rules (2026-12-15)
+
+Branch `feat/subscriptions-phase8-close`, migration
+`1797500000000-SubscriptionEndingsAndPauses`. The product owner answered slice 3's three
+questions on 2026-12-15, and the answers are recorded in ADR-0010's "Settled after
+acceptance":
+
+- an upgrade takes effect at once, as listing fees do;
+- a lost dispute ends the month it paid for, as FEE-019 does for a listing fee;
+- dunning stops while fee collection is off.
+
+This section is the evidence for all three.
+
+### Read this first: the three rules before production
+
+- **Nothing here reaches production before `[GATE-PSP]`.** Nobody can subscribe, change
+  plan or pay while fee collection is off (`SUBSCRIPTION_BILLING_OFF`). So no organization
+  meets these rules until a payment provider is contracted, and every choice below can
+  still be changed at no cost to anyone.
+- **An upgrade gives up any month already paid for in advance.**
+  - An upgrade ends today every month that still covers a date from today on, by a row
+    beside it, and starts a fresh month at the new price.
+  - The product owner said "no refund of the old period's remainder". The rule built
+    goes further:
+    - a month paid in advance is ended before it begins, and is not refunded either;
+    - so an organization that pays its renewal on 30 May and upgrades the same day pays
+      for June twice.
+  - The alternative, crediting the month paid in advance, needs a credit the platform
+    does not have. **This is the product owner's to confirm.** The frontend should warn
+    before an upgrade while a month is paid in advance.
+- **An upgrade never paid ends the subscription 14 days after it.** The fresh month runs
+  the dunning sequence from the day of the upgrade, as any unpaid month does.
+  - The remainder of the month the organization had paid for is not restored.
+  - Meanwhile the new version is granted, before it is paid, because ADS-024 removes
+    entitlement only after the sequence completes.
+  - The alternative, falling back to the old version's cover, would keep a month the
+    upgrade had ended. **This is the product owner's to confirm.**
+- **"Dearer per month" decides what an upgrade is, by price alone.**
+  - A version that grants more at the same price is not an upgrade: it waits for the
+    next month.
+  - A dearer version that grants less is one, and takes effect at once.
+  - Plans are priced by what they grant, so the two should rarely differ, but nothing
+    enforces it.
+- **A chargeback ends the entitlements at once, with no dunning.** ADS-024's grace is for
+  a charge that failed. A charge that succeeded and was taken back has none, as a
+  listing fee's has none.
+  - A subscription with no later month paid for lapses at once.
+  - It is never revived: the notice gives the route to subscribe again.
+- **A chargeback of the month in force, while the next month is already paid for, leaves
+  a gap.**
+  - Nothing is held until the next month begins, and an upgrade is refused in the gap
+    (`SUBSCRIPTION_STATE_INVALID`).
+  - The gap is not invoiced. FEE-021 invoices a listing for the dates a chargeback
+    uncovers, but a subscription owes nothing for a stretch in which it held nothing.
+  - **This differs from listing fees, and is the product owner's to confirm.**
+- **Switching `FEATURE_PAYMENTS` off is now safe for live subscriptions.**
+  - The subscription billing job records the pause at its next run, within a minute.
+  - From then on the dunning clock stands still, and no invoice or step is written.
+  - When collection is back on, the clock resumes where it stopped.
+  - The pause is recorded only by the billing job, which runs where `APP_ROLE` runs jobs.
+    A deployment that switches collection off with no job running keeps the clock
+    going.
+- **Listing fees still have FEE-017's corner.** Switching payments off while a fee is
+  scheduled would still withdraw every covered listing a month later. The product owner
+  was asked about subscriptions only, so listing fees were not changed.
+  **Pausing listing-fee lapses the same way is the product owner's to decide.**
+
+### An upgrade takes effect at once (ADS-021, ADS-023, ADS-025)
+
+A plan change to a version **dearer per month**, in the billing currency, is an upgrade.
+Any other version, the same price or cheaper, still applies from the next month, as
+before (ADS-022). An upgrade, in one transaction under the subscription's row lock:
+
+- **ends every month that still covers a date from today on, today.**
+  - Each ending is a row of its own in `subscription_period_endings`, naming the
+    period, the day, the version upgraded to, who and when.
+  - No period's row is edited.
+  - A month paid in advance is ended before it begins.
+- **voids the open invoice** as `replaced`, if there is one.
+- **moves the subscription to the new version** and clears any scheduled change.
+  - It audits `SubscriptionChanged` with `upgrade: true`, the versions, the day and the
+    periods ended.
+- **issues a fresh invoice** for a month from today, at the new version's full price,
+  due today.
+
+What follows:
+
+- **The new version is in force from this request**, because entitlements are read on
+  every request (ADS-021).
+- **Until the fresh month is paid, its dunning sequence runs from today**, as for any
+  unpaid month. So the standing reads `dunning`, and `lapsesOn` is 14 days on.
+- **Paid, the fresh month covers from today, and renews from its own end**, at the new
+  version.
+
+Some cases differ:
+
+| Case                                           | What happens                                                                                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In the dunning sequence of an unpaid month     | Nothing covers today, so nothing is ended. The month is repriced from its own first day, and its clock runs on: no reset, and no step written twice |
+| On the first day of a month paid in advance    | That month is ended before it begins, and the fresh month takes its dates                                                                           |
+| From a trial                                   | The trial ends today, and the fresh month starts at the full price                                                                                  |
+| While pending or cancelling                    | Refused `SUBSCRIPTION_STATE_INVALID`, as every plan change was                                                                                      |
+| In a gap a chargeback left before a paid month | Refused `SUBSCRIPTION_STATE_INVALID`: there is no month in force to upgrade                                                                         |
+| While fee collection is off                    | Refused `SUBSCRIPTION_BILLING_OFF`, as every plan change was                                                                                        |
+
+**The database holds it.** What a period still covers is its dates up to the earlier of
+its ending and its chargeback (`pmtp_subscription_period_live`).
+
+- Every rule that read a period's dates now reads what it still covers:
+  - the cover's end (`pmtp_subscription_cover_end`), which is also the day of the latest
+    upgrade if that is later;
+  - `subscription_periods_contiguous` and `subscription_periods_no_overlap`;
+  - `subscription_invoices_next_period` and `subscription_invoices_one_per_period`.
+- **The last two rules could not stay declarative.** An exclusion constraint and a
+  partial unique index cannot look at another table. So `_no_overlap` and
+  `_one_per_period` moved into the period and invoice guards, under the subscription's
+  row lock, with their names and their error codes (23P01, 23505). FEE-019 and FEE-021
+  did the same for listing fees.
+- **The endings' own rules:**
+  - an ending shortens a period of its own subscription (`_shorten`);
+  - it is only for a live subscription's upgrade to a dearer version (`_from_upgrade`);
+  - it is written once per period (`_once`), and never changed (`_immutable`);
+  - at commit, the subscription stands at the version it was upgraded to (`_upgraded`,
+    deferred).
+
+### A lost dispute ends the month it paid for (FEE-019, extended to subscriptions)
+
+**When it applies.** A `dispute.lost` event, for the invoice's exact total, on an invoice
+not void, with no win reported before it. Applying it takes one transaction under the
+subscription's lock:
+
+- the event is recorded `charged_back`;
+- `subscription_chargebacks` records it, ending the month the payment bought:
+  - from today, or before the month began if it has not begun;
+  - no period's row is touched;
+- the invoice's `subscription_paid` posting is reversed, once, if it was paid. A
+  reversal is keyed by the posting it reverses, so it can happen only once;
+- it is audited (`subscription_invoice.charged_back`), and the organization is told
+  (`subscription_charged_back`, with the restore route);
+- the subscription is settled. With no later month paid for, it lapses at once.
+
+**The database holds it.**
+
+- A chargeback must be the lost dispute's, for its invoice and amount
+  (`subscription_chargebacks_from_lost_dispute`).
+- There is one per invoice and one per event (`_once_per_invoice`, `_once_per_event`).
+- Its amount is positive, and it never changes (`_amount_positive`, `_immutable`).
+- **At commit, a paid invoice with a chargeback must have its payment reversed**
+  (`subscription_chargebacks_reversed`, deferred, on both tables, under the invoice's
+  row lock). This holds whichever of the payment and the chargeback commits first.
+
+| Case                                                                              | What happens                                                                                                                                              |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The month in force                                                                | Ended today, the renewal invoice voided `lapsed`, the subscription lapsed at once with no dunning, the organization told                                  |
+| A month paid in advance                                                           | Ended before it begins. The month in force runs to its end; then the job invoices that month again, and the subscription lapses at once unless it is paid |
+| A month already over                                                              | Only the payment is reversed. The notice says nothing else changed                                                                                        |
+| A month an upgrade had already ended                                              | Only the payment is reversed: the upgrade's ending still decides where the month stops, and the fresh month runs on. The notice names the upgrade's day   |
+| The month in force, with the next already paid                                    | Nothing is held until the next begins, the standing reads `none`, an upgrade is refused, and the subscription resumes when the paid month begins          |
+| Delivered before its payment                                                      | The payment still pays the invoice, and is reversed in the same transaction; its month covers nothing from the chargeback's day                           |
+| Delivered twice, or reported after                                                | Applied once. A later report is recorded, and goes to finance only if it says the dispute was won                                                         |
+| Opened, won, lost after a win, lost for another amount, or lost on a void invoice | Nothing moves. Each goes to finance as `subscription_dispute`                                                                                             |
+
+### Dunning stops while fee collection is off (ADS-024, FEE-017)
+
+**The record.** `fee_collection_pauses` records each stretch of time during which
+`FEATURE_PAYMENTS` was off.
+
+- The subscription billing job writes it as the first thing in every run:
+  - with collection off, it opens a pause, unless one is open;
+  - with collection on, it closes the open one.
+- Workers that see the switch at the same moment open one pause and close it once. The
+  database decides that (`fee_collection_pauses_no_overlap`, `_one_open`), not a lock.
+- A pause starts open, is closed once, and is never edited or deleted (`_ordered`,
+  `_closed_once`, `_immutable`).
+- A boot records nothing. Every test boots an application, and so does the documentation
+  build, and neither is a deployment that starts or stops collecting.
+
+**The clock.** `pmtp_dunning_clock_reaches(from, days, at)` counts only the time
+collection was on, to the second. A pause still open is taken to end at `at`, so while
+collection is off every answer reads "if it resumed now". Every date in the sequence
+comes from it:
+
+- the instant the entitlements end;
+- the day each step falls due;
+- a pending subscription's never-paid end;
+- the view's `lapsesOn`.
+
+The database's entitlement function and the job read it through one function,
+`pmtp_subscription_cover`.
+
+**While collection is off, the job only settles.**
+
+- It ends a cancelled subscription when its cover ends, as before.
+- It lapses one whose sequence had completed.
+- It invoices nothing, writes no step and tells nobody to pay, because nothing can be
+  paid.
+- `GET …/subscription` shows `dunning.paused: true`.
+
+**When collection resumes, the clock resumes without resetting.** Each step and the end
+come later by exactly the time collection was off.
+
+- The test's subscription:
+  - its cover ended on 3 June;
+  - collection was off from 5 June, noon, to 20 June, noon;
+  - the steps fall due on 3, 21 and 25 June, and the entitlements end on 2 July.
+- Without the pause they would have been 3, 6 and 10 June, and 17 June.
+- A reset at the resume would have ended them on 4 July, noon.
+
+**A subscription already past day 14 when collection stops is not revived.** The clock
+never runs backwards, and a pause that starts after the sequence completed changes
+nothing about it.
+
+### The contract
+
+The shape changes only by addition:
+
+- `SubscriptionDunningView.paused`;
+- the notice kind `subscription_charged_back`, whose details carry `endsOn`, and
+  `upgradedOn` where an upgrade had already ended the month;
+- the audit action `subscription_invoice.charged_back`.
+
+Four meanings change, and the frontend must know them:
+
+- **`nextPlanVersionId` naming a dearer version takes effect at once.**
+  - The response shows the new version as `plan`, `nextPlan` as `null`, the fresh
+    invoice as `openInvoiceId`, and the standing as `dunning` until it is paid.
+  - `PATCH …/subscription` under the same `Idempotency-Key` replays the answer and starts
+    no second month.
+- **`coveredUntil` can move back,** to the day of an upgrade or a chargeback.
+- **A live subscription can read `standing: none`,** in a gap a chargeback left before a
+  month already paid for.
+- **`dunning.invoiceId` is `null`** while collection is off before the month is invoiced.
+  The field was already nullable.
+
+The next release must say so in its notes. No route was added or removed.
+
+### Proof
+
+`test/integration/subscription-endings.spec.ts` holds 34 tests, all passing.
+
+| Group                    | Tests | What they prove                                                                                                                                                                                                                                                                                                               |
+| ------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upgrades                 | 8     | Every case in the table above. Two concurrency tests: an upgrade racing the payment of the month it would replace, and three upgrades at once                                                                                                                                                                                 |
+| Chargebacks              | 14    | Every case in the table above. The payment and its chargeback forced in both orders, and forced at commit against a chargeback written raw, without the lock or the reversal, which `subscription_chargebacks_reversed` refuses. Ten free-running rounds of payment against chargeback, and six of upgrade against chargeback |
+| The database, on its own | 5     | Every chargeback, ending and pause guard written past the use-cases. The cover read from what each period still covers. The migration's `down` refusing by name                                                                                                                                                               |
+| Dunning paused           | 7     | Stopped and resumed without reset; no revival; a pending subscription's 14 days; cancellation unaffected; nothing invoiced or told while off; concurrent workers opening one pause; the pause guards                                                                                                                          |
+
+**The concurrent rounds went both ways**, so each order was exercised:
+
+| Race                                                     | Rounds | One way                       | The other                  |
+| -------------------------------------------------------- | ------ | ----------------------------- | -------------------------- |
+| An upgrade and the payment of the month it would replace | 6      | the payment first: 3          | the upgrade first: 3       |
+| A payment and its chargeback, free-running               | 10     | reversed by the chargeback: 5 | reversed by the payment: 5 |
+| An upgrade and a chargeback of the month in force        | 6      | the chargeback first: 3       | the upgrade first: 3       |
+
+**`test/e2e/subscriptions.e2e-spec.ts` covers the rules over HTTP:**
+
+- an upgrade under a key, and its replay;
+- `dunning.paused`, and the end moving later by the day collection was off;
+- the resume, the payment, and a cheaper version waiting for the next month.
+
+**Three earlier tests asserted the rules the product owner overruled, and now assert the
+new ones.** None was loosened: each asserts the opposite outcome, and more than before.
+
+| Test                                                 | Asserted                                               | Now asserts                                                                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscriptions.spec.ts`, the reconciliation test     | a lost dispute queued for finance, the months standing | a lost dispute is a chargeback: the payment reversed, the month ended beside its unedited row, the subscription lapsed, and still no listing touched |
+| `subscriptions.spec.ts`, "Back up"                   | an upgrade waiting for the next month                  | the upgrade in force at once, delivery resuming at once, the fresh month invoiced, the ending recorded, and the periods unedited                     |
+| `subscription-seats.spec.ts`, the upgrade on 10 June | the extra seats waiting for the next month             | the seats granted at once, and kept once the fresh month is paid                                                                                     |
+
+`subscriptions.spec.ts` lists every database function whose source names a subscription
+or an entitlement. The list now includes this migration's eight such functions. Its check
+that no trigger on a supply table calls one is unchanged.
+
+### Decisions a human might have made differently
+
+- **An upgrade gives up a month paid in advance, and an unpaid upgrade lapses 14 days
+  after it.** Both are in "Read this first", for the product owner to confirm.
+- **An upgrade is decided by the monthly price alone**, not by what the version grants.
+  It is in "Read this first".
+- **The upgraded version is granted before it is paid**, through the fresh month's dunning
+  sequence. That is ADS-024's rule for any unpaid month, and it already applied to a
+  version scheduled for the next month.
+- **A chargeback has no dunning grace, and the gap it leaves before a paid month is not
+  invoiced.** FEE-021 invoices a listing's gap; a subscription owes nothing for a
+  stretch in which it held nothing. Both are in "Read this first".
+- **The dunning steps are written once per month, not once per invoice.** An invoice that
+  replaces another for the same month takes over its sequence, so an upgrade or a
+  scheduled change never repeats a notice or restarts the clock.
+- **A step falls due when the clock reaches it, and day 0 is the month's first day.**
+  - A day-0 step written after a pause still carries the month's first day as its due
+    date, because the clock reaches day 0 at once.
+  - It is written, and its notice sent, when collection resumes.
+- **One pause record for the platform, not one per subscription.** `FEATURE_PAYMENTS` is
+  one switch, so the record of it is one timeline.
+- **The pause is observed by the job, not at boot.** A switch is recorded within one
+  tick, and up to a minute of the clock may run between the switch and the record.
+
+### An independent review, and what came of it
+
+Before the commit, a second reader went through the diff, the migration and the
+listing-fee originals, without running anything. It found no correctness fault in the
+locking, the reversals, the clock or the migration. It raised six points:
+
+| Point                                                                                                                                                                                                | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A chargeback of a month an upgrade had already ended told the organization that the month "stopped covering" on the chargeback's day, "and the entitlements it gave ended with it". Neither was true | **Fixed.** The chargeback reads the month's ending first. The notice now says the upgrade had already ended the month and only the payment was reversed, and its details carry `upgradedOn` beside `endsOn`. A new test proves it, with the fresh month running on and paid afterwards. The chargeback's own row and its reversal were already right                                                                         |
+| An unpaid upgrade holds the dearer version for up to 14 days                                                                                                                                         | Already in "Read this first", for the product owner                                                                                                                                                                                                                                                                                                                                                                          |
+| The entitlement function is heavier, and ad delivery calls it once for each active campaign at a placement                                                                                           | **Measured, not changed.** 2,000 calls took 97 ms against 14 ms for the earlier function, about 0.05 ms a call. At 1,000 active campaigns for one placement that is about 50 ms a promoted read. The latency test seeds no campaigns, so CI would not see it. Owed before advertising runs at scale: read entitlements once per organization in that query, and measure it. Production has no advertising until `[GATE-PSP]` |
+| During a rolling deploy that switches `FEATURE_PAYMENTS`, nodes with different values can open and close pauses in turn                                                                              | Accepted. Each record is a stretch a node observed, so the clock stays consistent with what the nodes saw, and a deploy lasts minutes                                                                                                                                                                                                                                                                                        |
+| A dunning notice written before a pause names the lapse day as it stood then                                                                                                                         | Accepted. A pause only moves the day later, and the API's `dunning.lapsesOn` is always current                                                                                                                                                                                                                                                                                                                               |
+| A chargeback of an invoice still unpaid leaves it payable, and a payment arriving later is reversed in its own transaction                                                                           | Accepted: FEE-019's behaviour for a listing fee, kept the same                                                                                                                                                                                                                                                                                                                                                               |
+
+### Migration `1797500000000-SubscriptionEndingsAndPauses`
+
+Hand-written, forward-only, and reviewed line by line. It adds:
+
+- `subscription_chargebacks`, `subscription_period_endings` and `fee_collection_pauses`,
+  each with its guard trigger, and every foreign key indexed;
+- the deferred checks `subscription_chargebacks_reversed`, on both tables, and
+  `subscription_period_endings_upgraded`;
+- `pmtp_subscription_period_live`, `pmtp_subscription_live_periods`,
+  `pmtp_subscription_cover_end`, `pmtp_dunning_clock_reaches` and
+  `pmtp_subscription_cover`;
+- `pmtp_organization_entitlements`, rewritten with the same signature, reading the cover
+  through `pmtp_subscription_cover`;
+- the outcome `charged_back` for a subscription payment event, and the notice kind
+  `subscription_charged_back`.
+
+It moves `subscription_periods_no_overlap` and `subscription_invoices_one_per_period` into
+their tables' guards, keeping their names and error codes.
+
+**Its `down` refuses while any record the earlier schema cannot hold exists, and names
+each kind:** chargebacks, period endings, collection pauses, charged-back events and
+chargeback notices.
+
+- It refuses rather than failing on a check, and drops nothing.
+- A second invoice for a month, and periods whose dates overlap, exist only beside an
+  ending or a chargeback. So the earlier index and exclusion constraint can be restored
+  whenever those counts are zero.
+
+**Applied to a fresh database and to a populated one, on 2026-12-15.** One scratch
+database, through the migration CLI and the e2e global setup:
+
+| Step                                                                                    | Result                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Fresh, on an empty database                                                          | All 38 migrations applied, exit 0                                                                                                                                                                                                                                                       |
+| 1. Fresh again, then populated over HTTP by a paid subscription, cancelled at its end   | 4 users, 2 organizations, 1 subscription, 1 invoice, 1 period, 1 payment event, 1 ledger posting and 74 audit events. The 3 tables and 11 functions are present, and the earlier exclusion constraint and unique index are gone. The entitlements read `paid`, covered until 2027-06-03 |
+| 2. Reverted over that data                                                              | Exit 0. Every count unchanged. The tables and functions gone, `subscription_periods_no_overlap` and `subscription_invoices_one_per_period` restored, and the earlier entitlement function giving the same answer                                                                        |
+| 3. Applied again over the same data                                                     | Exit 0, one migration applied, every count and the answer unchanged                                                                                                                                                                                                                     |
+| 4. Populated by the e2e upgrade test, which leaves an ending and a pause, then reverted | Refused: "Cannot revert SubscriptionEndingsAndPauses1797500000000 while it holds records the earlier schema cannot: 1 period ending(s), 1 collection pause(s)." Nothing dropped: every count, table and function unchanged, and 38 migrations still applied                             |
+
+CI's "Migrations are reversible" step reverts and applies it again on an empty database.
+
+### Mutation run
+
+Every guard the migration adds, and every application rule the three rules rest on, was
+removed or changed one at a time. The specs that prove it ran against each change, and
+the file was then restored from a pristine backup and compared byte for byte.
+
+- **The script** is `mutate6.py`. It ran in a scratch worktree holding the branch's
+  code, on `pmtp_p8s4wt_test` and Redis database 8.
+- **A run stops at its first failing test.** A survivor runs again against all five
+  subscription specs, without stopping.
+- **A run that Postgres restarted under is run again, not counted.** This machine's
+  database restarted under load during the integration suite (see the recorded runs).
+  None of these runs needed it.
+- **The baseline came first in both runs.** Every spec passed unmutated before any
+  mutation was counted.
+
+**Run 1, 59 mutations: 54 caught, and 5 survived by design.** Each survivor is a second
+line of defence, standing behind a guard that refuses the same row first:
+
+- D7, `_once_per_event`, behind `_once_per_invoice`;
+- D8, `_amount_positive`, behind `_from_lost_dispute`;
+- D24, `fee_collection_pauses_one_open`, behind `_no_overlap`;
+- D32, the periods' `no_overlap`, behind `_contiguous`;
+- D10, the invoice-side `_reversed` check, which the use-cases never reach: they always
+  reverse a payment that arrives after its chargeback, in its own transaction.
+
+Each survived again against all five specs, 66 tests.
+
+**D10 is not dead: it is what catches A1.**
+
+- A1 removes the reversal of a payment that arrives after its chargeback. D10's check
+  then refuses that payment at commit, and the test fails on the refusal.
+- A1+D10 removes both. The payment then stands unreversed, and the same test fails on
+  the ledger instead.
+
+As FEE-019's proof showed for listing fees, the database holds INV-B even when the
+application forgets.
+
+**A13 and A21 hold ADS-024's "once per month".** An upgrade in the sequence of an unpaid
+month neither repeats a step nor hides the steps already taken.
+
+**Run 2, after the independent review's fix.** The fix changed `subscription-payments.ts`,
+the notice's text and its payload type, and added one test. So every mutation of
+`subscription-payments.ts` ran again against the final code. That included the new A22,
+which removes the fix.
+
+- All ten were caught.
+- The five survivors survived again against all five specs, now 67 tests.
+
+Nothing else changed between the runs.
+
+| ID     | Removed or changed                                                                                         | Failed / run                 | Caught by                                                                                                                                                                                                                                                                                   |
+| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1     | Chargebacks: changeable and deletable (drop _immutable)                                                    | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D2     | Chargebacks: drop _from_lost_dispute                                                                       | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D3     | Chargebacks: from any event of its invoice (type and outcome unchecked)                                    | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D4     | Chargebacks: for any amount                                                                                | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D5     | Chargebacks: for another subscription                                                                      | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D6     | Chargebacks: drop _once_per_invoice                                                                        | 1 / 22                       | "refuses a chargeback that is not a lost dispute’s for its invoice and amount, a second for an…"                                                                                                                                                                                            |
+| D7     | Chargebacks: drop _once_per_event (expected to stand behind _once_per_invoice)                             | 0 / 33                       | Survives, as expected: a lost dispute names one invoice, so a second chargeback from one event is a second for that invoice, which `_once_per_invoice` refuses first. Then run 1: 0 / 66 across the five specs and run 2: 0 / 67 across the five specs                                      |
+| D8     | Chargebacks: drop _amount_positive (expected to stand behind _from_lost_dispute)                           | 0 / 33                       | Survives, as expected: `_from_lost_dispute` requires the amount of a lost dispute for the invoice’s whole total, which is positive, so no other amount reaches this CHECK. Then run 1: 0 / 66 across the five specs and run 2: 0 / 67 across the five specs                                 |
+| D9     | Chargebacks: drop the deferred _reversed check on the chargeback                                           | 1 / 19                       | "forced at commit, the payment first and a chargeback written blind to it: the chargeback waits…"                                                                                                                                                                                           |
+| D10    | Chargebacks: drop the deferred _reversed check on the invoice (expected unreachable through the use-cases) | 0 / 33                       | Survives the use-cases, as expected: a payment after its chargeback is always reversed in its own transaction. It is what catches A1: with the reversal removed, this check refuses the payment at commit. Then run 1: 0 / 66 across the five specs and run 2: 0 / 67 across the five specs |
+| D11    | Endings: changeable and deletable (drop _immutable)                                                        | 1 / 9                        | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| D12    | Endings: drop _shorten                                                                                     | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D13    | Endings: _shorten without the date (an ending may keep or lengthen a period)                               | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D14    | Endings: drop _from_upgrade                                                                                | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D15    | Endings: _from_upgrade accepts a version at the same price                                                 | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D16    | Endings: drop _once                                                                                        | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D17    | Endings: drop the deferred _upgraded check                                                                 | 1 / 24                       | "refuses an ending that does not shorten a period of its own subscription, one not for a dearer…"                                                                                                                                                                                           |
+| D18    | Live periods: a chargeback ends nothing                                                                    | 1 / 9                        | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| D19    | Live periods: an upgrade’s ending ends nothing                                                             | 1 / 1                        | "ends the month in force today by a record beside it, invoices a fresh month at the full price…"                                                                                                                                                                                            |
+| D20    | Cover end: never the latest upgrade’s day                                                                  | 1 / 13                       | "of the month in force while the next is paid: nothing is held until the next begins, an upgrad…"                                                                                                                                                                                           |
+| D21    | Cover end: from the dates granted, as before the change                                                    | 1 / 1                        | "ends the month in force today by a record beside it, invoices a fresh month at the full price…"                                                                                                                                                                                            |
+| D22    | Pauses: drop _ordered                                                                                      | 1 / 33                       | "keeps the record of when collection was off, in the database"                                                                                                                                                                                                                              |
+| D23    | Pauses: drop _no_overlap                                                                                   | 1 / 33                       | "keeps the record of when collection was off, in the database"                                                                                                                                                                                                                              |
+| D24    | Pauses: drop _one_open (expected to stand behind _no_overlap)                                              | 0 / 33                       | Survives, as expected: two open pauses overlap, and `fee_collection_pauses_no_overlap` refuses the second first. Then run 1: 0 / 66 across the five specs and run 2: 0 / 67 across the five specs                                                                                           |
+| D25    | Pauses: deletable                                                                                          | 1 / 33                       | "keeps the record of when collection was off, in the database"                                                                                                                                                                                                                              |
+| D26    | Pauses: may be written closed                                                                              | 1 / 33                       | "keeps the record of when collection was off, in the database"                                                                                                                                                                                                                              |
+| D27    | Pauses: changeable after the insert (closed again, reopened, moved)                                        | 1 / 33                       | "keeps the record of when collection was off, in the database"                                                                                                                                                                                                                              |
+| D28    | Clock: runs through every pause                                                                            | 1 / 27                       | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| D29    | Clock: a pause still open counts no time                                                                   | 1 / 27                       | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| D30    | Grace: 14 days after a cover a chargeback cut short too                                                    | 1 / 9                        | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| D31    | Grace: none after any chargeback, wherever the cover now ends                                              | 1 / 13                       | "of the month in force while the next is paid: nothing is held until the next begins, an upgrad…"                                                                                                                                                                                           |
+| D32    | Periods: drop no_overlap (expected to stand behind _contiguous)                                            | 0 / 33                       | Survives, as expected: a new period must begin where the cover ends (`_contiguous`), so it cannot overlap one still covering. Then run 1: 0 / 66 across the five specs and run 2: 0 / 67 across the five specs                                                                              |
+| D33    | Periods: _contiguous from the dates granted, as before the change                                          | 1 / 1                        | "ends the month in force today by a record beside it, invoices a fresh month at the full price…"                                                                                                                                                                                            |
+| D34    | Invoices: one_per_period counts every invoice not void, as before the change                               | 1 / 4                        | "on the first day of a month paid in advance: that month is ended before it begins, and the fre…"                                                                                                                                                                                           |
+| D35    | Invoices: drop one_per_period                                                                              | 1 / 25                       | "reads where the cover ends from what each period still covers, not from the dates it was grant…"                                                                                                                                                                                           |
+| D36    | Invoices: next_period from the dates granted, as before the change                                         | 1 / 1                        | "ends the month in force today by a record beside it, invoices a fresh month at the full price…"                                                                                                                                                                                            |
+| D37    | Entitlements: held in a gap a chargeback left                                                              | 1 / 13                       | "of the month in force while the next is paid: nothing is held until the next begins, an upgrad…"                                                                                                                                                                                           |
+| A1     | A payment after its chargeback is not reversed (the invoice-side check stays)                              | run 1: 1 / 14; run 2: 1 / 15 | "delivered before its payment: the payment still pays, is reversed in the same transaction, and…"                                                                                                                                                                                           |
+| A1+D10 | A payment after its chargeback is not reversed, and the invoice-side check is dropped                      | run 1: 1 / 14; run 2: 1 / 15 | "delivered before its payment: the payment still pays, is reversed in the same transaction, and…"                                                                                                                                                                                           |
+| A2     | A chargeback of a paid invoice reverses nothing (the chargeback-side check stays)                          | run 1: 1 / 9; run 2: 1 / 9   | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| A3     | A chargeback ends its whole month, not from today                                                          | run 1: 1 / 9; run 2: 1 / 9   | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| A4     | A chargeback does not settle the subscription: no lapse until the job runs                                 | run 1: 1 / 9; run 2: 1 / 9   | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| A5     | A lost dispute after a won one is a chargeback                                                             | run 1: 1 / 16; run 2: 1 / 17 | "moves nothing for a dispute opened or won, lost after a win, lost for another amount, or lost…"                                                                                                                                                                                            |
+| A6     | A lost dispute on a voided invoice is a chargeback                                                         | run 1: 1 / 16; run 2: 1 / 17 | "moves nothing for a dispute opened or won, lost after a win, lost for another amount, or lost…"                                                                                                                                                                                            |
+| A7     | A second lost dispute for a charged-back invoice is applied again                                          | run 1: 1 / 15; run 2: 1 / 16 | "applies a chargeback once, however often it is delivered, and reports after it change nothing"                                                                                                                                                                                             |
+| A8     | The billing job records no pause                                                                           | run 1: 1 / 27; run 2: 1 / 28 | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| A9     | While collection is off, the job invoices and duns as usual                                                | 1 / 31                       | "invoices nothing and tells nobody to pay while collection is off; the month’s sequence starts…"                                                                                                                                                                                            |
+| A10    | A pending subscription’s never-paid end ignores pauses                                                     | 1 / 29                       | "pauses the first invoice’s fourteen days too: never paid, it ends later by exactly the time co…"                                                                                                                                                                                           |
+| A11    | A live subscription lapses 14 calendar days after its cover, whatever the clock or a chargeback says       | 1 / 9                        | "of the month in force: reverses the payment once, ends the month today beside its row, voids t…"                                                                                                                                                                                           |
+| A12    | Dunning steps fall due by the calendar, ignoring pauses                                                    | 1 / 27                       | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| A13    | Dunning steps once per invoice, not once per month                                                         | 1 / 3                        | "in the sequence of an unpaid month, reprices that month from where it began, and neither reset…"                                                                                                                                                                                           |
+| A14    | The dunning view never reads paused                                                                        | 1 / 27                       | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| A15    | The dunning view’s lapse day ignores pauses                                                                | 1 / 27                       | "stops the clock while collection is off and resumes it without resetting: the steps and the la…"                                                                                                                                                                                           |
+| A16    | An upgrade waits for the next month, as before the change                                                  | 1 / 1                        | "ends the month in force today by a record beside it, invoices a fresh month at the full price…"                                                                                                                                                                                            |
+| A17    | An upgrade leaves a month paid in advance standing                                                         | 1 / 2                        | "forfeits a month paid in advance: it is ended before it begins, and nothing is refunded"                                                                                                                                                                                                   |
+| A18    | An upgrade is allowed in a gap a chargeback left                                                           | 1 / 13                       | "of the month in force while the next is paid: nothing is held until the next begins, an upgrad…"                                                                                                                                                                                           |
+| A19    | A version at the same price is an upgrade                                                                  | 1 / 6                        | "a version not dearer per month waits for the next month, as before"                                                                                                                                                                                                                        |
+| A20    | An upgrade leaves the unpaid invoice open                                                                  | 1 / 3                        | "in the sequence of an unpaid month, reprices that month from where it began, and neither reset…"                                                                                                                                                                                           |
+| A21    | The dunning view lists only the open invoice’s steps, not the month’s                                      | 1 / 3                        | "in the sequence of an unpaid month, reprices that month from where it began, and neither reset…"                                                                                                                                                                                           |
+| A22    | A chargeback’s notice ignores an upgrade that had already ended the month                                  | run 2: 1 / 13                | "of a month an upgrade had already ended: only the payment is reversed, the fresh month runs on…"                                                                                                                                                                                           |
+
+### Recorded runs (the three rules)
+
+Every run used this session's own databases, never the default test database:
+
+- `pmtp_p8s2_test` with Redis index 7, for the branch;
+- `pmtp_p8s4wt_test` with Redis index 8, for the scratch worktree and both mutation runs;
+- `pmtp_p8s4_scratch` with Redis index 9, for the migration check and the timing.
+
+| Run                                                                                          | Result                                                                                                                                                                                                                                                                                                                                             | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscription-endings.spec.ts`, first run                                                    | 27 of 33 passed, 6 failed                                                                                                                                                                                                                                                                                                                          | Three faults in the tests. Notices delivered together tie on their own time, so they are now ordered by their outbox events. Three raw inserts used one parameter as both a uuid and text, which Postgres cannot type, so each now has its own. The race of an upgrade against a chargeback expected `SUBSCRIPTION_STATE_INVALID`, where the lock had made the upgrade find nothing open: `NOT_FOUND`, the existing contract for any change after a lapse |
+| `subscription-endings.spec.ts`, second run                                                   | 33 of 33                                                                                                                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `subscriptions.e2e-spec.ts`, first run                                                       | 1 of 4 failed, with 401                                                                                                                                                                                                                                                                                                                            | The test moved the clock a week, past the access token's life. It now signs in again after each move                                                                                                                                                                                                                                                                                                                                                      |
+| `subscriptions.e2e-spec.ts`, second run                                                      | 4 of 4                                                                                                                                                                                                                                                                                                                                             | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm lint`, first run                                                                       | 2 errors from `pmtp/tenant-scoped-access`: the dunning steps were read and written with raw SQL naming `subscription_invoices`                                                                                                                                                                                                                     | Fixed, not suppressed. The month's invoices are read through `FeeTables.subscriptionInvoices` in the organization's scope, and the steps are matched on their ids                                                                                                                                                                                                                                                                                         |
+| The four subscription specs, after that fix                                                  | 62 of 62                                                                                                                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Full integration suite, first attempt                                                        | Stopped. Postgres restarted itself about ten times between 12:30 and 12:48 UTC, each time after "server process exited with exit code 2", during the concurrency-heavy phase 6 specs. Five files failed or could not start, and no assertion failed: every error read "the database system is in recovery mode" or "not yet accepting connections" | Not this change's. No subscription code runs in those specs, and main's CI passed them. The machine was short of memory, with 7 GB of its 8 GB swap in use. Every database-heavy run after it ran alone, and the mutation script runs again any run a restart touches                                                                                                                                                                                     |
+| Migration, four ways                                                                         | As recorded above                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The independent review                                                                       | As recorded above                                                                                                                                                                                                                                                                                                                                  | One fix, and one new test                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The new test, alone                                                                          | 1 of 1                                                                                                                                                                                                                                                                                                                                             | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Mutation run 1                                                                               | 59 mutations: 54 caught, 5 survived by design                                                                                                                                                                                                                                                                                                      | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Mutation run 2, on the final code                                                            | The baseline 67 of 67; the ten mutations of `subscription-payments.ts` caught; the survivors 0 failed of 67                                                                                                                                                                                                                                        | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The entitlement function, timed                                                              | 2,000 calls in 97 ms, against 14 ms for the earlier one                                                                                                                                                                                                                                                                                            | Recorded as a risk above                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `pnpm docs:api`                                                                              | Exit 0: 34 folders, 295 requests                                                                                                                                                                                                                                                                                                                   | The OpenAPI document and the Postman collection are regenerated in the same commit                                                                                                                                                                                                                                                                                                                                                                        |
+| The repository scans (INV-E5, the custody scan, the tenant-scope rule), the new files staged | 104 of 104                                                                                                                                                                                                                                                                                                                                         | Staged first, because the INV-E5 scan reads tracked files                                                                                                                                                                                                                                                                                                                                                                                                 |
+| gitleaks 8.30.1, over the 24 changed files and the branch's first commit                     | No leaks                                                                                                                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Full run on the branch, on the final code: lint, typecheck, build, every suite               | All pass: unit 2,359 of 2,359 in 81 files; integration 1,207 of 1,207 in 66 files, in 23 minutes with no restart; e2e 337 of 337 in 38 files; realtime 6 of 6, against the rebuilt app                                                                                                                                                             | Each suite ran alone                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `pnpm format:check`                                                                          | Fails only on the untracked `docs/testing/` files                                                                                                                                                                                                                                                                                                  | Not this session's work, and not committed. CI checks a clean checkout. Every changed file passes prettier                                                                                                                                                                                                                                                                                                                                                |

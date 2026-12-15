@@ -37,6 +37,17 @@ const NOTICES: Record<
     reason: (p) =>
       `The subscription lapsed unpaid and its entitlements ended. Listings are not affected. ${restoreRoute(p.organizationId)}`,
   },
+  [SubscriptionEvent.ChargedBack]: {
+    kind: OrganizationNoticeKind.SubscriptionChargedBack,
+    // A month that had ended before its chargeback, at its end or at an
+    // upgrade, loses nothing more: only its payment is reversed.
+    reason: (p) =>
+      p.endsOn !== undefined && p.periodEnd !== undefined && p.endsOn >= p.periodEnd
+        ? `The payer's bank charged back the subscription payment of ${amount(p)} for ${p.periodStart} to ${p.periodEnd}, a month that had already ended. The payment was reversed, and nothing else changed. Listings are not affected.`
+        : p.upgradedOn !== undefined && p.endsOn !== undefined && p.upgradedOn <= p.endsOn
+          ? `The payer's bank charged back the subscription payment of ${amount(p)} for ${p.periodStart} to ${p.periodEnd}, a month the upgrade of ${p.upgradedOn} had already ended. The payment was reversed, and nothing else changed. Listings are not affected.`
+          : `The payer's bank charged back the subscription payment of ${amount(p)} for ${p.periodStart} to ${p.periodEnd}. That month stopped covering on ${p.endsOn ?? ''}, and the entitlements it gave ended with it. Listings are not affected. ${restoreRoute(p.organizationId)}`,
+  },
   [SubscriptionEvent.Ended]: {
     kind: OrganizationNoticeKind.SubscriptionEnded,
     reason: (p) =>
@@ -47,8 +58,9 @@ const NOTICES: Record<
 };
 
 /**
- * Subscription notices to the organization (ADS-023 to ADS-025): an invoice
- * issued, paid, each step of the dunning sequence, a lapse and an end. Each
+ * Subscription notices to the organization (ADS-023 to ADS-025, FEE-019): an
+ * invoice issued, paid, each step of the dunning sequence, a chargeback, a
+ * lapse and an end. Each
  * names what it costs and when, and none is about a listing, because a
  * subscription never changes one. Written once per outbox event, however
  * often it is delivered.
@@ -83,6 +95,8 @@ export class SubscriptionNoticeHandler implements OnModuleInit {
           ...(payload.step ? { step: payload.step } : {}),
           ...(payload.lapsesOn ? { lapsesOn: payload.lapsesOn } : {}),
           ...(payload.endReason ? { endReason: payload.endReason } : {}),
+          ...(payload.endsOn ? { endsOn: payload.endsOn } : {}),
+          ...(payload.upgradedOn ? { upgradedOn: payload.upgradedOn } : {}),
         },
         sourceEventId: event.id,
       });

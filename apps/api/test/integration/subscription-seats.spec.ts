@@ -183,21 +183,18 @@ describe('staff seats (ADS-020 to ADS-022)', () => {
     expect(accepted.details![0]!.message).toContain('4 of 2 seats in use.');
     expect(await people()).toEqual(before);
 
-    // More seats again from the next month: an invitation, and its acceptance, go through.
+    // More seats again at once: an upgrade takes effect when it is made (the
+    // product owner's answer of 2026-12-15), so the invitation refused a
+    // place, still open, is accepted before the fresh month is even paid.
     harness.clock.set('2027-06-10T09:00:00.000Z');
-    await changeSubscription(harness, await administrator(), world.agency, {
+    const upgraded = await changeSubscription(harness, await administrator(), world.agency, {
       nextPlanVersionId: top.version.id,
     });
-    harness.clock.set('2027-06-26T09:00:00.000Z');
-    await runSubscriptionBilling(harness);
-    const [restored] = await harness.dataSource.query<Array<{ id: string }>>(
-      `SELECT id FROM subscription_invoices WHERE subscription_id = $1 AND status = 'issued'`,
-      [record.subscription.id],
-    );
-    await paySubscription(harness, await administrator(), restored!.id);
+    await accept(late, lateInvitation.id);
+    expect(await members()).toBe(5);
+    await invite('another@agency.test');
+    await paySubscription(harness, await administrator(), upgraded.openInvoiceId!);
     harness.clock.set('2027-07-03T00:00:00.000Z');
-    const { invitation } = await invite(late.email);
-    await accept(late, invitation.id);
     expect(await members()).toBe(5);
 
     // Lapsed or not, the baseline's seats remove nobody either.

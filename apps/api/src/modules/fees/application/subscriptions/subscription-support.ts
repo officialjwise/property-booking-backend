@@ -34,7 +34,10 @@ export function anySubscription(): OrganizationScope {
   return OrganizationScope.forSystem('subscription-billing');
 }
 
-/** The ledger source a subscription payment posts under: one `subscription_paid` per invoice. */
+/**
+ * The ledger source a subscription payment posts under: one
+ * `subscription_paid` per invoice, reversed at most once, by a chargeback.
+ */
 export function subscriptionInvoiceSource(invoiceId: string): { type: string; id: string } {
   return { type: 'subscription_invoice', id: invoiceId };
 }
@@ -63,6 +66,7 @@ export const SubscriptionEvent = {
   PaymentOverdue: 'subscription.payment_overdue',
   Lapsed: 'subscription.lapsed',
   Ended: 'subscription.ended',
+  ChargedBack: 'subscription.charged_back',
 } as const;
 export type SubscriptionEvent = (typeof SubscriptionEvent)[keyof typeof SubscriptionEvent];
 
@@ -79,6 +83,10 @@ export interface SubscriptionEventPayload {
   readonly lapsesOn?: string;
   /** For an end: why. */
   readonly endReason?: string;
+  /** For a chargeback: the day it ends the month it paid for, if nothing ended that month first. */
+  readonly endsOn?: string;
+  /** For a chargeback: the day an upgrade had already ended that month, if one had. */
+  readonly upgradedOn?: string;
   /** True while the subscription has never been paid for: the first invoice is the one unpaid. */
   readonly firstInvoice?: boolean;
 }

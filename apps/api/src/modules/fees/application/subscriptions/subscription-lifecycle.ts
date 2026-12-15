@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   AuditAction,
-  DUNNING_SCHEDULE,
+  SUBSCRIPTION_DUNNING_DAYS,
   SubscriptionEndReason,
   SubscriptionInvoiceStatus,
   SubscriptionInvoiceVoidReason,
@@ -15,39 +15,23 @@ import { OutboxService } from '@/modules/outbox/public';
 import { PAYMENT_GATEWAY, type PaymentGateway } from '@/modules/payments/public';
 import { invoiceFigures } from '../../domain/fee-rules';
 import {
-  addDays,
-  dunningStepsDue,
-  lapsesOn,
   monthFrom,
   nextMonthInvoicedBy,
   utcDateOf,
   versionForMonth,
-  type UtcDate,
 } from '../../domain/subscription-rules';
 import { FeeTables } from '../../infrastructure/fee-tables';
 import type {
   OrganizationSubscriptionEntity,
   SubscriptionInvoiceEntity,
 } from '../../infrastructure/subscription.entities';
+import { coverOf, coveredUntil, dunningClockReaches, dunningStepsOf } from './subscription-cover';
 import { SubscriptionCatalogue } from './subscription-plans.use-cases';
 import {
   SubscriptionEvent,
   subscriptionsOf,
   type SubscriptionEventPayload,
 } from './subscription-support';
-
-/** The first day no paid month or trial covers; null before anything was granted. */
-export async function coveredUntil(
-  manager: EntityManager,
-  subscriptionId: string,
-): Promise<UtcDate | null> {
-  const [row] = await manager.query<Array<{ until: string | null }>>(
-    `SELECT to_char(max(upper(period)), 'YYYY-MM-DD') AS until
-       FROM subscription_periods WHERE subscription_id = $1`,
-    [subscriptionId],
-  );
-  return row?.until ?? null;
-}
 
 /** The open subscription of an organization, locked for a change, or null. */
 export function lockOpenSubscription(
@@ -60,6 +44,24 @@ export function lockOpenSubscription(
     [{ state: SubscriptionState.Pending }, { state: SubscriptionState.Live }],
     { lock: 'pessimistic_write' },
   );
+}
+
+/**
+ * Every invoice for one month of a subscription: the open one and any it
+ * replaced, at an upgrade or a scheduled change. Their dunning steps are the
+ * month's (ADS-024).
+ */
+export async function invoiceIdsForMonth(
+  manager: EntityManager,
+  subscription: OrganizationSubscriptionEntity,
+  periodStart: string,
+): Promise<string[]> {
+  const invoices = await FeeTables.subscriptionInvoices.find(
+    manager,
+    subscriptionsOf(subscription.organizationId),
+    { where: { subscriptionId: subscription.id, periodStart } },
+  );
+  return invoices.map((invoice) => invoice.id);
 }
 
 /** Who acted: a person, or the billing job, which nobody asked. */
@@ -246,15 +248,24 @@ export class SubscriptionLifecycle {
   /**
    * Brings a locked subscription to where the clock has put it. Returns it
    * as it now stands.
+   *
+   * The dunning sequence's days are counted on a clock that stops while fee
+   * collection is off (ADS-024, FEE-017), so a pause postpones a lapse and
+   * a never-paid end, and never undoes one already due.
    */
   async settle(
     manager: EntityManager,
     subscription: OrganizationSubscriptionEntity,
     now: Date,
   ): Promise<OrganizationSubscriptionEntity> {
-    const today = utcDateOf(now);
     if (subscription.state === SubscriptionState.Pending) {
-      if (today < lapsesOn(utcDateOf(subscription.startedAt))) return subscription;
+      const ends = await dunningClockReaches(
+        manager,
+        utcDateOf(subscription.startedAt),
+        SUBSCRIPTION_DUNNING_DAYS,
+        now,
+      );
+      if (now < ends) return subscription;
       // ADS-024's days, applied to a first invoice: unpaid when the sequence
       // would complete, the subscription ends having granted nothing.
       await this.voidOpen(
@@ -273,11 +284,10 @@ export class SubscriptionLifecycle {
       );
     }
     if (subscription.state !== SubscriptionState.Live) return subscription;
-    const covered = await coveredUntil(manager, subscription.id);
-    if (covered === null) return subscription;
+    const cover = await coverOf(manager, subscription.id, now);
     if (subscription.cancelAtPeriodEnd) {
       // ADS-025: at the end of the cover, with no dunning.
-      if (today < covered) return subscription;
+      if (utcDateOf(now) < cover.coveredUntil) return subscription;
       return this.close(
         manager,
         subscription,
@@ -286,8 +296,10 @@ export class SubscriptionLifecycle {
         now,
       );
     }
-    // ADS-024: only once the sequence completes.
-    if (today < lapsesOn(covered)) return subscription;
+    // ADS-024: only once the sequence completes; at once after a cover a
+    // chargeback cut short (FEE-019), which has no sequence. A gap a
+    // chargeback left before a later period is not the cover's end.
+    if (now < cover.endsAt) return subscription;
     await this.voidOpen(manager, subscription, SubscriptionInvoiceVoidReason.Lapsed, null, now);
     return this.close(
       manager,
@@ -341,18 +353,22 @@ export class SubscriptionLifecycle {
    * one that renews, invoice its next month once it is close enough, and
    * write each step of the dunning sequence that has come due for an unpaid
    * month, once. Returns whether anything was written.
+   *
+   * While fee collection is off it only settles: nothing can be paid, so
+   * nothing is invoiced and nobody is told to pay (ADS-024, FEE-017).
    */
   async advance(
     manager: EntityManager,
     subscription: OrganizationSubscriptionEntity,
     now: Date,
+    collecting: boolean,
   ): Promise<boolean> {
     const settled = await this.settle(manager, subscription, now);
     if (settled.version !== subscription.version) return true;
     if (settled.state !== SubscriptionState.Pending && settled.state !== SubscriptionState.Live) {
       return false;
     }
-    if (settled.cancelAtPeriodEnd) return false;
+    if (settled.cancelAtPeriodEnd || !collecting) return false;
     const today = utcDateOf(now);
     let wrote = false;
     let open = await this.openInvoiceOf(manager, settled);
@@ -364,7 +380,7 @@ export class SubscriptionLifecycle {
       }
     }
     if (open && open.periodStart <= today) {
-      wrote = (await this.dun(manager, settled, open, today, now)) || wrote;
+      wrote = (await this.dun(manager, settled, open, now)) || wrote;
     }
     return wrote;
   }
@@ -372,22 +388,36 @@ export class SubscriptionLifecycle {
   /**
    * ADS-024: each step due for an unpaid month, written once per invoice,
    * with the day it fell due: a late run writes the step's day, not its own.
+   * A step falls due on the dunning clock, which stood still while fee
+   * collection was off.
    */
   private async dun(
     manager: EntityManager,
     subscription: OrganizationSubscriptionEntity,
     invoice: SubscriptionInvoiceEntity,
-    today: UtcDate,
     now: Date,
   ): Promise<boolean> {
     let wrote = false;
-    for (const step of dunningStepsDue(invoice.periodStart, today)) {
+    const lapsesOn = utcDateOf(
+      await dunningClockReaches(manager, invoice.periodStart, SUBSCRIPTION_DUNNING_DAYS, now),
+    );
+    // Once per month: an invoice that replaced another for the same month,
+    // at an upgrade or a scheduled change, takes over its sequence where it
+    // stood, and is not told again what the replaced one was. The caller
+    // holds the subscription's lock, so no invoice for the month is added
+    // meanwhile.
+    const month = await invoiceIdsForMonth(manager, subscription, invoice.periodStart);
+    for (const { step, dueAt } of await dunningStepsOf(manager, invoice.periodStart, now)) {
+      if (dueAt > now) continue;
       const written = await manager.query<Array<{ id: string }>>(
         `INSERT INTO subscription_dunning_notices (id, invoice_id, step, due_on, written_at)
-         VALUES ($1, $2, $3, $4, $5)
+         SELECT $1, $2, $3::text, $4, $5
+          WHERE NOT EXISTS (
+                SELECT 1 FROM subscription_dunning_notices
+                 WHERE invoice_id = ANY($6::uuid[]) AND step = $3::text)
          ON CONFLICT (invoice_id, step) DO NOTHING
          RETURNING id`,
-        [randomUUID(), invoice.id, step, addDays(invoice.periodStart, DUNNING_SCHEDULE[step]), now],
+        [randomUUID(), invoice.id, step, utcDateOf(dueAt), now, month],
       );
       if (written.length === 0) continue;
       wrote = true;
@@ -400,7 +430,7 @@ export class SubscriptionLifecycle {
         periodStart: invoice.periodStart,
         periodEnd: invoice.periodEnd,
         step: step satisfies DunningStep,
-        lapsesOn: lapsesOn(invoice.periodStart),
+        lapsesOn,
         firstInvoice: subscription.state === SubscriptionState.Pending,
       });
     }

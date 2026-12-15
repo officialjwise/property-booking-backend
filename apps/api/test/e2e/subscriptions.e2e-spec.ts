@@ -13,13 +13,18 @@ import {
   type SubscriptionView,
 } from '@officialjwise/property-booking-contracts';
 import { buildOpenApiDocument } from '../../src/bootstrap/swagger';
+import { JobRuns } from '../../src/common/jobs/job-runs';
+import type { AppConfig } from '../../src/config/app-config';
+import { FeeCollectionPauses } from '../../src/modules/fees/application/subscriptions/subscription-cover';
+import { SubscriptionLifecycle } from '../../src/modules/fees/application/subscriptions/subscription-lifecycle';
+import { SubscriptionBillingJob } from '../../src/modules/fees/application/subscriptions/subscription-payments';
 import { truncateAll } from '../database-harness';
 import { catalogueWorld, type CatalogueWorld } from '../support/catalogue-flows';
-import { feeAdministrator } from '../support/fee-flows';
+import { feeAdministrator, signedInAgain } from '../support/fee-flows';
 import { api } from '../support/http-harness';
 import { bootHttpApplication, type HttpApplicationHarness } from '../support/identity-harness';
 import { addMember, person } from '../support/organization-flows';
-import { TERMS, publishPlan } from '../support/subscription-flows';
+import { LITTLE, TERMS, publishPlan } from '../support/subscription-flows';
 
 const START = '2027-05-03T09:00:00.000Z';
 
@@ -298,6 +303,135 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       cancelAtPeriodEnd: true,
       coveredUntil: '2027-06-03',
       version: live.version + 1,
+    });
+  });
+
+  it('upgrades at once under a key, and replays it; while fee collection is off the dunning reads paused and its clock stops; a cheaper version waits for the next month (ADS-021, ADS-022, ADS-024, settled 2026-12-15)', async () => {
+    const cheap = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
+    const dear = await publishPlan(harness);
+    const subscribed = (
+      await http()
+        .post(subscription())
+        .set('Authorization', owner)
+        .set('Idempotency-Key', 'subscribe-cheap')
+        .send({ planVersionId: cheap.version.id, acceptTerms: true })
+        .expect(201)
+    ).body as SubscriptionView;
+    let bearer = owner;
+    // An access token does not outlive a move of the clock by days.
+    const now = async (instant: string) => {
+      harness.clock.set(instant);
+      bearer = `Bearer ${(await signedInAgain(harness, world.owner)).accessToken}`;
+    };
+    const pay = (invoiceId: string, key: string) =>
+      http()
+        .post(api(`/subscription-invoices/${invoiceId}/sandbox-payments`))
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', key)
+        .send({ outcome: 'succeeded' })
+        .expect(201);
+    await pay(subscribed.openInvoiceId!, 'pay-cheap');
+    const change = (key: string, payload: Record<string, unknown>) =>
+      http()
+        .patch(subscription())
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', key)
+        .send(payload);
+    const read = async () =>
+      (await http().get(subscription()).set('Authorization', bearer).expect(200))
+        .body as SubscriptionView;
+    const billing = (collecting: boolean): SubscriptionBillingJob => {
+      const job = harness.app.get(SubscriptionBillingJob);
+      if (collecting) return job;
+      const off: AppConfig = {
+        ...harness.config,
+        features: { ...harness.config.features, payments: false },
+      };
+      return new SubscriptionBillingJob(
+        harness.dataSource,
+        harness.clock,
+        off,
+        harness.app.get(JobRuns),
+        harness.app.get(SubscriptionLifecycle),
+        harness.app.get(FeeCollectionPauses),
+      );
+    };
+
+    await now('2027-05-10T09:00:00.000Z');
+    const upgraded = (await change('upgrade-1', { nextPlanVersionId: dear.version.id }).expect(200))
+      .body as SubscriptionView;
+    expect(upgraded).toMatchObject({
+      state: SubscriptionState.Live,
+      standing: SubscriptionStanding.Dunning,
+      plan: { id: dear.version.id },
+      nextPlan: null,
+      coveredUntil: '2027-05-10',
+      dunning: {
+        invoiceId: upgraded.openInvoiceId,
+        startedOn: '2027-05-10',
+        stepsTaken: [],
+        lapsesOn: '2027-05-24',
+        paused: false,
+      },
+      entitlements: {
+        source: 'subscription',
+        standing: SubscriptionStanding.Dunning,
+        planVersionId: dear.version.id,
+      },
+    });
+    // Replayed under its key: the same answer, and no second fresh month.
+    expect(
+      (await change('upgrade-1', { nextPlanVersionId: dear.version.id }).expect(200)).body,
+    ).toEqual(upgraded);
+    const fresh = (
+      await http()
+        .get(api(`/subscription-invoices/${upgraded.openInvoiceId}`))
+        .set('Authorization', bearer)
+        .expect(200)
+    ).body as SubscriptionInvoiceView;
+    expect(fresh).toMatchObject({
+      status: 'issued',
+      period: { start: '2027-05-10', end: '2027-06-10' },
+      total: { amountMinor: 250_00, currency: 'GHS' },
+    });
+    expect(
+      await harness.dataSource.query(
+        `SELECT count(*)::int AS n FROM subscription_invoices WHERE status = 'issued'`,
+      ),
+    ).toEqual([{ n: 1 }]);
+
+    // Collection goes off: the job records the pause, and the clock stops.
+    await now('2027-05-12T09:00:00.000Z');
+    expect((await billing(false).run()).outcome).toBe('succeeded');
+    await now('2027-05-13T09:00:00.000Z');
+    expect((await read()).dunning).toMatchObject({
+      invoiceId: upgraded.openInvoiceId,
+      paused: true,
+      // A day off moves the end a day later, assuming collection resumes now.
+      lapsesOn: '2027-05-25',
+    });
+    // Back on: it resumes where it stopped, a day later than it began.
+    expect((await billing(true).run()).outcome).toBe('succeeded');
+    expect((await read()).dunning).toMatchObject({ paused: false, lapsesOn: '2027-05-25' });
+
+    await pay(upgraded.openInvoiceId!, 'pay-dear');
+    expect(await read()).toMatchObject({
+      standing: SubscriptionStanding.Paid,
+      plan: { id: dear.version.id },
+      coveredUntil: '2027-06-10',
+      dunning: null,
+      openInvoiceId: null,
+    });
+
+    // A cheaper version is not an upgrade: it waits for the next month.
+    const scheduled = (
+      await change('downgrade-1', { nextPlanVersionId: cheap.version.id }).expect(200)
+    ).body as SubscriptionView;
+    expect(scheduled).toMatchObject({
+      standing: SubscriptionStanding.Paid,
+      plan: { id: dear.version.id },
+      nextPlan: { id: cheap.version.id },
+      coveredUntil: '2027-06-10',
     });
   });
 

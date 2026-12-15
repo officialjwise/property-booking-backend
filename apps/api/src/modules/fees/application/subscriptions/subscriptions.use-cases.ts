@@ -6,6 +6,7 @@ import {
   ErrorCode,
   OrganizationStatus,
   PlatformRole,
+  SUBSCRIPTION_DUNNING_DAYS,
   SubscriptionEndReason,
   SubscriptionInvoiceVoidReason,
   SubscriptionStanding,
@@ -32,7 +33,6 @@ import {
 import { lockOrganization, scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import {
   addDays,
-  lapsesOn,
   nextMonthInvoicedBy,
   onOffer,
   utcDateOf,
@@ -46,7 +46,13 @@ import type {
 import { databaseRefusal } from '../fee-support';
 import { OrganizationEntitlements, type HeldEntitlements } from './entitlements';
 import {
+  coverOf,
   coveredUntil,
+  dunningClockReaches,
+  FeeCollectionPauses,
+} from './subscription-cover';
+import {
+  invoiceIdsForMonth,
   lockOpenSubscription,
   SubscriptionLifecycle,
 } from './subscription-lifecycle';
@@ -69,7 +75,10 @@ export interface DunningRecord {
   readonly invoiceId: string | null;
   readonly startedOn: UtcDate;
   readonly stepsTaken: readonly DunningStep[];
+  /** The day the sequence completes on its clock, which stops while fee collection is off. */
   readonly lapsesOn: UtcDate;
+  /** Fee collection is off now: the clock is stopped. */
+  readonly paused: boolean;
 }
 
 /** A subscription as its organization sees it, at one instant. */
@@ -121,6 +130,7 @@ export class SubscriptionReader {
     private readonly catalogue: SubscriptionCatalogue,
     private readonly entitlements: OrganizationEntitlements,
     private readonly lifecycle: SubscriptionLifecycle,
+    private readonly pauses: FeeCollectionPauses,
   ) {}
 
   async record(
@@ -146,7 +156,7 @@ export class SubscriptionReader {
           ? null
           : versions.get(subscription.scheduledPlanVersionId)!,
       coveredUntil: covered,
-      dunning: await this.dunningOf(manager, subscription, covered, open, at),
+      dunning: await this.dunningOf(manager, subscription, open, at),
       openInvoiceId: open?.id ?? null,
       entitlements: held,
     };
@@ -155,29 +165,38 @@ export class SubscriptionReader {
   private async dunningOf(
     manager: EntityManager,
     subscription: OrganizationSubscriptionEntity,
-    covered: UtcDate | null,
     open: SubscriptionInvoiceEntity | null,
     at: Date,
   ): Promise<DunningRecord | null> {
-    const open_ =
+    const renewing =
       subscription.state === SubscriptionState.Pending ||
       (subscription.state === SubscriptionState.Live && !subscription.cancelAtPeriodEnd);
-    if (!open_) return null;
-    const today = utcDateOf(at);
-    const startedOn = open?.periodStart ?? covered ?? utcDateOf(subscription.startedAt);
-    if (startedOn > today) return null;
+    if (!renewing) return null;
+    let startedOn = open?.periodStart ?? utcDateOf(subscription.startedAt);
+    if (subscription.state === SubscriptionState.Live) {
+      const cover = await coverOf(manager, subscription.id, at);
+      // A cover a chargeback cut short has no sequence: it ended with its month.
+      if (cover.graceDays === 0) return null;
+      startedOn = open?.periodStart ?? cover.coveredUntil;
+    }
+    if (startedOn > utcDateOf(at)) return null;
+    // The month's steps, under its open invoice or one that invoice replaced.
     const steps =
       open === null
         ? []
         : await manager.query<Array<{ step: DunningStep }>>(
-            `SELECT step FROM subscription_dunning_notices WHERE invoice_id = $1 ORDER BY due_on, step`,
-            [open.id],
+            `SELECT step FROM subscription_dunning_notices
+              WHERE invoice_id = ANY($1::uuid[])
+              ORDER BY due_on, step`,
+            [await invoiceIdsForMonth(manager, subscription, open.periodStart)],
           );
+    const lapses = await dunningClockReaches(manager, startedOn, SUBSCRIPTION_DUNNING_DAYS, at);
     return {
       invoiceId: open?.id ?? null,
       startedOn,
       stepsTaken: steps.map((row) => row.step),
-      lapsesOn: lapsesOn(startedOn),
+      lapsesOn: utcDateOf(lapses),
+      paused: await this.pauses.pausedAt(manager, at),
     };
   }
 }
@@ -372,18 +391,20 @@ export class SubscribeUseCase {
 }
 
 /**
- * `PATCH /organizations/{organizationId}/subscription` (ADS-022, ADS-025).
- * An administrator, in person. One change at a time.
+ * `PATCH /organizations/{organizationId}/subscription` (ADS-021, ADS-022,
+ * ADS-025). An administrator, in person. One change at a time.
  *
  * - Cancel: a pending subscription ends at once, its invoice void; a live
  *   one ends when its cover does, with no refund and no dunning, and an
  *   unpaid invoice for a month not yet covered is voided.
  * - Undo a cancellation, while the cover lasts.
- * - Change the plan, up or down, from the next month: nothing is
- *   prorated and nothing is refused for what the organization already has
- *   (ADS-022). A capability the new version lacks is switched off when that
- *   month begins, and every refusal it then causes says how to restore it.
- *   An unpaid invoice for that month is replaced by one for the new version.
+ * - Upgrade, to a version dearer per month: at once (`upgrade`).
+ * - Change the plan otherwise, the same price or cheaper, from the next
+ *   month: nothing is prorated and nothing is refused for what the
+ *   organization already has (ADS-022). A capability the new version lacks
+ *   is switched off when that month begins, and every refusal it then causes
+ *   says how to restore it. An unpaid invoice for that month is replaced by
+ *   one for the new version.
  *
  * Nothing here reads or writes a listing (ADS-022, CR-001).
  */
@@ -561,6 +582,9 @@ export class ChangeSubscriptionUseCase {
           'That plan version is not on offer now. GET /subscription-plans lists those that are.',
         );
       }
+      if (await this.isUpgrade(manager, subscription, target)) {
+        return this.upgrade(manager, subscription, target, actor, now);
+      }
     }
     const scheduled = nextPlanVersionId === subscription.planVersionId ? null : nextPlanVersionId;
     if (scheduled === subscription.scheduledPlanVersionId) return subscription;
@@ -583,6 +607,92 @@ export class ChangeSubscriptionUseCase {
     if (replaced) {
       await this.lifecycle.issueNext(manager, written, actor.userId, now);
     }
+    return written;
+  }
+
+  /** A version dearer per month than the subscription's, in the same currency. */
+  private async isUpgrade(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    target: PlanVersionRecord,
+  ): Promise<boolean> {
+    if (target.version.id === subscription.planVersionId) return false;
+    const current = await this.catalogue.version(manager, subscription.planVersionId);
+    return (
+      current !== null &&
+      current.version.currency === target.version.currency &&
+      BigInt(target.version.priceMinor) > BigInt(current.version.priceMinor)
+    );
+  }
+
+  /**
+   * An upgrade takes effect at once (ADS-021, ADS-023, ADS-025; settled by
+   * the product owner on 2026-12-15, ADR-0010). It starts a fresh month
+   * today, invoiced at the new price and due today, with no proration and no
+   * refund, the rule listing fees follow:
+   *   - every period that still covers a date from today on stops covering
+   *     today, a month paid in advance included. Each ending is a row beside
+   *     the period (`subscription_period_endings`); no period is edited;
+   *   - an unpaid invoice is replaced, and the fresh one is issued where the
+   *     cover now ends: today;
+   *   - the new version is in force from this request. Until the fresh month
+   *     is paid, its dunning sequence runs from today, as for any month.
+   *
+   * In the dunning sequence of an unpaid month, nothing covers today, so no
+   * period is ended: that month is repriced and its sequence runs on from
+   * where it started. An upgrade never resets the clock.
+   *
+   * Refused while a chargeback has left the subscription uncovered until a
+   * month already paid for begins: there is no month in force to upgrade.
+   */
+  private async upgrade(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    target: PlanVersionRecord,
+    actor: UserSubject,
+    now: Date,
+  ): Promise<OrganizationSubscriptionEntity> {
+    const today = utcDateOf(now);
+    const cover = await coverOf(manager, subscription.id, now);
+    if (cover.coveredBy === null && today < cover.coveredUntil) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_STATE_INVALID,
+        'A chargeback ended the subscription’s current month, and the next month paid for has not begun. Upgrade once it begins.',
+      );
+    }
+    const cut = await manager.query<Array<{ period_id: string }>>(
+      `SELECT period_id FROM pmtp_subscription_live_periods($1)
+        WHERE NOT isempty(live) AND upper(live) > $2::date
+        ORDER BY lower(live)`,
+      [subscription.id, today],
+    );
+    for (const { period_id: periodId } of cut) {
+      await manager.query(
+        `INSERT INTO subscription_period_endings
+           (id, period_id, subscription_id, ends_on, upgraded_to, recorded_by, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [randomUUID(), periodId, subscription.id, today, target.version.id, actor.userId, now],
+      );
+    }
+    await this.lifecycle.voidOpen(
+      manager,
+      subscription,
+      SubscriptionInvoiceVoidReason.Replaced,
+      actor.userId,
+      now,
+    );
+    const written = await this.lifecycle.write(manager, subscription, {
+      planVersionId: target.version.id,
+      scheduledPlanVersionId: null,
+    });
+    await this.recordChange(manager, written, actor, {
+      upgrade: true,
+      fromPlanVersionId: subscription.planVersionId,
+      toPlanVersionId: target.version.id,
+      effectiveOn: today,
+      periodsEnded: cut.map((row) => row.period_id),
+    });
+    await this.lifecycle.issueNext(manager, written, actor.userId, now);
     return written;
   }
 
