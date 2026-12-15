@@ -449,6 +449,10 @@ export const ACTION_RESOURCE_TYPES = {
   'fee_reconciliation.run': 'platform_setting',
   'fee_reconciliation.read': 'platform_setting',
   'fee_reconciliation.resolve': 'platform_setting',
+  'subscription_plan.manage': 'platform_setting',
+  'subscription.read': 'organization',
+  'subscription.manage': 'organization',
+  'subscription_invoice.pay': 'organization',
 } as const satisfies Record<Action, ResourceType>;
 
 export type ResourceFor<A extends Action> = Extract<

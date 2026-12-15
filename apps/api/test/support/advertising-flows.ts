@@ -24,6 +24,7 @@ import {
 import { feeAdministrator } from './fee-flows';
 import type { ApplicationHarness } from './identity-harness';
 import type { Person } from './organization-flows';
+import { entitled } from './subscription-flows';
 
 /** A browser, as far as the bot filter is concerned (ADS-015). */
 export const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
@@ -39,13 +40,20 @@ export interface AdvertisingWorld extends CatalogueWorld {
   readonly listingId: string;
 }
 
-/** The catalogue world with one listing published by the owner, and indexed for search. */
+/**
+ * The catalogue world with one listing published by the owner, and indexed
+ * for search. The owner organization holds a paid subscription granting
+ * every placement, as any advertiser must since phase 8 slice 3 (ADS-020,
+ * ADS-021); with fee collection off it holds none, because nobody can
+ * subscribe.
+ */
 export async function advertisingWorld(harness: ApplicationHarness): Promise<AdvertisingWorld> {
   const world = await catalogueWorld(harness);
   const moderator = await moderatorOf(harness);
   const listingId = await readyListing(harness, world, moderator, 'owner');
   await publish(harness, world.owner, listingId);
   await harness.deliverOutbox();
+  await entitled(harness, world.owner, world.ownerOrganization);
   return { ...world, moderator, listingId };
 }
 

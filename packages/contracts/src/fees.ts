@@ -6,7 +6,10 @@ import type { ListingIntent } from './enums';
 /**
  * Listing fees (ADR-0010, FEE-001 to FEE-016). The platform earns a monthly
  * fee for each listing, paid in advance by the organization that lists it.
- * It collects listing fees and nothing else.
+ * Beside it the platform bills subscriptions (`subscriptions.ts`) and
+ * advertising (`advertising.ts`), each for a service it gives. Every sum
+ * it bills is its own revenue, and it keeps no money for anyone else
+ * (FEE-013).
  */
 
 /**
@@ -383,6 +386,11 @@ export const FeeReconciliationOutcome = {
   UnmatchedDispute: 'unmatched_dispute',
   /** A chargeback of a payment that paid no invoice: nothing to reverse, money to account for. */
   DisputeOnUnpaidInvoice: 'dispute_on_unpaid_invoice',
+  /**
+   * A dispute of a subscription payment. Recorded for finance; nothing is
+   * reversed by the platform yet, and the subscription's months stand.
+   */
+  SubscriptionDispute: 'subscription_dispute',
 } as const;
 export type FeeReconciliationOutcome =
   (typeof FeeReconciliationOutcome)[keyof typeof FeeReconciliationOutcome];
@@ -437,7 +445,10 @@ export interface FeeReconciliationItemView {
   /** The provider's event or transaction this is about. */
   readonly providerEventId: string | null;
   readonly providerReference: string | null;
+  /** The listing-fee invoice it concerns, if any. */
   readonly invoiceId: Uuid | null;
+  /** The subscription invoice it concerns, if any. Never set with `invoiceId`. */
+  readonly subscriptionInvoiceId: Uuid | null;
   readonly settlementDate: IsoDate | null;
   /** What the platform recorded; null when it recorded nothing. */
   readonly platformAmount: Money | null;

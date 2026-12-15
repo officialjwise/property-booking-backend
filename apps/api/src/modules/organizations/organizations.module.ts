@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { StaffSeats } from './application/shared/staff-seats';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { IdentityModule } from '@/modules/identity/public';
@@ -90,6 +91,7 @@ import {
     CommercialTermsController,
   ],
   providers: [
+    StaffSeats,
     PutOrganizationLogoUseCase,
     RemoveOrganizationLogoUseCase,
     ServeOrganizationLogoUseCase,
@@ -126,6 +128,7 @@ import {
     OrganizationQueries,
   ],
   exports: [
+    StaffSeats,
     OrganizationStatusHooks,
     OrganizationStatusChanger,
     OrganizationNoticeWriter,

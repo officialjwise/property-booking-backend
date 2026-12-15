@@ -254,6 +254,11 @@ export class AdCampaignPlacementViewDto implements AdCampaignPlacementView {
   @ApiProperty({ enum: Object.values(AdPlacement) }) placement!: AdPlacement;
   @ApiProperty({ type: MoneyDto, description: 'Fixed when the campaign was created.' })
   unitPrice!: MoneyDto;
+  @ApiProperty({
+    description:
+      'ADS-021, ADS-022: whether the organization’s subscription includes this placement now. False: the campaign does not deliver here until a plan that includes it is in force; nothing about the campaign is changed.',
+  })
+  entitled!: boolean;
 }
 
 export class AdTargetingViewDto implements AdTargeting {

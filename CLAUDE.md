@@ -432,7 +432,7 @@ listing, set by platform administrators. Build from
   with the CR-001 follow-up at its end. Each row's judgement against its statement, and
   what blocks it: `docs/requirements/evidence/srs-pmtp-001-reconciliation.md`.
 
-**Phase 8 in progress.** Slices 1 and 2 are merged. Build the rest from
+**Phase 8 in progress.** Slices 1 to 3 are merged. Build the rest from
 `docs/prompts/phase-08-distribution-and-analytics.md`, but judge every row against the
 specification. The prompt predates it, and leaves out ADS-007, ADS-010, ADS-011, ADS-025,
 ADS-026 and ADS-027 to ADS-030.
@@ -464,5 +464,25 @@ ADS-026 and ADS-027 to ADS-030.
   - **The custody scan (FEE-013) reads every string a user can read,** and never this
     repository's design documents: the product owner's decision.
   - ADS-007 and ADS-027 to ADS-030 are in no slice of the prompt, and are not built.
+- **Slice 3, subscriptions (ADS-020 to ADS-026, ORG-027 as CR-001 amends it).**
+  - **A subscription grants capability, never listings.** Four entitlements: promoted
+    placements, analytics depth, feed access and staff seats. Nothing counts listings,
+    and no subscription change touches one. Never make the publish gate, the listing
+    fee or search read a subscription; the supply tests in `subscriptions.spec.ts` fail
+    if anything does.
+  - **Entitlements are read on every request, never cached** (ADS-021), by
+    `pmtp_organization_entitlements` through `OrganizationEntitlements` in the fees
+    module's `public.ts`. Gate a new capability there and only there: slices 4 and 5
+    gate feed access and analytics depth.
+  - **Advertising needs a subscription that grants the slot;** the baseline grants none.
+    Seats are unlimited unless `SUBSCRIPTION_BASELINE_STAFF_SEATS` is set, and a lower
+    count never removes anyone.
+  - **Nobody subscribes while fee collection is off** (`SUBSCRIPTION_BILLING_OFF`), so
+    production has no subscriptions until [GATE-PSP].
+  - Calendar months, invoiced seven days ahead; dunning on days 0, 3 and 7, and the
+    entitlements end on day 14. A plan change applies from the next month, with no
+    proration. A lost dispute is queued for finance and reverses nothing.
+  - Not built: storefront tiers and advertising credits (ORG-027 and ADS-020 stay
+    `in-progress`), the frontend's half of ADS-025, and LEG-022 (`[GATE-LEGAL]`).
 - **ADR-0008 (row-level security) is owed a revisit before slice 4 adds partners.**
 - Evidence: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`.

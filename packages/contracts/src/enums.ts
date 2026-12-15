@@ -221,6 +221,19 @@ export const OrganizationNoticeKind = {
   ListingFeePeriodEnding: 'listing_fee_period_ending',
   /** A listing's fee payment was charged back: its period ended, and it lapses (FEE-019). */
   ListingFeeChargedBack: 'listing_fee_charged_back',
+  /** ADS-023: a month of the organization's subscription was invoiced. */
+  SubscriptionInvoiceIssued: 'subscription_invoice_issued',
+  /** ADS-023: a verified payment paid a subscription invoice and granted its month. */
+  SubscriptionInvoicePaid: 'subscription_invoice_paid',
+  /**
+   * ADS-024: a step of the dunning sequence: the month is unpaid, with the
+   * day the entitlements end. `details.step` names the step.
+   */
+  SubscriptionPaymentOverdue: 'subscription_payment_overdue',
+  /** ADS-024: the dunning sequence completed unpaid; the entitlements ended. No listing changed. */
+  SubscriptionLapsed: 'subscription_lapsed',
+  /** ADS-025: the subscription ended: cancelled at the end of its cover, or never paid. */
+  SubscriptionEnded: 'subscription_ended',
 } as const;
 export type OrganizationNoticeKind =
   (typeof OrganizationNoticeKind)[keyof typeof OrganizationNoticeKind];
@@ -512,6 +525,11 @@ export const LedgerPostingKind = {
    * platform revenue earned, by the bill's amount: exactly its deliveries.
    */
   AdvertisingBilled: 'advertising_billed',
+  /**
+   * ADS-023: a verified payment of a subscription invoice. Provider clearing
+   * up, platform revenue earned, by the invoice's total, once.
+   */
+  SubscriptionPaid: 'subscription_paid',
 } as const;
 export type LedgerPostingKind = (typeof LedgerPostingKind)[keyof typeof LedgerPostingKind];
 
@@ -717,6 +735,22 @@ export const AuditAction = {
   FeeReconciliationRun: 'fee_reconciliation.run',
   /** PAY-052: finance resolved a reconciliation item, with what it found. */
   FeeReconciliationItemResolved: 'fee_reconciliation_item.resolved',
+  /** ADS-020: a platform administrator created a subscription plan. */
+  SubscriptionPlanCreated: 'subscription_plan.created',
+  /** ADS-020, ADS-026: a platform administrator published a version of a plan. */
+  SubscriptionPlanVersionPublished: 'subscription_plan.version_published',
+  /** ADS-025: an organization subscribed, accepting the version's terms. */
+  SubscriptionStarted: 'subscription.started',
+  /** A subscription was cancelled, its cancellation undone, or its next plan changed. */
+  SubscriptionChanged: 'subscription.changed',
+  /** ADS-024, ADS-025: a subscription lapsed or ended. */
+  SubscriptionClosed: 'subscription.closed',
+  /** ADS-023: a month of a subscription was invoiced. */
+  SubscriptionInvoiceIssued: 'subscription_invoice.issued',
+  /** An unpaid subscription invoice was voided, with its reason. */
+  SubscriptionInvoiceVoided: 'subscription_invoice.voided',
+  /** ADS-023: a verified provider event paid a subscription invoice and granted its month. */
+  SubscriptionInvoicePaid: 'subscription_invoice.paid',
   LocationAccessed: 'location.accessed',
   PartnerCredentialChanged: 'partner.credential_changed',
   ConfigurationChanged: 'configuration.changed',

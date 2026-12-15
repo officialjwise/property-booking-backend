@@ -87,6 +87,13 @@ export interface PaymentGateway {
   createListingFeeIntent(input: { invoiceId: string; amountMinor: number; currency: string }): {
     providerReference: string;
   };
+  /**
+   * ADS-022: a payment the platform asks of an organization for a
+   * subscription invoice, keyed the same way by the invoice id.
+   */
+  createSubscriptionIntent(input: { invoiceId: string; amountMinor: number; currency: string }): {
+    providerReference: string;
+  };
   verify(raw: Buffer, signature: string | undefined): boolean;
   decode(raw: Buffer): VerifiedPaymentEvent | null;
   missedDeliveries(limit: number): Promise<SignedDelivery[]>;

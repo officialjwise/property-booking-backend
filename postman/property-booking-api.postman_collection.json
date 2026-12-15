@@ -7322,7 +7322,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {},\n      \"entitled\": false\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
             },
             {
               "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
@@ -7482,7 +7482,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {},\n      \"entitled\": false\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -7621,7 +7621,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {}\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"listingId\": \"00000000-0000-4000-8000-000000000000\",\n  \"name\": \"\",\n  \"objective\": \"reach\",\n  \"placements\": [\n    {\n      \"placement\": \"search_result\",\n      \"unitPrice\": {},\n      \"entitled\": false\n    }\n  ],\n  \"pricingModel\": \"fixed_price\",\n  \"chargeUnit\": \"impression\",\n  \"budget\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"targeting\": {\n    \"localities\": [\n      \"\"\n    ]\n  },\n  \"startsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\",\n  \"state\": \"active\",\n  \"delivery\": {\n    \"status\": \"delivering\",\n    \"reasons\": [\n      \"not_started\"\n    ]\n  },\n  \"performance\": {\n    \"impressions\": 0,\n    \"clicks\": 0,\n    \"spent\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"remaining\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"billed\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    },\n    \"unbilled\": {\n      \"amountMinor\": 250000,\n      \"currency\": \"GHS\"\n    }\n  },\n  \"version\": 0,\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"updatedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
             },
             {
               "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
@@ -12966,7 +12966,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"origin\": \"provider_event\",\n      \"outcome\": \"matched\",\n      \"kind\": \"payment\",\n      \"provider\": \"\",\n      \"providerEventId\": \"\",\n      \"providerReference\": \"\",\n      \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n      \"settlementDate\": \"2026-12-02\",\n      \"platformAmount\": {},\n      \"providerAmount\": {},\n      \"note\": \"\",\n      \"foundAt\": \"2026-12-02T09:00:00.000Z\",\n      \"ageDays\": 0,\n      \"resolution\": {}\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"origin\": \"provider_event\",\n      \"outcome\": \"matched\",\n      \"kind\": \"payment\",\n      \"provider\": \"\",\n      \"providerEventId\": \"\",\n      \"providerReference\": \"\",\n      \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n      \"subscriptionInvoiceId\": \"00000000-0000-4000-8000-000000000000\",\n      \"settlementDate\": \"2026-12-02\",\n      \"platformAmount\": {},\n      \"providerAmount\": {},\n      \"note\": \"\",\n      \"foundAt\": \"2026-12-02T09:00:00.000Z\",\n      \"ageDays\": 0,\n      \"resolution\": {}\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -13095,7 +13095,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"origin\": \"provider_event\",\n  \"outcome\": \"matched\",\n  \"kind\": \"payment\",\n  \"provider\": \"\",\n  \"providerEventId\": \"\",\n  \"providerReference\": \"\",\n  \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"settlementDate\": \"2026-12-02\",\n  \"platformAmount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"providerAmount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"note\": \"\",\n  \"foundAt\": \"2026-12-02T09:00:00.000Z\",\n  \"ageDays\": 0,\n  \"resolution\": {\n    \"resolvedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"resolvedBy\": \"00000000-0000-4000-8000-000000000000\",\n    \"note\": \"\"\n  }\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"origin\": \"provider_event\",\n  \"outcome\": \"matched\",\n  \"kind\": \"payment\",\n  \"provider\": \"\",\n  \"providerEventId\": \"\",\n  \"providerReference\": \"\",\n  \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"subscriptionInvoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"settlementDate\": \"2026-12-02\",\n  \"platformAmount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"providerAmount\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"note\": \"\",\n  \"foundAt\": \"2026-12-02T09:00:00.000Z\",\n  \"ageDays\": 0,\n  \"resolution\": {\n    \"resolvedAt\": \"2026-12-02T09:00:00.000Z\",\n    \"resolvedBy\": \"00000000-0000-4000-8000-000000000000\",\n    \"note\": \"\"\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
@@ -23461,178 +23461,6 @@
       "description": "",
       "item": [
         {
-          "name": "Complete a sandbox payment",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{idempotencyKey}}",
-                "description": "Generated per request by the collection pre-request script."
-              },
-              {
-                "key": "X-Correlation-Id",
-                "value": "{{$guid}}",
-                "description": "Quote this value when reporting a problem."
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"outcome\": \"processing\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/sandbox-payments/:providerReference/outcomes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "sandbox-payments",
-                ":providerReference",
-                "outcomes"
-              ],
-              "variable": [
-                {
-                  "key": "providerReference",
-                  "value": "",
-                  "description": "Required"
-                }
-              ]
-            },
-            "description": "What the sandbox checkout page does when the guest pays: it signs an event and delivers it to the webhook above, which alone confirms. Sandbox only; there is no such route with a real provider.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
-          },
-          "response": [
-            {
-              "name": "201",
-              "status": "",
-              "code": 201,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"outcome\": \"confirmed\",\n  \"duplicate\": false\n}"
-            },
-            {
-              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
-              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
-              "code": 400,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
-              "code": 401,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "403 FEATURE_DISABLED while payments are switched off",
-              "status": "FEATURE_DISABLED while payments are switched off",
-              "code": 403,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "404 No such sandbox payment, or not yours",
-              "status": "No such sandbox payment, or not yours",
-              "code": 404,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "409 IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-              "status": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
-              "code": 409,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            },
-            {
-              "name": "422 VALIDATION_FAILED",
-              "status": "VALIDATION_FAILED",
-              "code": 422,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status is documented\", function () {",
-                  "    pm.expect([]).to.include(pm.response.code);",
-                  "});",
-                  "pm.test(\"carries a correlation id\", function () {",
-                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
-                  "});",
-                  "if (pm.response.code >= 400) {",
-                  "    pm.test(\"error uses the standard envelope\", function () {",
-                  "        const body = pm.response.json();",
-                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
-                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Payment provider and operating mode",
           "request": {
             "method": "GET",
@@ -23814,6 +23642,178 @@
             {
               "name": "422 VALIDATION_FAILED when the signed body is not a payment event",
               "status": "VALIDATION_FAILED when the signed body is not a payment event",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete a sandbox payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"processing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sandbox-payments/:providerReference/outcomes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sandbox-payments",
+                ":providerReference",
+                "outcomes"
+              ],
+              "variable": [
+                {
+                  "key": "providerReference",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "What the sandbox checkout page does when the guest pays: it signs an event and delivers it to the webhook above, which alone confirms. Sandbox only; there is no such route with a real provider.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"outcome\": \"confirmed\",\n  \"duplicate\": false\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FEATURE_DISABLED while payments are switched off",
+              "status": "FEATURE_DISABLED while payments are switched off",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such sandbox payment, or not yours",
+              "status": "No such sandbox payment, or not yours",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -30279,6 +30279,1383 @@
             {
               "name": "409 CONFLICT: that version exists",
               "status": "CONFLICT: that version exists",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "description": "",
+      "item": [
+        {
+          "name": "The subscription plans on offer, with their terms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/subscription-plans?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "subscription-plans"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "ADS-020, ADS-025: public, so the terms are seen before purchase. Each plan with a version on offer now, newest plan first, with those versions: a monthly price in the platform’s billing currency, the entitlements it grants, its trial and its terms. A plan grants capability: promoted placement, analytics depth, partner feed access and staff seats. It never grants, limits or meters a number of listings, which are billed per listing by the listing fee.\n\nNo authentication required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"code\": \"\",\n      \"name\": \"\",\n      \"offers\": [],\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a subscription plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"agency-plus\",\n  \"name\": \"Agency Plus\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/subscription-plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "subscription-plans"
+              ]
+            },
+            "description": "A code and a name. What it costs and grants is its versions’. Never changed or deleted, and its code never reused. Audited.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"code\": \"\",\n  \"name\": \"\",\n  \"offers\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"planId\": \"00000000-0000-4000-8000-000000000000\",\n      \"planCode\": \"agency-plus\",\n      \"planName\": \"Agency Plus\",\n      \"version\": 2,\n      \"price\": {},\n      \"taxTreatment\": \"none\",\n      \"entitlements\": {\n        \"promotedPlacements\": null,\n        \"analyticsDepth\": null,\n        \"feedAccess\": null,\n        \"staffSeats\": null\n      },\n      \"trialDays\": 0,\n      \"terms\": \"\",\n      \"partialPeriodRefund\": false,\n      \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n      \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+              "status": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 CONFLICT when the code is taken\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "CONFLICT when the code is taken\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish a version of a plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": {\n    \"amountMinor\": 25000,\n    \"currency\": \"GHS\"\n  },\n  \"entitlements\": {\n    \"promotedPlacements\": [\n      \"search_result\"\n    ],\n    \"analyticsDepth\": \"basic\",\n    \"feedAccess\": false,\n    \"staffSeats\": 0\n  },\n  \"trialDays\": 0,\n  \"terms\": \"\",\n  \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/subscription-plans/:planId/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "subscription-plans",
+                ":planId",
+                "versions"
+              ],
+              "variable": [
+                {
+                  "key": "planId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADS-020, ADS-025, ADS-026: a monthly price in the billing currency, the named entitlements, a trial length and the terms shown before purchase. There is no field for a number of listings. Never changed: a new price or set of entitlements is a new version, and a subscriber keeps the version it pays for. With `endsAt` it is a promotion: a subscriber’s first month to start at or after it is billed at the plan’s newest standard version, with nobody acting. Audited.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"planId\": \"00000000-0000-4000-8000-000000000000\",\n  \"planCode\": \"agency-plus\",\n  \"planName\": \"Agency Plus\",\n  \"version\": 2,\n  \"price\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"taxTreatment\": \"none\",\n  \"entitlements\": {\n    \"promotedPlacements\": [\n      \"search_result\"\n    ],\n    \"analyticsDepth\": \"basic\",\n    \"feedAccess\": false,\n    \"staffSeats\": 0\n  },\n  \"trialDays\": 0,\n  \"terms\": \"\",\n  \"partialPeriodRefund\": false,\n  \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n  \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+              "status": "FORBIDDEN for anyone but a platform administrator in person; STEP_UP_REQUIRED when the last re-authentication is more than five minutes old",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such plan",
+              "status": "NOT_FOUND: no such plan",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "IDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED, including a promotion of a plan with no standard version to end into",
+              "status": "VALIDATION_FAILED, including a promotion of a plan with no standard version to end into",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The organization’s subscription",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/subscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "subscription"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Its open subscription, or its latest. `standing` and `entitlements` are read from the clock at this request (ADS-021); `state` is the record, brought up to date by the billing job within a minute. `dunning` shows an unpaid month: the steps written and the day the entitlements end unless it is paid (ADS-024).\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"state\": \"pending\",\n  \"standing\": \"pending\",\n  \"plan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"nextPlan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {},\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": null,\n      \"analyticsDepth\": null,\n      \"feedAccess\": null,\n      \"staffSeats\": null\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"cancelAtPeriodEnd\": false,\n  \"coveredUntil\": \"2026-12-02\",\n  \"dunning\": {\n    \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n    \"startedOn\": \"2026-12-02\",\n    \"stepsTaken\": [\n      \"overdue\"\n    ],\n    \"lapsesOn\": \"2026-12-02\"\n  },\n  \"openInvoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"entitlements\": {\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"asOf\": \"2026-12-02T09:00:00.000Z\",\n    \"source\": \"subscription\",\n    \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"standing\": \"pending\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"entitledUntil\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"termsAcceptedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"startedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endReason\": \"cancelled\",\n  \"version\": 0\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no subscription, or not yours to see",
+              "status": "NOT_FOUND: no subscription, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Subscribe to a plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"acceptTerms\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/subscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "subscription"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADS-020, ADS-023, ADS-025, ADS-026: to a version on offer now, accepting its terms. With a trial the organization has not had on this plan, it is live at once, and its first invoice comes seven days before the trial ends. Otherwise it is `pending`, its first month invoiced from today, and grants nothing until that is paid; unpaid for fourteen days, it ends. A repeat with the same key returns the same subscription. Nothing about the organization’s listings changes. An administrator, in person.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"state\": \"pending\",\n  \"standing\": \"pending\",\n  \"plan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"nextPlan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {},\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": null,\n      \"analyticsDepth\": null,\n      \"feedAccess\": null,\n      \"staffSeats\": null\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"cancelAtPeriodEnd\": false,\n  \"coveredUntil\": \"2026-12-02\",\n  \"dunning\": {\n    \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n    \"startedOn\": \"2026-12-02\",\n    \"stepsTaken\": [\n      \"overdue\"\n    ],\n    \"lapsesOn\": \"2026-12-02\"\n  },\n  \"openInvoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"entitlements\": {\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"asOf\": \"2026-12-02T09:00:00.000Z\",\n    \"source\": \"subscription\",\n    \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"standing\": \"pending\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"entitledUntil\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"termsAcceptedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"startedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endReason\": \"cancelled\",\n  \"version\": 0\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN to anyone but an administrator of the organization, in person",
+              "status": "FORBIDDEN to anyone but an administrator of the organization, in person",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such organization, or not yours to see",
+              "status": "NOT_FOUND: no such organization, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 SUBSCRIPTION_BILLING_OFF while fee collection is switched off; SUBSCRIPTION_EXISTS while it has a subscription pending or live; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; ORGANIZATION_STATE_INVALID unless the organization is active\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "SUBSCRIPTION_BILLING_OFF while fee collection is switched off; SUBSCRIPTION_EXISTS while it has a subscription pending or live; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; ORGANIZATION_STATE_INVALID unless the organization is active\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel, undo a cancellation, or change the plan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancelAtPeriodEnd\": false,\n  \"nextPlanVersionId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/subscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "subscription"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADS-022, ADS-025: one change at a time. Cancelling ends the subscription when its cover ends, with no refund of part of a month and no dunning; a pending one ends now. A plan change, up or down, takes effect from the next month, with no proration: an unpaid invoice for that month is replaced by one for the new version. A downgrade deletes nothing: a capability the new version lacks is switched off when its month begins, every refusal it causes names the capability and the route to restore it, and an upgrade switches it back on. No listing is paused, hidden or withdrawn by any change. An administrator, in person.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"state\": \"pending\",\n  \"standing\": \"pending\",\n  \"plan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {\n      \"amountMinor\": null,\n      \"currency\": null\n    },\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"nextPlan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000000\",\n    \"planId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planCode\": \"agency-plus\",\n    \"planName\": \"Agency Plus\",\n    \"version\": 2,\n    \"price\": {},\n    \"taxTreatment\": \"none\",\n    \"entitlements\": {\n      \"promotedPlacements\": null,\n      \"analyticsDepth\": null,\n      \"feedAccess\": null,\n      \"staffSeats\": null\n    },\n    \"trialDays\": 0,\n    \"terms\": \"\",\n    \"partialPeriodRefund\": false,\n    \"availableFrom\": \"2026-12-02T09:00:00.000Z\",\n    \"endsAt\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"cancelAtPeriodEnd\": false,\n  \"coveredUntil\": \"2026-12-02\",\n  \"dunning\": {\n    \"invoiceId\": \"00000000-0000-4000-8000-000000000000\",\n    \"startedOn\": \"2026-12-02\",\n    \"stepsTaken\": [\n      \"overdue\"\n    ],\n    \"lapsesOn\": \"2026-12-02\"\n  },\n  \"openInvoiceId\": \"00000000-0000-4000-8000-000000000000\",\n  \"entitlements\": {\n    \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n    \"asOf\": \"2026-12-02T09:00:00.000Z\",\n    \"source\": \"subscription\",\n    \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n    \"standing\": \"pending\",\n    \"entitlements\": {\n      \"promotedPlacements\": [],\n      \"analyticsDepth\": \"basic\",\n      \"feedAccess\": false,\n      \"staffSeats\": 0\n    },\n    \"entitledUntil\": \"2026-12-02T09:00:00.000Z\"\n  },\n  \"termsAcceptedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"startedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"endReason\": \"cancelled\",\n  \"version\": 0\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN to anyone but an administrator of the organization, in person",
+              "status": "FORBIDDEN to anyone but an administrator of the organization, in person",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no subscription pending or live, or not yours to see",
+              "status": "NOT_FOUND: no subscription pending or live, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 SUBSCRIPTION_BILLING_OFF for a plan change while fee collection is switched off; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; SUBSCRIPTION_STATE_INVALID when the change does not apply to the subscription as it stands\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "SUBSCRIPTION_BILLING_OFF for a plan change while fee collection is switched off; SUBSCRIPTION_PLAN_NOT_OFFERED for a version not on offer now; SUBSCRIPTION_STATE_INVALID when the change does not apply to the subscription as it stands\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "What the organization holds now",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/entitlements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "entitlements"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADS-020, ADS-021: the named entitlements in force at this request, from its subscription or, with none in force, the baseline. Read from the database on every request and never cached, so a lapse, the end of a cancelled subscription or a downgrade shows here at once.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"asOf\": \"2026-12-02T09:00:00.000Z\",\n  \"source\": \"subscription\",\n  \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"standing\": \"pending\",\n  \"entitlements\": {\n    \"promotedPlacements\": [\n      \"search_result\"\n    ],\n    \"analyticsDepth\": \"basic\",\n    \"feedAccess\": false,\n    \"staffSeats\": 0\n  },\n  \"entitledUntil\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such organization, or not yours to see",
+              "status": "NOT_FOUND: no such organization, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The organization’s subscription invoices, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/subscription-invoices?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "subscription-invoices"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Requires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n      \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n      \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n      \"status\": \"issued\",\n      \"period\": {},\n      \"fee\": {\n        \"amountMinor\": null,\n        \"currency\": null\n      },\n      \"taxTreatment\": \"none\",\n      \"tax\": {},\n      \"total\": {},\n      \"payment\": {\n        \"provider\": null,\n        \"providerReference\": null\n      },\n      \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"paidAt\": \"2026-12-02T09:00:00.000Z\",\n      \"voidedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"voidReason\": \"lapsed\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such organization, or not yours to see",
+              "status": "NOT_FOUND: no such organization, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 VALIDATION_FAILED",
+              "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One subscription invoice, every figure as issued",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/subscription-invoices/:invoiceId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "subscription-invoices",
+                ":invoiceId"
+              ],
+              "variable": [
+                {
+                  "key": "invoiceId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Requires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"status\": \"issued\",\n  \"period\": {\n    \"start\": \"2027-03-14\",\n    \"end\": \"2027-04-14\"\n  },\n  \"fee\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"taxTreatment\": \"none\",\n  \"tax\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"total\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"payment\": {\n    \"provider\": \"sandbox\",\n    \"providerReference\": \"sbx_sub_5f2b9c1d7e3a4b6c8d0e1f2a\"\n  },\n  \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"paidAt\": \"2026-12-02T09:00:00.000Z\",\n  \"voidedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"voidReason\": \"lapsed\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such invoice, or not yours to see",
+              "status": "NOT_FOUND: no such invoice, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay a subscription invoice in the sandbox",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Generated per request by the collection pre-request script."
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"processing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/subscription-invoices/:invoiceId/sandbox-payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "subscription-invoices",
+                ":invoiceId",
+                "sandbox-payments"
+              ],
+              "variable": [
+                {
+                  "key": "invoiceId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "What the sandbox’s hosted checkout reports. It signs a provider event and delivers it to the webhook inbox; only that verified event, for the invoice’s exact total, pays the invoice, grants its month and posts it to the ledger, once. Sandbox only. Returns the invoice.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"subscriptionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"organizationId\": \"00000000-0000-4000-8000-000000000000\",\n  \"planVersionId\": \"00000000-0000-4000-8000-000000000000\",\n  \"status\": \"issued\",\n  \"period\": {\n    \"start\": \"2027-03-14\",\n    \"end\": \"2027-04-14\"\n  },\n  \"fee\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"taxTreatment\": \"none\",\n  \"tax\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"total\": {\n    \"amountMinor\": 250000,\n    \"currency\": \"GHS\"\n  },\n  \"payment\": {\n    \"provider\": \"sandbox\",\n    \"providerReference\": \"sbx_sub_5f2b9c1d7e3a4b6c8d0e1f2a\"\n  },\n  \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"paidAt\": \"2026-12-02T09:00:00.000Z\",\n  \"voidedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"voidReason\": \"lapsed\"\n}"
+            },
+            {
+              "name": "400 IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "status": "IDEMPOTENCY_KEY_REQUIRED: the header is missing or malformed",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN to anyone but an administrator or finance member, in person",
+              "status": "FORBIDDEN to anyone but an administrator or finance member, in person",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 NOT_FOUND: no such invoice, or not yours to see",
+              "status": "NOT_FOUND: no such invoice, or not yours to see",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 SUBSCRIPTION_BILLING_OFF while fee collection is switched off\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
+              "status": "SUBSCRIPTION_BILLING_OFF while fee collection is switched off\n\nIDEMPOTENCY_KEY_CONFLICT: the key was used with a different body; IDEMPOTENT_REQUEST_IN_PROGRESS: the first request with it has not finished",
               "code": 409,
               "_postman_previewlanguage": "json",
               "header": [

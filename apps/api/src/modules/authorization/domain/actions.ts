@@ -219,6 +219,15 @@ export const Action = {
   FeeReconciliationRead: 'fee_reconciliation.read',
   /** PAY-052: record what finance found about an item. Finance staff, in person. */
   FeeReconciliationResolve: 'fee_reconciliation.resolve',
+
+  /** ADS-020, ADS-026: create a subscription plan or publish a version of one. Platform administrators, in person, freshly re-authenticated. */
+  SubscriptionPlanManage: 'subscription_plan.manage',
+  /** ADS-020, ADS-021: see the organization's subscription, entitlements and subscription invoices. */
+  SubscriptionRead: 'subscription.read',
+  /** ADS-022, ADS-025: subscribe, cancel, undo a cancellation, or change the next month's plan. */
+  SubscriptionManage: 'subscription.manage',
+  /** ADS-023: pay a subscription invoice. */
+  SubscriptionInvoicePay: 'subscription_invoice.pay',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];
 

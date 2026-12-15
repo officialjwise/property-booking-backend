@@ -94,6 +94,12 @@ export const AdDeliveryStop = {
   ListingNotEligible: 'listing_not_eligible',
   /** ADS-014: what is left of the budget cannot pay for one more unit. */
   BudgetSpent: 'budget_spent',
+  /**
+   * ADS-020 to ADS-022: the organization's subscription includes none of
+   * the campaign's placements now. Nothing about the campaign is changed:
+   * it delivers again by itself once a plan that includes one is in force.
+   */
+  PlacementNotEntitled: 'placement_not_entitled',
 } as const;
 export type AdDeliveryStop = (typeof AdDeliveryStop)[keyof typeof AdDeliveryStop];
 
@@ -210,6 +216,13 @@ export interface AdCampaignPlacementView {
   readonly placement: AdPlacement;
   /** The rate card's price for one `chargeUnit` here when the campaign was created. Never changes. */
   readonly unitPrice: Money;
+  /**
+   * ADS-020 to ADS-022: whether the organization's subscription includes
+   * this placement now. One it does not is switched off and kept as it was;
+   * it delivers again once a plan that includes it is in force
+   * (`GET /subscription-plans`).
+   */
+  readonly entitled: boolean;
 }
 
 /** A campaign, as its organization sees it (ADS-008). */

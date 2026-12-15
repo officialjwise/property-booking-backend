@@ -8,6 +8,7 @@ import {
   AdPlacement,
   AdPricingModel,
   AuditAction,
+  EntitlementName,
   ErrorCode,
   OrganizationStatus,
   PlatformRole,
@@ -27,6 +28,7 @@ import {
   OrganizationScope,
   type UserSubject,
 } from '@/modules/authorization/public';
+import { OrganizationEntitlements, restoreRoute } from '@/modules/fees/public';
 import { ListingDirectory } from '@/modules/listings/public';
 import { lockOrganization, scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import { deliveryStops, judgeTargeting } from '../domain/advertising-rules';
@@ -60,6 +62,8 @@ export interface AdCampaignRecord {
   readonly campaign: AdCampaignEntity;
   /** In the order the campaign names them. */
   readonly placements: readonly AdCampaignPlacementEntity[];
+  /** Those of its placements the organization's subscription includes now (ADS-021). */
+  readonly entitledPlacements: readonly AdPlacement[];
   readonly stops: readonly AdDeliveryStop[];
   readonly figures: CampaignFigures;
 }
@@ -171,21 +175,30 @@ async function placementsOf(
 
 /**
  * Builds each campaign's record at `at`: why it is not delivering, read
- * from the publish gate at that instant (ADS-013), and what it delivered.
+ * from the publish gate (ADS-013) and the organization's entitlements
+ * (ADS-021) at that instant, and what it delivered.
  */
 export async function recordsOf(
   manager: EntityManager,
   listings: ListingDirectory,
+  entitlements: OrganizationEntitlements,
   campaigns: readonly AdCampaignEntity[],
   at: Date,
 ): Promise<AdCampaignRecord[]> {
   const visible = await listings.publicAmong(manager, [
     ...new Set(campaigns.map((campaign) => campaign.listingId)),
   ]);
+  const heldBy = new Map<string, readonly AdPlacement[]>();
+  for (const organizationId of new Set(campaigns.map((campaign) => campaign.organizationId))) {
+    const held = await entitlements.of(manager, organizationId, at);
+    heldBy.set(organizationId, held.entitlements.promotedPlacements);
+  }
   const figures = await figuresOf(manager, campaigns);
   const placements = await placementsOf(manager, campaigns);
   return campaigns.map((campaign) => {
     const priced = placements.get(campaign.id) ?? [];
+    const held = heldBy.get(campaign.organizationId) ?? [];
+    const entitledPlacements = campaign.placements.filter((placement) => held.includes(placement));
     const cheapest = priced.reduce<bigint | null>((lowest, row) => {
       const price = BigInt(row.unitPriceMinor);
       return lowest === null || price < lowest ? price : lowest;
@@ -193,6 +206,7 @@ export async function recordsOf(
     return {
       campaign,
       placements: priced,
+      entitledPlacements,
       stops: deliveryStops(
         {
           state: campaign.state,
@@ -204,6 +218,7 @@ export async function recordsOf(
         },
         at,
         visible.has(campaign.listingId),
+        entitledPlacements.length > 0,
       ),
       figures: figures.get(campaign.id) ?? NO_FIGURES,
     };
@@ -253,6 +268,9 @@ async function lockForAdvertising(
  *   platform should not create (the reasoning of FEE-017);
  * - `AD_PRICING_MODEL_UNAVAILABLE` for an auction: there is none;
  * - `AD_TARGETING_PROHIBITED` for targeting that names a person;
+ * - `ENTITLEMENT_REQUIRED` for a placement the organization's subscription
+ *   does not include now, each named with the route to a plan that does
+ *   (ADS-020, ADS-021);
  * - `LISTING_STATE_INVALID` unless the listing is public now (ADS-013);
  * - `AD_PLACEMENT_NOT_PRICED` when the rate card has no price for a
  *   placement it names.
@@ -266,6 +284,7 @@ export class CreateAdCampaignUseCase {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly listings: ListingDirectory,
+    private readonly entitlements: OrganizationEntitlements,
   ) {}
 
   async execute(
@@ -345,6 +364,7 @@ export class CreateAdCampaignUseCase {
         organizationId,
         Action.AdCampaignCreate,
       );
+      await this.entitlements.ensurePlacements(manager, organizationId, placements, now);
       const listing = await this.listings.facts(manager, input.listingId);
       if (!listing || listing.organizationId !== organizationId) {
         throw notFound('Listing');
@@ -433,7 +453,7 @@ export class CreateAdCampaignUseCase {
         manager,
       );
       const stored = await AdvertisingTables.campaigns.findOne(manager, scope, { id: campaignId });
-      const [record] = await recordsOf(manager, this.listings, [stored!], now);
+      const [record] = await recordsOf(manager, this.listings, this.entitlements, [stored!], now);
       return record!;
     });
   }
@@ -447,6 +467,7 @@ export class GetAdCampaignUseCase {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly authorization: AuthorizationService,
     private readonly listings: ListingDirectory,
+    private readonly entitlements: OrganizationEntitlements,
   ) {}
 
   async execute(
@@ -467,7 +488,13 @@ export class GetAdCampaignUseCase {
     if (!campaign) {
       throw notFound('Campaign');
     }
-    const [record] = await recordsOf(manager, this.listings, [campaign], this.clock.now());
+    const [record] = await recordsOf(
+      manager,
+      this.listings,
+      this.entitlements,
+      [campaign],
+      this.clock.now(),
+    );
     return record!;
   }
 }
@@ -480,6 +507,7 @@ export class ListAdCampaignsUseCase {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly authorization: AuthorizationService,
     private readonly listings: ListingDirectory,
+    private readonly entitlements: OrganizationEntitlements,
   ) {}
 
   async execute(
@@ -503,7 +531,13 @@ export class ListAdCampaignsUseCase {
       query,
     ).getMany();
     const limit = pageLimit(query);
-    const records = await recordsOf(manager, this.listings, rows.slice(0, limit), this.clock.now());
+    const records = await recordsOf(
+      manager,
+      this.listings,
+      this.entitlements,
+      rows.slice(0, limit),
+      this.clock.now(),
+    );
     const byId = new Map(records.map((record) => [record.campaign.id, record]));
     return toCursorPage(
       rows,
@@ -519,7 +553,10 @@ export class ListAdCampaignsUseCase {
  * administrator, in person. Pause, resume, end, rename, or change the
  * budget. The budget is never below the spend: the database refuses it
  * (`ad_campaigns_spend_within_budget`), whatever a delivery committed in
- * between. An ended campaign never changes.
+ * between. An ended campaign never changes. Resuming is refused
+ * `ENTITLEMENT_REQUIRED` when the organization's subscription includes
+ * none of the campaign's placements now: it could deliver nowhere. The
+ * refusal names each, with the route to restore them (ADS-022).
  */
 @Injectable()
 export class ChangeAdCampaignUseCase {
@@ -529,6 +566,7 @@ export class ChangeAdCampaignUseCase {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly listings: ListingDirectory,
+    private readonly entitlements: OrganizationEntitlements,
   ) {}
 
   async execute(
@@ -581,6 +619,25 @@ export class ChangeAdCampaignUseCase {
           );
         }
         const now = this.clock.now();
+        if (change.state === AdCampaignState.Active && campaign.state !== AdCampaignState.Active) {
+          const held = await this.entitlements.of(manager, organizationId, now);
+          const entitled = campaign.placements.filter((placement) =>
+            held.entitlements.promotedPlacements.includes(placement),
+          );
+          if (entitled.length === 0) {
+            throw new AppError(
+              ErrorCode.ENTITLEMENT_REQUIRED,
+              'The organization’s subscription includes none of the campaign’s placements now, so it would deliver nowhere. Nothing was changed.',
+              {
+                details: campaign.placements.map((placement) => ({
+                  field: EntitlementName.PromotedPlacements,
+                  rule: 'entitlement',
+                  message: `${placement} is not in the organization’s plan now. ${restoreRoute(organizationId)}`,
+                })),
+              },
+            );
+          }
+        }
         const values: Partial<AdCampaignEntity> = {
           version: campaign.version + 1,
           updatedAt: now,
@@ -617,7 +674,7 @@ export class ChangeAdCampaignUseCase {
         const stored = await AdvertisingTables.campaigns.findOne(manager, scope, {
           id: campaign.id,
         });
-        const [record] = await recordsOf(manager, this.listings, [stored!], now);
+        const [record] = await recordsOf(manager, this.listings, this.entitlements, [stored!], now);
         return record!;
       });
     } catch (error) {

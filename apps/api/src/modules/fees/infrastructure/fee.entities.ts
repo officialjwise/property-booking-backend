@@ -4,6 +4,7 @@ import type {
   ListingIntent,
 } from '@officialjwise/property-booking-contracts';
 import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { SUBSCRIPTION_ENTITIES } from './subscription.entities';
 
 /*
  * Listing fees (ADR-0010). Amounts are `bigint` in the database and read as
@@ -170,4 +171,5 @@ export const FEE_ENTITIES = [
   ListingFeeEntity,
   ListingFeeInvoiceEntity,
   ListingFeePaymentEventEntity,
+  ...SUBSCRIPTION_ENTITIES,
 ];

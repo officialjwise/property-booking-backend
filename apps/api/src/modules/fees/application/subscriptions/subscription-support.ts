@@ -1,0 +1,87 @@
+import { ErrorCode, type DunningStep } from '@officialjwise/property-booking-contracts';
+import type { EntityManager } from 'typeorm';
+import { AppError } from '@/common/errors/app-error';
+import type { AppConfig } from '@/config/app-config';
+import { OrganizationScope } from '@/modules/authorization/public';
+import { FeeTables } from '../../infrastructure/fee-tables';
+
+/**
+ * `FEATURE_PAYMENTS` says whether the platform may collect at all. Off, no
+ * subscription is sold and no plan changed to: a month nobody can pay for
+ * would lapse unpaid (the reasoning of FEE-017). Cancelling is never
+ * refused.
+ */
+export function ensureSubscriptionBillingEnabled(config: AppConfig): void {
+  if (!config.features.payments) {
+    throw new AppError(
+      ErrorCode.SUBSCRIPTION_BILLING_OFF,
+      'Subscriptions are billed through the payment provider, which is switched off.',
+    );
+  }
+}
+
+/** An organization's subscriptions and invoices, reached for work already authorized on it. */
+export function subscriptionsOf(organizationId: string): OrganizationScope {
+  return OrganizationScope.forSystem('subscription-billing', [organizationId]);
+}
+
+/**
+ * Every organization's subscriptions and invoices: for the billing job, and
+ * to find an invoice by its id or its provider reference before deciding who
+ * may see it.
+ */
+export function anySubscription(): OrganizationScope {
+  return OrganizationScope.forSystem('subscription-billing');
+}
+
+/** The ledger source a subscription payment posts under: one `subscription_paid` per invoice. */
+export function subscriptionInvoiceSource(invoiceId: string): { type: string; id: string } {
+  return { type: 'subscription_invoice', id: invoiceId };
+}
+
+/** Whether a provider reference is one a subscription invoice was issued with. */
+export async function isSubscriptionReference(
+  manager: EntityManager,
+  provider: string,
+  providerReference: string,
+): Promise<boolean> {
+  const invoice = await FeeTables.subscriptionInvoices.findOne(manager, anySubscription(), {
+    provider,
+    providerReference,
+  });
+  return invoice !== null;
+}
+
+/**
+ * The events subscriptions publish through the outbox, in the transaction
+ * that caused them. Each becomes a notice to the organization. Payloads
+ * carry identifiers, dates and amounts only.
+ */
+export const SubscriptionEvent = {
+  InvoiceIssued: 'subscription.invoice_issued',
+  InvoicePaid: 'subscription.invoice_paid',
+  PaymentOverdue: 'subscription.payment_overdue',
+  Lapsed: 'subscription.lapsed',
+  Ended: 'subscription.ended',
+} as const;
+export type SubscriptionEvent = (typeof SubscriptionEvent)[keyof typeof SubscriptionEvent];
+
+export interface SubscriptionEventPayload {
+  readonly organizationId: string;
+  readonly subscriptionId: string;
+  readonly invoiceId?: string;
+  readonly totalAmountMinor?: number;
+  readonly currency?: string;
+  readonly periodStart?: string;
+  readonly periodEnd?: string;
+  /** For a dunning notice: its step, and the day the entitlements end unless paid. */
+  readonly step?: DunningStep;
+  readonly lapsesOn?: string;
+  /** For an end: why. */
+  readonly endReason?: string;
+  /** True while the subscription has never been paid for: the first invoice is the one unpaid. */
+  readonly firstInvoice?: boolean;
+}
+
+/** How often a write runs again after the database refused one a concurrent write made stale. */
+export const SUBSCRIPTION_ATTEMPTS = 5;

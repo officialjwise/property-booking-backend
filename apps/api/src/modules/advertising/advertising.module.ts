@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JobsModule } from '@/common/jobs/jobs.module';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
+import { FeesModule } from '@/modules/fees/public';
 import { LedgerModule } from '@/modules/ledger/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
@@ -36,6 +37,7 @@ import {
   imports: [
     AuditModule,
     AuthorizationModule,
+    FeesModule,
     JobsModule,
     LedgerModule,
     ListingsModule,

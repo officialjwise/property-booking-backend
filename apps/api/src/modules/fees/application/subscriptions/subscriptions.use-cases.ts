@@ -1,0 +1,722 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import {
+  AuditAction,
+  ErrorCode,
+  OrganizationStatus,
+  PlatformRole,
+  SubscriptionEndReason,
+  SubscriptionInvoiceVoidReason,
+  SubscriptionStanding,
+  SubscriptionState,
+  type ChangeSubscriptionRequest,
+  type CursorPage,
+  type CursorPageQuery,
+  type DunningStep,
+  type SubscribeRequest,
+} from '@officialjwise/property-booking-contracts';
+import { DataSource, type EntityManager } from 'typeorm';
+import { CLOCK, type Clock } from '@/common/clock/clock';
+import { isRetryableConflict } from '@/common/database/transaction';
+import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
+import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { AuditService } from '@/modules/audit/public';
+import {
+  Action,
+  AuthorizationService,
+  OrganizationScope,
+  type UserSubject,
+} from '@/modules/authorization/public';
+import { lockOrganization, scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
+import {
+  addDays,
+  lapsesOn,
+  nextMonthInvoicedBy,
+  onOffer,
+  utcDateOf,
+  type UtcDate,
+} from '../../domain/subscription-rules';
+import { FeeTables } from '../../infrastructure/fee-tables';
+import type {
+  OrganizationSubscriptionEntity,
+  SubscriptionInvoiceEntity,
+} from '../../infrastructure/subscription.entities';
+import { databaseRefusal } from '../fee-support';
+import { OrganizationEntitlements, type HeldEntitlements } from './entitlements';
+import {
+  coveredUntil,
+  lockOpenSubscription,
+  SubscriptionLifecycle,
+} from './subscription-lifecycle';
+import { SubscriptionCatalogue, type PlanVersionRecord } from './subscription-plans.use-cases';
+import {
+  SUBSCRIPTION_ATTEMPTS,
+  ensureSubscriptionBillingEnabled,
+  subscriptionsOf,
+} from './subscription-support';
+
+/** Staff who see any organization's subscription: finance for the money, support for a complaint. */
+export const SUBSCRIPTION_STAFF: readonly PlatformRole[] = [
+  PlatformRole.Administrator,
+  PlatformRole.FinanceOperator,
+  PlatformRole.SupportAgent,
+];
+
+/** The unpaid month of a subscription, and how far its dunning sequence has gone. */
+export interface DunningRecord {
+  readonly invoiceId: string | null;
+  readonly startedOn: UtcDate;
+  readonly stepsTaken: readonly DunningStep[];
+  readonly lapsesOn: UtcDate;
+}
+
+/** A subscription as its organization sees it, at one instant. */
+export interface SubscriptionRecord {
+  readonly subscription: OrganizationSubscriptionEntity;
+  readonly standing: SubscriptionStanding;
+  readonly plan: PlanVersionRecord;
+  readonly nextPlan: PlanVersionRecord | null;
+  readonly coveredUntil: UtcDate | null;
+  readonly dunning: DunningRecord | null;
+  readonly openInvoiceId: string | null;
+  readonly entitlements: HeldEntitlements;
+}
+
+export interface SubscribeResult {
+  readonly record: SubscriptionRecord;
+  /** True when the `Idempotency-Key` had subscribed already: nothing new was written. */
+  readonly replayed: boolean;
+}
+
+/** Locks the organization for a change to its subscription, as an administrator in person. */
+async function lockForSubscription(
+  manager: EntityManager,
+  authorization: AuthorizationService,
+  subject: UserSubject,
+  organizationId: string,
+): Promise<{ readonly actor: UserSubject; readonly status: OrganizationStatus }> {
+  const organization = await lockOrganization(
+    manager,
+    OrganizationScope.ofSubject(subject).narrowTo(organizationId),
+    organizationId,
+  );
+  const actor = await withCurrentMemberships(manager, subject);
+  authorization.ensure(actor, Action.SubscriptionManage, {
+    type: 'organization',
+    id: organizationId,
+  });
+  if (!organization) {
+    throw notFound('Organization');
+  }
+  return { actor, status: organization.status };
+}
+
+/** Assembles what a subscription view shows. Reads only. */
+@Injectable()
+export class SubscriptionReader {
+  constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly catalogue: SubscriptionCatalogue,
+    private readonly entitlements: OrganizationEntitlements,
+    private readonly lifecycle: SubscriptionLifecycle,
+  ) {}
+
+  async record(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    at: Date = this.clock.now(),
+  ): Promise<SubscriptionRecord> {
+    const versions = await this.catalogue.versions(manager, [
+      subscription.planVersionId,
+      ...(subscription.scheduledPlanVersionId === null
+        ? []
+        : [subscription.scheduledPlanVersionId]),
+    ]);
+    const held = await this.entitlements.of(manager, subscription.organizationId, at);
+    const covered = await coveredUntil(manager, subscription.id);
+    const open = await this.lifecycle.openInvoiceOf(manager, subscription);
+    return {
+      subscription,
+      standing: standingOf(subscription, held),
+      plan: versions.get(subscription.planVersionId)!,
+      nextPlan:
+        subscription.scheduledPlanVersionId === null
+          ? null
+          : versions.get(subscription.scheduledPlanVersionId)!,
+      coveredUntil: covered,
+      dunning: await this.dunningOf(manager, subscription, covered, open, at),
+      openInvoiceId: open?.id ?? null,
+      entitlements: held,
+    };
+  }
+
+  private async dunningOf(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    covered: UtcDate | null,
+    open: SubscriptionInvoiceEntity | null,
+    at: Date,
+  ): Promise<DunningRecord | null> {
+    const open_ =
+      subscription.state === SubscriptionState.Pending ||
+      (subscription.state === SubscriptionState.Live && !subscription.cancelAtPeriodEnd);
+    if (!open_) return null;
+    const today = utcDateOf(at);
+    const startedOn = open?.periodStart ?? covered ?? utcDateOf(subscription.startedAt);
+    if (startedOn > today) return null;
+    const steps =
+      open === null
+        ? []
+        : await manager.query<Array<{ step: DunningStep }>>(
+            `SELECT step FROM subscription_dunning_notices WHERE invoice_id = $1 ORDER BY due_on, step`,
+            [open.id],
+          );
+    return {
+      invoiceId: open?.id ?? null,
+      startedOn,
+      stepsTaken: steps.map((row) => row.step),
+      lapsesOn: lapsesOn(startedOn),
+    };
+  }
+}
+
+/** Where a subscription stands at the read's instant. */
+function standingOf(
+  subscription: OrganizationSubscriptionEntity,
+  held: HeldEntitlements,
+): SubscriptionStanding {
+  if (subscription.state === SubscriptionState.Pending) return SubscriptionStanding.Pending;
+  if (subscription.state !== SubscriptionState.Live) return SubscriptionStanding.None;
+  return held.subscriptionId === subscription.id ? held.standing : SubscriptionStanding.None;
+}
+
+/**
+ * `POST /organizations/{organizationId}/subscription` (ADS-020, ADS-023,
+ * ADS-025, ADS-026). An administrator, in person, under an
+ * `Idempotency-Key`; the same key returns the same subscription.
+ *
+ * The version must be on offer now, in the billing currency, and the
+ * request must accept its terms, which `GET /subscription-plans` shows
+ * before purchase. With a trial the organization has not had on this plan,
+ * the subscription is live at once with the trial as its first period, and
+ * its first invoice comes seven days before the trial ends. Otherwise it is
+ * `pending`, with its first month invoiced from today, and grants nothing
+ * until that is paid.
+ *
+ * Refused `SUBSCRIPTION_BILLING_OFF` while fee collection is off,
+ * `SUBSCRIPTION_EXISTS` while the organization has a subscription pending
+ * or live (`organization_subscriptions_one_live` holds that under any
+ * race), `SUBSCRIPTION_PLAN_NOT_OFFERED` for a version not on offer, and
+ * `ORGANIZATION_STATE_INVALID` unless the organization is active.
+ *
+ * Nothing here reads or writes a listing: a subscription never changes
+ * what is published (ADS-022, CR-001).
+ */
+@Injectable()
+export class SubscribeUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly catalogue: SubscriptionCatalogue,
+    private readonly lifecycle: SubscriptionLifecycle,
+    private readonly reader: SubscriptionReader,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    organizationId: string,
+    request: SubscribeRequest,
+    subscribeKey: string,
+  ): Promise<SubscribeResult> {
+    this.authorization.ensure(subject, Action.SubscriptionManage, {
+      type: 'organization',
+      id: organizationId,
+    });
+    ensureSubscriptionBillingEnabled(this.config);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.dataSource.transaction('READ COMMITTED', (manager) =>
+          this.subscribe(manager, subject, organizationId, request, subscribeKey),
+        );
+      } catch (error) {
+        const refusal = databaseRefusal(error);
+        // Another request subscribed the organization, under this key or
+        // another, or used this plan's trial: look again, and meet it.
+        const raced =
+          refusal === 'organization_subscriptions_subscribe_once' ||
+          refusal === 'organization_subscriptions_one_live' ||
+          refusal === 'organization_subscriptions_one_trial_per_plan';
+        if (!(raced || isRetryableConflict(error)) || attempt === SUBSCRIPTION_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private async subscribe(
+    manager: EntityManager,
+    subject: UserSubject,
+    organizationId: string,
+    request: SubscribeRequest,
+    subscribeKey: string,
+  ): Promise<SubscribeResult> {
+    const { actor, status } = await lockForSubscription(
+      manager,
+      this.authorization,
+      subject,
+      organizationId,
+    );
+    const scope = subscriptionsOf(organizationId);
+    const earlier = await FeeTables.subscriptions.findOne(manager, scope, { subscribeKey });
+    if (earlier) {
+      return { record: await this.reader.record(manager, earlier), replayed: true };
+    }
+    if (status !== OrganizationStatus.Active) {
+      throw new AppError(
+        ErrorCode.ORGANIZATION_STATE_INVALID,
+        'Only an active organization can subscribe.',
+      );
+    }
+    const now = this.clock.now();
+    const open = await lockOpenSubscription(manager, organizationId);
+    if (open) {
+      const settled = await this.lifecycle.settle(manager, open, now);
+      if (settled.state === SubscriptionState.Pending || settled.state === SubscriptionState.Live) {
+        throw new AppError(
+          ErrorCode.SUBSCRIPTION_EXISTS,
+          'The organization already has a subscription. Change its plan with PATCH instead.',
+        );
+      }
+    }
+    const chosen = await this.catalogue.version(manager, request.planVersionId);
+    if (
+      !chosen ||
+      !onOffer(chosen.version, now) ||
+      chosen.version.currency !== this.config.fees.currency
+    ) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_PLAN_NOT_OFFERED,
+        'That plan version is not on offer now. GET /subscription-plans lists those that are.',
+      );
+    }
+    const trialUsed = await FeeTables.subscriptions.findOne(manager, scope, {
+      trialPlanId: chosen.plan.id,
+    });
+    const trial = chosen.version.trialDays > 0 && trialUsed === null;
+    const subscription: OrganizationSubscriptionEntity = {
+      id: randomUUID(),
+      organizationId,
+      planVersionId: chosen.version.id,
+      scheduledPlanVersionId: null,
+      state: trial ? SubscriptionState.Live : SubscriptionState.Pending,
+      trialPlanId: trial ? chosen.plan.id : null,
+      cancelAtPeriodEnd: false,
+      cancelRequestedAt: null,
+      termsAcceptedAt: now,
+      subscribeKey,
+      startedBy: actor.userId,
+      startedAt: now,
+      endedAt: null,
+      endReason: null,
+      version: 1,
+    };
+    await FeeTables.subscriptions.insert(manager, scope, subscription);
+    if (trial) {
+      const today = utcDateOf(now);
+      await manager.query(
+        `INSERT INTO subscription_periods
+           (id, subscription_id, invoice_id, plan_version_id, kind, period, granted_at)
+         VALUES ($1, $2, NULL, $3, 'trial', daterange($4::date, $5::date, '[)'), $6)`,
+        [
+          randomUUID(),
+          subscription.id,
+          chosen.version.id,
+          today,
+          addDays(today, chosen.version.trialDays),
+          now,
+        ],
+      );
+    }
+    await this.audit.record(
+      {
+        action: AuditAction.SubscriptionStarted,
+        actorType: 'user',
+        actorId: actor.userId,
+        organizationId,
+        targetType: 'subscription',
+        targetId: subscription.id,
+        metadata: {
+          planId: chosen.plan.id,
+          planVersionId: chosen.version.id,
+          trialDays: trial ? chosen.version.trialDays : 0,
+          termsAccepted: request.acceptTerms,
+        },
+      },
+      manager,
+    );
+    if (trial) {
+      const covered = addDays(utcDateOf(now), chosen.version.trialDays);
+      if (nextMonthInvoicedBy(covered, utcDateOf(now))) {
+        await this.lifecycle.issueNext(manager, subscription, actor.userId, now);
+      }
+    } else {
+      await this.lifecycle.issueNext(manager, subscription, actor.userId, now);
+    }
+    return { record: await this.reader.record(manager, subscription, now), replayed: false };
+  }
+}
+
+/**
+ * `PATCH /organizations/{organizationId}/subscription` (ADS-022, ADS-025).
+ * An administrator, in person. One change at a time.
+ *
+ * - Cancel: a pending subscription ends at once, its invoice void; a live
+ *   one ends when its cover does, with no refund and no dunning, and an
+ *   unpaid invoice for a month not yet covered is voided.
+ * - Undo a cancellation, while the cover lasts.
+ * - Change the plan, up or down, from the next month: nothing is
+ *   prorated and nothing is refused for what the organization already has
+ *   (ADS-022). A capability the new version lacks is switched off when that
+ *   month begins, and every refusal it then causes says how to restore it.
+ *   An unpaid invoice for that month is replaced by one for the new version.
+ *
+ * Nothing here reads or writes a listing (ADS-022, CR-001).
+ */
+@Injectable()
+export class ChangeSubscriptionUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly authorization: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly catalogue: SubscriptionCatalogue,
+    private readonly lifecycle: SubscriptionLifecycle,
+    private readonly reader: SubscriptionReader,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    organizationId: string,
+    change: ChangeSubscriptionRequest,
+  ): Promise<SubscriptionRecord> {
+    this.authorization.ensure(subject, Action.SubscriptionManage, {
+      type: 'organization',
+      id: organizationId,
+    });
+    const named =
+      (change.cancelAtPeriodEnd === undefined ? 0 : 1) +
+      (change.nextPlanVersionId === undefined ? 0 : 1);
+    if (named !== 1) {
+      throw validationFailed([
+        {
+          field: 'cancelAtPeriodEnd',
+          rule: 'oneOf',
+          message: 'name exactly one change: cancelAtPeriodEnd or nextPlanVersionId',
+        },
+      ]);
+    }
+    if (change.nextPlanVersionId !== undefined && change.nextPlanVersionId !== null) {
+      ensureSubscriptionBillingEnabled(this.config);
+    }
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.dataSource.transaction('READ COMMITTED', (manager) =>
+          this.change(manager, subject, organizationId, change),
+        );
+      } catch (error) {
+        const refusal = databaseRefusal(error);
+        const raced =
+          refusal === 'subscription_invoices_settled_once' ||
+          refusal === 'subscription_invoices_one_open' ||
+          refusal === 'subscription_invoices_one_per_period';
+        if (!(raced || isRetryableConflict(error)) || attempt === SUBSCRIPTION_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private async change(
+    manager: EntityManager,
+    subject: UserSubject,
+    organizationId: string,
+    change: ChangeSubscriptionRequest,
+  ): Promise<SubscriptionRecord> {
+    const { actor } = await lockForSubscription(
+      manager,
+      this.authorization,
+      subject,
+      organizationId,
+    );
+    const now = this.clock.now();
+    const locked = await lockOpenSubscription(manager, organizationId);
+    if (!locked) throw notFound('Subscription');
+    const subscription = await this.lifecycle.settle(manager, locked, now);
+    if (
+      subscription.state !== SubscriptionState.Pending &&
+      subscription.state !== SubscriptionState.Live
+    ) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_STATE_INVALID,
+        `The subscription has ${subscription.state === SubscriptionState.Lapsed ? 'lapsed' : 'ended'}. Subscribe again with POST.`,
+      );
+    }
+    const changed =
+      change.cancelAtPeriodEnd === undefined
+        ? await this.changePlan(manager, subscription, change.nextPlanVersionId ?? null, actor, now)
+        : await this.cancel(manager, subscription, change.cancelAtPeriodEnd, actor, now);
+    return this.reader.record(manager, changed, now);
+  }
+
+  private async cancel(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    cancel: boolean,
+    actor: UserSubject,
+    now: Date,
+  ): Promise<OrganizationSubscriptionEntity> {
+    if (cancel === subscription.cancelAtPeriodEnd) return subscription;
+    if (cancel && subscription.state === SubscriptionState.Pending) {
+      await this.lifecycle.voidOpen(
+        manager,
+        subscription,
+        SubscriptionInvoiceVoidReason.Cancelled,
+        actor.userId,
+        now,
+      );
+      return this.lifecycle.close(
+        manager,
+        subscription,
+        SubscriptionState.Ended,
+        SubscriptionEndReason.Cancelled,
+        now,
+        actor.userId,
+      );
+    }
+    const covered = await coveredUntil(manager, subscription.id);
+    const today = utcDateOf(now);
+    if (!cancel && (covered === null || covered <= today)) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_STATE_INVALID,
+        'The subscription’s cover has ended, so the cancellation stands. Subscribe again with POST.',
+      );
+    }
+    if (cancel) {
+      await this.lifecycle.voidOpen(
+        manager,
+        subscription,
+        SubscriptionInvoiceVoidReason.Cancelled,
+        actor.userId,
+        now,
+      );
+    }
+    const written = await this.lifecycle.write(manager, subscription, {
+      cancelAtPeriodEnd: cancel,
+      cancelRequestedAt: cancel ? now : null,
+    });
+    await this.recordChange(manager, written, actor, {
+      cancelAtPeriodEnd: cancel,
+      coveredUntil: covered,
+    });
+    if (!cancel && covered !== null && nextMonthInvoicedBy(covered, today)) {
+      await this.lifecycle.issueNext(manager, written, actor.userId, now);
+    }
+    return written;
+  }
+
+  private async changePlan(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    nextPlanVersionId: string | null,
+    actor: UserSubject,
+    now: Date,
+  ): Promise<OrganizationSubscriptionEntity> {
+    if (subscription.state === SubscriptionState.Pending) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_STATE_INVALID,
+        'A subscription not yet paid for has no next month to change. Cancel it and subscribe to the other plan.',
+      );
+    }
+    if (subscription.cancelAtPeriodEnd) {
+      throw new AppError(
+        ErrorCode.SUBSCRIPTION_STATE_INVALID,
+        'The subscription ends with its cover. Undo the cancellation before changing its plan.',
+      );
+    }
+    if (nextPlanVersionId !== null) {
+      const target = await this.catalogue.version(manager, nextPlanVersionId);
+      if (
+        !target ||
+        !onOffer(target.version, now) ||
+        target.version.currency !== this.config.fees.currency
+      ) {
+        throw new AppError(
+          ErrorCode.SUBSCRIPTION_PLAN_NOT_OFFERED,
+          'That plan version is not on offer now. GET /subscription-plans lists those that are.',
+        );
+      }
+    }
+    const scheduled = nextPlanVersionId === subscription.planVersionId ? null : nextPlanVersionId;
+    if (scheduled === subscription.scheduledPlanVersionId) return subscription;
+    const written = await this.lifecycle.write(manager, subscription, {
+      scheduledPlanVersionId: scheduled,
+    });
+    await this.recordChange(manager, written, actor, {
+      fromPlanVersionId: subscription.planVersionId,
+      scheduledPlanVersionId: scheduled,
+    });
+    // An unpaid invoice is for the next month not covered: the one the
+    // change applies to. It is replaced by one at the new version.
+    const replaced = await this.lifecycle.voidOpen(
+      manager,
+      written,
+      SubscriptionInvoiceVoidReason.Replaced,
+      actor.userId,
+      now,
+    );
+    if (replaced) {
+      await this.lifecycle.issueNext(manager, written, actor.userId, now);
+    }
+    return written;
+  }
+
+  private recordChange(
+    manager: EntityManager,
+    subscription: OrganizationSubscriptionEntity,
+    actor: UserSubject,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(
+      {
+        action: AuditAction.SubscriptionChanged,
+        actorType: 'user',
+        actorId: actor.userId,
+        organizationId: subscription.organizationId,
+        targetType: 'subscription',
+        targetId: subscription.id,
+        metadata,
+      },
+      manager,
+    );
+  }
+}
+
+/**
+ * `GET /organizations/{organizationId}/subscription`. Members, and
+ * platform administrators, finance and support. The open subscription, or
+ * the latest; `404` when there never was one. `standing` and the
+ * entitlements are read from the clock at this request; `state` is the
+ * record, which the billing job brings up to date within a tick.
+ */
+@Injectable()
+export class GetSubscriptionUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly authorization: AuthorizationService,
+    private readonly reader: SubscriptionReader,
+  ) {}
+
+  async execute(subject: UserSubject, organizationId: string): Promise<SubscriptionRecord> {
+    this.authorization.ensure(subject, Action.SubscriptionRead, {
+      type: 'organization',
+      id: organizationId,
+    });
+    const manager = this.dataSource.manager;
+    const [latest] = await FeeTables.subscriptions.find(
+      manager,
+      scopeOf(subject, SUBSCRIPTION_STAFF).narrowTo(organizationId),
+      { order: { startedAt: 'DESC', id: 'DESC' }, take: 1 },
+    );
+    if (!latest) throw notFound('Subscription');
+    return this.reader.record(manager, latest);
+  }
+}
+
+/**
+ * `GET /organizations/{organizationId}/entitlements` (ADS-020, ADS-021).
+ * What the organization holds now, read from the database at this request:
+ * a lapse, a cancellation's end or a downgrade shows here at once.
+ */
+@Injectable()
+export class GetEntitlementsUseCase {
+  constructor(
+    private readonly authorization: AuthorizationService,
+    private readonly entitlements: OrganizationEntitlements,
+  ) {}
+
+  execute(subject: UserSubject, organizationId: string): Promise<HeldEntitlements> {
+    this.authorization.ensure(subject, Action.SubscriptionRead, {
+      type: 'organization',
+      id: organizationId,
+    });
+    return this.entitlements.of(null, organizationId);
+  }
+}
+
+/** `GET /organizations/{organizationId}/subscription-invoices`. Newest first. */
+@Injectable()
+export class ListSubscriptionInvoicesUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly authorization: AuthorizationService,
+  ) {}
+
+  async execute(
+    subject: UserSubject,
+    organizationId: string,
+    query: CursorPageQuery,
+  ): Promise<CursorPage<SubscriptionInvoiceEntity>> {
+    this.authorization.ensure(subject, Action.SubscriptionRead, {
+      type: 'organization',
+      id: organizationId,
+    });
+    const rows = await keysetPage(
+      FeeTables.subscriptionInvoices.createQueryBuilder(
+        this.dataSource.manager,
+        scopeOf(subject, SUBSCRIPTION_STAFF).narrowTo(organizationId),
+        'invoice',
+      ),
+      'invoice',
+      'issuedAt',
+      query,
+    ).getMany();
+    return toCursorPage(
+      rows,
+      pageLimit(query),
+      (row) => ({ at: row.issuedAt, id: row.id }),
+      (row) => row,
+    );
+  }
+}
+
+/** `GET /subscription-invoices/{invoiceId}`. Its organization's members and subscription staff. */
+@Injectable()
+export class GetSubscriptionInvoiceUseCase {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly authorization: AuthorizationService,
+  ) {}
+
+  async execute(subject: UserSubject, invoiceId: string): Promise<SubscriptionInvoiceEntity> {
+    const manager = this.dataSource.manager;
+    // Found first, then judged by its organization; nothing is returned unless allowed.
+    const invoice = await FeeTables.subscriptionInvoices.findOne(
+      manager,
+      OrganizationScope.forSystem('subscription-billing'),
+      { id: invoiceId },
+    );
+    if (!invoice) throw notFound('Subscription invoice');
+    const actor = await withCurrentMemberships(manager, subject);
+    this.authorization.ensure(actor, Action.SubscriptionRead, {
+      type: 'organization',
+      id: invoice.organizationId,
+    });
+    return invoice;
+  }
+}
