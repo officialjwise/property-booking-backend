@@ -479,6 +479,28 @@ findings stand as written; these rows have moved since.
 - **BOOK-031 leaves both lists above:** the test it waited on exists, and the decision was
   made.
 
+## Since: CR-002, baseline 1.2, 2026-12-16
+
+The product owner cancelled SMS entirely: email, through a provider adapter, is the
+channel for everything. CR-002 (`docs/specs/SRS-PMTP-001-CR-002.md`) records it and takes
+the baseline to 1.2. This record's findings stand as written; these rows have moved since.
+
+| ID       | Was           | Now           | Why                                                                                                                   |
+| -------- | ------------- | ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| MSG-012  | `in-progress` | `withdrawn`   | SMS is not a channel. Withdrawn whole, at the product owner's instruction; its other channels are restated as MSG-029 |
+| MSG-029  | none          | `in-progress` | Raised by CR-002: in-app, email and push, without SMS. No email provider adapter is merged, and there is no push      |
+| ACC-005  | `not-started` | `withdrawn`   | A phone is verified by a code sent by SMS. Never started                                                              |
+| ACC-002  | `verified`    | `verified`    | Amended: registration requires an email address. The phone branch was never built; the tests prove what remains       |
+| ACC-007  | `verified`    | `verified`    | Amended: the phone clause falls with ACC-002's                                                                        |
+| LEAD-002 | `verified`    | `verified`    | Amended: an enquiry requires a verified email. Email was already the only route                                       |
+| NFR-019  | `in-progress` | `in-progress` | Amended: "the email or SMS provider" reads "the email provider"                                                       |
+
+- **MSG-012 leaves the "provider or gate" list above.** It was there for SMS and push.
+  Its successor, MSG-029, waits on the email provider adapter and on push.
+- **One question is left for the product owner:** whether "email is the channel for
+  everything" withdraws push as well. CR-002 keeps push in MSG-029, because the decision
+  recorded is about SMS.
+
 ## Family by family
 
 Each table lists every row whose status, evidence or text changed in substance.

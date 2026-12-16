@@ -248,7 +248,11 @@ address left on a dead closure notice; the authenticator-secret encryption key c
 rotated.
 
 `SRS-PMTP-001` is in `docs/specs/`. The PDF is authoritative; the markdown beside it was
-extracted from it and is lossy, so check the PDF before relying on a statement. On
+extracted from it and is lossy, so check the PDF before relying on a statement. The
+baseline is 1.2: the PDF plus CR-001 and CR-002. **CR-002 (2026-12-16) withdraws SMS
+entirely:** MSG-012 and ACC-005 are withdrawn, MSG-029 restates the channels as in-app,
+email and push, and email, through a provider adapter, carries everything SMS would have.
+Never build an SMS sender. Whether push goes too is the product owner's open question. On
 2026-12-14 every matrix row was set against its real statement, and none carries
 reconstructed text any more. A row is `verified` only if its tests prove every clause.
 The record, with every finding:
@@ -403,7 +407,7 @@ listing, set by platform administrators. Build from
       MSG-020;
     - a product-owner decision: PAY-056 (is an invoice shown as paid a ledger figure?),
       BOOK-029 and BOOK-031 (can a free reservation be amended?);
-    - a provider: MSG-012 (SMS and push), MSG-019 (bounces and complaints);
+    - a provider: MSG-012 (SMS and push; withdrawn by CR-002, its other channels now MSG-029), MSG-019 (bounces and complaints);
     - the frontend's half: PAY-001, PAY-011 and PAY-056.
   - **INV-B10 no longer proves its statement.** It is verified as ADR-0010 reworded it,
     for a fee receipt. The specification's INV-B10 is a receipt for any past booking,
