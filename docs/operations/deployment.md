@@ -226,7 +226,8 @@ more here than any managed service.
   disk mounted for the Postgres data directory**, so rebuilding the VM or the
   container does not take the database with it.
 - Three containers on one Docker network: the API, `postgis/postgis:16-3.4`, and
-  Redis.
+  Redis. A fourth, Caddy, was added for TLS on 2026-12-16: see "The domain, TLS
+  and the frontend's settings" below.
 - **Postgres and Redis publish no host port.** They are reachable only on the
   Docker network. The firewall opens 80 and 443 for the API and nothing else.
 - SSH through Google's IAP tunnel rather than a public port 22.
@@ -520,9 +521,8 @@ Uploaded files on `/mnt/disks/pmtpdata/storage` are **not** backed up.
 
 #### Still not done
 
-- **No TLS and no domain.** The API answers plain HTTP on 80. Port 443 is open in the
-  firewall with nothing listening. A domain, and a proxy that takes a certificate,
-  are needed before anyone signs in over it from outside a test.
+- **No TLS and no domain** at the first deploy. Decided later the same day: see the
+  next section.
 - **No seed.** The catalogue is empty. The seed publishes its credentials in
   `local-development.md`, and the URL is public, so seeding is a deliberate choice,
   not a default.
@@ -536,6 +536,113 @@ Uploaded files on `/mnt/disks/pmtpdata/storage` are **not** backed up.
 - **Updating the API** is: a new archive through the tunnel, `docker build` with the
   new `APP_VERSION`, `APP_IMAGE_TAG` and `GIT_COMMIT` changed in `.env`, the migration
   command, then `docker compose up -d api`.
+
+### The domain, TLS and the frontend's settings, 2026-12-16
+
+Three decisions the product owner made after the first deploy had started:
+
+1. **The API is served at `api.bytebeaconenterprise.com`, over TLS.** The frontend
+   is served over HTTPS from Vercel, and a browser refuses an HTTPS page's call to
+   plain HTTP, so a bare address is useless to it.
+2. **Email goes through Resend. SMS is cancelled entirely.**
+3. **`CORS_ORIGINS` and `WEB_APP_URL` are set,** both needed before the frontend can
+   talk to staging.
+
+#### TLS with Caddy
+
+Caddy is the fourth container (`infra/staging/compose.yml`,
+`infra/staging/Caddyfile`). It obtains and renews the certificate itself, redirects
+HTTP to HTTPS, and proxies to `api:3000`. **It is now the only container with host
+ports, 80 and 443.** The API lost its `80:3000`. Certificates live on the database
+disk, in `/mnt/disks/pmtpdata/caddy`, so a recreated container does not ask the
+certificate authority again. The domain comes from `API_DOMAIN` in `.env`. HTTP/3
+is switched off, because the firewall opens TCP only.
+
+Caddy also closes a hole the first deploy had. The API trusts exactly one proxy
+hop (`trust proxy 1` in `create-app.ts`), so with no proxy in front, a client could
+send its own `X-Forwarded-For` and pick the address that rate limits and sign-in
+lockouts are keyed on. Caddy replaces that header with the address it saw.
+
+**The order matters, because the certificate challenge cannot succeed until the
+name resolves to the VM.** The VM, its static address and the firewall already
+exist, so:
+
+1. Add an `A` record: `api.bytebeaconenterprise.com` → **35.195.27.136**. The
+   domain's DNS is at Hostinger (its nameservers are `*.dns-parking.com`). This is
+   the product owner's step.
+2. Check it from outside: `dig +short A api.bytebeaconenterprise.com` answers
+   `35.195.27.136`.
+3. Only then, on the VM: create `/mnt/disks/pmtpdata/caddy/data` and `.../config`,
+   copy `compose.yml` and `Caddyfile` to `/srv/pmtp`, add
+   `API_DOMAIN=api.bytebeaconenterprise.com` to `.env`, and
+   `docker compose -f compose.yml up -d`. The API is recreated without its port, and
+   Caddy takes 80 and 443.
+4. Prove it: `https://api.bytebeaconenterprise.com/api/v1/health/ready` and `/info`
+   from outside, the certificate's issuer and dates, `http://` redirecting to
+   `https://`, the CORS preflight below over HTTPS, and nothing answering on the
+   bare address's port 80 but Caddy.
+
+On 2026-12-16 the record did not exist: the name had no `A` record. Steps 1 to 4
+are not done, and until they are, the API still answers plain HTTP at
+`http://35.195.27.136`. This section is updated when they are.
+
+#### CORS_ORIGINS and WEB_APP_URL
+
+Both are in the VM's `.env`, and the API was recreated with them on 2026-12-16:
+
+```
+CORS_ORIGINS=https://abode-kappa.vercel.app,http://localhost:5173
+WEB_APP_URL=https://abode-kappa.vercel.app
+```
+
+`WEB_APP_URL` is the frontend's address, not the API's: emailed verification and
+password reset links point at it.
+
+A preflight (`OPTIONS`, with `POST`, `content-type` and `idempotency-key`) from
+outside:
+
+| Origin                                 | `Access-Control-Allow-Origin`            |
+| -------------------------------------- | ---------------------------------------- |
+| `https://abode-kappa.vercel.app`       | echoed, with `Allow-Credentials: true`   |
+| `http://localhost:5173`                | echoed, with `Allow-Credentials: true`   |
+| an invented `*.vercel.app` preview URL | absent: the browser refuses the response |
+| an unrelated origin                    | absent                                   |
+
+**A wildcard is not supported.** `CORS_ORIGINS` is a comma-separated list of exact
+origins, passed to Nest's `enableCors` as strings, which match exactly.
+`https://*.vercel.app` would be taken as a literal origin that no browser ever
+sends. Vercel preview URLs need a code change: accept a pattern in the list and
+compile it to an anchored regular expression, which `enableCors` also takes. That
+pattern must be tied to this project's preview prefix and team suffix, never
+`*.vercel.app`. The API answers with `Allow-Credentials: true`, so trusting every
+Vercel deployment would trust anyone's.
+
+#### Mail through Resend: not yet
+
+**No Resend adapter exists.** The `EmailSender` port has two implementations,
+`log` and `memory`, and `MAIL_DRIVER=smtp` or `provider` refuses to boot with
+"has no adapter yet". Sending through Resend is a build: an adapter behind the
+port, with a deterministic fake for the tests, a setting for the API key, and the
+sending domain verified with Resend, which means DNS records on
+`bytebeaconenterprise.com`. It also needs the product owner's API key, which was
+not available on 2026-12-16.
+
+So `MAIL_DRIVER` stays `memory` on staging. Every message is dropped. Registration
+and sign-in work, because sign-in does not require a verified address. Email
+verification and password reset cannot be completed, because the message carrying
+the link never leaves the process.
+
+When Resend is in, one of the two reasons staging runs `NODE_ENV=development` goes
+away. The other, `MALWARE_SCANNER=signature_fake`, stands, because no scanner is
+contracted. So staging stays on `development`, and every production refusal stays
+inactive there.
+
+#### SMS
+
+Cancelled. Nothing on staging changes: `SMS_DRIVER` keeps its default, `log`, and
+no code path reads it to send anything. The requirement rows that name SMS
+(MSG-012) are untouched by this note. Withdrawing them is a change to the
+specification, recorded where the specification's changes are.
 
 ---
 
