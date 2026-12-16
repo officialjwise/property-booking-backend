@@ -207,6 +207,7 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       cancelAtPeriodEnd: false,
       coveredUntil: null,
       entitlements: { source: 'baseline', standing: SubscriptionStanding.None },
+      immediateUpgradeAvailable: true,
       version: 1,
     });
     expect(view.openInvoiceId).not.toBeNull();
@@ -377,6 +378,9 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
         standing: SubscriptionStanding.Paid,
         planVersionId: dear.version.id,
       },
+      // The organization's one immediate upgrade until an invoice at its
+      // price is paid (settled 2026-12-16).
+      immediateUpgradeAvailable: false,
     });
     // Replayed under its key: the same answer, and nothing raised twice.
     expect(
@@ -457,6 +461,8 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       coveredUntil: '2027-07-03',
       dunning: null,
       openInvoiceId: null,
+      // Paid at the upgraded price: the next upgrade is in force at once again.
+      immediateUpgradeAvailable: true,
     });
 
     // A cheaper version is not an upgrade: it waits for the next month.
@@ -472,6 +478,115 @@ describe('subscriptions over HTTP (ADS-020 to ADS-026)', () => {
       nextPlanFrom: '2027-07-03',
       coveredUntil: '2027-07-03',
     });
+  });
+
+  it('after an upgrade taken at once and cancelled, subscribing again does not reset it: the next upgrade waits for its invoice, the response says so, and it is in force with the month that invoice pays for (ADS-021, ADS-025, settled 2026-12-16)', async () => {
+    const cheap = await publishPlan(harness, { entitlements: LITTLE, priceMinor: 50_00 });
+    const dear = await publishPlan(harness);
+    let bearer = owner;
+    // An access token does not outlive a move of the clock by days.
+    const now = async (instant: string) => {
+      harness.clock.set(instant);
+      bearer = `Bearer ${(await signedInAgain(harness, world.owner)).accessToken}`;
+    };
+    const subscribeTo = async (planVersionId: string, key: string) =>
+      (
+        await http()
+          .post(subscription())
+          .set('Authorization', bearer)
+          .set('Idempotency-Key', key)
+          .send({ planVersionId, acceptTerms: true })
+          .expect(201)
+      ).body as SubscriptionView;
+    const pay = (invoiceId: string, key: string) =>
+      http()
+        .post(api(`/subscription-invoices/${invoiceId}/sandbox-payments`))
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', key)
+        .send({ outcome: 'succeeded' })
+        .expect(201);
+    const change = (key: string, payload: Record<string, unknown>) =>
+      http()
+        .patch(subscription())
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', key)
+        .send(payload)
+        .expect(200);
+    const read = async () =>
+      (await http().get(subscription()).set('Authorization', bearer).expect(200))
+        .body as SubscriptionView;
+
+    const first = await subscribeTo(cheap.version.id, 'subscribe-first');
+    await pay(first.openInvoiceId!, 'pay-first');
+    await now('2027-05-04T09:00:00.000Z');
+    expect(
+      (await change('upgrade-first', { nextPlanVersionId: dear.version.id })).body,
+    ).toMatchObject({ plan: { id: dear.version.id }, immediateUpgradeAvailable: false });
+    await now('2027-05-05T09:00:00.000Z');
+    await change('cancel-first', { cancelAtPeriodEnd: true });
+
+    // The cover ends; the organization subscribes again.
+    await now('2027-06-03T09:00:00.000Z');
+    const second = await subscribeTo(cheap.version.id, 'subscribe-second');
+    expect(second.id).not.toBe(first.id);
+    expect(second.immediateUpgradeAvailable).toBe(false);
+    await pay(second.openInvoiceId!, 'pay-second');
+
+    await now('2027-06-04T09:00:00.000Z');
+    const waiting = (await change('upgrade-second', { nextPlanVersionId: dear.version.id }))
+      .body as SubscriptionView;
+    expect(waiting).toMatchObject({
+      id: second.id,
+      plan: { id: cheap.version.id },
+      nextPlan: { id: dear.version.id },
+      nextPlanFrom: '2027-07-03',
+      coveredUntil: '2027-07-03',
+      openInvoiceId: null,
+      entitlements: { planVersionId: cheap.version.id },
+      immediateUpgradeAvailable: false,
+    });
+    // Replayed under its key: the same answer.
+    expect((await change('upgrade-second', { nextPlanVersionId: dear.version.id })).body).toEqual(
+      waiting,
+    );
+    expect(
+      await harness.dataSource.query(`SELECT count(*)::int AS n FROM subscription_period_upgrades`),
+    ).toEqual([{ n: 1 }]);
+
+    // Its invoice is the next, at its price.
+    await now('2027-06-26T09:00:00.000Z');
+    expect((await harness.app.get(SubscriptionBillingJob).run()).outcome).toBe('succeeded');
+    const renewalId = (await read()).openInvoiceId!;
+    expect(
+      (
+        await http()
+          .get(api(`/subscription-invoices/${renewalId}`))
+          .set('Authorization', bearer)
+          .expect(200)
+      ).body,
+    ).toMatchObject({
+      period: { start: '2027-07-03', end: '2027-08-03' },
+      total: { amountMinor: 250_00, currency: 'GHS' },
+    });
+    await pay(renewalId, 'pay-renewal');
+    expect(await read()).toMatchObject({
+      plan: { id: dear.version.id },
+      nextPlan: null,
+      nextPlanFrom: null,
+      coveredUntil: '2027-08-03',
+      // Paid in advance: the month in force runs out on its own version.
+      entitlements: { planVersionId: cheap.version.id },
+      immediateUpgradeAvailable: true,
+    });
+    await now('2027-07-03T09:00:00.000Z');
+    expect(
+      (
+        await http()
+          .get(api(`/organizations/${world.ownerOrganization}/entitlements`))
+          .set('Authorization', bearer)
+          .expect(200)
+      ).body,
+    ).toMatchObject({ planVersionId: dear.version.id, standing: SubscriptionStanding.Paid });
   });
 
   it('refuses, on every subscription route, another organization’s administrator and anyone signed out; a member who is not its administrator reads and changes nothing; nothing is written', async () => {

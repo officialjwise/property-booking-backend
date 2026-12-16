@@ -57,6 +57,7 @@ import { SubscriptionCatalogue, type PlanVersionRecord } from './subscription-pl
 import {
   SUBSCRIPTION_ATTEMPTS,
   ensureSubscriptionBillingEnabled,
+  immediateUpgradeAvailable,
   subscriptionsOf,
 } from './subscription-support';
 
@@ -90,6 +91,13 @@ export interface SubscriptionRecord {
   readonly dunning: DunningRecord | null;
   readonly openInvoiceId: string | null;
   readonly entitlements: HeldEntitlements;
+  /**
+   * Whether an upgrade asked for now is in force at once. False while the
+   * organization has an immediate upgrade no invoice at its price has carried
+   * yet, on this subscription or an earlier one: its next upgrade then waits
+   * for its invoice (ADR-0010, 2026-12-16).
+   */
+  readonly immediateUpgradeAvailable: boolean;
 }
 
 export interface SubscribeResult {
@@ -162,6 +170,10 @@ export class SubscriptionReader {
       dunning: await this.dunningOf(manager, subscription, open, at),
       openInvoiceId: open?.id ?? null,
       entitlements: held,
+      immediateUpgradeAvailable: await immediateUpgradeAvailable(
+        manager,
+        subscription.organizationId,
+      ),
     };
   }
 
@@ -403,7 +415,12 @@ export class SubscribeUseCase {
  *   unpaid invoice for a month not yet covered is voided.
  * - Undo a cancellation, while the cover lasts.
  * - Upgrade, to a version dearer per month: in force at once, and priced
- *   from the next invoice (`upgrade`).
+ *   from the next invoice (`upgrade`), unless the organization already has
+ *   an immediate upgrade no invoice at its price has carried. Then it waits
+ *   for its invoice: it is a change from the next month, the next invoice is
+ *   at its price, and it is in force with the month that invoice pays for,
+ *   never before the invoice is paid (ADR-0010, 2026-12-16). One flag,
+ *   checked once, here; cancelling and subscribing again does not reset it.
  * - Change the plan otherwise, the same price or cheaper, from the next
  *   month: nothing is prorated and nothing is refused for what the
  *   organization already has (ADS-022). A capability the new version lacks
@@ -465,7 +482,8 @@ export class ChangeSubscriptionUseCase {
         const raced =
           refusal === 'subscription_invoices_settled_once' ||
           refusal === 'subscription_invoices_one_open' ||
-          refusal === 'subscription_invoices_one_per_period';
+          refusal === 'subscription_invoices_one_per_period' ||
+          refusal === 'subscription_immediate_upgrades_one_uncarried';
         if (!(raced || isRetryableConflict(error)) || attempt === SUBSCRIPTION_ATTEMPTS) {
           throw error;
         }
@@ -581,6 +599,7 @@ export class ChangeSubscriptionUseCase {
       );
     }
     let target: PlanVersionRecord | null = null;
+    let upgradeWaitsForInvoice = false;
     if (nextPlanVersionId !== null) {
       target = await this.catalogue.version(manager, nextPlanVersionId);
       if (
@@ -594,7 +613,14 @@ export class ChangeSubscriptionUseCase {
         );
       }
       if (await this.isUpgrade(manager, subscription, target)) {
-        return this.upgrade(manager, subscription, target, actor, now);
+        // The flag, checked once: an organization holding an immediate
+        // upgrade no invoice at its price has carried gets its next upgrade
+        // when that upgrade's invoice is paid, as a change from the next
+        // month (ADR-0010, 2026-12-16).
+        if (await immediateUpgradeAvailable(manager, subscription.organizationId)) {
+          return this.upgrade(manager, subscription, target, actor, now);
+        }
+        upgradeWaitsForInvoice = true;
       }
     }
     const scheduled = nextPlanVersionId === subscription.planVersionId ? null : nextPlanVersionId;
@@ -611,6 +637,7 @@ export class ChangeSubscriptionUseCase {
       fromPlanVersionId: subscription.planVersionId,
       scheduledPlanVersionId: scheduled,
       scheduledFrom,
+      ...(upgradeWaitsForInvoice ? { upgradeWaitsForInvoice: true } : {}),
     });
     // An unpaid invoice is for the next month not covered. It is replaced by
     // one at the version that month is now invoiced at, when the change moves
@@ -704,10 +731,13 @@ export class ChangeSubscriptionUseCase {
    *
    * Someone may upgrade, use the difference until the next invoice, and then
    * cancel before paying it. The product owner accepted that window, one
-   * partial month of the difference once, deliberately, and nothing here
-   * guards against it. Changing back is not that window: a cheaper version
-   * then waits until one invoice has charged the upgraded price
-   * (`appliesFrom`; ADR-0010, later still on 2026-12-15), so an upgrade
+   * partial month of the difference, once per organization: each upgrade
+   * taken here is recorded (`subscription_immediate_upgrades`), and until an
+   * invoice of the organization at its price is paid, its next upgrade waits
+   * for its invoice (`changePlan`; ADR-0010, 2026-12-16), on this
+   * subscription or any later one. Changing back is not that window: a
+   * cheaper version then waits until one invoice has charged the upgraded
+   * price (`appliesFrom`; ADR-0010, later still on 2026-12-15), so an upgrade
    * always costs at least one month at the dearer rate.
    *
    * Refused while a chargeback has left the subscription uncovered until a
@@ -751,6 +781,24 @@ export class ChangeSubscriptionUseCase {
         [randomUUID(), periodId, subscription.id, target.version.id, now, actor.userId],
       );
     }
+    // The organization's one immediate upgrade until an invoice at its price
+    // carries it. `organization_subscriptions_upgrade_recorded` refuses, at
+    // commit, a subscription standing at an uncarried upgrade without it.
+    const taken = randomUUID();
+    await FeeTables.immediateUpgrades.insert(
+      manager,
+      subscriptionsOf(subscription.organizationId),
+      {
+        id: taken,
+        organizationId: subscription.organizationId,
+        subscriptionId: subscription.id,
+        upgradedTo: target.version.id,
+        takenAt: now,
+        takenBy: actor.userId,
+        carriedByInvoiceId: null,
+        carriedAt: null,
+      },
+    );
     const written = await this.lifecycle.write(manager, subscription, {
       planVersionId: target.version.id,
       scheduledPlanVersionId: null,
@@ -762,6 +810,7 @@ export class ChangeSubscriptionUseCase {
       toPlanVersionId: target.version.id,
       effectiveAt: now.toISOString(),
       periodsRaised: raised.map((row) => row.period_id),
+      immediateUpgradeId: taken,
     });
     // The new price applies from the next invoice: an unpaid one is for the
     // next month not covered, and is replaced by one at the new version.

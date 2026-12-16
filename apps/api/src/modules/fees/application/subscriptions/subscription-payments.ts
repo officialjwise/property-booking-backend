@@ -10,7 +10,7 @@ import {
   SubscriptionState,
   type SandboxSubscriptionPaymentRequest,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, In, MoreThan, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, MoreThan, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { isRetryableConflict } from '@/common/database/transaction';
 import { notFound } from '@/common/errors/app-error';
@@ -445,6 +445,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       planVersionId: invoice.planVersionId,
       ...(waits ? {} : { scheduledPlanVersionId: null, scheduledFrom: null }),
     });
+    const carried = await this.carryImmediateUpgrade(manager, invoice, now);
     await this.audit.record(
       {
         action: AuditAction.SubscriptionInvoicePaid,
@@ -458,6 +459,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
           providerEventId: event.id,
           periodStart: invoice.periodStart,
           periodEnd: invoice.periodEnd,
+          ...(carried === null ? {} : { immediateUpgradeCarried: carried }),
         },
       },
       manager,
@@ -472,6 +474,39 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       periodEnd: invoice.periodEnd,
     });
     return written;
+  }
+
+  /**
+   * Carries the organization's immediate upgrade when this invoice, just
+   * paid, is one at its price (`pmtp_subscription_upgrade_carried_by`), so
+   * its next upgrade is in force at once again (ADR-0010, 2026-12-16). The
+   * upgrade may have been taken on an earlier subscription: cancelling and
+   * subscribing again leaves it to be carried. A payment the provider had
+   * charged back already carries nothing. The guard on
+   * `subscription_immediate_upgrades` checks the invoice again.
+   */
+  private async carryImmediateUpgrade(
+    manager: EntityManager,
+    invoice: SubscriptionInvoiceEntity,
+    now: Date,
+  ): Promise<string | null> {
+    const scope = subscriptionsOf(invoice.organizationId);
+    const uncarried = await FeeTables.immediateUpgrades.findOne(manager, scope, {
+      carriedAt: IsNull(),
+    });
+    if (!uncarried) return null;
+    const [verdict] = await manager.query<Array<{ carries: boolean }>>(
+      `SELECT pmtp_subscription_upgrade_carried_by($1, $2, $3, $4) AS carries`,
+      [invoice.organizationId, uncarried.upgradedTo, uncarried.takenAt, invoice.id],
+    );
+    if (!verdict?.carries) return null;
+    await FeeTables.immediateUpgrades.update(
+      manager,
+      scope,
+      { id: uncarried.id, carriedAt: IsNull() },
+      { carriedByInvoiceId: invoice.id, carriedAt: now },
+    );
+    return uncarried.id;
   }
 }
 

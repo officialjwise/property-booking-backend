@@ -1746,12 +1746,14 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
       expect(functions.map((row) => row.name)).toEqual([
         'pmtp_organization_entitlements',
         'pmtp_organization_subscription_live_covered',
+        'pmtp_organization_subscription_upgrade_recorded',
         'pmtp_organization_subscriptions_guard',
         'pmtp_subscription_chargeback_reversed',
         'pmtp_subscription_chargebacks_guard',
         'pmtp_subscription_chargebacks_reversed',
         'pmtp_subscription_cover',
         'pmtp_subscription_cover_end',
+        'pmtp_subscription_immediate_upgrades_guard',
         'pmtp_subscription_invoice_paid_complete',
         'pmtp_subscription_invoices_guard',
         'pmtp_subscription_invoices_upgrade_carried',
@@ -1763,6 +1765,7 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
         'pmtp_subscription_periods_guard',
         'pmtp_subscription_plan_versions_guard',
         'pmtp_subscription_plans_guard',
+        'pmtp_subscription_upgrade_carried_by',
       ]);
       expect(
         await query(

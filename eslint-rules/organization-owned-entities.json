@@ -327,6 +327,11 @@
       "scopedBy": ["organization_id"]
     },
     {
+      "entity": "SubscriptionImmediateUpgradeEntity",
+      "table": "subscription_immediate_upgrades",
+      "scopedBy": ["organization_id"]
+    },
+    {
       "entity": "AnalyticsEventEntity",
       "table": "analytics_events",
       "scopedBy": ["organization_id"]

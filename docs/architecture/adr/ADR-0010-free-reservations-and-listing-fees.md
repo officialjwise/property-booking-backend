@@ -13,13 +13,16 @@
   for, replacing that day's first upgrade rule; listing fees pause while collection is
   off; and why a subscription's chargeback gap is not invoiced. 2026-12-15, later
   still: an upgrade is carried by one invoice before a downgrade takes effect, and an
-  overdue listing's days are not invoiced
+  overdue listing's days are not invoiced. 2026-12-16: an immediate upgrade is the
+  organization's, once until paid for; upgrading every other month is accepted; and a
+  subscriber's pause days are not a listing's overdue days
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
   phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15;
   ADS-021 to ADS-025 revised, and FEE-010 to FEE-012, FEE-020 and INV-D8 settled, later
-  that day; ADS-021 to ADS-023 and ADS-025 amended, and FEE-012 settled, later still
+  that day; ADS-021 to ADS-023 and ADS-025 amended, and FEE-012 settled, later still;
+  ADS-021 to ADS-025 settled on 2026-12-16
 
 ## Context
 
@@ -382,6 +385,9 @@ and now gates listing-fee collection.
       about three weeks, and cancel before the next invoice.
       - The product owner accepts this deliberately.
       - No guard is built against it.
+      - **Amended on 2026-12-16: once per organization.** Cancelling and subscribing
+        again no longer opens it a second time before an invoice at the upgraded price
+        is paid. See "An immediate upgrade belongs to the organization", below.
     - Where the answer is silent, phase 8's evidence records how it is read: a month
       already paid in advance, and a trial, also run out on the better plan.
     - Requirements ADS-021, ADS-022, ADS-023 and ADS-025.
@@ -420,7 +426,8 @@ and now gates listing-fee collection.
       changelog, so the distinction is recorded here.
       - **The window accepted** is one partial month of the difference, once: an
         organization upgrades, uses the difference until the next invoice, and cancels.
-        It stands, and no guard is built against it.
+        It stands, and no guard is built against it. Since 2026-12-16 "once" is held
+        per organization, so a new subscription does not open it again (below).
       - **What was never accepted** is upgrading and changing back, repeated monthly.
         Each repeat bought another partial month of the difference, with no bound.
     - **Someone genuinely upgrading notices no difference.** An organization that
@@ -438,3 +445,49 @@ and now gates listing-fee collection.
       uncovered. A collection outage is not that. Do not make overdue days follow
       FEE-021.
     - Requirements FEE-012 and FEE-021.
+    - **It does not contradict a subscriber paying for its pause days** (2026-12-16,
+      below).
+  - **An immediate upgrade belongs to the organization, once until it is paid for.**
+    Decided by the product owner on 2026-12-16, answering the second question the carry
+    rule left open: an organization could upgrade, cancel before the next invoice,
+    subscribe again at the cheaper price, and upgrade again, every month, holding the
+    dearer plan at the full difference.
+    - **The window accepted was "upgrade and cancel, once". "Once" is what made it
+      acceptable.** Repeated through a new subscription it is the unbounded loophole
+      again by another door, so the acceptance does not carry to it.
+    - **The grace belongs to the organization, not the subscription.** An organization
+      that has taken an immediate upgrade, and has not paid an invoice at the upgraded
+      price since, does not get its next upgrade at once. That upgrade takes effect when
+      its invoice is paid.
+    - **One flag, checked once,** when an upgrade is asked for. Cancelling and
+      subscribing again does not reset it.
+    - **An honest customer never meets it.** One that upgrades pays the next invoice at
+      the new price, and its next upgrade is at once again. A repeat gamer pays first.
+    - Where the answer is silent, phase 8's evidence records how it is read: an upgrade
+      that waits takes effect with the month its invoice pays for, and never before that
+      invoice is paid.
+    - Requirements ADS-021, ADS-022, ADS-023 and ADS-025.
+  - **Upgrading every other month is accepted.** Decided by the product owner on
+    2026-12-16, answering the first question the carry rule left open: an organization
+    that upgrades on the first day of each month the change back takes effect holds the
+    dearer plan nearly always, paying the two prices in turn.
+    - **Known, bounded and accepted.** It is bounded at half the difference, and it costs
+      the organization a deliberate action every month.
+    - **Why it is not closed.** Every way of closing it adds state to the plan-change
+      machinery, and the asymmetry it uses is inherent:
+      - upgrades are immediate, because punishing an upgrade is bad;
+      - downgrades are deferred, because an immediate downgrade is a refund by another
+        name.
+    - **Revisit it when a real customer is seen doing it,** and not before.
+    - The test that pins it stays.
+    - Requirements ADS-021, ADS-022 and ADS-025.
+  - **A subscriber pays for its pause days, and that does not contradict an overdue
+    listing's days going unbilled.** Decided by the product owner on 2026-12-16,
+    answering the third question the carry rule left open. Nothing changes.
+    - **The platform does not raise new charges for its own outage, and it does not
+      discount a month a customer received in full.**
+    - The listing case was an extra invoice raised after the fact for outage days. The
+      subscription case is an ordinary month that happens to overlap one.
+    - The sentence stands beside both behaviours, in both evidence files, so that a
+      later reconciliation does not pair them up and make one match the other.
+    - Requirements ADS-024, FEE-012, FEE-017 and FEE-021.

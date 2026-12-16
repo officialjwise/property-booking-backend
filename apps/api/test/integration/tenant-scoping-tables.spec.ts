@@ -477,6 +477,12 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       touch: { status: 'void', voidedAt: new Date(0), voidReason: 'cancelled' },
     },
     {
+      table: 'subscription_immediate_upgrades',
+      repository: FeeTables.immediateUpgrades,
+      ownersOf: byOrganization,
+      touch: { takenAt: new Date(0) },
+    },
+    {
       table: 'storefronts',
       repository: StorefrontTables.storefronts,
       ownersOf: byOrganization,
@@ -1330,6 +1336,17 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
         paidByEvent: null,
         voidedAt: null,
         voidReason: null,
+      });
+      // The organization's immediate upgrade, not yet carried (ADR-0010, 2026-12-16).
+      await FeeTables.immediateUpgrades.insert(harness.dataSource.manager, subscriptionScope, {
+        id: crypto.randomUUID(),
+        organizationId,
+        subscriptionId,
+        upgradedTo: fixtureVersion!.id,
+        takenAt: subscribedAt,
+        takenBy: actorId,
+        carriedByInvoiceId: null,
+        carriedAt: null,
       });
       // A storefront with its slug, a scanned logo and a revision waiting for review.
       const storefrontScope = OrganizationScope.forSystem('scheduled-sweep', [organizationId]);

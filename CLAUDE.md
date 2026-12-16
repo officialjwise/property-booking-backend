@@ -530,6 +530,20 @@ PRT-021, and most of ANL-013 to ANL-025.
         repeated monthly, was never accepted, and is closed. Keep the two apart in any
         changelog. An upgrade kept, or changed back after paying an invoice at its price,
         is invoiced exactly as before.
+      - **The immediate upgrade belongs to the organization, once until it is paid
+        for** (2026-12-16). Until an invoice at an immediate upgrade's price is paid, the
+        organization's next upgrade waits for its invoice, on any subscription, so
+        cancelling and subscribing again does not reset it. One flag: a row of
+        `subscription_immediate_upgrades` not yet carried (`_one_uncarried`), checked
+        once in `changePlan` and carried in `pay()`. At commit,
+        `organization_subscriptions_upgrade_recorded` refuses an upgrade in force without
+        its row. A waiting upgrade is in force with the month its invoice pays for, never
+        before the payment. The view says which applies (`immediateUpgradeAvailable`).
+        Once the carrying invoice is paid, an upgrade is in force at once even over a
+        change back still waiting for its month, and clears it.
+      - **Upgrading every other month is accepted** (2026-12-16): bounded at half the
+        difference, for a deliberate action every month. Revisit it only when a real
+        customer is seen doing it. "Repeated" pins it; keep that test.
     - **A lost dispute is a chargeback**, in FEE-019's shape: the payment reversed once,
       the month it bought ended by `subscription_chargebacks`, and the entitlements ending
       with it, with no dunning. Proven by concurrent transactions in both orders and a
@@ -644,14 +658,20 @@ PRT-021, and most of ANL-013 to ANL-025.
     - an upgrade creates no invoice, so nothing lapses 14 days after one;
     - a chargeback's gap is deliberately not invoiced.
   - **The repeated upgrade is closed** (later still on 2026-12-15): an upgrade is carried
-    by one invoice before a downgrade takes effect. Three questions remain for the
-    product owner, in phase 8's evidence at its end:
-    - upgrading every other month still holds the dearer plan nearly always, paying the
-      two prices in turn, without bound;
-    - cancelling after an upgrade and subscribing again repeats the accepted window every
-      month, at the full difference;
-    - a subscription month paid after a collection pause is dated from the cover's end,
-      so the subscriber pays for its pause days. The overdue-days reason says a listing
-      should not. Should a subscriber?
+    by one invoice before a downgrade takes effect. The three questions it left were
+    answered on 2026-12-16, in phase 8's evidence at its end:
+    - upgrading every other month is accepted, as known and bounded;
+    - cancelling and subscribing again is closed: the immediate upgrade is the
+      organization's, once until it is paid for;
+    - a subscriber pays for its pause days, exactly as built. **The platform does not
+      raise new charges for its own outage, and it does not discount a month a customer
+      received in full.** The listing's overdue days would have been an extra invoice
+      for outage days; a subscription month that overlaps a pause is an ordinary month.
+      The sentence stands beside both, in both evidence files. Never make one match the
+      other.
+  - **The v0.8.0 release note is `docs/releases/v0.8.0.md`,** covering #55 to #59. The
+    release workflow does not read it: whoever cuts the release puts it on the release
+    page, as the file says. Only a human pushes the tag.
 - Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`,
-  with the follow-ups of later on 2026-12-15 at its end.
+  with the follow-ups of later on 2026-12-15 and the per-organization rule of 2026-12-16
+  at its end.
