@@ -319,18 +319,18 @@ that worked, and every place the plan above was wrong is said.
 
 **What exists:**
 
-| Resource        | Name and value                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------- |
-| Project         | `pmtp-staging` ("PMTP Staging"), in `daniel-org`, billing account `017F0C-788DED-9900A5`                  |
-| VM              | `pmtp-staging`, `e2-medium`, `europe-west1-b`, Ubuntu 24.04.5 LTS, x86_64                                 |
-| Address         | `pmtp-staging-ip`, static, **35.195.27.136**; internal 10.132.0.2                                         |
-| Database disk   | `pmtp-staging-data`, 30 GB balanced, `auto-delete=no`, mounted at **`/mnt/disks/pmtpdata`**               |
-| Firewall        | `pmtp-api-web` (80 and 443 from anywhere), `pmtp-api-iap-ssh` (22 from 35.235.240.0/20 only)              |
-| Bucket          | `gs://pmtp-staging-backups`, `europe-west1`, objects deleted after 14 days                                |
-| Image           | `pmtp-api:0.8.0`, built on the VM from the `v0.8.0` tag, 580 MB                                           |
-| Containers      | `pmtp-staging-api-1`, `pmtp-staging-postgres-1` (`postgis/postgis:16-3.4`), `pmtp-staging-redis-1`        |
-| Deploy user     | `deploy`, a system user in the `docker` group; owns `/srv/pmtp`                                           |
-| Files on the VM | `/srv/pmtp/compose.yml`, `/srv/pmtp/.env` (mode 600), `/srv/pmtp/backup.sh`, `/srv/pmtp/src` (the source) |
+| Resource        | Name and value                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project         | `pmtp-staging` ("PMTP Staging"), in `daniel-org`, billing account `017F0C-788DED-9900A5`                                                    |
+| VM              | `pmtp-staging`, `e2-medium`, `europe-west1-b`, Ubuntu 24.04.5 LTS, x86_64                                                                   |
+| Address         | `pmtp-staging-ip`, static, **35.195.27.136**; internal 10.132.0.2                                                                           |
+| Database disk   | `pmtp-staging-data`, 30 GB balanced, `auto-delete=no`, mounted at **`/mnt/disks/pmtpdata`**                                                 |
+| Firewall        | `pmtp-api-web` (80 and 443 from anywhere), `pmtp-api-iap-ssh` (22 from 35.235.240.0/20 only)                                                |
+| Bucket          | `gs://pmtp-staging-backups`, `europe-west1`, objects deleted after 14 days                                                                  |
+| Image           | `pmtp-api:0.8.0`, built on the VM from the `v0.8.0` tag, 580 MB                                                                             |
+| Containers      | `pmtp-staging-api-1`, `pmtp-staging-postgres-1` (`postgis/postgis:16-3.4`), `pmtp-staging-redis-1`; `pmtp-staging-caddy-1` since TLS, below |
+| Deploy user     | `deploy`, a system user in the `docker` group; owns `/srv/pmtp`                                                                             |
+| Files on the VM | `/srv/pmtp/compose.yml`, `/srv/pmtp/.env` (mode 600), `/srv/pmtp/backup.sh`, `/srv/pmtp/src` (the source)                                   |
 
 #### What the script got wrong
 
@@ -582,9 +582,33 @@ exist, so:
    `https://`, the CORS preflight below over HTTPS, and nothing answering on the
    bare address's port 80 but Caddy.
 
-On 2026-12-16 the record did not exist: the name had no `A` record. Steps 1 to 4
-are not done, and until they are, the API still answers plain HTTP at
-`http://35.195.27.136`. This section is updated when they are.
+**Done on 2026-12-16,** once the product owner had added the record:
+
+- The record answered `35.195.27.136` from 1.1.1.1 and 8.8.8.8.
+- `compose.yml` and `Caddyfile` were copied to `/srv/pmtp`; the old compose file is
+  kept beside them as `compose.yml.before-caddy`. `API_DOMAIN` was added to `.env`,
+  and `docker compose -f compose.yml up -d` recreated the API without its port and
+  started Caddy.
+- Caddy obtained the certificate on its first attempt, within 25 seconds.
+
+| Check, from outside                                                          | Result                                                                                        |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `https://api.bytebeaconenterprise.com/api/v1/health/live`, `/ready`, `/info` | 200, 200, 200, over HTTP/2. `info` reports `0.8.0` and commit `5d82c05…`                      |
+| The certificate                                                              | `CN=api.bytebeaconenterprise.com`, Let's Encrypt `YE1`, until 2027-03-16; verifies, TLS 1.3   |
+| `http://api.bytebeaconenterprise.com/…`                                      | 308 to the same path over `https://`                                                          |
+| The CORS preflight over HTTPS                                                | The two listed origins echoed; an unrelated origin not                                        |
+| Ports 22, 3000, 5432, 6379 and Caddy's admin port 2019                       | All closed. Only 80 and 443 answer, both Caddy                                                |
+| A client's own `X-Forwarded-For`                                             | Ignored: four requests with four invented addresses drew down one rate-limit budget, not four |
+| `pnpm test:smoke` against `https://api.bytebeaconenterprise.com`             | 5 of 6, the same as over plain HTTP: only "does not expose the API explorer" fails, by design |
+
+One trap: a machine that looked the name up before the record existed caches the
+"no such name" answer for a while. `curl --resolve
+api.bytebeaconenterprise.com:443:35.195.27.136` tests the real certificate
+meanwhile.
+
+The bare address now answers port 80 with Caddy's redirect, and port 443 not at
+all, because no certificate names it. **The API's address for anyone is
+`https://api.bytebeaconenterprise.com`.**
 
 #### CORS_ORIGINS and WEB_APP_URL
 
