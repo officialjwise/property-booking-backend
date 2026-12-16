@@ -1,0 +1,23 @@
+# The staging API's TLS front: Caddy obtains and renews the certificate for
+# API_DOMAIN itself, redirects HTTP to HTTPS, and proxies everything to the
+# API container. docs/operations/deployment.md, "TLS with Caddy", says when it
+# can be brought up: not before API_DOMAIN resolves to the VM's address, or the
+# certificate challenge cannot succeed.
+{
+	servers {
+		# The firewall opens TCP 80 and 443 only. Advertising HTTP/3, which is
+		# UDP, would send browsers to a port nobody can reach.
+		protocols h1 h2
+	}
+}
+
+{$API_DOMAIN} {
+	# Caddy replaces any X-Forwarded-For a client sends with the address it
+	# saw, and the API trusts exactly one proxy hop (create-app.ts), so rate
+	# limits and sign-in lockouts key on the real client. Server-sent events
+	# (ADR-0009) are flushed as they arrive without further configuration.
+	#
+	# No access log: a query string can carry a map viewport, and the API's
+	# own logs already pass through its redaction layer.
+	reverse_proxy api:3000
+}

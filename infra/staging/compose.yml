@@ -1,5 +1,5 @@
-# The staging host on Google Cloud: the API, Postgres with PostGIS, and Redis,
-# on one Docker network. docs/operations/deployment.md, "Staging on Google
+# The staging host on Google Cloud: Caddy, the API, Postgres with PostGIS, and
+# Redis, on one Docker network. docs/operations/deployment.md, "Staging on Google
 # Cloud", says how the host is made and how this file is used.
 #
 # Run from /srv/pmtp as the deploy user, beside the .env that holds every
@@ -7,7 +7,9 @@
 #
 #   docker compose -f compose.yml up -d
 #
-# Postgres and Redis publish no host port. Only the API is published, on 80.
+# Only Caddy publishes host ports, 80 and 443, and proxies to the API. The API,
+# Postgres and Redis publish none. Caddy needs API_DOMAIN in .env and a DNS
+# record pointing it at the VM before it can obtain a certificate.
 #
 # Every data mount is a bind into the database disk with create_host_path off.
 # If the disk is not mounted, the container refuses to start, rather than
@@ -70,12 +72,41 @@ services:
         target: /data/storage
         bind:
           create_host_path: false
-    ports:
-      - "80:3000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    networks: [pmtp]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN must be set in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+      # Certificates and the ACME account. Kept on the database disk, so a
+      # recreated container does not ask the certificate authority again and
+      # run into its rate limits.
+      - type: bind
+        source: /mnt/disks/pmtpdata/caddy/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/disks/pmtpdata/caddy/config
+        target: /config
+        bind:
+          create_host_path: false
+    depends_on:
+      api:
         condition: service_healthy
     networks: [pmtp]
 
