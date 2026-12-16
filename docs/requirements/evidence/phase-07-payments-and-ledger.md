@@ -3816,7 +3816,22 @@ cover's end and the payment are never invoiced. They are:
 dated from the cover's end, as every month in dunning is. So a subscriber who pays once
 collection resumes pays for the days it held its entitlements while collection was off.
 The decision is about listing fees, and nothing changed for subscriptions. Phase 8's
-evidence asks whether the same reason applies to them.
+evidence asked whether the same reason applies to them.
+
+**It does not, and the two do not contradict each other** (the product owner,
+2026-12-16; ADR-0010). The subscriber keeps paying for its pause days, exactly as built.
+Read the two behaviours together, and never make one match the other:
+
+> The platform does not raise new charges for its own outage, and it does not discount a
+> month a customer received in full.
+
+- **The listing case** was an extra invoice raised after the fact for outage days. Not
+  raising it is the first half of the sentence.
+- **The subscription case** is an ordinary month that happens to overlap one. The
+  subscriber held its entitlements on every day of it, so charging the month in full is
+  the second half.
+- Phase 8's evidence carries the same sentence beside the subscription behaviour, under
+  "Dunning stops while fee collection is off".
 
 ### The contract
 
