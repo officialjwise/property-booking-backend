@@ -1,0 +1,83 @@
+# The staging host on Google Cloud: the API, Postgres with PostGIS, and Redis,
+# on one Docker network. docs/operations/deployment.md, "Staging on Google
+# Cloud", says how the host is made and how this file is used.
+#
+# Run from /srv/pmtp as the deploy user, beside the .env that holds every
+# setting and secret (mode 600, never committed):
+#
+#   docker compose -f compose.yml up -d
+#
+# Postgres and Redis publish no host port. Only the API is published, on 80.
+#
+# Every data mount is a bind into the database disk with create_host_path off.
+# If the disk is not mounted, the container refuses to start, rather than
+# Docker creating an empty directory on the boot disk and Postgres initialising
+# a fresh, empty database there.
+
+name: pmtp-staging
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pmtp
+      POSTGRES_DB: pmtp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      # A subdirectory, because the disk's root holds lost+found.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - type: bind
+        source: /mnt/disks/pmtpdata/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmtp -d pmtp"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [pmtp]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - type: bind
+        source: /mnt/disks/pmtpdata/redis
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    networks: [pmtp]
+
+  api:
+    image: pmtp-api:${APP_IMAGE_TAG:?APP_IMAGE_TAG must be set in .env}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The container's user, node, cannot write under /app, where the default
+      # .local/storage would go. Uploads live on the database disk instead.
+      STORAGE_LOCAL_PATH: /data/storage
+    volumes:
+      - type: bind
+        source: /mnt/disks/pmtpdata/storage
+        target: /data/storage
+        bind:
+          create_host_path: false
+    ports:
+      - "80:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [pmtp]
+
+networks:
+  pmtp:

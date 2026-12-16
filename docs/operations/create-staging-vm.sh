@@ -42,7 +42,9 @@ say() { printf '\n== %s\n' "$1"; }
 have() { gcloud "$@" >/dev/null 2>&1; }
 
 say "Checking the active configuration"
-gcloud config list --project 2>/dev/null
+# `gcloud config list --project` is not a valid invocation, and with set -e its
+# hidden error ended the script here before it created anything.
+gcloud config list 2>&1
 echo "Account: $(gcloud config get-value account 2>/dev/null)"
 echo "Project: ${PROJECT}   Zone: ${ZONE}"
 echo
@@ -106,6 +108,19 @@ else
     --network default --action ALLOW --rules tcp:22 \
     --source-ranges "${IAP_RANGE}" --target-tags "${TAG}"
 fi
+
+say "Firewall: closing the default network's public SSH and RDP"
+# A project's default network is created with default-allow-ssh and
+# default-allow-rdp open to 0.0.0.0/0 on every instance. While either is
+# enabled, port 22 is open to the internet whatever the rule above says.
+# Disabled rather than deleted, so the change is visible and reversible.
+for RULE in default-allow-ssh default-allow-rdp; do
+  if have compute firewall-rules describe "${RULE}" --project "${PROJECT}"; then
+    gcloud compute firewall-rules update "${RULE}" --disabled --project "${PROJECT}"
+  else
+    echo "${RULE} does not exist."
+  fi
+done
 
 say "Backup bucket"
 if have storage buckets describe "gs://${BUCKET}" --project "${PROJECT}"; then
