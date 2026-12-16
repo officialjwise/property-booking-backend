@@ -12,6 +12,7 @@ import type { AppConfig } from '../../src/config/app-config';
 import { SubscriptionEndingsAndPauses1797500000000 } from '../../src/infrastructure/database/migrations/1797500000000-SubscriptionEndingsAndPauses';
 import { SubscriptionUpgradesInPlace1797520000000 } from '../../src/infrastructure/database/migrations/1797520000000-SubscriptionUpgradesInPlace';
 import { SubscriptionUpgradesCarried1797530000000 } from '../../src/infrastructure/database/migrations/1797530000000-SubscriptionUpgradesCarried';
+import { SubscriptionImmediateUpgrades1797540000000 } from '../../src/infrastructure/database/migrations/1797540000000-SubscriptionImmediateUpgrades';
 import { FeeCollectionPauses } from '../../src/modules/fees/application/fee-collection-pauses';
 import { OrganizationEntitlements } from '../../src/modules/fees/application/subscriptions/entitlements';
 import { SubscriptionLifecycle } from '../../src/modules/fees/application/subscriptions/subscription-lifecycle';
@@ -97,6 +98,16 @@ const DAY_MS = 86_400_000;
  *   which notices no difference, and for the loop the rule closes, with the
  *   races against the invoice that carries the upgrade and a guard the
  *   database holds on its own.
+ * - The immediate upgrade belongs to the organization, once until it is paid
+ *   for (ADR-0010, 2026-12-16). An organization holding an upgrade it took
+ *   at once, with no invoice at its price paid since, gets its next upgrade
+ *   when that upgrade's invoice is paid, on this subscription or a later
+ *   one. Proven for the honest customer, who never meets it, and for
+ *   cancelling and subscribing again, which does not reset it, with the
+ *   races and the guards the database holds on its own. Three tests above
+ *   asserted a second upgrade in force at once before any invoice; each now
+ *   pays an invoice between, or asserts the wait, and the evidence file says
+ *   which.
  */
 describe('upgrades in force at once, chargebacks, and dunning paused while collection is off (ADS-021 to ADS-025, FEE-017, FEE-019)', () => {
   let harness: ApplicationHarness;
@@ -264,6 +275,13 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
    * writes an ending; one already written stands, and every reader honours it.
    * The fresh month that rule started is issued by the billing job, from the
    * ending, as that rule issued it.
+   *
+   * Since 2026-12-16 a subscription standing at an upgrade no invoice has
+   * carried is its organization's one immediate upgrade
+   * (`organization_subscriptions_upgrade_recorded`), and
+   * `SubscriptionImmediateUpgrades1797540000000` recorded one for each such
+   * subscription it found. This writes that record too, as the migration
+   * leaves a database the first rule wrote to.
    */
   const endedByEarlierUpgrade = async (
     subscriptionId: string,
@@ -284,6 +302,13 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
             SET plan_version_id = $2, scheduled_plan_version_id = NULL, version = version + 1
           WHERE id = $1`,
         [subscriptionId, to.version.id],
+      );
+      await manager.query(
+        `INSERT INTO subscription_immediate_upgrades
+           (id, organization_id, subscription_id, upgraded_to, taken_at, taken_by)
+         SELECT gen_random_uuid(), s.organization_id, s.id, $2, $3, $4
+           FROM organization_subscriptions s WHERE s.id = $1`,
+        [subscriptionId, to.version.id, harness.clock.now(), agency.administrator.userId],
       );
     });
     await runJob();
@@ -766,7 +791,13 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       const subscription = record.subscription.id;
       at('2027-05-10T09:00:00.000Z');
       await upgrade(middle);
-      at('2027-05-20T09:00:00.000Z');
+      // Since 2026-12-16 a second upgrade is in force at once only after an
+      // invoice at the first one's price is paid (ADR-0010): June, paid in
+      // advance at the middle version, carries it.
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      await pay((await invoicesOf(subscription))[1]!.id);
+      at('2027-05-28T09:00:00.000Z');
       await upgrade(dear);
       expect(await upgradesOf(subscription)).toEqual([
         {
@@ -777,17 +808,23 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         {
           period: '[2027-05-03,2027-06-03)',
           upgraded_to: dear.version.id,
-          effective_at: '2027-05-20T09:00:00.000Z',
+          effective_at: '2027-05-28T09:00:00.000Z',
+        },
+        {
+          period: '[2027-06-03,2027-07-03)',
+          upgraded_to: dear.version.id,
+          effective_at: '2027-05-28T09:00:00.000Z',
         },
       ]);
       const versionAt = async (instant: string) =>
         (await held(agency, new Date(instant))).planVersionId;
       expect(await versionAt('2027-05-10T08:59:59.999Z')).toBe(cheap.version.id);
       expect(await versionAt('2027-05-10T09:00:00.000Z')).toBe(middle.version.id);
-      expect(await versionAt('2027-05-20T08:59:59.999Z')).toBe(middle.version.id);
-      expect(await versionAt('2027-05-20T09:00:00.000Z')).toBe(dear.version.id);
+      expect(await versionAt('2027-05-28T08:59:59.999Z')).toBe(middle.version.id);
+      expect(await versionAt('2027-05-28T09:00:00.000Z')).toBe(dear.version.id);
       expect(await versionAt('2027-06-02T23:59:59.999Z')).toBe(dear.version.id);
-      expect(await invoicesOf(subscription)).toHaveLength(1);
+      expect(await versionAt('2027-07-02T23:59:59.999Z')).toBe(dear.version.id);
+      expect(await invoicesOf(subscription)).toHaveLength(2);
     });
 
     it('a version not dearer per month waits for the next month, as before', async () => {
@@ -1256,23 +1293,30 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       const subscription = record.subscription.id;
       at('2027-05-10T09:00:00.000Z');
       await upgrade(middle);
-      at('2027-05-20T09:00:00.000Z');
-      await upgrade(dear);
-      at('2027-05-21T09:00:00.000Z');
-      expect((await changeTo(middle)).nextPlanFrom).toBe('2027-07-03');
+      // Since 2026-12-16 the second upgrade is in force at once only after an
+      // invoice at the first one's price is paid (ADR-0010): June, at the
+      // middle version, carries it.
       at('2027-05-27T09:00:00.000Z');
       await runJob();
       await pay((await invoicesOf(subscription))[1]!.id);
+      at('2027-05-28T09:00:00.000Z');
+      expect((await upgrade(dear)).plan.version.id).toBe(dear.version.id);
+      at('2027-05-29T09:00:00.000Z');
+      expect((await changeTo(middle)).nextPlanFrom).toBe('2027-08-03');
       at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      await pay((await invoicesOf(subscription))[2]!.id);
+      at('2027-07-27T09:00:00.000Z');
       await runJob();
       expect(await billOf(subscription)).toEqual([
         ['paid', '2027-05-03', '5000', cheap.version.id],
-        ['paid', '2027-06-03', '25000', dear.version.id],
-        ['issued', '2027-07-03', '12000', middle.version.id],
+        ['paid', '2027-06-03', '12000', middle.version.id],
+        ['paid', '2027-07-03', '25000', dear.version.id],
+        ['issued', '2027-08-03', '12000', middle.version.id],
       ]);
     });
 
-    it('an upgrade while a change back waits clears it: nothing waits, and the next invoice is at the new upgrade’s price', async () => {
+    it('an upgrade while a change back waits replaces it: since 2026-12-16 the upgrade waits for the next invoice, at its price, and the change back no longer waits', async () => {
       const middle = await publishPlan(harness, {
         entitlements: { ...LITTLE, feedAccess: true },
         priceMinor: 120_00,
@@ -1283,10 +1327,18 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       await upgrade(middle);
       at('2027-05-11T09:00:00.000Z');
       expect((await changeTo(cheap)).nextPlanFrom).toBe('2027-07-03');
+      // A change back waits only while an upgrade is uncarried, and then the
+      // organization's flag is set: this upgrade waits for its invoice
+      // (ADR-0010, 2026-12-16). Until 2026-12-16 it was in force at once.
       at('2027-05-12T09:00:00.000Z');
       const upgraded = await upgrade(dear);
-      expect(upgraded.plan.version.id).toBe(dear.version.id);
-      expect(upgraded).toMatchObject({ nextPlan: null, nextPlanFrom: null });
+      expect(upgraded.plan.version.id).toBe(middle.version.id);
+      expect(upgraded.nextPlan!.version.id).toBe(dear.version.id);
+      expect(upgraded).toMatchObject({
+        nextPlanFrom: '2027-06-03',
+        immediateUpgradeAvailable: false,
+      });
+      expect(upgraded.entitlements).toMatchObject({ planVersionId: middle.version.id });
       expect(await scheduledFromOf(subscription)).toBeNull();
       at('2027-05-27T09:00:00.000Z');
       await runJob();
@@ -1294,6 +1346,12 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         ['paid', '2027-05-03', '5000', cheap.version.id],
         ['issued', '2027-06-03', '25000', dear.version.id],
       ]);
+      // Paid in advance: in force with the month it pays for.
+      await pay((await invoicesOf(subscription))[1]!.id);
+      expect((await held()).planVersionId).toBe(middle.version.id);
+      expect((await read()).immediateUpgradeAvailable).toBe(true);
+      at('2027-06-03T00:00:00.000Z');
+      expect((await held()).planVersionId).toBe(dear.version.id);
     });
 
     it('a version as dear as the upgrade is no downgrade: it applies from the next month, and that invoice carries the upgrade', async () => {
@@ -1435,11 +1493,17 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       expect(await versionAt('2027-07-04T08:59:59.999Z')).toBe(cheap.version.id);
       expect(await versionAt('2027-08-15T09:00:00.000Z')).toBe(dear.version.id);
       expect(await versionAt('2027-09-03T00:00:00.000Z')).toBe(cheap.version.id);
-      // What the rule leaves open, pinned so that closing it is a decision:
+      // What the rule leaves open, pinned so that changing it is a decision:
       // July, invoiced at the cheaper price, runs on the dearer plan from its
       // upgrade, as May did. Upgraded every other month, an organization
       // holds the dearer plan nearly always, paying the two prices in turn.
-      // That is for the product owner (phase 8's evidence, "The carry rule").
+      // The product owner accepted this on 2026-12-16 as known and bounded:
+      // at most half the difference, for a deliberate action every month;
+      // upgrades are at once because punishing one is bad, and downgrades
+      // wait because one at once is a refund by another name. Revisit only
+      // when a real customer is seen doing it (ADR-0010). Each upgrade here
+      // is in force at once because June and August, at the upgraded price,
+      // carried the one before it (ADR-0010, 2026-12-16).
       expect(await versionAt('2027-07-15T09:00:00.000Z')).toBe(dear.version.id);
     });
 
@@ -1781,6 +1845,938 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       await changeTo(cheap);
       expect(await revertRefusal(new SubscriptionUpgradesCarried1797530000000())).toContain(
         '1 downgrade(s) waiting for an upgrade to be carried',
+      );
+    });
+  });
+
+  /* ======================================= the immediate upgrade, once per organization */
+
+  describe('the immediate upgrade belongs to the organization, once until it is paid for (ADR-0010, 2026-12-16; ADS-021, ADS-022, ADS-023, ADS-025)', () => {
+    let middle: PlanVersionRecord;
+
+    beforeEach(async () => {
+      middle = await publishPlan(harness, {
+        entitlements: { ...LITTLE, feedAccess: true },
+        priceMinor: 120_00,
+      });
+    });
+
+    /** Each invoice as [status, month, total, version], earliest first. */
+    const billOf = async (subscriptionId: string) =>
+      (await invoicesOf(subscriptionId)).map((i) => [
+        i.status,
+        i.start,
+        i.total,
+        i.plan_version_id,
+      ]);
+    const cancel = async (who: Subscriber = agency) =>
+      changeSubscription(harness, await signedIn(who), who.organizationId, {
+        cancelAtPeriodEnd: true,
+      });
+    /** The organization's immediate upgrades, in the order taken. */
+    const immediateUpgradesOf = (who: Subscriber = agency) =>
+      query<
+        Array<{
+          subscription_id: string;
+          upgraded_to: string;
+          taken_at: string;
+          carried_by: string | null;
+        }>
+      >(
+        `SELECT subscription_id, upgraded_to,
+                to_char(taken_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS taken_at,
+                carried_by_invoice_id AS carried_by
+           FROM subscription_immediate_upgrades
+          WHERE organization_id = $1 ORDER BY taken_at, id`,
+        [who.organizationId],
+      );
+    const versionHeld = async (who: Subscriber = agency) => (await held(who)).planVersionId;
+    const changesOf = (subscriptionId: string) =>
+      query<Array<{ metadata: Record<string, unknown> }>>(
+        `SELECT metadata FROM audit_events WHERE action = $1 AND target_id = $2
+          ORDER BY occurred_at`,
+        [AuditAction.SubscriptionChanged, subscriptionId],
+      );
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('an honest customer never meets it: upgraded, the upgraded price paid, and upgraded again at once', async () => {
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      expect(record.immediateUpgradeAvailable).toBe(true);
+
+      at('2027-05-10T09:00:00.000Z');
+      const first = await upgrade(middle);
+      expect(first.plan.version.id).toBe(middle.version.id);
+      expect(first).toMatchObject({
+        nextPlan: null,
+        nextPlanFrom: null,
+        immediateUpgradeAvailable: false,
+      });
+      expect(first.entitlements).toMatchObject({ planVersionId: middle.version.id });
+
+      // June, invoiced at the upgraded price and paid, carries it.
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const june = (await invoicesOf(subscription))[1]!;
+      expect(june).toMatchObject({ total: '12000', plan_version_id: middle.version.id });
+      expect((await read()).immediateUpgradeAvailable).toBe(false);
+      await pay(june.id);
+      expect((await read()).immediateUpgradeAvailable).toBe(true);
+
+      at('2027-06-10T09:00:00.000Z');
+      const second = await upgrade(dear);
+      expect(second.plan.version.id).toBe(dear.version.id);
+      expect(second).toMatchObject({
+        nextPlan: null,
+        nextPlanFrom: null,
+        immediateUpgradeAvailable: false,
+      });
+      expect(second.entitlements).toMatchObject({ planVersionId: dear.version.id });
+      expect(await immediateUpgradesOf()).toEqual([
+        {
+          subscription_id: subscription,
+          upgraded_to: middle.version.id,
+          taken_at: '2027-05-10T09:00:00.000Z',
+          carried_by: june.id,
+        },
+        {
+          subscription_id: subscription,
+          upgraded_to: dear.version.id,
+          taken_at: '2027-06-10T09:00:00.000Z',
+          carried_by: null,
+        },
+      ]);
+      // Recorded where each happened: the upgrade names its record, and the
+      // payment the one it carried.
+      const ids = await query<Array<{ id: string }>>(
+        `SELECT id FROM subscription_immediate_upgrades ORDER BY taken_at`,
+      );
+      expect((await changesOf(subscription)).map((row) => row.metadata.immediateUpgradeId)).toEqual(
+        ids.map((row) => row.id),
+      );
+      expect(
+        await query(
+          `SELECT metadata->>'immediateUpgradeCarried' AS carried FROM audit_events
+            WHERE action = $1 AND target_id = $2`,
+          [AuditAction.SubscriptionInvoicePaid, june.id],
+        ),
+      ).toEqual([{ carried: ids[0]!.id }]);
+    });
+
+    it('upgraded at once, cancelled and subscribed again: the next upgrade waits for its invoice, changes nothing held, and is in force with the month that invoice pays for', async () => {
+      const first = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-05-04T09:00:00.000Z');
+      expect((await upgrade(dear)).plan.version.id).toBe(dear.version.id);
+      at('2027-05-05T09:00:00.000Z');
+      await cancel();
+      // The month runs out on the better plan and nothing more is charged:
+      // the window the product owner accepted, once.
+      at('2027-06-02T23:59:59.999Z');
+      expect(await versionHeld()).toBe(dear.version.id);
+
+      at('2027-06-03T09:00:00.000Z');
+      const second = (await subscribedAndPaid(cheap)).subscription.id;
+      expect(await stateOf(first)).toEqual({ state: 'ended', end_reason: 'cancelled' });
+      expect(await billOf(first)).toEqual([['paid', '2027-05-03', '5000', cheap.version.id]]);
+      // The flag is the organization's: subscribing again does not reset it.
+      expect((await read()).immediateUpgradeAvailable).toBe(false);
+
+      at('2027-06-04T09:00:00.000Z');
+      const waiting = await upgrade(dear);
+      expect(waiting.subscription.id).toBe(second);
+      expect(waiting.plan.version.id).toBe(cheap.version.id);
+      expect(waiting.nextPlan!.version.id).toBe(dear.version.id);
+      expect(waiting).toMatchObject({
+        coveredUntil: '2027-07-03',
+        nextPlanFrom: '2027-07-03',
+        openInvoiceId: null,
+        immediateUpgradeAvailable: false,
+      });
+      expect(waiting.entitlements).toMatchObject({ planVersionId: cheap.version.id });
+      expect(await upgradesOf(second)).toEqual([]);
+      expect((await changesOf(second)).map((row) => row.metadata)).toEqual([
+        {
+          fromPlanVersionId: cheap.version.id,
+          scheduledPlanVersionId: dear.version.id,
+          scheduledFrom: null,
+          upgradeWaitsForInvoice: true,
+        },
+      ]);
+
+      // Its invoice is the next, at its price; until it is paid nothing changes.
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      expect(await billOf(second)).toEqual([
+        ['paid', '2027-06-03', '5000', cheap.version.id],
+        ['issued', '2027-07-03', '25000', dear.version.id],
+      ]);
+      expect(await versionHeld()).toBe(cheap.version.id);
+      // Paid in advance: in force from the first day of the month it pays
+      // for, not from the payment.
+      await pay((await read()).openInvoiceId!);
+      const paid = await read();
+      expect(paid.plan.version.id).toBe(dear.version.id);
+      expect(paid).toMatchObject({
+        nextPlan: null,
+        nextPlanFrom: null,
+        coveredUntil: '2027-08-03',
+        immediateUpgradeAvailable: true,
+      });
+      expect(paid.entitlements).toMatchObject({ planVersionId: cheap.version.id });
+      at('2027-07-02T23:59:59.999Z');
+      expect(await versionHeld()).toBe(cheap.version.id);
+      at('2027-07-03T00:00:00.000Z');
+      expect(await versionHeld()).toBe(dear.version.id);
+      // Carried by the later subscription's invoice; the record stays with
+      // the subscription that took it.
+      expect(await immediateUpgradesOf()).toEqual([
+        {
+          subscription_id: first,
+          upgraded_to: dear.version.id,
+          taken_at: '2027-05-04T09:00:00.000Z',
+          carried_by: (await invoicesOf(second))[1]!.id,
+        },
+      ]);
+    });
+
+    it('the loop the rule closes: upgraded at once, cancelled and subscribed again, month after month; the difference is held unpaid once, and only an invoice at the upgraded price clears the flag', async () => {
+      // May: the window the product owner accepted, once.
+      const may = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-05-04T09:00:00.000Z');
+      await upgrade(dear);
+      expect(await versionHeld()).toBe(dear.version.id);
+      at('2027-05-05T09:00:00.000Z');
+      await cancel();
+      /** Subscribed again, upgraded and cancelled: the loop, a month later. */
+      const again = async (month: string) => {
+        at(`${month}-03T09:00:00.000Z`);
+        const subscription = (await subscribedAndPaid(cheap)).subscription.id;
+        expect((await read()).immediateUpgradeAvailable).toBe(false);
+        at(`${month}-04T09:00:00.000Z`);
+        expect((await upgrade(dear)).plan.version.id).toBe(cheap.version.id);
+        expect(await versionHeld()).toBe(cheap.version.id);
+        at(`${month}-05T09:00:00.000Z`);
+        await cancel();
+        at(`${month}-20T09:00:00.000Z`);
+        expect(await versionHeld()).toBe(cheap.version.id);
+        return subscription;
+      };
+      const june = await again('2027-06');
+      const july = await again('2027-07');
+      // One immediate upgrade, ever, and still not carried.
+      expect(await immediateUpgradesOf()).toEqual([
+        {
+          subscription_id: may,
+          upgraded_to: dear.version.id,
+          taken_at: '2027-05-04T09:00:00.000Z',
+          carried_by: null,
+        },
+      ]);
+      expect(await upgradesOf(june)).toEqual([]);
+      expect(await upgradesOf(july)).toEqual([]);
+      // Each month at the cheaper price, and the dearer plan held in May alone.
+      expect(await billOf(june)).toEqual([['paid', '2027-06-03', '5000', cheap.version.id]]);
+      expect(await billOf(july)).toEqual([['paid', '2027-07-03', '5000', cheap.version.id]]);
+
+      // August: subscribed again, and the upgrade's invoice paid. It is in
+      // force with its month, and the flag is clear.
+      at('2027-08-03T09:00:00.000Z');
+      const august = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-08-04T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-08-27T09:00:00.000Z');
+      await runJob();
+      await pay((await read()).openInvoiceId!);
+      expect((await read()).immediateUpgradeAvailable).toBe(true);
+      at('2027-09-03T00:00:00.000Z');
+      expect(await versionHeld()).toBe(dear.version.id);
+      expect((await immediateUpgradesOf()).map((row) => row.carried_by)).toEqual([
+        (await invoicesOf(august))[1]!.id,
+      ]);
+    });
+
+    it('a fresh trial, on another plan, does not reset it either: the upgrade waits for the first invoice, at the trial’s end, and the trial runs out on its own version', async () => {
+      const trialPlan = await publishPlan(harness, {
+        entitlements: LITTLE,
+        priceMinor: 50_00,
+        trialDays: 14,
+      });
+      await subscribedAndPaid(cheap);
+      at('2027-05-04T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-05-05T09:00:00.000Z');
+      await cancel();
+
+      at('2027-06-03T09:00:00.000Z');
+      const trial = await subscribed(trialPlan);
+      expect(trial).toMatchObject({
+        standing: SubscriptionStanding.Trial,
+        immediateUpgradeAvailable: false,
+      });
+      at('2027-06-04T09:00:00.000Z');
+      const waiting = await upgrade(dear);
+      expect(waiting.plan.version.id).toBe(trialPlan.version.id);
+      expect(waiting.nextPlan!.version.id).toBe(dear.version.id);
+      expect(waiting).toMatchObject({ coveredUntil: '2027-06-17', nextPlanFrom: '2027-06-17' });
+      expect(waiting.entitlements).toMatchObject({
+        standing: SubscriptionStanding.Trial,
+        planVersionId: trialPlan.version.id,
+      });
+      expect(await upgradesOf(trial.subscription.id)).toEqual([]);
+      // The first invoice, seven days before the trial ends, is at its price.
+      at('2027-06-10T09:00:00.000Z');
+      await runJob();
+      expect(await billOf(trial.subscription.id)).toEqual([
+        ['issued', '2027-06-17', '25000', dear.version.id],
+      ]);
+      expect(await versionHeld()).toBe(trialPlan.version.id);
+    });
+
+    it('two upgrades before an invoice: the first is in force at once, and the second waits for the next invoice, which carries the first; an honest customer who upgrades twice in a month meets the rule', async () => {
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-20T09:00:00.000Z');
+      const second = await upgrade(dear);
+      expect(second.plan.version.id).toBe(middle.version.id);
+      expect(second.nextPlan!.version.id).toBe(dear.version.id);
+      expect(second).toMatchObject({
+        nextPlanFrom: '2027-06-03',
+        immediateUpgradeAvailable: false,
+      });
+      expect(second.entitlements).toMatchObject({ planVersionId: middle.version.id });
+      expect(await upgradesOf(subscription)).toEqual([
+        {
+          period: '[2027-05-03,2027-06-03)',
+          upgraded_to: middle.version.id,
+          effective_at: '2027-05-10T09:00:00.000Z',
+        },
+      ]);
+
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      expect(await billOf(subscription)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['issued', '2027-06-03', '25000', dear.version.id],
+      ]);
+      await pay((await invoicesOf(subscription))[1]!.id);
+      const paid = await read();
+      expect(paid.plan.version.id).toBe(dear.version.id);
+      expect(paid).toMatchObject({
+        nextPlan: null,
+        coveredUntil: '2027-07-03',
+        immediateUpgradeAvailable: true,
+      });
+      const versionAt = async (instant: string) =>
+        (await held(agency, new Date(instant))).planVersionId;
+      expect(await versionAt('2027-05-20T09:00:00.000Z')).toBe(middle.version.id);
+      expect(await versionAt('2027-06-02T23:59:59.999Z')).toBe(middle.version.id);
+      expect(await versionAt('2027-06-03T00:00:00.000Z')).toBe(dear.version.id);
+      expect((await immediateUpgradesOf()).map((row) => [row.upgraded_to, row.carried_by])).toEqual(
+        [[middle.version.id, (await invoicesOf(subscription))[1]!.id]],
+      );
+    });
+
+    it('a waiting upgrade withdrawn, by null or by naming the version in force: its invoice is replaced at the price in force, and the flag stays until an invoice at the first upgrade’s price is paid', async () => {
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-20T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+
+      at('2027-05-28T09:00:00.000Z');
+      const cleared = await changeSubscription(harness, await signedIn(), agency.organizationId, {
+        nextPlanVersionId: null,
+      });
+      expect(cleared.plan.version.id).toBe(middle.version.id);
+      expect(cleared).toMatchObject({
+        nextPlan: null,
+        nextPlanFrom: null,
+        immediateUpgradeAvailable: false,
+      });
+      // Asked for again, it waits again; withdrawn by naming the version in force.
+      at('2027-05-29T09:00:00.000Z');
+      expect((await upgrade(dear)).nextPlan!.version.id).toBe(dear.version.id);
+      at('2027-05-30T09:00:00.000Z');
+      expect(await upgrade(middle)).toMatchObject({ nextPlan: null, nextPlanFrom: null });
+      expect(await billOf(subscription)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['void', '2027-06-03', '25000', dear.version.id],
+        ['void', '2027-06-03', '12000', middle.version.id],
+        ['void', '2027-06-03', '25000', dear.version.id],
+        ['issued', '2027-06-03', '12000', middle.version.id],
+      ]);
+      await pay((await read()).openInvoiceId!);
+      expect((await read()).immediateUpgradeAvailable).toBe(true);
+      at('2027-06-10T09:00:00.000Z');
+      expect((await upgrade(dear)).plan.version.id).toBe(dear.version.id);
+    });
+
+    it('a waiting upgrade’s month paid late: through its dunning the subscription holds its own version, never the waiting one, and the upgrade is in force from the payment; the month is at the dearer price, as invoiced', async () => {
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-20T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const june = (await invoicesOf(subscription))[1]!;
+
+      at('2027-06-03T09:00:00.000Z');
+      await runJob();
+      const dunning = await read();
+      expect(dunning).toMatchObject({
+        standing: SubscriptionStanding.Dunning,
+        immediateUpgradeAvailable: false,
+      });
+      expect(dunning.plan.version.id).toBe(middle.version.id);
+      expect(dunning.nextPlan!.version.id).toBe(dear.version.id);
+      expect(dunning.entitlements).toMatchObject({
+        standing: SubscriptionStanding.Dunning,
+        planVersionId: middle.version.id,
+      });
+      at('2027-06-06T09:00:00.000Z');
+      await runJob();
+      expect(await held()).toMatchObject({
+        standing: SubscriptionStanding.Dunning,
+        planVersionId: middle.version.id,
+      });
+
+      await pay(june.id);
+      const paid = await read();
+      expect(paid.plan.version.id).toBe(dear.version.id);
+      expect(paid).toMatchObject({
+        standing: SubscriptionStanding.Paid,
+        nextPlan: null,
+        dunning: null,
+        coveredUntil: '2027-07-03',
+        immediateUpgradeAvailable: true,
+      });
+      expect(paid.entitlements).toMatchObject({
+        standing: SubscriptionStanding.Paid,
+        planVersionId: dear.version.id,
+      });
+      expect(await billOf(subscription)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['paid', '2027-06-03', '25000', dear.version.id],
+      ]);
+    });
+
+    it('a waiting upgrade never paid for: the subscription lapses on its own version, and the flag stays set for the next subscription', async () => {
+      const record = await subscribedAndPaid(cheap);
+      const subscription = record.subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-20T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      for (const day of ['2027-06-03', '2027-06-06', '2027-06-10']) {
+        at(`${day}T09:00:00.000Z`);
+        await runJob();
+        expect(await held()).toMatchObject({
+          standing: SubscriptionStanding.Dunning,
+          planVersionId: middle.version.id,
+        });
+      }
+      at('2027-06-17T09:00:00.000Z');
+      await runJob();
+      expect(await stateOf(subscription)).toMatchObject({ state: 'lapsed' });
+      expect(await held()).toMatchObject({ source: 'baseline', planVersionId: null });
+      expect((await read()).immediateUpgradeAvailable).toBe(false);
+
+      at('2027-06-20T09:00:00.000Z');
+      const next = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-06-21T09:00:00.000Z');
+      expect((await upgrade(dear)).plan.version.id).toBe(cheap.version.id);
+      expect(await upgradesOf(next)).toEqual([]);
+      expect((await immediateUpgradesOf()).map((row) => [row.upgraded_to, row.carried_by])).toEqual(
+        [[middle.version.id, null]],
+      );
+    });
+
+    it('two upgrades asked for at once, in rounds: whichever is first is in force at once, the other waits, and the organization records one immediate upgrade', async () => {
+      const rounds: Subscriber[] = [];
+      for (const n of [1, 2, 3, 4, 5, 6]) {
+        const who = await subscriberFor(n);
+        rounds.push(who);
+        await subscribedAndPaid(cheap, who);
+      }
+      at('2027-05-10T09:00:00.000Z');
+      const tally = { middleFirst: 0, dearFirst: 0 };
+      for (const [round, who] of rounds.entries()) {
+        const signedInNow = await signedIn(who);
+        const ask = async (plan: PlanVersionRecord, delayed: boolean) => {
+          if (delayed) await pause(40);
+          return changeSubscription(harness, signedInNow, who.organizationId, {
+            nextPlanVersionId: plan.version.id,
+          });
+        };
+        await Promise.all([ask(middle, round % 2 === 0), ask(dear, round % 2 === 1)]);
+        const now = await read(who);
+        const taken = await immediateUpgradesOf(who);
+        expect(taken).toHaveLength(1);
+        expect(taken[0]).toMatchObject({ upgraded_to: now.plan.version.id, carried_by: null });
+        expect(now.immediateUpgradeAvailable).toBe(false);
+        expect(now.entitlements.planVersionId).toBe(now.plan.version.id);
+        if (now.plan.version.id === middle.version.id) {
+          tally.middleFirst += 1;
+          // The dearer one waits for the next invoice.
+          expect(now.nextPlan!.version.id).toBe(dear.version.id);
+          expect(now.nextPlanFrom).toBe('2027-06-03');
+        } else {
+          tally.dearFirst += 1;
+          expect(now.plan.version.id).toBe(dear.version.id);
+          // The other is cheaper than an upgrade not yet carried: it waits
+          // for the month after the next invoice (the carry rule).
+          expect(now.nextPlan!.version.id).toBe(middle.version.id);
+          expect(now.nextPlanFrom).toBe('2027-07-03');
+        }
+      }
+      // Recorded in the phase evidence: which way each race went.
+      console.warn(
+        `two upgrades at once, 6 rounds: middle first ${tally.middleFirst}, dear first ${tally.dearFirst}`,
+      );
+    });
+
+    it('an upgrade and the payment that would carry the flag, forced in both orders on the subscription’s row: paid first, the upgrade is in force at once; asked first, it waits, its invoice is reissued at its price, and the payment for the void one goes to finance', async () => {
+      const other = await subscriberFor(1);
+      /**
+       * Holds a lock while `first`, then `second`, are seen waiting, then lets
+       * them go: `first` commits before `second` reads anything it wrote.
+       */
+      const inOrder = async (
+        subscription: string,
+        first: () => Promise<unknown>,
+        second: () => Promise<unknown>,
+      ) => {
+        const holder = await connection();
+        try {
+          await holder.query('BEGIN');
+          await holder.query(`SELECT 1 FROM organization_subscriptions WHERE id = $1 FOR UPDATE`, [
+            subscription,
+          ]);
+          const one = first();
+          one.catch(() => undefined);
+          await waitUntilWaiting(1);
+          const two = second();
+          two.catch(() => undefined);
+          await waitUntilWaiting(2);
+          await holder.query('COMMIT');
+          await Promise.all([one, two]);
+        } finally {
+          await holder.end();
+        }
+      };
+      const paymentFirst = (await subscribedAndPaid(cheap)).subscription.id;
+      const upgradeFirst = (await subscribedAndPaid(cheap, other)).subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      await upgrade(middle, other);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      at('2027-05-30T09:00:00.000Z');
+
+      // The payment first: it waits on the subscription's row, and the
+      // upgrade queues behind it, holding its organization's.
+      const june = (await invoicesOf(paymentFirst))[1]!;
+      const signedInNow = await signedIn();
+      await inOrder(
+        paymentFirst,
+        () => pay(june.id),
+        () =>
+          changeSubscription(harness, signedInNow, agency.organizationId, {
+            nextPlanVersionId: dear.version.id,
+          }),
+      );
+      const paidFirst = await read();
+      expect(paidFirst.plan.version.id).toBe(dear.version.id);
+      expect(paidFirst).toMatchObject({
+        nextPlan: null,
+        coveredUntil: '2027-07-03',
+        immediateUpgradeAvailable: false,
+      });
+      expect(paidFirst.entitlements).toMatchObject({ planVersionId: dear.version.id });
+      expect((await immediateUpgradesOf()).map((row) => [row.upgraded_to, row.carried_by])).toEqual(
+        [
+          [middle.version.id, june.id],
+          [dear.version.id, null],
+        ],
+      );
+      expect(await billOf(paymentFirst)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['paid', '2027-06-03', '12000', middle.version.id],
+      ]);
+
+      // The upgrade first: it waits on the subscription's row, holding its
+      // organization's, and the payment queues behind it.
+      const otherJune = (await invoicesOf(upgradeFirst))[1]!;
+      const otherSignedIn = await signedIn(other);
+      let outcome: string | undefined;
+      await inOrder(
+        upgradeFirst,
+        () =>
+          changeSubscription(harness, otherSignedIn, other.organizationId, {
+            nextPlanVersionId: dear.version.id,
+          }),
+        async () => {
+          outcome = (await pay(otherJune.id)).outcome;
+        },
+      );
+      expect(outcome).toBe('reconciliation');
+      const askedFirst = await read(other);
+      expect(askedFirst.plan.version.id).toBe(middle.version.id);
+      expect(askedFirst.nextPlan!.version.id).toBe(dear.version.id);
+      expect(askedFirst).toMatchObject({
+        nextPlanFrom: '2027-06-03',
+        immediateUpgradeAvailable: false,
+      });
+      expect(askedFirst.entitlements).toMatchObject({ planVersionId: middle.version.id });
+      expect(await billOf(upgradeFirst)).toEqual([
+        ['paid', '2027-05-03', '5000', cheap.version.id],
+        ['void', '2027-06-03', '12000', middle.version.id],
+        ['issued', '2027-06-03', '25000', dear.version.id],
+      ]);
+      expect(
+        await count(
+          `SELECT count(*)::int AS n FROM fee_reconciliation_items
+            WHERE subscription_invoice_id = $1 AND outcome = 'invoice_void'`,
+          [otherJune.id],
+        ),
+      ).toBe(1);
+      expect((await immediateUpgradesOf(other)).map((row) => row.carried_by)).toEqual([null]);
+      // Its reissued invoice paid, the upgrade is in force with June, and
+      // the flag is clear.
+      await pay((await read(other)).openInvoiceId!);
+      expect(await read(other)).toMatchObject({ immediateUpgradeAvailable: true });
+      at('2027-06-03T00:00:00.000Z');
+      expect(await versionHeld(other)).toBe(dear.version.id);
+    });
+
+    it('an upgrade to a promotion that ends before the next month is carried by that month at its plan’s standard version, whatever it costs (ADS-026); and only that: not another plan’s promotion, not one still running, not a month billed at another promotion', async () => {
+      const second = await subscriberFor(1);
+      const standard = await publishPlan(harness, { priceMinor: 100_00 });
+      const ended = await publishPlan(harness, {
+        planId: standard.plan.id,
+        priceMinor: 150_00,
+        endsAt: new Date('2027-05-31T00:00:00.000Z'),
+      });
+      const running = await publishPlan(harness, {
+        planId: standard.plan.id,
+        priceMinor: 120_00,
+        endsAt: new Date('2027-12-31T00:00:00.000Z'),
+      });
+      const otherPlan = await publishPlan(harness, { priceMinor: 100_00 });
+      const otherPromotion = await publishPlan(harness, {
+        planId: otherPlan.plan.id,
+        priceMinor: 150_00,
+        endsAt: new Date('2027-05-31T00:00:00.000Z'),
+      });
+      const subscription = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(ended);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const june = (await invoicesOf(subscription))[1]!;
+      expect(june).toMatchObject({ total: '10000', plan_version_id: standard.version.id });
+      await pay(june.id);
+      expect((await read()).immediateUpgradeAvailable).toBe(true);
+      expect((await immediateUpgradesOf()).map((row) => row.carried_by)).toEqual([june.id]);
+
+      // The same rule, asked of the database directly: it is the one the
+      // payment and the guard both read.
+      at('2027-06-03T09:00:00.000Z');
+      const onPromotion = (await subscribedAndPaid(running, second)).openInvoiceId!;
+      const carries = async (
+        who: Subscriber,
+        upgradedTo: string,
+        invoiceId: string,
+      ): Promise<boolean> =>
+        (
+          await query<Array<{ carries: boolean }>>(
+            `SELECT pmtp_subscription_upgrade_carried_by($1, $2, '2027-05-10T09:00:00Z', $3) AS carries`,
+            [who.organizationId, upgradedTo, invoiceId],
+          )
+        )[0]!.carries;
+      expect(await carries(agency, ended.version.id, june.id)).toBe(true);
+      // Not a promotion of another plan, however it ended.
+      expect(await carries(agency, otherPromotion.version.id, june.id)).toBe(false);
+      // Not a promotion still running when the month begins.
+      expect(await carries(agency, running.version.id, june.id)).toBe(false);
+      // Not a month billed at another promotion of the plan, cheaper.
+      expect(await carries(second, ended.version.id, onPromotion)).toBe(false);
+    });
+
+    it('the database holds one immediate upgrade not carried per organization, born uncarried on a subscription of its own organization, carried once by an invoice of its organization paid since at its price, and otherwise never changed or deleted', async () => {
+      const other = await subscriberFor(1);
+      const agencySubscription = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      at('2027-05-11T09:00:00.000Z');
+      const otherRecord = await subscribedAndPaid(dear, other);
+      const otherSubscription = otherRecord.subscription.id;
+      const otherPaid = otherRecord.openInvoiceId!;
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const [may, june] = await invoicesOf(agencySubscription);
+      const [taken] = await query<Array<{ id: string }>>(
+        `SELECT id FROM subscription_immediate_upgrades WHERE organization_id = $1`,
+        [agency.organizationId],
+      );
+      const priciest = await publishPlan(harness, { entitlements: EVERYTHING, priceMinor: 900_00 });
+      // The use-cases price every plan in the billing currency, so only a
+      // version written past them can be in another.
+      const foreign = randomUUID();
+      await query(
+        `INSERT INTO subscription_plan_versions (id, plan_id, version, price_minor, currency,
+           tax_treatment, promoted_placements, analytics_depth, feed_access, staff_seats,
+           trial_days, terms, available_from, ends_at, created_by, created_at)
+         SELECT $1, v.plan_id,
+                (SELECT max(version) + 1 FROM subscription_plan_versions WHERE plan_id = v.plan_id),
+                1, CASE WHEN v.currency = 'USD' THEN 'GHS' ELSE 'USD' END,
+                v.tax_treatment, v.promoted_placements, v.analytics_depth, v.feed_access,
+                v.staff_seats, v.trial_days, v.terms, v.available_from, NULL, v.created_by,
+                v.created_at
+           FROM subscription_plan_versions v WHERE v.id = $2`,
+        [foreign, cheap.version.id],
+      );
+
+      /** `code:constraint` of the first step refused, or 'accepted', in a transaction always rolled back. */
+      const verdict = async (
+        ...steps: ReadonlyArray<readonly [string, unknown[]]>
+      ): Promise<string> => {
+        const runner = harness.dataSource.createQueryRunner();
+        await runner.connect();
+        await runner.startTransaction();
+        try {
+          for (const [sql, parameters] of steps) await runner.query(sql, parameters);
+          return 'accepted';
+        } catch (error) {
+          const refused = (error as Refusal).driverError ?? (error as Refusal);
+          return `${refused.code}:${refused.constraint}`;
+        } finally {
+          await runner.rollbackTransaction();
+          await runner.release();
+        }
+      };
+      /** An immediate upgrade written past the use-cases. */
+      const takenRow = (
+        id: string,
+        input: {
+          organization: string;
+          subscription: string;
+          to: string;
+          at: string;
+          carriedBy?: string;
+        },
+      ): readonly [string, unknown[]] => [
+        `INSERT INTO subscription_immediate_upgrades (id, organization_id, subscription_id,
+           upgraded_to, taken_at, taken_by, carried_by_invoice_id, carried_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::uuid, CASE WHEN $7::uuid IS NULL THEN NULL ELSE now() END)`,
+        [
+          id,
+          input.organization,
+          input.subscription,
+          input.to,
+          input.at,
+          agency.administrator.userId,
+          input.carriedBy ?? null,
+        ],
+      ];
+      const carry = (id: string, invoice: string): readonly [string, unknown[]] => [
+        `UPDATE subscription_immediate_upgrades SET carried_by_invoice_id = $2, carried_at = now()
+          WHERE id = $1`,
+        [id, invoice],
+      ];
+      const atPrice = '23514:subscription_immediate_upgrades_carried_at_its_price';
+      const fresh = randomUUID();
+      const onOther = (to: string, takenAt: string) =>
+        takenRow(fresh, {
+          organization: other.organizationId,
+          subscription: otherSubscription,
+          to,
+          at: takenAt,
+        });
+
+      // One not carried per organization.
+      expect(
+        await verdict(
+          takenRow(randomUUID(), {
+            organization: agency.organizationId,
+            subscription: agencySubscription,
+            to: dear.version.id,
+            at: '2027-05-12T09:00:00Z',
+          }),
+        ),
+      ).toBe('23505:subscription_immediate_upgrades_one_uncarried');
+      // Born uncarried, on a subscription of its own organization.
+      expect(
+        await verdict(
+          takenRow(randomUUID(), {
+            organization: other.organizationId,
+            subscription: otherSubscription,
+            to: middle.version.id,
+            at: '2027-05-10T09:00:00Z',
+            carriedBy: otherPaid,
+          }),
+        ),
+      ).toBe('23514:subscription_immediate_upgrades_taken');
+      expect(
+        await verdict(
+          takenRow(randomUUID(), {
+            organization: other.organizationId,
+            subscription: agencySubscription,
+            to: middle.version.id,
+            at: '2027-05-10T09:00:00Z',
+          }),
+        ),
+      ).toBe('23514:subscription_immediate_upgrades_taken');
+      // Never deleted, and nothing about it changes but its carrying.
+      expect(
+        await verdict([`DELETE FROM subscription_immediate_upgrades WHERE id = $1`, [taken!.id]]),
+      ).toBe('23514:subscription_immediate_upgrades_immutable');
+      for (const change of [
+        `taken_at = taken_at - interval '1 day'`,
+        `upgraded_to = '${dear.version.id}'`,
+        `taken_by = taken_by`,
+      ]) {
+        expect(
+          await verdict([
+            `UPDATE subscription_immediate_upgrades SET ${change} WHERE id = $1`,
+            [taken!.id],
+          ]),
+          change,
+        ).toBe('23514:subscription_immediate_upgrades_immutable');
+      }
+      // Carried only by an invoice of its organization, paid since the
+      // upgrade, not charged back, at its price or dearer in its currency.
+      expect(await verdict(carry(taken!.id, june!.id))).toBe(atPrice); // not paid
+      expect(await verdict(carry(taken!.id, may!.id))).toBe(atPrice); // paid before, and cheaper
+      expect(await verdict(carry(taken!.id, otherPaid))).toBe(atPrice); // another organization's
+      // On the other organization, whose month was paid on 11 May at the
+      // dear version: dearer than that, or taken after it was paid, it is
+      // not carried; in another currency, nothing is compared, so it is not
+      // carried either.
+      expect(
+        await verdict(
+          onOther(priciest.version.id, '2027-05-10T09:00:00Z'),
+          carry(fresh, otherPaid),
+        ),
+      ).toBe(atPrice);
+      expect(
+        await verdict(onOther(dear.version.id, '2027-05-12T09:00:00Z'), carry(fresh, otherPaid)),
+      ).toBe(atPrice);
+      expect(await verdict(onOther(foreign, '2027-05-10T09:00:00Z'), carry(fresh, otherPaid))).toBe(
+        atPrice,
+      );
+      // At its price, paid since: carried; but only whole.
+      expect(
+        await verdict(onOther(dear.version.id, '2027-05-10T09:00:00Z'), carry(fresh, otherPaid)),
+      ).toBe('accepted');
+      expect(
+        await verdict(onOther(middle.version.id, '2027-05-10T09:00:00Z'), carry(fresh, otherPaid)),
+      ).toBe('accepted');
+      expect(
+        await verdict(onOther(dear.version.id, '2027-05-10T09:00:00Z'), [
+          `UPDATE subscription_immediate_upgrades SET carried_by_invoice_id = $2 WHERE id = $1`,
+          [fresh, otherPaid],
+        ]),
+      ).toBe('23514:subscription_immediate_upgrades_carried_whole');
+
+      // June paid at the upgraded price carries it, once.
+      await pay(june!.id);
+      expect((await immediateUpgradesOf()).map((row) => row.carried_by)).toEqual([june!.id]);
+      expect(await verdict(carry(taken!.id, june!.id))).toBe(
+        '23514:subscription_immediate_upgrades_immutable',
+      );
+      expect(
+        await verdict([
+          `UPDATE subscription_immediate_upgrades SET carried_by_invoice_id = NULL, carried_at = NULL
+            WHERE id = $1`,
+          [taken!.id],
+        ]),
+      ).toBe('23514:subscription_immediate_upgrades_immutable');
+      // Charged back, June carries nothing it had not carried already.
+      await lose(june!.id);
+      expect(
+        await verdict(
+          takenRow(fresh, {
+            organization: agency.organizationId,
+            subscription: agencySubscription,
+            to: middle.version.id,
+            at: '2027-05-10T09:00:00Z',
+          }),
+          carry(fresh, june!.id),
+        ),
+      ).toBe(atPrice);
+      expect((await immediateUpgradesOf()).map((row) => row.carried_by)).toEqual([june!.id]);
+    });
+
+    it('the database refuses at commit a live subscription standing at an upgrade no invoice has carried unless that is its organization’s one immediate upgrade, naming it and that version; and will not revert its migration while one is recorded', async () => {
+      expect(await revertRefusal(new SubscriptionImmediateUpgrades1797540000000())).toBe(
+        'reverted',
+      );
+      const earlier = (await subscribedAndPaid(cheap)).subscription.id;
+      at('2027-05-05T09:00:00.000Z');
+      await cancel();
+      at('2027-06-03T09:00:00.000Z');
+      const subscription = (await subscribedAndPaid(cheap)).subscription.id;
+      /** Moves the subscription to the dear version past the use-cases, with `alongside`, and commits. */
+      const moved = (alongside?: { readonly to: string; readonly on: string }) =>
+        refusal(
+          harness.dataSource.transaction(async (manager) => {
+            await manager.query(
+              `UPDATE organization_subscriptions SET plan_version_id = $2, version = version + 1
+                WHERE id = $1`,
+              [subscription, dear.version.id],
+            );
+            if (alongside) {
+              await manager.query(
+                `INSERT INTO subscription_immediate_upgrades
+                   (id, organization_id, subscription_id, upgraded_to, taken_at, taken_by)
+                 VALUES (gen_random_uuid(), $1, $2, $3, now(), $4)`,
+                [agency.organizationId, alongside.on, alongside.to, agency.administrator.userId],
+              );
+            }
+          }),
+        );
+      const refused = '23514:organization_subscriptions_upgrade_recorded';
+      expect(await moved()).toBe(refused);
+      expect(await moved({ to: middle.version.id, on: subscription })).toBe(refused);
+      expect(await moved({ to: dear.version.id, on: earlier })).toBe(refused);
+      expect(await immediateUpgradesOf()).toEqual([]);
+
+      // A record already carried is not the one: upgraded at once and carried
+      // by July, then changed back from August, the subscription stands at
+      // the cheaper version again, and moving it up past the use-cases is
+      // refused although a record names it and that version.
+      at('2027-06-04T09:00:00.000Z');
+      await upgrade(dear);
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      await pay((await read()).openInvoiceId!);
+      at('2027-06-27T09:00:00.000Z');
+      expect((await upgrade(cheap)).nextPlanFrom).toBe('2027-08-03');
+      at('2027-07-27T09:00:00.000Z');
+      await runJob();
+      await pay((await read()).openInvoiceId!);
+      expect((await read()).plan.version.id).toBe(cheap.version.id);
+      expect(await immediateUpgradesOf()).toEqual([
+        expect.objectContaining({ subscription_id: subscription, upgraded_to: dear.version.id }),
+      ]);
+      expect((await immediateUpgradesOf())[0]!.carried_by).not.toBeNull();
+      expect(await moved()).toBe(refused);
+
+      // Its organization's one immediate upgrade, naming it and the version.
+      expect(await moved({ to: dear.version.id, on: subscription })).toBe('accepted');
+      expect((await read()).immediateUpgradeAvailable).toBe(false);
+      expect(await revertRefusal(new SubscriptionImmediateUpgrades1797540000000())).toMatch(
+        /^Cannot revert SubscriptionImmediateUpgrades1797540000000 while it holds records the earlier schema cannot: 2 immediate upgrade\(s\)/,
       );
     });
   });

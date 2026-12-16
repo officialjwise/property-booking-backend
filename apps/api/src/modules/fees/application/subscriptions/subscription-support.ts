@@ -1,5 +1,5 @@
 import { ErrorCode, type DunningStep } from '@officialjwise/property-booking-contracts';
-import type { EntityManager } from 'typeorm';
+import { IsNull, type EntityManager } from 'typeorm';
 import { AppError } from '@/common/errors/app-error';
 import type { AppConfig } from '@/config/app-config';
 import { OrganizationScope } from '@/modules/authorization/public';
@@ -32,6 +32,27 @@ export function subscriptionsOf(organizationId: string): OrganizationScope {
  */
 export function anySubscription(): OrganizationScope {
   return OrganizationScope.forSystem('subscription-billing');
+}
+
+/**
+ * ADR-0010, as the product owner settled it on 2026-12-16: whether the
+ * organization may take an upgrade at once. Not while it has an immediate
+ * upgrade that no invoice at the upgraded price has carried yet, on this
+ * subscription or an earlier one: then its next upgrade waits for its
+ * invoice. One flag, checked once, when an upgrade is asked for; cancelling
+ * and subscribing again does not reset it. The database holds one such
+ * upgrade per organization (`subscription_immediate_upgrades_one_uncarried`).
+ */
+export async function immediateUpgradeAvailable(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<boolean> {
+  const uncarried = await FeeTables.immediateUpgrades.count(
+    manager,
+    subscriptionsOf(organizationId),
+    { carriedAt: IsNull() },
+  );
+  return uncarried === 0;
 }
 
 /**

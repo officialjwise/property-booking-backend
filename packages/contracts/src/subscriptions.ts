@@ -282,6 +282,19 @@ export interface SubscribeRequest {
  *     `nextPlanFrom` says when the change applies. An upgrade therefore
  *     always costs at least one month at the dearer rate. Cancelling is
  *     unchanged.
+ *   - **The immediate upgrade belongs to the organization, once until it is
+ *     paid for** (the product owner's rule of 2026-12-16). After an upgrade
+ *     taken at once, until an invoice of the organization at its price is
+ *     paid, the next upgrade waits for its invoice, on this subscription or
+ *     a later one: cancelling and subscribing again does not reset it.
+ *     `immediateUpgradeAvailable` says which applies before asking. A
+ *     waiting upgrade is a change from the next month: the response keeps
+ *     the current `plan`, shows the new version as `nextPlan` from
+ *     `nextPlanFrom`, and leaves the entitlements as they are. The next
+ *     invoice is at its price, and the upgrade is in force with the month
+ *     that invoice pays for, from that month's first day when paid ahead,
+ *     and from the payment when paid late, never before. Null, or the
+ *     current version, withdraws it.
  *   - Refused `SUBSCRIPTION_STATE_INVALID` while pending or cancelling, and
  *     for an upgrade while a chargeback has left the subscription without
  *     cover until a later month begins.
@@ -342,7 +355,9 @@ export interface SubscriptionView {
    * Usually the next month invoiced, `coveredUntil`. After an upgrade no
    * invoice has charged yet, a cheaper version waits one month more: the
    * next invoice is at the upgraded price, and the change applies from the
-   * one after (ADR-0010, later still on 2026-12-15).
+   * one after (ADR-0010, later still on 2026-12-15). An upgrade waiting for
+   * its invoice applies from the next month invoiced, once that invoice is
+   * paid (ADR-0010, 2026-12-16).
    */
   readonly nextPlanFrom: IsoDate | null;
   readonly cancelAtPeriodEnd: boolean;
@@ -355,6 +370,15 @@ export interface SubscriptionView {
   readonly dunning: SubscriptionDunningView | null;
   readonly openInvoiceId: Uuid | null;
   readonly entitlements: OrganizationEntitlementsView;
+  /**
+   * Whether an upgrade asked for now is in force at once. False while the
+   * organization has an upgrade it took at once and no invoice at that
+   * upgrade's price has been paid since, on this subscription or an earlier
+   * one: its next upgrade then waits for its invoice (the product owner's
+   * rule of 2026-12-16). True again once such an invoice is paid. A screen
+   * offering an upgrade says which before the administrator asks.
+   */
+  readonly immediateUpgradeAvailable: boolean;
   readonly termsAcceptedAt: IsoDateTime;
   readonly startedAt: IsoDateTime;
   readonly endedAt: IsoDateTime | null;

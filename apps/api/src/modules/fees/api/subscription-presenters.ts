@@ -106,6 +106,7 @@ export function presentSubscription(record: SubscriptionRecord): SubscriptionVie
           },
     openInvoiceId: record.openInvoiceId as Uuid | null,
     entitlements: presentEntitlements(record.entitlements),
+    immediateUpgradeAvailable: record.immediateUpgradeAvailable,
     termsAcceptedAt: asIsoDateTime(subscription.termsAcceptedAt),
     startedAt: asIsoDateTime(subscription.startedAt),
     endedAt: subscription.endedAt === null ? null : asIsoDateTime(subscription.endedAt),

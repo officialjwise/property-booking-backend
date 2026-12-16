@@ -259,10 +259,46 @@ export class SubscriptionPaymentEventEntity {
   note!: string;
 }
 
+/**
+ * An upgrade an organization took at once (ADR-0010, 2026-12-16): in force
+ * before any invoice at its price was paid. One not yet carried by such an
+ * invoice is the organization's flag, whatever its subscriptions: its next
+ * upgrade waits for its invoice. Carried once, and otherwise never changed.
+ * Owned by the organization; reached only through `fee-tables.ts`. ADR-0008.
+ */
+@Entity({ name: 'subscription_immediate_upgrades' })
+export class SubscriptionImmediateUpgradeEntity {
+  @PrimaryColumn({ type: 'uuid' })
+  id!: string;
+
+  @Column({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string;
+
+  @Column({ name: 'subscription_id', type: 'uuid' })
+  subscriptionId!: string;
+
+  @Column({ name: 'upgraded_to', type: 'uuid' })
+  upgradedTo!: string;
+
+  @Column({ name: 'taken_at', type: 'timestamptz' })
+  takenAt!: Date;
+
+  @Column({ name: 'taken_by', type: 'uuid' })
+  takenBy!: string;
+
+  /** The paid invoice, at the upgraded price or dearer, that carried it. */
+  @Column({ name: 'carried_by_invoice_id', type: 'uuid', nullable: true })
+  carriedByInvoiceId!: string | null;
+
+  @Column({ name: 'carried_at', type: 'timestamptz', nullable: true })
+  carriedAt!: Date | null;
+}
+
 export const SUBSCRIPTION_ENTITIES = [
   SubscriptionPlanEntity,
   SubscriptionPlanVersionEntity,
   OrganizationSubscriptionEntity,
   SubscriptionInvoiceEntity,
   SubscriptionPaymentEventEntity,
+  SubscriptionImmediateUpgradeEntity,
 ];
