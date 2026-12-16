@@ -264,10 +264,15 @@ export CLOUDSDK_ACTIVE_CONFIG_NAME=pmtp   # daniel@bytebeaconenterprise.com, pro
 gcloud config list
 ```
 
-**The project has no organization.** `pmtp-staging` (display name "PMTP Staging")
-was created outside `daniel-org`, so the console's project picker, set to that
-organization, does not list it. Choose "No organization" in the picker, or open
-`https://console.cloud.google.com/compute/instances?project=pmtp-staging`.
+**The project is in `daniel-org`** (organization `826471558675`). It was created
+with no organization, so the console's picker, set to `daniel-org`, did not list it,
+and it was moved in on 2026-12-16 with
+`gcloud beta projects move pmtp-staging --organization=826471558675`. The
+organization's six policies were read first, and none touches what runs here:
+protocol forwarding, zonal DNS for new projects, automatic grants to new default
+service accounts, two bans on service account keys (none is used), and uniform
+bucket access (the bucket has it). After the move, billing, the API, the IAP tunnel
+and the VM's writes to the bucket were each checked again.
 
 ### Secrets
 
@@ -315,7 +320,7 @@ that worked, and every place the plan above was wrong is said.
 
 | Resource        | Name and value                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
-| Project         | `pmtp-staging` ("PMTP Staging"), no organization, billing account `017F0C-788DED-9900A5`                  |
+| Project         | `pmtp-staging` ("PMTP Staging"), in `daniel-org`, billing account `017F0C-788DED-9900A5`                  |
 | VM              | `pmtp-staging`, `e2-medium`, `europe-west1-b`, Ubuntu 24.04.5 LTS, x86_64                                 |
 | Address         | `pmtp-staging-ip`, static, **35.195.27.136**; internal 10.132.0.2                                         |
 | Database disk   | `pmtp-staging-data`, 30 GB balanced, `auto-delete=no`, mounted at **`/mnt/disks/pmtpdata`**               |
