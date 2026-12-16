@@ -201,8 +201,8 @@ be run against a future production server by accident.
 ## Staging on Google Cloud
 
 Dev and staging run on Google Cloud; production stays on the VPS. The credit is a
-90-day trial activated on 2026-12-10, so it expires around 2026-03-10 and the
-billing account closes with every project in it unless it moves to pay-as-you-go
+90-day trial activated on 2026-12-10, so it expires around **2027-03-10** (this
+document first said 2026-03-10, a year early) and the billing account closes with every project in it unless it moves to pay-as-you-go
 before then. Decide that before anyone builds against staging, and tell the
 frontend engineer either way.
 
@@ -246,11 +246,28 @@ database disk, the VM, two firewall rules and the backup bucket, and nothing els
 installs no software, writes no `.env` and holds no secret. Every step is safe to run
 again, since anything that already exists is left alone.
 
-It has not been run yet. Confirm the Ubuntu image family before trusting it:
+It was first run on 2026-12-16; "The first deploy" below records what it got wrong.
+Confirm the Ubuntu image family before trusting it:
 
 ```bash
 gcloud compute images list --filter="family~ubuntu-2404" --uri
 ```
+
+On 2026-12-16 that listed `ubuntu-2404-noble-amd64-v20261210` in the family the
+script names, `ubuntu-2404-lts-amd64`.
+
+**This Mac holds more than one gcloud configuration and account.** Pin the one for
+this project on every command, rather than trusting whichever is active:
+
+```bash
+export CLOUDSDK_ACTIVE_CONFIG_NAME=pmtp   # daniel@bytebeaconenterprise.com, project pmtp-staging
+gcloud config list
+```
+
+**The project has no organization.** `pmtp-staging` (display name "PMTP Staging")
+was created outside `daniel-org`, so the console's project picker, set to that
+organization, does not list it. Choose "No organization" in the picker, or open
+`https://console.cloud.google.com/compute/instances?project=pmtp-staging`.
 
 ### Secrets
 
@@ -289,12 +306,231 @@ read a passing staging deploy as evidence that production will boot.** The whole
 point of those refusals is that they fire under `NODE_ENV=production`, which
 staging never sets.
 
-### The first deploy is a debugging session
+### The first deploy, 2026-12-16: what actually happened
 
-`Dockerfile` has never been built. The multi-stage build, the
-`pnpm deploy --prod --legacy` step and the check that `dist` carries no unresolved
-`@/` imports are all written and unproven. Do the first build on dev, not on
-staging, and expect to fix it rather than to deploy it.
+This section was written by running it, not before. Every command below is the one
+that worked, and every place the plan above was wrong is said.
+
+**What exists:**
+
+| Resource        | Name and value                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| Project         | `pmtp-staging` ("PMTP Staging"), no organization, billing account `017F0C-788DED-9900A5`                  |
+| VM              | `pmtp-staging`, `e2-medium`, `europe-west1-b`, Ubuntu 24.04.5 LTS, x86_64                                 |
+| Address         | `pmtp-staging-ip`, static, **35.195.27.136**; internal 10.132.0.2                                         |
+| Database disk   | `pmtp-staging-data`, 30 GB balanced, `auto-delete=no`, mounted at **`/mnt/disks/pmtpdata`**               |
+| Firewall        | `pmtp-api-web` (80 and 443 from anywhere), `pmtp-api-iap-ssh` (22 from 35.235.240.0/20 only)              |
+| Bucket          | `gs://pmtp-staging-backups`, `europe-west1`, objects deleted after 14 days                                |
+| Image           | `pmtp-api:0.8.0`, built on the VM from the `v0.8.0` tag, 580 MB                                           |
+| Containers      | `pmtp-staging-api-1`, `pmtp-staging-postgres-1` (`postgis/postgis:16-3.4`), `pmtp-staging-redis-1`        |
+| Deploy user     | `deploy`, a system user in the `docker` group; owns `/srv/pmtp`                                           |
+| Files on the VM | `/srv/pmtp/compose.yml`, `/srv/pmtp/.env` (mode 600), `/srv/pmtp/backup.sh`, `/srv/pmtp/src` (the source) |
+
+#### What the script got wrong
+
+1. **It stopped silently before creating anything.** `gcloud config list --project`
+   is not a valid command. Its error went to `/dev/null`, and `set -e` ended the
+   script. Fixed: `gcloud config list`.
+2. **Port 22 was open to the internet anyway.** A new project's `default` network
+   carries `default-allow-ssh` and `default-allow-rdp`, both from `0.0.0.0/0` to
+   every instance. While they are enabled, the IAP-only rule restricts nothing. Port
+   22 answered from outside for about two minutes after the VM started, with OS Login
+   as the only barrier. Fixed: the script now disables both, and port 22 is closed
+   from outside.
+3. **It names no mount path, and neither did this document.** The disk is at
+   `/mnt/disks/pmtpdata`, Google's convention, in `/etc/fstab` by UUID with `nofail`.
+
+The rest ran as written: the address, the disk, the VM, both firewall rules, the
+bucket and its lifecycle rule.
+
+#### The commands, in order
+
+Everything on the VM goes through the tunnel; there is no other way in:
+
+```bash
+gcloud compute ssh pmtp-staging --zone europe-west1-b --project pmtp-staging --tunnel-through-iap
+```
+
+**The data disk:**
+
+```bash
+D=/dev/disk/by-id/google-pmtpdata; M=/mnt/disks/pmtpdata
+sudo mkfs.ext4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0,discard "$D"
+sudo mkdir -p "$M"
+echo "UUID=$(sudo blkid -o value -s UUID $D) $M ext4 discard,defaults,nofail 0 2" | sudo tee -a /etc/fstab
+sudo mount -a
+sudo mkdir -p $M/postgres $M/redis $M/storage $M/backups
+sudo chown 1000:1000 $M/storage          # the image's node user writes uploads here
+```
+
+**Docker,** from Docker's own apt repository (Docker 29.10.2, Compose v5.8.1 on the
+day):
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo useradd --system --create-home --shell /bin/bash deploy
+sudo usermod -aG docker deploy
+```
+
+**The source.** The repository is private and the VM holds no GitHub credential, by
+design. The source is copied through the tunnel as an archive of the tag:
+
+```bash
+# On the Mac
+git archive --format=tar.gz -o pmtp-v0.8.0.tar.gz v0.8.0
+gcloud compute scp pmtp-v0.8.0.tar.gz pmtp-staging:/tmp/ --zone europe-west1-b --project pmtp-staging --tunnel-through-iap
+# On the VM
+sudo mkdir -p /srv/pmtp/src && sudo tar -xzf /tmp/pmtp-v0.8.0.tar.gz -C /srv/pmtp/src && sudo chown -R deploy:deploy /srv/pmtp
+```
+
+**The image,** built on the VM, never on a Mac:
+
+```bash
+cd /srv/pmtp/src
+sudo -u deploy docker build --build-arg APP_VERSION=0.8.0 -t pmtp-api:0.8.0 .
+```
+
+**The Dockerfile built on its first attempt.** The multi-stage copy,
+`pnpm deploy --prod --legacy` and the unresolved `@/` guard all worked. Inside the
+image: `dist/main.js` and the migration script present, argon2 hashing with its
+prebuilt glibc binding, the contracts package resolving, no unresolved `@/`
+require, and the process running as `node`.
+
+**One fault: the image reported version `0.1.0`.** `/health/info` reads
+`apps/api/package.json`, which only the release workflow stamps, and the build
+context carries no `.git` to read a tag from. Fixed in the Dockerfile:
+`--build-arg APP_VERSION=0.8.0` stamps it, and refuses anything that is not
+`major.minor.patch`. Without the argument nothing is stamped, as a build from
+`main` should be. **A Coolify build needs the same build argument** to report its
+version.
+
+**The containers:** `infra/staging/compose.yml`, copied to `/srv/pmtp/compose.yml`.
+
+- Postgres and Redis publish no host port; the API is published on 80.
+- Every data mount is a bind into the database disk with `create_host_path: false`.
+  If the disk ever fails to mount (`nofail` lets the VM boot without it), Postgres
+  refuses to start, rather than Docker creating an empty directory and Postgres
+  initialising an empty database on the boot disk.
+- Uploads go to `/data/storage` on the disk (`STORAGE_LOCAL_PATH`). The default,
+  `.local/storage` under `/app`, is not writable by the image's `node` user.
+
+**The `.env`,** written on the VM by the deploy user under `umask 077`, with each
+secret from `openssl rand -hex 32` and never printed. The four long secrets were
+checked distinct without showing them. Its variables:
+
+```
+APP_IMAGE_TAG=0.8.0          # read by compose.yml
+NODE_ENV=development
+PORT=3000
+POSTGRES_PASSWORD=           # generated; compose passes it to the Postgres container
+DATABASE_URL=postgres://pmtp:<that password>@postgres:5432/pmtp
+REDIS_URL=redis://redis:6379
+JWT_ACCESS_SECRET=           # four distinct generated secrets
+JWT_REFRESH_SECRET=
+MFA_ENCRYPTION_KEY=
+REFERRAL_SIGNING_SECRET=
+MAIL_DRIVER=memory
+MALWARE_SCANNER=signature_fake
+LOG_LEVEL=info
+LOG_PRETTY=false
+FEATURE_PAYMENTS=false       # and every other flag production refuses, set false explicitly:
+FEATURE_GUEST_PAYMENTS=false
+FEATURE_LIVE_TRACKING=false  # NOT true, as the dev-server block above suggests: see below
+FEATURE_PARTNER_FEED=false
+FEATURE_CHANNEL_SYNC=false
+FEATURE_REFERRAL_TRACKING=false
+FEATURE_THIRD_PARTY_AD_TRACKING=false
+GIT_COMMIT=5d82c054fbf049b614b34107d57bb6384732555d   # so /health/info names the commit
+```
+
+Every flag already defaults to `false`. They are written out so that a later change
+of default cannot switch one on here. **Live tracking stays off on staging**,
+although the dev-server block above turns it on: the product owner's rule for this
+host is that no flag production refuses is turned on.
+
+No storage provider, mail provider or geocoding key was needed: storage is
+`local`, mail is `memory`, and `GEO_PROVIDER` defaults to `none`.
+
+**Up, and the migrations,** with the production script, before the API starts:
+
+```bash
+cd /srv/pmtp
+sudo -u deploy docker compose -f compose.yml up -d postgres redis
+sudo -u deploy docker compose -f compose.yml run --rm --no-deps api node dist/infrastructure/database/scripts/migrate.js
+sudo -u deploy docker compose -f compose.yml up -d api
+```
+
+All 42 migrations applied. PostGIS 3.4.3 is installed, so staging takes the same
+spatial path as CI.
+
+#### Proof that it works
+
+| Check                                                   | Result                                                                                                                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/health/live`, `/ready`, `/info`, from the VM   | 200, 200, 200. `ready` reports `postgres` and `redis` ok                                                                                                                     |
+| The same, from outside, at `http://35.195.27.136`       | 200, 200, 200. `info` reports version `0.8.0` and commit `5d82c05…`                                                                                                          |
+| `GET /api/v1/published-listings?intent=sale`            | 200, an empty page: the catalogue is empty, and the query runs. An unknown query field answers 422                                                                           |
+| Ports 22, 3000, 5432, 6379 from outside                 | All closed. Only 80 answers                                                                                                                                                  |
+| `pnpm test:smoke`, with the expected version and commit | 5 of 6. **"Does not expose the API explorer" fails, by design:** staging serves Swagger at `/docs` under `development`. The test is right for production and was not changed |
+| A reboot of the VM                                      | The disk mounted, Docker started, all three containers came back, and `ready` answered 200 with a new start time, unprompted                                                 |
+
+#### Backups, and one restore
+
+`infra/staging/backup.sh`, at `/srv/pmtp/backup.sh`, from the deploy user's crontab
+at 02:15 UTC (the VM's zone is UTC):
+
+```
+15 2 * * * /srv/pmtp/backup.sh >> /srv/pmtp/backup.log 2>&1
+```
+
+It writes a custom-format `pg_dump` to `/mnt/disks/pmtpdata/backups`, refuses to
+upload a dump that is empty or that `pg_restore` cannot list, and copies it to
+`gs://pmtp-staging-backups/postgres/` with the VM's own service account: no key
+file. Two things the first run found:
+
+- cron's `PATH` lacks `/snap/bin`, where Google's image installs `gcloud`; the
+  script sets its own `PATH`;
+- run by hand through `sudo`, it failed at its last step because `find` could not
+  read the caller's home directory; the script now starts with `cd /`.
+
+**The restore, done once on 2026-12-16:** the dump was downloaded from the bucket,
+not taken from the local copy, and restored with `pg_restore --exit-on-error` into
+a scratch database `pmtp_restore_check`, which was then dropped.
+
+- `pg_restore` exited 0.
+- 139 tables, and 8,701 rows across all of them, matched the live database exactly.
+- Read back from the restore: the latest migration,
+  `SubscriptionImmediateUpgrades1797540000000`; the currency `GHS`; the offer
+  notice version `placeholder-2026-12`.
+- Most of those rows are PostGIS's `spatial_ref_sys` (8,500) and the currency list
+  (157): the database holds no application data yet. The restore proves the dump
+  and the bucket. It says nothing yet about a large database's restore time.
+
+Uploaded files on `/mnt/disks/pmtpdata/storage` are **not** backed up.
+
+#### Still not done
+
+- **No TLS and no domain.** The API answers plain HTTP on 80. Port 443 is open in the
+  firewall with nothing listening. A domain, and a proxy that takes a certificate,
+  are needed before anyone signs in over it from outside a test.
+- **No seed.** The catalogue is empty. The seed publishes its credentials in
+  `local-development.md`, and the URL is public, so seeding is a deliberate choice,
+  not a default.
+- **The VM runs as the Compute Engine default service account,** which holds
+  `roles/editor` on the whole project (checked on 2026-12-16). Its access scope limits the VM
+  to Cloud Storage read and write, which the backup needs. A dedicated service account
+  holding only `roles/storage.objectAdmin` on the bucket would be tighter.
+- **No budget alert could be confirmed.** Listing budgets needs the Billing Budget
+  API, which is not enabled, and a budget is set in the console in any case.
+- **No log shipping, metrics or alerting**, as on the VPS.
+- **Updating the API** is: a new archive through the tunnel, `docker build` with the
+  new `APP_VERSION`, `APP_IMAGE_TAG` and `GIT_COMMIT` changed in `.env`, the migration
+  command, then `docker compose up -d api`.
 
 ---
 

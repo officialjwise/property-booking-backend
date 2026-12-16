@@ -20,6 +20,28 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+# `/health/info` and the OpenAPI document report the version in
+# apps/api/package.json, which the repository keeps at 0.1.0: only the release
+# workflow stamps it from the tag, and the build context carries no .git to read
+# a tag from. So an image built from a tagged commit reported 0.1.0. Pass the
+# version being built, as the release workflow would stamp it:
+#
+#   docker build --build-arg APP_VERSION=0.8.0 -t pmtp-api:0.8.0 .
+#
+# Left empty, nothing is stamped and the image reports 0.1.0, as a build from
+# main should. Stamped after the install layer, so it never invalidates it.
+ARG APP_VERSION=
+RUN if [ -n "$APP_VERSION" ]; then \
+      node -e " \
+        const v = process.env.APP_VERSION; \
+        if (!/^\d+\.\d+\.\d+$/.test(v)) { console.error('APP_VERSION must be major.minor.patch, got ' + v); process.exit(1); } \
+        const fs = require('node:fs'); \
+        for (const f of ['package.json', 'apps/api/package.json', 'packages/contracts/package.json']) { \
+          const p = JSON.parse(fs.readFileSync(f, 'utf8')); p.version = v; \
+          fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n'); \
+        }"; \
+    fi
+
 # The contracts package must be built before the API compiles against it.
 RUN pnpm --filter "./packages/*" build && pnpm --filter @pmtp/api build
 
