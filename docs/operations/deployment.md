@@ -241,7 +241,16 @@ commands creating the VM, the data disk, the firewall rule and the bucket is
 easier to read, easier to rerun, and easy to replace with Terraform later if dev,
 staging and production ever need to be kept in step.
 
-Keep the script in `docs/operations/`, and keep every secret out of it.
+The script is `docs/operations/create-staging-vm.sh`. It creates the address, the
+database disk, the VM, two firewall rules and the backup bucket, and nothing else: it
+installs no software, writes no `.env` and holds no secret. Every step is safe to run
+again, since anything that already exists is left alone.
+
+It has not been run yet. Confirm the Ubuntu image family before trusting it:
+
+```bash
+gcloud compute images list --filter="family~ubuntu-2404" --uri
+```
 
 ### Secrets
 
