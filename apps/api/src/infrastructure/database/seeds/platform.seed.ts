@@ -2,8 +2,8 @@ import type { DataSource } from 'typeorm';
 
 /**
  * Fixed identifiers, so a developer can paste one into a request and a test
- * can assert on it. Phase 1 onward extends this file with users,
- * organizations, properties and listings.
+ * can assert on it. Accounts are in `seed-accounts.ts`; organizations,
+ * properties and listings are built through the API in `world.seed.ts`.
  */
 export const SEED_IDS = {
   correlation: '00000000-0000-4000-8000-000000000001',

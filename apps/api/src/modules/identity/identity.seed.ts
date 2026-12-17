@@ -1,8 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import {
   ConsentCaptureMechanism,
   ConsentDecision,
   ConsentPurpose,
-  PlatformRole,
+  type PlatformRole,
 } from '@officialjwise/property-booking-contracts';
 import type { DataSource, EntityManager } from 'typeorm';
 import { FixedClock } from '@/common/clock/clock';
@@ -10,108 +11,134 @@ import type { AppConfig } from '@/config/app-config';
 import { FactorSecrets } from './application/mfa/factor-secrets';
 import { RecoveryCodesService } from './application/mfa/recovery-codes.service';
 import { LAWFUL_BASIS_BY_PURPOSE } from './domain/account';
-import { base32Encode } from './domain/totp';
+import { generateRecoveryCodes } from './domain/recovery-codes';
+import { otpauthUri, totp, TOTP_SECRET_BYTES } from './domain/totp';
 import { AuthKeys } from './infrastructure/auth-keys';
 import { createPasswordHasher } from './infrastructure/password-hashers';
 
 const SEEDED_AT = '2026-01-01T00:00:00.000Z';
-const ADMIN_TOTP_SECRET = Buffer.from('pmtp-local-seed-totp');
 
-interface SeedPerson {
-  readonly id: string;
-  readonly email: string;
-  readonly displayName: string;
+/** An authenticator the seed sets up for an account, as a person would with an app. */
+export interface SeedAuthenticator {
+  /** Fixed, so a re-run replaces the seeded authenticator rather than adding one. */
+  readonly factorId: string;
+  readonly secret: Buffer;
+  readonly recoveryCodes: readonly string[];
 }
 
 /**
- * Synthetic accounts for local development: a guest, and a platform
- * administrator with two-step verification on, so the staff routes can be
- * tried. Every value here is public and fixed on purpose: a developer types
- * them, and a test can rely on them. That is why the seed refuses to run
- * anywhere but development and test.
+ * A synthetic account. The credentials are the caller's: generated where the
+ * seed runs and handed to whoever needs them, never written in this
+ * repository, so a seeded database can sit on a reachable server.
  */
-export const IDENTITY_SEED = Object.freeze({
-  password: 'pmtp local seed password',
-  guest: Object.freeze({
-    id: '00000000-0000-4000-8000-000000000101',
-    email: 'guest@pmtp.test',
-    displayName: 'Ama Mensah',
-  }),
-  administrator: Object.freeze({
-    id: '00000000-0000-4000-8000-000000000102',
-    email: 'admin@pmtp.test',
-    displayName: 'Kofi Boateng',
-    factorId: '00000000-0000-4000-8000-000000000103',
-    /** Base32, for typing into an authenticator app. */
-    totpSecret: base32Encode(ADMIN_TOTP_SECRET),
-    recoveryCodes: Object.freeze(
-      Array.from(
-        { length: 10 },
-        (_, index) => `SEED-0000-0000-0000-0000-${String(index + 1).padStart(4, '0')}`,
-      ),
-    ),
-  }),
-});
+export interface SeedAccount {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly password: string;
+  /** Exactly these, after the seed runs. Staff need an authenticator. */
+  readonly platformRoles: readonly PlatformRole[];
+  readonly authenticator: SeedAuthenticator | null;
+}
+
+/** A new random authenticator secret and its recovery codes. */
+export function newSeedAuthenticatorSecret(): { secret: Buffer; recoveryCodes: string[] } {
+  return { secret: randomBytes(TOTP_SECRET_BYTES), recoveryCodes: generateRecoveryCodes() };
+}
+
+/** The code an authenticator app would show for `secret` at `unixSeconds`. */
+export function seedAuthenticatorCode(secret: Buffer, unixSeconds: number): string {
+  return totp(secret, unixSeconds);
+}
+
+/** The `otpauth://` link an authenticator app scans, as the enrolment endpoint gives it. */
+export function seedAuthenticatorUri(config: AppConfig, email: string, secret: Buffer): string {
+  return otpauthUri({ issuer: config.auth.mfaIssuer, accountName: email, secret });
+}
 
 /**
- * Creates the accounts, or puts them back as described above. Re-runnable:
- * each row is upserted by its fixed id, so a developer who changed a seeded
- * account gets it back as seeded, and nothing else is touched.
+ * Creates the accounts, or puts them back as described. Re-runnable: each
+ * row is upserted by its fixed id, a seeded account's platform roles are set
+ * to exactly those given, and nothing else is touched. An account a person
+ * closed or changed is restored, with the password given.
  */
-export async function seedIdentity(dataSource: DataSource, config: AppConfig): Promise<string> {
-  // An administrator whose password and authenticator secret are published
-  // is a backdoor anywhere but a developer's machine or a test database.
+export async function seedIdentity(
+  dataSource: DataSource,
+  config: AppConfig,
+  accounts: readonly SeedAccount[],
+): Promise<string> {
+  // The runner refuses production too. A seeded staff account is a way in,
+  // and production never has one it did not make through the API.
   if (config.env !== 'development' && config.env !== 'test') {
-    throw new Error(
-      `The identity seed publishes its credentials and runs only in development or test, not ${config.env}`,
-    );
+    throw new Error(`The identity seed runs only in development or test, not ${config.env}`);
   }
-  const passwordHash = await (await createPasswordHasher()).hash(IDENTITY_SEED.password);
+  const hasher = await createPasswordHasher();
   const keys = new AuthKeys(config);
   const recoveryCodes = new RecoveryCodesService(new FixedClock(SEEDED_AT), keys);
-  const { administrator } = IDENTITY_SEED;
+  const hashes = new Map<string, string>();
+  for (const account of accounts) {
+    hashes.set(account.id, await hasher.hash(account.password));
+  }
 
   await dataSource.transaction(async (manager) => {
-    for (const person of [IDENTITY_SEED.guest, administrator]) {
-      await upsertActiveAccount(manager, person, passwordHash, config);
+    for (const account of accounts) {
+      await upsertActiveAccount(manager, account, hashes.get(account.id)!, config);
+      if (account.authenticator !== null) {
+        await restoreAuthenticator(manager, keys, recoveryCodes, account.id, account.authenticator);
+      }
+      // Roles first removed, then granted: a role needs an authenticator,
+      // and an account without one keeps none.
+      await manager.query(
+        `DELETE FROM user_platform_roles WHERE user_id = $1 AND NOT (role::text = ANY($2::text[]))`,
+        [account.id, account.platformRoles],
+      );
+      for (const role of account.platformRoles) {
+        await manager.query(
+          `INSERT INTO user_platform_roles (user_id, role, granted_at, granted_by)
+           VALUES ($1, $2, $3, NULL) ON CONFLICT DO NOTHING`,
+          [account.id, role, SEEDED_AT],
+        );
+      }
     }
-
-    // Take any authenticator the developer set up out of use, then restore
-    // the seeded one: one active authenticator per person.
-    await manager.query(
-      `UPDATE mfa_factors SET status = 'removed', secret_ciphertext = NULL, removed_at = $2
-        WHERE user_id = $1 AND status <> 'removed' AND id <> $3`,
-      [administrator.id, SEEDED_AT, administrator.factorId],
-    );
-    const sealed = new FactorSecrets(keys).seal(ADMIN_TOTP_SECRET, {
-      id: administrator.factorId,
-      userId: administrator.id,
-    });
-    await manager.query(
-      `INSERT INTO mfa_factors (id, user_id, type, status, secret_ciphertext, last_used_step,
-                                created_at, activated_at, removed_at)
-       VALUES ($1, $2, 'totp', 'active', $3, NULL, $4, $4, NULL)
-       ON CONFLICT (id) DO UPDATE
-         SET status = 'active', secret_ciphertext = EXCLUDED.secret_ciphertext,
-             last_used_step = NULL, activated_at = EXCLUDED.activated_at, removed_at = NULL`,
-      [administrator.factorId, administrator.id, sealed, SEEDED_AT],
-    );
-
-    await recoveryCodes.store(manager, administrator.id, administrator.recoveryCodes);
-
-    await manager.query(
-      `INSERT INTO user_platform_roles (user_id, role, granted_at, granted_by)
-       VALUES ($1, $2, $3, NULL) ON CONFLICT DO NOTHING`,
-      [administrator.id, PlatformRole.Administrator, SEEDED_AT],
-    );
   });
 
-  return '2 accounts (guest, administrator with two-step verification)';
+  const staff = accounts.filter((account) => account.platformRoles.length > 0).length;
+  return `${accounts.length} accounts (${staff} staff, with two-step verification)`;
+}
+
+async function restoreAuthenticator(
+  manager: EntityManager,
+  keys: AuthKeys,
+  recoveryCodes: RecoveryCodesService,
+  userId: string,
+  authenticator: SeedAuthenticator,
+): Promise<void> {
+  // Take any other authenticator out of use, then restore the seeded one:
+  // one active authenticator per person.
+  await manager.query(
+    `UPDATE mfa_factors SET status = 'removed', secret_ciphertext = NULL, removed_at = $2
+      WHERE user_id = $1 AND status <> 'removed' AND id <> $3`,
+    [userId, SEEDED_AT, authenticator.factorId],
+  );
+  const sealed = new FactorSecrets(keys).seal(authenticator.secret, {
+    id: authenticator.factorId,
+    userId,
+  });
+  await manager.query(
+    `INSERT INTO mfa_factors (id, user_id, type, status, secret_ciphertext, last_used_step,
+                              created_at, activated_at, removed_at)
+     VALUES ($1, $2, 'totp', 'active', $3, NULL, $4, $4, NULL)
+     ON CONFLICT (id) DO UPDATE
+       SET status = 'active', secret_ciphertext = EXCLUDED.secret_ciphertext,
+           last_used_step = NULL, activated_at = EXCLUDED.activated_at, removed_at = NULL`,
+    [authenticator.factorId, userId, sealed, SEEDED_AT],
+  );
+  await recoveryCodes.store(manager, userId, authenticator.recoveryCodes);
 }
 
 async function upsertActiveAccount(
   manager: EntityManager,
-  person: SeedPerson,
+  account: SeedAccount,
   passwordHash: string,
   config: AppConfig,
 ): Promise<void> {
@@ -131,10 +158,10 @@ async function upsertActiveAccount(
            accepted_privacy_at = EXCLUDED.accepted_privacy_at,
            updated_at = EXCLUDED.updated_at, suspended_at = NULL, closed_at = NULL`,
     [
-      person.id,
-      person.email,
+      account.id,
+      account.email,
       SEEDED_AT,
-      person.displayName,
+      account.displayName,
       config.legal.termsOfServiceVersion,
       config.legal.privacyNoticeVersion,
     ],
@@ -144,7 +171,7 @@ async function upsertActiveAccount(
      VALUES ($1, $2, $3, $3, $3)
      ON CONFLICT (user_id) DO UPDATE
        SET password_hash = EXCLUDED.password_hash, password_changed_at = EXCLUDED.password_changed_at`,
-    [person.id, passwordHash, SEEDED_AT],
+    [account.id, passwordHash, SEEDED_AT],
   );
 
   // The acceptances a registration records, once: consent records are
@@ -159,7 +186,7 @@ async function upsertActiveAccount(
        SELECT $1, $2, $3, $4, $5, $6, $7, 'seed'
         WHERE NOT EXISTS (SELECT 1 FROM consent_records WHERE user_id = $1 AND purpose = $2)`,
       [
-        person.id,
+        account.id,
         purpose,
         ConsentDecision.Granted,
         LAWFUL_BASIS_BY_PURPOSE[purpose],
