@@ -5,6 +5,7 @@ import {
   BookingStatus,
   ListingIntent,
   PlatformRole,
+  type BookingView,
   type CurrentUserResponse,
 } from '@officialjwise/property-booking-contracts';
 import { ReservationExpiryJob } from '../../src/modules/bookings/application/reservation-expiry.job';
@@ -25,6 +26,9 @@ import { api } from '../support/http-harness';
 import { bootHttpApplication, type HttpApplicationHarness } from '../support/identity-harness';
 
 const HOUR_MS = 3_600_000;
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 24 * HOUR_MS).toISOString().slice(0, 10);
 const OFFERS = Object.entries({ ...SHORT_STAYS, ...AGENCY_OFFERS }) as Array<
   [SeedListingKey, SeedOffer]
 >;
@@ -258,6 +262,34 @@ describe('the seed: synthetic accounts and a world built through the API', () =>
         Object.entries(second.world.reservations).map(([status, ids]) => [status, ids.length]),
       ),
     ).toEqual({ confirmed: 1, declined: 1, expired: 1, requested: 1 });
+  });
+
+  it('asks again on later nights when the host has accepted the request it left', async () => {
+    const client = new SeedClient(baseUrl, () => harness.clock.nowMs());
+    const host = await client.signIn(first.accounts.host);
+    const guest = await client.signIn(first.accounts.guest);
+    const requested = async () =>
+      (await client.all<BookingView>('/me/bookings', guest)).filter(
+        (booking) =>
+          booking.listingId === first.world.listings.cottage &&
+          booking.status === BookingStatus.Requested,
+      );
+    const [waiting] = await requested();
+    await harness.deliverOutbox(); // the request reaches the host's front desk
+    await client.post(
+      `/bookings/${waiting!.id}/decisions`,
+      host,
+      { expectedVersion: waiting!.version, decision: 'accept' },
+      true,
+    );
+
+    const third = await run();
+
+    // Its nights are taken now, so the new request is a week later, and nothing else moved.
+    const [again] = await requested();
+    expect(again!.arrival).toBe(addDays(waiting!.arrival, 7));
+    expect(third.world.reservations[BookingStatus.Requested]).toEqual([again!.id]);
+    expect(third.world.reservations[BookingStatus.Confirmed]).toHaveLength(2);
   });
 
   it('puts the photographs in place of the picture an earlier seed drew', async () => {
