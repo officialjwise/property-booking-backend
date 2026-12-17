@@ -30,11 +30,12 @@ async function main(): Promise<void> {
 
   // This process's own copy of the application: no background jobs (the
   // seed delivers the outbox itself, so it knows when each step has landed),
-  // quiet logs, and room to sign in every seeded account in one minute. None
+  // quiet logs, and room for the whole world's requests in a few minutes. None
   // of these settings reaches any other process.
   process.env.APP_ROLE = 'api';
   process.env.LOG_LEVEL = process.env.SEED_LOG_LEVEL ?? 'warn';
   process.env.AUTH_THROTTLE_LIMIT = '1000';
+  process.env.THROTTLE_LIMIT = '100000';
   const { app, config } = await createApp();
   await app.listen(0, '127.0.0.1');
   const baseUrl = (await app.getUrl()).replace('[::1]', '127.0.0.1');

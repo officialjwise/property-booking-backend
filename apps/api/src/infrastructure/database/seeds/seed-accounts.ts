@@ -53,6 +53,15 @@ export const SEED_PEOPLE = {
   financeOperator: staff('10a', '10b', 'finance', 'Akosua Danso', PlatformRole.FinanceOperator),
   supportAgent: staff('10c', '10d', 'support', 'Kojo Antwi', PlatformRole.SupportAgent),
   analyst: staff('10e', '10f', 'analyst', 'Esi Quaye', PlatformRole.Analyst),
+  // The roles are separate by design (ADM-001), and no one role does everything.
+  // Somebody who runs the whole platform holds every one of them.
+  superAdministrator: staff(
+    '110',
+    '111',
+    'superadmin',
+    'Nana Adjei',
+    ...Object.values(PlatformRole),
+  ),
 } as const;
 
 export type SeedPersonKey = keyof typeof SEED_PEOPLE;
@@ -90,10 +99,10 @@ function staff(
   factorSuffix: string,
   label: string,
   displayName: string,
-  role: PlatformRole,
+  ...roles: readonly PlatformRole[]
 ): SeedPerson {
   return {
-    ...person(suffix, label, displayName, [role], `Platform staff: ${role}`),
+    ...person(suffix, label, displayName, roles, `Platform staff: ${roles.join(', ')}`),
     factorId: `00000000-0000-4000-8000-000000000${factorSuffix}`,
   };
 }

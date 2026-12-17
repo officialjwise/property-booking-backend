@@ -109,6 +109,10 @@ export class SeedClient {
     return this.body<T>('PUT', path, { as, body, idempotent });
   }
 
+  async delete(path: string, as: SeedSession): Promise<void> {
+    await this.send('DELETE', path, { as });
+  }
+
   /** Every item of a collection: a cursor-paginated page, or a short list some endpoints return whole. */
   async all<T>(path: string, as?: SeedSession): Promise<T[]> {
     const items: T[] = [];

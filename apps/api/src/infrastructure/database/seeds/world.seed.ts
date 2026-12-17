@@ -10,6 +10,8 @@ import {
   type AgentProfileView,
   type BookingView,
   type CancellationPolicyView,
+  type ConversationMessageView,
+  type ConversationView,
   type CreatePropertyRequest,
   type EvidenceView,
   type HoldView,
@@ -31,9 +33,15 @@ import { DateTime } from 'luxon';
 import type { SeedAccount } from '@/modules/identity/public';
 import type { SeedPersonKey } from './seed-accounts';
 import { SeedRequestError, type SeedClient, type SeedSession } from './seed-client';
-import { seedPicture } from './seed-images';
+import {
+  AGENCY_OFFERS,
+  SEED_ZONE,
+  SHORT_STAYS,
+  type SeedOffer,
+  type SeedUnit,
+} from './seed-catalogue';
+import { seedPhotoBytes, type SeedPhoto } from './seed-photos';
 
-const ZONE = 'Africa/Accra';
 const DAY_MS = 86_400_000;
 const YEAR_MS = 365 * DAY_MS;
 /** A verification or mandate closer than this to its end is renewed by a re-run. */
@@ -49,13 +57,16 @@ export interface SeedWorldInput {
   readonly log: (line: string) => void;
 }
 
+export type SeedListingKey = keyof typeof SHORT_STAYS | keyof typeof AGENCY_OFFERS;
+
 export interface SeedWorld {
   readonly hostOrganizationId: string;
   readonly agencyOrganizationId: string;
-  readonly listings: Readonly<Record<'shortStay' | 'sale' | 'longLet', string>>;
-  readonly shortStayUnitId: string;
+  /** Every published listing, by its key in the catalogue. */
+  readonly listings: Readonly<Record<SeedListingKey, string>>;
+  readonly cottageUnitId: string;
   readonly storefrontSlug: string;
-  /** The guest's reservations of the short stay, by status. */
+  /** The guest's reservations of the cottage, by status. */
   readonly reservations: Readonly<Partial<Record<BookingStatus, readonly string[]>>>;
 }
 
@@ -85,96 +96,22 @@ const STOREFRONT_SLUG = 'harbour-lane-realty';
  */
 const LICENCE_EXPIRES_ON = '2030-12-31';
 
-/** Invented addresses in real Accra neighbourhoods, so the map has somewhere to put them. */
-const PROPERTIES = {
-  cottage: {
-    type: PropertyType.SingleDwelling,
-    address: {
-      houseNumber: '7',
-      streetLine: 'Seed Garden Close',
-      locality: 'Airport Residential Area',
-      administrativeArea: 'Greater Accra',
-      country: 'GH',
-    },
-    coordinates: { latitude: 5.6052, longitude: -0.1764 },
-    timeZone: ZONE,
-  },
-  villa: {
-    type: PropertyType.SingleDwelling,
-    address: {
-      houseNumber: '21',
-      streetLine: 'Seed Palm Avenue',
-      locality: 'East Legon',
-      administrativeArea: 'Greater Accra',
-      country: 'GH',
-    },
-    coordinates: { latitude: 5.6358, longitude: -0.1608 },
-    timeZone: ZONE,
-  },
-  townhouse: {
-    type: PropertyType.SingleDwelling,
-    address: {
-      houseNumber: '4',
-      streetLine: 'Seed Embassy Lane',
-      locality: 'Cantonments',
-      administrativeArea: 'Greater Accra',
-      country: 'GH',
-    },
-    coordinates: { latitude: 5.5797, longitude: -0.1702 },
-    timeZone: ZONE,
-  },
-} satisfies Record<string, CreatePropertyRequest>;
-
-const LISTINGS = {
-  shortStay: {
-    intent: ListingIntent.ShortStay,
-    title: 'Garden cottage in Airport Residential, by the night',
-    description:
-      'A quiet two-bedroom cottage with a shaded garden, ten minutes from the airport. ' +
-      'Sleeps four. Synthetic listing for testing.',
-    price: { amount: { amountMinor: 650_00, currency: 'GHS' }, basis: 'per_night' },
-  },
-  sale: {
-    intent: ListingIntent.Sale,
-    title: 'Four-bedroom villa for sale in East Legon',
-    description:
-      'A detached four-bedroom villa with a pool and staff quarters, on a walled plot. ' +
-      'Synthetic listing for testing.',
-    price: { amount: { amountMinor: 2_850_000_00, currency: 'GHS' }, basis: 'total_sale_price' },
-  },
-  longLet: {
-    intent: ListingIntent.LongTermRent,
-    title: 'Three-bedroom townhouse to let in Cantonments',
-    description:
-      'A furnished three-bedroom townhouse in a gated compound, close to the embassies. ' +
-      'Synthetic listing for testing.',
-    price: { amount: { amountMinor: 12_000_00, currency: 'GHS' }, basis: 'per_month' },
-  },
-} as const;
-
-/** A listing as the seed sends it: `CreateListingRequest` as JSON, without its brands. */
-interface SeedListing {
-  readonly propertyId: string;
-  readonly unitId?: string;
-  readonly intent: ListingIntent;
-  readonly title: string;
-  readonly description: string;
-  readonly price: {
-    readonly amount: { readonly amountMinor: number; readonly currency: string };
-    readonly basis: string;
-  };
-}
-
-const NIGHTLY_MINOR = 650_00;
-const CLEANING_MINOR = 150_00;
-/** How far ahead the short stay's calendar is kept open, from the day the seed runs. */
+/** How far ahead each short stay's calendar is kept open, from the day the seed runs. */
 const OPEN_DAYS = 180;
 
-/** Where each reservation falls, in days from the day the seed runs, and how many nights. */
+/** Where each reservation of the cottage falls, in days from the day the seed runs, and how many nights. */
 const STAYS = {
   confirmed: { from: 21, nights: 3 },
   declined: { from: 35, nights: 2 },
   requested: { from: 49, nights: 4 },
+} as const;
+
+/** One of the two Osu apartments is taken for these nights, so a search of them shows the last one. */
+const LAST_ONE = { from: 14, nights: 7 } as const;
+
+const FIRST_MESSAGES = {
+  guest: 'Hello, we land at about nine in the evening. Is a late check-in all right?',
+  host: 'Of course. The gate code and the key safe are in the welcome note, and I will wait up.',
 } as const;
 
 /* ------------------------------------------------------------------- world */
@@ -206,47 +143,75 @@ export async function seedWorld(input: SeedWorldInput): Promise<SeedWorld> {
   await world.licensedAgent(agency, agencyOrganizationId);
   log(`organizations: host ${hostOrganizationId}, agency ${agencyOrganizationId}`);
 
-  // The host owns all three. She lets the cottage herself, by the night, and
-  // has given the agency a mandate to sell the villa and let the townhouse.
-  const cottage = await world.ownedProperty(host, hostOrganizationId, PROPERTIES.cottage);
-  const villa = await world.ownedProperty(host, hostOrganizationId, PROPERTIES.villa);
-  const townhouse = await world.ownedProperty(host, hostOrganizationId, PROPERTIES.townhouse);
-  await world.unitDetails(host, cottage.unitId, { bedrooms: 2, bathrooms: 1, maxOccupancy: 4 });
-  await world.unitDetails(host, villa.unitId, { bedrooms: 4, bathrooms: 4, maxOccupancy: 8 });
-  await world.unitDetails(host, townhouse.unitId, { bedrooms: 3, bathrooms: 3, maxOccupancy: 6 });
-  await world.mandate(host, agency, hostOrganizationId, agencyOrganizationId, [
-    villa.propertyId,
-    townhouse.propertyId,
-  ]);
+  // The host owns everything. She lets her short stays herself, and has given
+  // the agency a mandate over the rest. The first two properties had theirs
+  // before the others existed, and an exclusive mandate covers a property
+  // once, so the later ones have a mandate of their own.
+  const listings = {} as Record<SeedListingKey, string>;
+  let cottageUnitId = '';
+  for (const [key, offer] of Object.entries(SHORT_STAYS) as Array<
+    [keyof typeof SHORT_STAYS, SeedOffer]
+  >) {
+    const { propertyId, unitId } = await world.owned(host, hostOrganizationId, offer);
+    await world.bookableUnit(host, hostOrganizationId, unitId!, offer);
+    listings[key] = await world.publishedListing(host, hostOrganizationId, {
+      offer,
+      propertyId,
+      unitId: unitId!,
+    });
+    if (key === 'cottage') {
+      cottageUnitId = unitId!;
+    }
+  }
 
-  await world.bookableUnit(host, hostOrganizationId, cottage.unitId);
-  const listings = {
-    shortStay: await world.publishedListing(host, hostOrganizationId, 0, {
-      ...LISTINGS.shortStay,
-      propertyId: cottage.propertyId,
-      unitId: cottage.unitId,
-    }),
-    sale: await world.publishedListing(agency, agencyOrganizationId, 1, {
-      ...LISTINGS.sale,
-      propertyId: villa.propertyId,
-    }),
-    longLet: await world.publishedListing(agency, agencyOrganizationId, 2, {
-      ...LISTINGS.longLet,
-      propertyId: townhouse.propertyId,
-    }),
-  };
-  log(`listings published: ${Object.values(listings).join(', ')}`);
+  const offers = Object.entries(AGENCY_OFFERS) as Array<[keyof typeof AGENCY_OFFERS, SeedOffer]>;
+  const owned = {} as Record<
+    keyof typeof AGENCY_OFFERS,
+    { propertyId: string; unitId: string | null }
+  >;
+  for (const [key, offer] of offers) {
+    owned[key] = await world.owned(host, hostOrganizationId, offer);
+  }
+  const { villa, townhouse, ...later } = owned;
+  await world.mandate(
+    host,
+    agency,
+    hostOrganizationId,
+    agencyOrganizationId,
+    [villa.propertyId, townhouse.propertyId],
+    [ListingIntent.Sale, ListingIntent.LongTermRent],
+  );
+  await world.mandate(
+    host,
+    agency,
+    hostOrganizationId,
+    agencyOrganizationId,
+    Object.values(later).map((property) => property.propertyId),
+    [ListingIntent.Sale, ListingIntent.LongTermRent, ListingIntent.CommercialLease],
+  );
+  for (const [key, offer] of offers) {
+    listings[key] = await world.publishedListing(agency, agencyOrganizationId, {
+      offer,
+      propertyId: owned[key].propertyId,
+      // A house for sale is sold as the whole property.
+      unitId: offer.intent === ListingIntent.Sale && isDwelling(offer) ? null : owned[key].unitId,
+    });
+  }
+  log(`listings published: ${Object.keys(listings).length}`);
 
   await world.liveStorefront(agency, agencyOrganizationId);
   log(`storefront live: ${STOREFRONT_SLUG}`);
 
-  const reservations = await world.reservations(guest, host, listings.shortStay);
+  const reservations = await world.reservations(guest, host, listings.cottage);
+  await world.lastOneLeft(guest, host, listings.osuOneBedroom);
+  await world.firstMessages(guest, host, reservations[BookingStatus.Confirmed]?.[0]);
+  await world.shortlist(guest, [listings.osuOneBedroom, listings.aburiVilla, listings.laboneFlat]);
   await input.drainOutbox();
   return {
     hostOrganizationId,
     agencyOrganizationId,
     listings,
-    shortStayUnitId: cottage.unitId,
+    cottageUnitId,
     storefrontSlug: STOREFRONT_SLUG,
     reservations,
   };
@@ -263,7 +228,7 @@ class WorldBuilder {
   }
 
   private today(days = 0): string {
-    return DateTime.fromMillis(this.input.nowMs(), { zone: ZONE }).plus({ days }).toISODate()!;
+    return DateTime.fromMillis(this.input.nowMs(), { zone: SEED_ZONE }).plus({ days }).toISODate()!;
   }
 
   /* ------------------------------------------------ organizations and trust */
@@ -387,12 +352,28 @@ class WorldBuilder {
 
   /* -------------------------------------------------------------- property */
 
+  /** The offer's property and unit, made if missing, the ownership verified. */
+  async owned(
+    owner: SeedSession,
+    organizationId: string,
+    offer: SeedOffer,
+  ): Promise<{ propertyId: string; unitId: string | null }> {
+    const propertyId = await this.ownedProperty(owner, organizationId, offer.property);
+    return {
+      propertyId,
+      unitId:
+        offer.unit === null
+          ? null
+          : await this.unit(owner, propertyId, offer.unit, isDwelling(offer)),
+    };
+  }
+
   /** A property of the organization at this address, made if missing, its ownership verified. */
-  async ownedProperty(
+  private async ownedProperty(
     owner: SeedSession,
     organizationId: string,
     details: CreatePropertyRequest,
-  ): Promise<{ propertyId: string; unitId: string }> {
+  ): Promise<string> {
     const properties = await this.client.all<PropertyView>(
       `/organizations/${organizationId}/properties`,
       owner,
@@ -416,22 +397,35 @@ class WorldBuilder {
       property.id,
       EvidenceKind.TitleDocument,
     );
-    // A single dwelling has exactly one unit, made with it.
-    const [unit] = await this.client.all<UnitView>(`/properties/${property.id}/units`, owner);
-    return { propertyId: property.id, unitId: unit!.id };
+    return property.id;
   }
 
-  async unitDetails(
+  /** The property's unit with this reference, or a single dwelling's one unit, as described. */
+  private async unit(
     owner: SeedSession,
-    unitId: string,
-    details: { bedrooms: number; bathrooms: number; maxOccupancy: number },
-  ): Promise<void> {
-    await this.client.patch(`/units/${unitId}`, owner, details);
+    propertyId: string,
+    { reference, type, capacity, ...details }: SeedUnit,
+    isOnlyUnit: boolean,
+  ): Promise<string> {
+    const units = await this.client.all<UnitView>(`/properties/${propertyId}/units`, owner);
+    // A single dwelling has exactly one unit, made with it.
+    const existing = isOnlyUnit ? units[0] : units.find((unit) => unit.reference === reference);
+    if (existing) {
+      await this.client.patch(`/units/${existing.id}`, owner, details);
+      return existing.id;
+    }
+    const created = await this.client.post<UnitView>(`/properties/${propertyId}/units`, owner, {
+      reference,
+      type,
+      capacity,
+      ...details,
+    });
+    return created.id;
   }
 
   /**
-   * The owner's active mandate to the agency over `propertyIds`, for sale and
-   * long-term rent, with at least a month left: kept if it exists, otherwise
+   * The owner's active mandate to the agency over `propertyIds`, for
+   * `intents`, with at least a month left: kept if it exists, otherwise
    * granted and accepted.
    */
   async mandate(
@@ -440,8 +434,8 @@ class WorldBuilder {
     ownerOrganizationId: string,
     agencyOrganizationId: string,
     propertyIds: readonly string[],
+    intents: readonly ListingIntent[],
   ): Promise<void> {
-    const intents = [ListingIntent.Sale, ListingIntent.LongTermRent];
     const mandates = await this.client.all<MandateView>(
       `/mandates?organizationId=${ownerOrganizationId}`,
       owner,
@@ -475,7 +469,12 @@ class WorldBuilder {
   /* ------------------------------------------------------------ short stay */
 
   /** The unit priced by a plan under a flexible policy, and open for the next 180 nights. */
-  async bookableUnit(host: SeedSession, organizationId: string, unitId: string): Promise<void> {
+  async bookableUnit(
+    host: SeedSession,
+    organizationId: string,
+    unitId: string,
+    offer: SeedOffer,
+  ): Promise<void> {
     const policies = await this.client.all<CancellationPolicyView>(
       `/organizations/${organizationId}/cancellation-policies`,
       host,
@@ -501,7 +500,7 @@ class WorldBuilder {
       await this.client.post(`/units/${unitId}/rate-plans`, host, {
         name: 'Standard',
         currency: 'GHS',
-        baseAmountMinor: NIGHTLY_MINOR,
+        baseAmountMinor: offer.amountMinor,
         occupancyBasis: 'per_unit',
         cancellationPolicyId: policy.id,
         activeFrom: this.today(),
@@ -512,7 +511,7 @@ class WorldBuilder {
             code: 'cleaning',
             label: 'Cleaning',
             basis: 'per_stay',
-            amountMinor: CLEANING_MINOR,
+            amountMinor: offer.cleaningMinor,
             basisPoints: null,
           },
         ],
@@ -537,16 +536,20 @@ class WorldBuilder {
   /* --------------------------------------------------------------- listing */
 
   /**
-   * The organization's listing with this title, published: drafted if
-   * missing, given an approved photo, submitted, reviewed by the moderator
-   * and published through the gate, from wherever a previous run left it.
+   * The organization's listing with this title, published with its photos:
+   * drafted if missing, submitted, reviewed by the moderator and published
+   * through the gate, from wherever a previous run left it.
    */
   async publishedListing(
     lister: SeedSession,
     organizationId: string,
-    picture: number,
-    request: SeedListing,
+    listed: {
+      readonly offer: SeedOffer;
+      readonly propertyId: string;
+      readonly unitId: string | null;
+    },
   ): Promise<string> {
+    const { offer, propertyId, unitId } = listed;
     const listings = await this.client.all<ListingView>(
       `/organizations/${organizationId}/listings`,
       lister,
@@ -554,38 +557,25 @@ class WorldBuilder {
     let listing =
       listings.find(
         (candidate) =>
-          candidate.title === request.title &&
+          candidate.title === offer.title &&
           ![ListingStatus.Withdrawn, ListingStatus.Archived, ListingStatus.LetOrSold].includes(
             candidate.status as never,
           ),
       ) ??
-      (await this.client.post<ListingView>(
-        `/organizations/${organizationId}/listings`,
-        lister,
-        request,
-      ));
+      (await this.client.post<ListingView>(`/organizations/${organizationId}/listings`, lister, {
+        propertyId,
+        ...(unitId !== null && { unitId }),
+        intent: offer.intent,
+        title: offer.title,
+        description: offer.description,
+        price: {
+          amount: { amountMinor: offer.amountMinor, currency: 'GHS' },
+          basis: offer.basis,
+        },
+      }));
+    await this.photographed(lister, listing.id, offer.photos);
     if (listing.status === ListingStatus.Published) {
       return listing.id;
-    }
-
-    const media = await this.client.all<MediaView>(`/listings/${listing.id}/media`, lister);
-    if (!media.some((item) => item.status !== 'rejected' && item.status !== 'awaiting_upload')) {
-      const photo = seedPicture(picture);
-      const intent = await this.client.post<MediaUploadIntent>(
-        `/listings/${listing.id}/media`,
-        lister,
-        {
-          contentType: 'image/png',
-          byteSize: photo.length,
-          rightsConfirmed: true,
-        },
-      );
-      await this.client.upload(intent.upload.url, lister, {
-        bytes: photo,
-        filename: 'seed-photo.png',
-        contentType: 'image/png',
-      });
-      await this.input.drainOutbox(); // the photo is scanned
     }
 
     listing = await this.client.get<ListingView>(`/listings/${listing.id}`, lister);
@@ -605,6 +595,46 @@ class WorldBuilder {
     await this.client.post(`/listings/${listing.id}/publications`, lister);
     await this.input.drainOutbox(); // the search index and the map
     return listing.id;
+  }
+
+  /**
+   * The listing with each of `photos` approved on it, known by caption. A
+   * photo without a caption is the picture an earlier seed drew, and goes
+   * once the photographs have taken its place: a published listing is never
+   * left without one.
+   */
+  private async photographed(
+    lister: SeedSession,
+    listingId: string,
+    photos: readonly SeedPhoto[],
+  ): Promise<void> {
+    const live = (await this.client.all<MediaView>(`/listings/${listingId}/media`, lister)).filter(
+      (item) =>
+        item.removedAt === null && item.status !== 'rejected' && item.status !== 'awaiting_upload',
+    );
+    const missing = photos.filter((photo) => !live.some((item) => item.caption === photo.caption));
+    for (const photo of missing) {
+      const bytes = seedPhotoBytes(photo);
+      const intent = await this.client.post<MediaUploadIntent>(
+        `/listings/${listingId}/media`,
+        lister,
+        {
+          contentType: 'image/jpeg',
+          byteSize: bytes.length,
+          caption: photo.caption,
+          rightsConfirmed: true,
+        },
+      );
+      await this.client.upload(intent.upload.url, lister, {
+        bytes,
+        filename: `${photo.file}.jpg`,
+        contentType: 'image/jpeg',
+      });
+      await this.input.drainOutbox(); // the photo is scanned
+    }
+    for (const drawn of live.filter((item) => item.caption === null)) {
+      await this.client.delete(`/media/${drawn.id}`, lister);
+    }
   }
 
   /* ------------------------------------------------------------ storefront */
@@ -647,7 +677,7 @@ class WorldBuilder {
   /* ---------------------------------------------------------- reservations */
 
   /**
-   * The guest's reservations of the short stay: one the host accepted, one she
+   * The guest's reservations of the cottage: one the host accepted, one she
    * declined, and one waiting for her answer. A request she leaves unanswered
    * expires after the response window, by the sweeper; a re-run after that
    * finds it expired and makes a new request, so from the second day every
@@ -685,6 +715,44 @@ class WorldBuilder {
       (byStatus[booking.status] ??= []).push(booking.id);
     }
     return byStatus;
+  }
+
+  /** An accepted reservation of one of the two identical apartments, made again once it has ended. */
+  async lastOneLeft(guest: SeedSession, host: SeedSession, listingId: string): Promise<void> {
+    const taken = (await this.client.all<BookingView>('/me/bookings', guest)).some(
+      (booking) =>
+        booking.listingId === listingId &&
+        booking.status === BookingStatus.Confirmed &&
+        booking.departure > this.today(),
+    );
+    if (!taken) {
+      const booking = await this.request(guest, listingId, LAST_ONE);
+      await this.decide(host, booking, { decision: 'accept' });
+    }
+  }
+
+  /** A first exchange about the reservation the host accepted, in its conversation. */
+  async firstMessages(guest: SeedSession, host: SeedSession, bookingId?: string): Promise<void> {
+    if (bookingId === undefined) {
+      return; // the accepted stay has begun or ended, with its messages
+    }
+    const conversation = await this.client.post<ConversationView>(
+      `/bookings/${bookingId}/conversations`,
+      guest,
+    );
+    const path = `/conversations/${conversation.id}/messages`;
+    const sent = await this.client.all<ConversationMessageView>(path, guest);
+    if (sent.length === 0) {
+      await this.client.post(path, guest, { body: FIRST_MESSAGES.guest });
+      await this.client.post(path, host, { body: FIRST_MESSAGES.host });
+    }
+  }
+
+  /** The guest's shortlist. Saving a listing already saved changes nothing. */
+  async shortlist(guest: SeedSession, listingIds: readonly string[]): Promise<void> {
+    for (const listingId of listingIds) {
+      await this.client.put(`/me/saved-listings/${listingId}`, guest, undefined);
+    }
   }
 
   /** Quote, hold and request, as the guest does from the listing page. */
@@ -726,6 +794,10 @@ class WorldBuilder {
       true,
     );
   }
+}
+
+function isDwelling(offer: SeedOffer): boolean {
+  return offer.property.type === PropertyType.SingleDwelling;
 }
 
 /** A tiny PDF the scanner accepts, saying what it stands for and that it is not real. */

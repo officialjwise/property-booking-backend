@@ -5,7 +5,7 @@
   "description": "Property booking backend API (modular monolith)",
   "main": "dist/main.js",
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
+    "build": "rimraf dist && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json && cp -R src/infrastructure/database/seeds/photos dist/infrastructure/database/seeds/",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",

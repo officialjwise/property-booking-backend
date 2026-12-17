@@ -704,8 +704,9 @@ Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 - **`APP_ROLE` defaults to `api`, which runs no background job.** A deployment of one
   container sets `all`. Staging ran its first day without it, and nothing left the
   outbox.
-- **Staging is seeded** with `pnpm db:seed`'s world: nine synthetic accounts, one per
-  role the frontend shows, and a listing of each intent with a reservation in each state.
+- **Staging is seeded** with `pnpm db:seed`'s world: ten synthetic accounts, one per
+  role the frontend shows and one holding every staff role, fifteen listings with
+  photographs, some of them units with a `capacity`, and a reservation in each state.
   Its credentials are generated on the VM, in `/srv/pmtp/seed/`, mode 600, and go to the
   product owner, never into the repository. `docs/operations/local-development.md` says
   what the seed builds, and how a re-run treats rows the database never lets it delete.
