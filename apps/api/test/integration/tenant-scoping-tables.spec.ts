@@ -637,6 +637,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       id: messageId,
       organizationId,
       conversationId,
+      sequence: 1,
       authorUserId: seekerId,
       side: 'seeker',
       body: 'Scoping fixture',
@@ -649,6 +650,7 @@ describe('tenant scoping on the real organization-owned tables (ORG-006, ADR-000
       organizationId,
       lastReadMessageId: messageId,
       lastReadSentAt: now,
+      lastReadSequence: 1,
       updatedAt: now,
     });
     await LeadTables.offers.insert(m, scope, {

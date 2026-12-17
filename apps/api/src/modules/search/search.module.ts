@@ -2,15 +2,18 @@ import { Module } from '@nestjs/common';
 import { AdvertisingModule } from '@/modules/advertising/public';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
+import { IdentityModule } from '@/modules/identity/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { ModerationModule } from '@/modules/moderation/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
+import { SavedListingsController } from './api/saved-listings.controller';
 import { SearchPromotionsController } from './api/search-promotions.controller';
 import { SearchController } from './api/search.controller';
 import { GeoStrategies } from './application/geo-strategies';
 import { ListingMapUseCase } from './application/listing-map.use-case';
 import { PromotedListingsUseCase } from './application/promoted-listings.use-case';
+import { SavedListings } from './application/saved-listings.use-cases';
 import { SearchIndexer } from './application/search-indexer';
 import { SearchListingsUseCase } from './application/search-listings.use-case';
 import {
@@ -33,17 +36,19 @@ import {
     AuditModule,
     AuthorizationModule,
     OutboxModule,
+    IdentityModule,
     OrganizationsModule,
     ModerationModule,
     ListingsModule,
   ],
-  controllers: [SearchController, SearchPromotionsController],
+  controllers: [SearchController, SearchPromotionsController, SavedListingsController],
   providers: [
     GeoStrategies,
     SearchIndexer,
     SearchListingsUseCase,
     ListingMapUseCase,
     PromotedListingsUseCase,
+    SavedListings,
     CreateSearchPromotionUseCase,
     ListSearchPromotionsUseCase,
     EndSearchPromotionUseCase,

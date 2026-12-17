@@ -1,5 +1,6 @@
 import type { IsoDateTime, Uuid } from './common/branded';
 import type { Money } from './common/money';
+import type { CursorPageQuery } from './common/pagination';
 import type { LeadStatus, ListingIntent, OfferStatus } from './enums';
 
 /**
@@ -259,19 +260,56 @@ export type ConversationSide = (typeof ConversationSide)[keyof typeof Conversati
 /** `GET /conversations/{conversationId}`. */
 export interface ConversationView {
   readonly id: Uuid;
+  /** What opened it, and stays true of it (MSG-001). */
+  readonly context: ConversationContext;
+  /** The booking it is about; null when an enquiry opened it. */
+  readonly bookingId: Uuid | null;
   readonly listingId: Uuid;
   readonly listingTitle: string;
   /** The side the caller is on. */
   readonly side: ConversationSide;
+  /**
+   * Who the caller is talking to: the organization's name for the person who
+   * enquired or booked, that person's display name for a member. Null for a
+   * person who has closed their account.
+   */
+  readonly counterpartName: string | null;
   readonly messageCount: number;
-  /** Messages from the other side newer than the caller's read marker (MSG-005). */
+  /** Messages from the other side past the caller's read marker (MSG-005). */
   readonly unreadCount: number;
   readonly lastMessageAt: IsoDateTime | null;
+  /** The latest message, shortened to 160 characters for an inbox; null before the first. */
+  readonly lastMessage: ConversationPreview | null;
+}
+
+/** What a conversation is about (MSG-001). */
+export const ConversationContext = {
+  Enquiry: 'enquiry',
+  Booking: 'booking',
+} as const;
+export type ConversationContext = (typeof ConversationContext)[keyof typeof ConversationContext];
+
+export interface ConversationPreview {
+  readonly side: ConversationSide;
+  readonly sequence: number;
+  readonly excerpt: string;
+}
+
+/**
+ * `GET /conversations/{conversationId}/messages`. Oldest first, unless
+ * `order=desc`, which opens a chat at its latest messages and pages back.
+ */
+export interface ConversationMessagesQuery extends CursorPageQuery {
+  readonly order?: 'asc' | 'desc';
+  /** Only messages after this sequence: what a client missed while it was away (MSG-004). */
+  readonly afterSequence?: number;
 }
 
 export interface ConversationMessageView {
   readonly id: Uuid;
   readonly conversationId: Uuid;
+  /** Its place in the conversation, from 1 with no gaps, given by the server (MSG-004). */
+  readonly sequence: number;
   readonly side: ConversationSide;
   readonly authorUserId: Uuid;
   /** Masked where the market's policy masks (LEAD-025, MSG-004). Never edited afterwards (MSG-003). */

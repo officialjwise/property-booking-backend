@@ -166,7 +166,7 @@ export class LeadEventEntity {
   occurredAt!: Date;
 }
 
-/** The conversation of one lead. MSG-001. */
+/** The conversation of one lead or one booking, never both. MSG-001. */
 @Entity({ name: 'conversations' })
 export class ConversationEntity {
   @PrimaryColumn({ type: 'uuid' })
@@ -175,8 +175,13 @@ export class ConversationEntity {
   @Column({ name: 'organization_id', type: 'uuid' })
   organizationId!: string;
 
-  @Column({ name: 'lead_id', type: 'uuid' })
-  leadId!: string;
+  /** Set on a conversation an enquiry opened; null on one about a booking (MSG-001). */
+  @Column({ name: 'lead_id', type: 'uuid', nullable: true })
+  leadId!: string | null;
+
+  /** Set on a conversation about a booking; null on one an enquiry opened (MSG-001). */
+  @Column({ name: 'booking_id', type: 'uuid', nullable: true })
+  bookingId!: string | null;
 
   @Column({ name: 'listing_id', type: 'uuid' })
   listingId!: string;
@@ -184,6 +189,7 @@ export class ConversationEntity {
   @Column({ name: 'seeker_user_id', type: 'uuid' })
   seekerUserId!: string;
 
+  /** Also the sequence of the latest message: every message is numbered, with no gap. */
   @Column({ name: 'message_count', type: 'integer' })
   messageCount!: number;
 
@@ -205,6 +211,10 @@ export class ConversationMessageEntity {
 
   @Column({ name: 'conversation_id', type: 'uuid' })
   conversationId!: string;
+
+  /** Its place in the conversation, from 1, given by the server (MSG-004). */
+  @Column({ type: 'integer' })
+  sequence!: number;
 
   @Column({ name: 'author_user_id', type: 'uuid' })
   authorUserId!: string;
@@ -236,6 +246,9 @@ export class ConversationReadMarkerEntity {
 
   @Column({ name: 'last_read_message_id', type: 'uuid' })
   lastReadMessageId!: string;
+
+  @Column({ name: 'last_read_sequence', type: 'integer' })
+  lastReadSequence!: number;
 
   @Column({ name: 'last_read_sent_at', type: 'timestamptz' })
   lastReadSentAt!: Date;

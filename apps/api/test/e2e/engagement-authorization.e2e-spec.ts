@@ -73,7 +73,7 @@ describe('cross-organization denial on every phase 5 identifier route (NFR-026, 
 
   /** Path prefixes of the routes this phase adds. */
   const PHASE_5 = [
-    /^\/api\/v1\/organizations\/\{organizationId\}\/(leads|lead-settings|lead-statistics|offers|viewings|viewing-settings)\b/,
+    /^\/api\/v1\/organizations\/\{organizationId\}\/(leads|lead-settings|lead-statistics|conversations|offers|viewings|viewing-settings)\b/,
     /^\/api\/v1\/leads\//,
     /^\/api\/v1\/conversations\//,
     /^\/api\/v1\/offers\//,
@@ -113,6 +113,10 @@ describe('cross-organization denial on every phase 5 identifier route (NFR-026, 
       'get',
       (w) =>
         `/organizations/${w.organizationId}/lead-statistics?from=${at(-7 * 24 * 60)}&to=${at(0)}`,
+    ),
+    'GET /api/v1/organizations/{organizationId}/conversations': call(
+      'get',
+      (w) => `/organizations/${w.organizationId}/conversations`,
     ),
     'GET /api/v1/organizations/{organizationId}/offers': call(
       'get',

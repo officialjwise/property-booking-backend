@@ -266,6 +266,7 @@ export class CreateEnquiryUseCase {
       id: randomUUID(),
       organizationId: listing.organizationId,
       leadId: lead.id,
+      bookingId: null,
       listingId: listing.id,
       seekerUserId: subject.userId,
       messageCount: 0,

@@ -22,6 +22,8 @@ type EngagementAction =
   | 'lead_settings.update'
   | 'lead_statistics.read'
   | 'conversation.list_own'
+  | 'conversation.list'
+  | 'booking_conversation.open'
   | 'conversation.read'
   | 'conversation.message'
   | 'offer.create'
@@ -160,6 +162,16 @@ export const ENGAGEMENT_POLICIES: AreaPolicies<EngagementAction> = {
   'lead_statistics.read': (subject, organization) => memberRead(subject, organization.id),
 
   'conversation.list_own': (subject, user) => isOwner(subject, user.id),
+  // The inbox: the organization's own members, and no member of staff (MSG-010).
+  'conversation.list': (subject, organization) => isMemberOf(subject, organization.id),
+  // MSG-002: the two sides of a booking's conversation are its guest and the
+  // organization that listed the stay, which is the guest's one counterpart
+  // even where the unit is another organization's (BOOK-044).
+  'booking_conversation.open': (subject, booking) =>
+    eitherOf(
+      () => partyInPerson(subject, booking.guestUserId),
+      () => leadWork(subject, booking.organizationId),
+    ),
   'conversation.read': (subject, conversation) =>
     eitherOf(
       () => isParty(subject, conversation.seekerUserId),

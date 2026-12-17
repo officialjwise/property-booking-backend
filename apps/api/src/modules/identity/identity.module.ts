@@ -23,6 +23,7 @@ import { CREDENTIAL_PROVIDERS } from './application/credentials/credentials.prov
 import { MFA_PROVIDERS } from './application/mfa/mfa.providers';
 import { NOTIFICATION_PROVIDERS } from './application/notifications/notifications.providers';
 import { REGISTRATION_PROVIDERS } from './application/registration/registration.providers';
+import { LiveSessions } from './application/sessions/live-sessions';
 import { SESSION_PROVIDERS } from './application/sessions/sessions.providers';
 import { SHARED_PROVIDERS } from './application/shared/shared.providers';
 import { IDENTITY_ENTITIES } from './infrastructure/entities/identity-entities';
@@ -85,6 +86,7 @@ import { ProfileImageFiles } from './infrastructure/profile-image-files';
     AccountClosureBlockerRegistry,
     AccountDirectory,
     AccountStatusHooks,
+    LiveSessions,
     ProfileImageFiles,
   ],
 })
