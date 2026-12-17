@@ -9,6 +9,7 @@ import { OrganizationsModule } from '@/modules/organizations/public';
 import { RatesModule } from '@/modules/rates/public';
 import { IdentityModule } from '@/modules/identity/public';
 import { AdminBookingsController } from './api/admin-bookings.controller';
+import { ReservationNotifications } from './application/reservation-notifications';
 import { StaffBookings } from './application/staff-bookings';
 import { BookingsController } from './api/bookings.controller';
 import { PaymentsController } from './api/payments.controller';
@@ -95,6 +96,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     Reconciliation,
     HoldEndings,
     ReservationNotices,
+    ReservationNotifications,
     ReservationEndings,
     LapsedClaims,
     BookingAddressRelease,

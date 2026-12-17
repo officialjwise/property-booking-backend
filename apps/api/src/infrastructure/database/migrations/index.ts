@@ -43,6 +43,7 @@ import { SubscriptionUpgradesCarried1797530000000 } from './1797530000000-Subscr
 import { SubscriptionImmediateUpgrades1797540000000 } from './1797540000000-SubscriptionImmediateUpgrades';
 import { BookingConversationsAndShortlist1797550000000 } from './1797550000000-BookingConversationsAndShortlist';
 import { StaffDirectories1797560000000 } from './1797560000000-StaffDirectories';
+import { UserNotifications1797570000000 } from './1797570000000-UserNotifications';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -96,4 +97,5 @@ export const MIGRATIONS = [
   SubscriptionImmediateUpgrades1797540000000,
   BookingConversationsAndShortlist1797550000000,
   StaffDirectories1797560000000,
+  UserNotifications1797570000000,
 ];

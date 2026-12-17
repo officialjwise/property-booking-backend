@@ -138,6 +138,8 @@ export const Action = {
   SearchPromotionEnd: 'search_promotion.end',
   SavedListingList: 'saved_listing.list',
   SavedListingChange: 'saved_listing.change',
+  NotificationList: 'notification.list',
+  NotificationChange: 'notification.change',
 
   EnquiryCreate: 'enquiry.create',
   EnquiryListOwn: 'enquiry.list_own',

@@ -248,6 +248,8 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'search_promotion.end': { type: 'search_promotion', organizationId: ORG_A },
     'saved_listing.list': { type: 'user', id: OWNER },
     'saved_listing.change': { type: 'user', id: OWNER },
+    'notification.list': { type: 'user', id: OWNER },
+    'notification.change': { type: 'user', id: OWNER },
     'enquiry.create': { type: 'listing', organizationId: ORG_A },
     'enquiry.list_own': { type: 'user', id: OWNER },
     'lead.list': { type: 'organization', id: ORG_A },
@@ -594,6 +596,7 @@ describe('authorization decision (ADM-003, NFR-026)', () => {
       Action.SessionList,
       Action.MfaRead,
       Action.ConsentRead,
+      Action.NotificationList,
     ];
 
     it.each(lookingOnly)('still allows %s', (action) => {

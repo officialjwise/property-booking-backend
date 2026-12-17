@@ -377,6 +377,8 @@ export const ACTION_RESOURCE_TYPES = {
   'search_promotion.end': 'search_promotion',
   'saved_listing.list': 'user',
   'saved_listing.change': 'user',
+  'notification.list': 'user',
+  'notification.change': 'user',
   'enquiry.create': 'listing',
   'enquiry.list_own': 'user',
   'lead.list': 'organization',

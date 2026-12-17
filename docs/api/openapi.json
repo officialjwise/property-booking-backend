@@ -1,6 +1,266 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me/notifications": {
+      "get": {
+        "description": "Newest first, or only the unread ones. Cursor paginated.",
+        "operationId": "Notifications_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only those not read yet.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor, limit or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your notifications",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "operationId": "Notifications_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadNotificationsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How many notifications you have not read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/read-markers": {
+      "post": {
+        "description": "Reads that notification and every older one. Send the newest one shown for “mark all as read”: one that arrived since stays unread.",
+        "operationId": "Notifications_markThrough",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationReadMarkerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadNotificationsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no such notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark everything up to one notification as read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/{notificationId}": {
+      "patch": {
+        "operationId": "Notifications_update",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no such notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark one notification as read or unread",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/v1/me/photo": {
       "put": {
         "description": "Multipart, one field `file`: a JPEG or PNG, checked by its content. Location and device metadata are stripped and the file is malware-scanned before anything is stored. An infected file is refused. A file no scanner could clear is kept `quarantined` and served to nobody. Replaces any previous photo.",
@@ -25627,45 +25887,6 @@
       }
     },
     "schemas": {
-      "ProfileImageViewDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "approved",
-              "quarantined"
-            ]
-          },
-          "contentType": {
-            "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/png"
-            ]
-          },
-          "byteSize": {
-            "type": "number",
-            "example": 48213
-          },
-          "uploadedAt": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "example": "/users/3f0c1a2e-0c55-4b8e-9d55-0f0b3a1c2d4e/photo",
-            "description": "Relative to /api/v1. Null while quarantined."
-          }
-        },
-        "required": [
-          "status",
-          "contentType",
-          "byteSize",
-          "uploadedAt",
-          "url"
-        ]
-      },
       "ApiErrorDetailDto": {
         "type": "object",
         "properties": {
@@ -25855,6 +26076,216 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "NotificationSubjectDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "booking",
+              "conversation",
+              "lead",
+              "viewing",
+              "account",
+              "organization"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "NotificationViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reservation_requested",
+              "reservation_amended",
+              "reservation_accepted",
+              "reservation_declined",
+              "reservation_expired",
+              "reservation_cancelled",
+              "message_received",
+              "enquiry_received",
+              "viewing_requested",
+              "viewing_proposed",
+              "viewing_confirmed",
+              "viewing_cancelled",
+              "security",
+              "organization_notice"
+            ]
+          },
+          "subject": {
+            "description": "What it is about: where it leads.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSubjectDto"
+              }
+            ]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "reference": "VP2Z-QZD1",
+              "respondBy": "2027-01-03T09:00:00.000Z"
+            },
+            "description": "Which keys depends on the kind. Never a message’s words, a name or an address."
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "readAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while unread."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "organizationId",
+          "details",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "CursorPageInfoDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page. Null on the last page."
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNextPage",
+          "limit"
+        ]
+      },
+      "NotificationPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UnreadNotificationsViewDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "unread"
+        ]
+      },
+      "NotificationReadMarkerRequestDto": {
+        "type": "object",
+        "properties": {
+          "lastReadNotificationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The newest notification the person was shown."
+          }
+        },
+        "required": [
+          "lastReadNotificationId"
+        ]
+      },
+      "UpdateNotificationRequestDto": {
+        "type": "object",
+        "properties": {
+          "isRead": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "isRead"
+        ]
+      },
+      "ProfileImageViewDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "quarantined"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "example": 48213
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "/users/3f0c1a2e-0c55-4b8e-9d55-0f0b3a1c2d4e/photo",
+            "description": "Relative to /api/v1. Null while quarantined."
+          }
+        },
+        "required": [
+          "status",
+          "contentType",
+          "byteSize",
+          "uploadedAt",
+          "url"
         ]
       },
       "RegistrationRequestDto": {
@@ -26825,28 +27256,6 @@
           "createdAt",
           "suspendedAt",
           "closedAt"
-        ]
-      },
-      "CursorPageInfoDto": {
-        "type": "object",
-        "properties": {
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Pass as `cursor` to get the next page. Null on the last page."
-          },
-          "hasNextPage": {
-            "type": "boolean"
-          },
-          "limit": {
-            "type": "number",
-            "example": 20
-          }
-        },
-        "required": [
-          "nextCursor",
-          "hasNextPage",
-          "limit"
         ]
       },
       "PersonPageDto": {

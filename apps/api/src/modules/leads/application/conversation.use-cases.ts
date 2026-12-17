@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  NotificationKind,
   ContactTextPolicy,
   ConversationSide,
   type ContactTextCheck,
@@ -22,13 +23,16 @@ import {
 import { BookingDirectory } from '@/modules/bookings/public';
 import { AccountDirectory } from '@/modules/identity/public';
 import { ListingDirectory } from '@/modules/listings/public';
+import { readNotificationsAbout } from '@/modules/notifications/public';
 import { OrganizationQueries, withCurrentMemberships } from '@/modules/organizations/public';
+import { OutboxService } from '@/modules/outbox/public';
 import { decodeSequenceCursor, encodeSequenceCursor } from '../domain/sequence-cursor';
 import type {
   ConversationEntity,
   ConversationMessageEntity,
 } from '../infrastructure/lead.entities';
 import { LeadTables } from '../infrastructure/lead-tables';
+import { CONVERSATION_MESSAGE_SENT } from './conversation-notifications';
 import { appendMessage, latestMessages, markRead, unreadCounts } from './conversation-support';
 import { ContactPolicies, participantScope } from './lead-support';
 
@@ -380,6 +384,7 @@ export class SendMessageUseCase {
     private readonly organizations: OrganizationQueries,
     private readonly contact: ContactPolicies,
     private readonly bookings: BookingDirectory,
+    private readonly outbox: OutboxService,
   ) {}
 
   async execute(
@@ -402,13 +407,35 @@ export class SendMessageUseCase {
             (await this.organizations.standingOf(manager, conversation.organizationId))
               ?.countryCode ?? null,
           );
+      const now = this.clock.now();
       const message = await appendMessage(manager, conversation, {
         authorUserId: actor.userId,
         side: sideOf(actor.userId, conversation),
         body: stored,
         contactDetected: check.detected,
-        at: this.clock.now(),
+        at: now,
       });
+      // Whoever answers has seen what they were told of.
+      await readNotificationsAbout(
+        manager,
+        actor.userId,
+        NotificationKind.MessageReceived,
+        conversation.id,
+        now,
+      );
+      await this.outbox.publish(
+        {
+          aggregateType: 'conversation',
+          aggregateId: conversation.id,
+          eventType: CONVERSATION_MESSAGE_SENT,
+          payload: {
+            conversationId: conversation.id,
+            organizationId: conversation.organizationId,
+            messageId: message.id,
+          },
+        },
+        manager,
+      );
       return { message, contactCheck: check };
     });
   }
@@ -429,6 +456,7 @@ export class SendMessageUseCase {
 export class MarkConversationReadUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CLOCK) private readonly clock: Clock,
     private readonly authorization: AuthorizationService,
     private readonly reader: ConversationReader,
   ) {}
@@ -461,6 +489,15 @@ export class MarkConversationReadUseCase {
         ]);
       }
       await markRead(manager, conversation, actor.userId, message);
+      if (message.sequence === conversation.messageCount) {
+        await readNotificationsAbout(
+          manager,
+          actor.userId,
+          NotificationKind.MessageReceived,
+          conversation.id,
+          this.clock.now(),
+        );
+      }
       return this.reader.record(manager, conversation, actor.userId);
     });
   }

@@ -84,6 +84,33 @@ export class ReservationNotices {
   }
 
   /**
+   * Whoever did not cancel is told, in the app: the front desk when the
+   * guest did, the guest when the organization did, and both when the
+   * platform did. A stay still being paid for was never put to the front desk.
+   */
+  async cancelled(
+    manager: EntityManager,
+    booking: BookingEntity,
+    by: 'guest' | 'organization' | 'platform',
+  ): Promise<void> {
+    const payload = { bookingId: booking.id, reference: booking.reference, cancelledBy: by };
+    if (by !== 'organization') {
+      await this.toFrontDesk(manager, booking, RESERVATION_CANCELLED, payload);
+    }
+    if (by !== 'guest') {
+      await this.outbox.publish(
+        {
+          aggregateType: 'user',
+          aggregateId: booking.guestUserId,
+          eventType: RESERVATION_CANCELLED,
+          payload,
+        },
+        manager,
+      );
+    }
+  }
+
+  /**
    * The change itself, once per booking, whoever is told: what analytics
    * counts and referral attribution credits (ANL-002, PRT-019). A notice
    * goes to each recipient; this goes once.
@@ -116,7 +143,7 @@ export class ReservationNotices {
   private async toFrontDesk(
     manager: EntityManager,
     booking: BookingEntity,
-    eventType: IdentityEvent,
+    eventType: IdentityEvent | typeof RESERVATION_CANCELLED,
     payload: Record<string, string>,
   ): Promise<void> {
     const members = (await activeMembersOf(manager, booking.organizationId)).filter((member) =>
@@ -130,6 +157,9 @@ export class ReservationNotices {
     }
   }
 }
+
+/** `{ bookingId, reference, cancelledBy }` on the user aggregate, one per person told. In-app only. */
+export const RESERVATION_CANCELLED = 'booking.reservation_cancelled';
 
 /** A reservation's changes as facts, one event each, for analytics and attribution. */
 export const BookingFactEvent = {

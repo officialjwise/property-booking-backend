@@ -8,6 +8,7 @@ import { MANDATES_ENTITIES } from '@/modules/mandates/public';
 import { MEDIA_ENTITIES } from '@/modules/media/public';
 import { MODERATION_ENTITIES } from '@/modules/moderation/public';
 import { ORGANIZATIONS_ENTITIES } from '@/modules/organizations/public';
+import { NOTIFICATION_ENTITIES } from '@/modules/notifications/public';
 import { OutboxEventEntity } from '@/modules/outbox/public';
 import { PROPERTIES_ENTITIES } from '@/modules/properties/public';
 import { SEARCH_ENTITIES } from '@/modules/search/public';
@@ -56,4 +57,5 @@ export const ENTITIES = [
   ...ADVERTISING_ENTITIES,
   ...PARTNER_ENTITIES,
   ...ANALYTICS_ENTITIES,
+  ...NOTIFICATION_ENTITIES,
 ];

@@ -22,6 +22,7 @@ import { ListingsModule } from './modules/listings/public';
 import { MandatesModule } from './modules/mandates/public';
 import { MediaModule } from './modules/media/public';
 import { ModerationModule } from './modules/moderation/public';
+import { NotificationsModule } from './modules/notifications/public';
 import { OrganizationsModule } from './modules/organizations/public';
 import { OutboxModule } from './modules/outbox/public';
 import { PropertiesModule } from './modules/properties/public';
@@ -92,6 +93,7 @@ import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
 
     /* domain modules */
     AuthorizationModule,
+    NotificationsModule,
     IdentityModule,
     OrganizationsModule,
     VerificationModule,
