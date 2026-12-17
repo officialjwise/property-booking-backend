@@ -11,6 +11,13 @@ import { ALL_EMAIL_LINKS, type EmailLink } from './email-links';
 import {
   accountClosedEmail,
   existingAccountNoticeEmail,
+  latePaymentEmail,
+  payoutDetailsChangedEmail,
+  reservationAcceptedEmail,
+  reservationAmendedEmail,
+  reservationDeclinedEmail,
+  reservationExpiredEmail,
+  reservationRequestedEmail,
   securityNoticeEmail,
   type RenderedEmail,
 } from './email-templates';
@@ -21,8 +28,10 @@ import { IdentityEvent, SecurityNotice } from './identity-events';
  *
  * Delivery is at least once, so every handler is idempotent in effect: it
  * re-reads current state and sends nothing for a token that is no longer live
- * or an account that has moved on. A duplicate delivery sends a duplicate
- * email at worst, never a stale or wrong one.
+ * or an account that has moved on. Each message carries its outbox event's id
+ * as an idempotency key, so a provider that honours one sends a redelivered
+ * event once (MSG-015); one that does not sends a duplicate at worst, never a
+ * stale or wrong one.
  */
 @Injectable()
 export class IdentityEmailNotifications implements OnModuleInit {
@@ -45,71 +54,41 @@ export class IdentityEmailNotifications implements OnModuleInit {
       this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event))),
     );
     this.registry.register(IdentityEvent.LatePaymentNotice, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'late_booking_payment',
-        subject: 'Your payment arrived after your hold ended',
-        text: `We received a payment for booking ${stringField(event, 'reference')} after its hold ended. The stay is unconfirmed. Our finance team will review the payment.`,
-      })),
+      this.sendToAccount(event, () => latePaymentEmail(stringField(event, 'reference'))),
     );
     this.registry.register(IdentityEvent.ReservationRequested, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'reservation_requested',
-        subject: 'A guest asked to reserve a stay',
-        text:
-          `A guest asked to reserve stay ${stringField(event, 'reference')}. Accept or decline it ` +
-          `by ${stringField(event, 'respondBy')} (UTC). If nobody answers by then, the request ` +
-          'expires and the nights are released.',
-      })),
+      this.sendToAccount(event, () =>
+        reservationRequestedEmail(stringField(event, 'reference'), stringField(event, 'respondBy')),
+      ),
     );
     this.registry.register(IdentityEvent.ReservationAmended, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'reservation_amended',
-        subject: 'A guest changed the dates of a stay',
-        text:
-          `The guest changed stay ${stringField(event, 'reference')} to arrive on ` +
-          `${stringField(event, 'arrival')} and leave on ${stringField(event, 'departure')}. ` +
-          (typeof event.payload['respondBy'] === 'string'
-            ? `It still needs your answer on the new dates by ${stringField(event, 'respondBy')} ` +
-              '(UTC), or it expires and the nights are released.'
-            : 'It stays confirmed, on the new dates.'),
-      })),
+      this.sendToAccount(event, () =>
+        reservationAmendedEmail(
+          stringField(event, 'reference'),
+          stringField(event, 'arrival'),
+          stringField(event, 'departure'),
+          typeof event.payload['respondBy'] === 'string' ? stringField(event, 'respondBy') : null,
+        ),
+      ),
     );
     this.registry.register(IdentityEvent.ReservationAccepted, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'reservation_accepted',
-        subject: 'Your stay is confirmed',
-        text:
-          `Your request for stay ${stringField(event, 'reference')} was accepted. You settle ` +
-          'payment directly with the host; nothing is charged through us.',
-      })),
+      this.sendToAccount(event, () => reservationAcceptedEmail(stringField(event, 'reference'))),
     );
     this.registry.register(IdentityEvent.ReservationDeclined, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'reservation_declined',
-        subject: 'Your stay request was declined',
-        text:
-          `Your request for stay ${stringField(event, 'reference')} was declined. The host said: ` +
-          `${stringField(event, 'reason')}`,
-      })),
+      this.sendToAccount(event, () =>
+        reservationDeclinedEmail(stringField(event, 'reference'), stringField(event, 'reason')),
+      ),
     );
     this.registry.register(IdentityEvent.ReservationExpired, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'reservation_expired',
-        subject: 'Your stay request expired',
-        text:
-          `Nobody answered your request for stay ${stringField(event, 'reference')} in time, so ` +
-          'it has expired and the dates were released. You can ask for them again.',
-      })),
+      this.sendToAccount(event, () => reservationExpiredEmail(stringField(event, 'reference'))),
     );
     this.registry.register(IdentityEvent.PayoutDetailsChanged, (event) =>
-      this.sendToAccount(event, () => ({
-        template: 'payout_details_changed',
-        subject: 'Your organization’s payout details were changed',
-        text:
-          `The account that ${stringField(event, 'organizationName')} is paid out to was changed ` +
-          `to one ending ${stringField(event, 'accountEnding')}. Payouts are paused until the new ` +
-          'details are verified. If you did not expect this change, contact support at once.',
-      })),
+      this.sendToAccount(event, () =>
+        payoutDetailsChangedEmail(
+          stringField(event, 'organizationName'),
+          stringField(event, 'accountEnding'),
+        ),
+      ),
     );
     this.registry.register(IdentityEvent.AccountClosed, (event) => this.sendClosureNotice(event));
   }
@@ -130,7 +109,12 @@ export class IdentityEmailNotifications implements OnModuleInit {
       this.config.http.webAppUrl,
       this.tokens.rebuild(token.id, link.purpose),
     );
-    await this.sender.send({ to: user.email, userId: user.id, ...rendered });
+    await this.sender.send({
+      to: user.email,
+      userId: user.id,
+      idempotencyKey: event.id,
+      ...rendered,
+    });
   }
 
   /**
@@ -147,7 +131,12 @@ export class IdentityEmailNotifications implements OnModuleInit {
     if (user?.status !== UserStatus.Closed) {
       return;
     }
-    await this.sender.send({ to, userId: user.id, ...accountClosedEmail() });
+    await this.sender.send({
+      to,
+      userId: user.id,
+      idempotencyKey: event.id,
+      ...accountClosedEmail(),
+    });
   }
 
   private async sendToAccount(
@@ -160,7 +149,12 @@ export class IdentityEmailNotifications implements OnModuleInit {
     if (!user?.email || user.status === UserStatus.Closed) {
       return;
     }
-    await this.sender.send({ to: user.email, userId: user.id, ...render() });
+    await this.sender.send({
+      to: user.email,
+      userId: user.id,
+      idempotencyKey: event.id,
+      ...render(),
+    });
   }
 }
 

@@ -31,7 +31,15 @@ export interface EmailMessage {
   /** A stable name for the kind of message, for logs and tests. */
   readonly template: string;
   readonly subject: string;
+  /** The plain-text alternative. Every message has one. */
   readonly text: string;
+  /** The same message as HTML for mail clients: inline styles, no remote content. */
+  readonly html: string;
+  /**
+   * The same key for every attempt at one message: its outbox event's id. A
+   * provider that deduplicates on it sends a redelivered event once (MSG-015).
+   */
+  readonly idempotencyKey: string;
 }
 
 /**

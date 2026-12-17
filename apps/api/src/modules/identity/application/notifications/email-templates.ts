@@ -1,8 +1,10 @@
+import { type EmailContent, renderEmailHtml, renderEmailText } from './email-html';
 import type { SecurityNotice } from './identity-events';
 
 /**
- * Transactional email text. Plain text on purpose: no tracking pixels, no
- * remote images, nothing a mail client has to fetch.
+ * Transactional email. Each message is written once, as content, and sent as
+ * both HTML and a plain-text alternative rendered from it (`email-html.ts`).
+ * No tracking pixels, no remote images, nothing a mail client has to fetch.
  *
  * Links are built from the configured frontend origin, never from a request's
  * Host header, so a forged Host cannot point a reset link at an attacker
@@ -14,58 +16,60 @@ export interface RenderedEmail {
   readonly template: string;
   readonly subject: string;
   readonly text: string;
+  readonly html: string;
+}
+
+function render(template: string, content: EmailContent): RenderedEmail {
+  return {
+    template,
+    subject: content.subject,
+    text: renderEmailText(content),
+    html: renderEmailHtml(content),
+  };
 }
 
 const NOT_YOU =
   'If this was not you, change your password now and contact support. Nobody from the platform will ever ask for your password.';
 
 export function emailVerificationEmail(webAppUrl: string, token: string): RenderedEmail {
-  return {
-    template: 'email_verification',
+  return render('email_verification', {
     subject: 'Confirm your email address',
-    text: lines(
-      'Hello,',
-      '',
-      'Use this link to confirm your email address and finish creating your account.',
-      'It works once and expires in 15 minutes.',
-      '',
-      `${origin(webAppUrl)}/verify-email#token=${token}`,
-      '',
-      'If you did not ask for this, ignore this email. Nothing happens without the link.',
-    ),
-  };
+    paragraphs: [
+      'Use this link to confirm your email address and finish creating your account. It works once and expires in 15 minutes.',
+    ],
+    action: {
+      label: 'Confirm your email address',
+      url: `${origin(webAppUrl)}/verify-email#token=${token}`,
+    },
+    closing: ['If you did not ask for this, ignore this email. Nothing happens without the link.'],
+  });
 }
 
 export function passwordResetEmail(webAppUrl: string, token: string): RenderedEmail {
-  return {
-    template: 'password_reset',
+  return render('password_reset', {
     subject: 'Reset your password',
-    text: lines(
-      'Hello,',
-      '',
+    paragraphs: [
       'Use this link to choose a new password. It works once and expires in 15 minutes.',
       'Choosing a new password signs you out on every device.',
-      '',
-      `${origin(webAppUrl)}/password-reset/confirm#token=${token}`,
-      '',
-      'If you did not ask for this, ignore this email. Your password has not changed.',
-    ),
-  };
+    ],
+    action: {
+      label: 'Choose a new password',
+      url: `${origin(webAppUrl)}/password-reset/confirm#token=${token}`,
+    },
+    closing: ['If you did not ask for this, ignore this email. Your password has not changed.'],
+  });
 }
 
 export function existingAccountNoticeEmail(webAppUrl: string): RenderedEmail {
-  return {
-    template: 'existing_account_registration',
+  return render('existing_account_registration', {
     subject: 'Someone tried to create an account with your email address',
-    text: lines(
-      'Hello,',
-      '',
+    paragraphs: [
       'Someone tried to create a new account with this email address, which already has one.',
-      `If it was you, sign in instead, or reset your password at ${origin(webAppUrl)}/password-reset.`,
-      '',
-      'If it was not you, there is nothing to do. Your account has not changed.',
-    ),
-  };
+      'If it was you, sign in instead, or reset your password here:',
+    ],
+    action: { label: 'Reset your password', url: `${origin(webAppUrl)}/password-reset` },
+    closing: ['If it was not you, there is nothing to do. Your account has not changed.'],
+  });
 }
 
 const ASK_SUPPORT = 'If you think this is a mistake, contact support.';
@@ -76,21 +80,13 @@ const ASK_SUPPORT = 'If you think this is a mistake, contact support.';
  * to secure the email account, since that is how a session is usually won.
  */
 export function accountClosedEmail(): RenderedEmail {
-  return {
-    template: 'account_closed',
+  return render('account_closed', {
     subject: 'Your account was closed',
-    text: lines(
-      'Hello,',
-      '',
-      'The account registered to this email address was just closed from a signed-in device.',
-      'Every device has been signed out and the personal details on the account have been erased.',
-      'This address can now be used to create a new account.',
-      '',
-      'If this was not you, contact support straight away: someone may have had access to your',
-      'account. Change the password of this email account too. Nobody from the platform will ever',
-      'ask for your password.',
-    ),
-  };
+    paragraphs: [
+      'The account registered to this email address was just closed from a signed-in device. Every device has been signed out and the personal details on the account have been erased. This address can now be used to create a new account.',
+      'If this was not you, contact support straight away: someone may have had access to your account. Change the password of this email account too. Nobody from the platform will ever ask for your password.',
+    ],
+  });
 }
 
 interface NoticeText {
@@ -174,17 +170,87 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
 
 export function securityNoticeEmail(notice: SecurityNotice): RenderedEmail {
   const { subject, body, footer = NOT_YOU } = SECURITY_NOTICES[notice];
-  return {
-    template: `security_notice.${notice}`,
-    subject,
-    text: lines('Hello,', '', body, '', footer),
-  };
+  return render(`security_notice.${notice}`, { subject, paragraphs: [body, footer] });
+}
+
+/** The dormant guest-payment path (ADR-0010): a payment after the hold ended. */
+export function latePaymentEmail(reference: string): RenderedEmail {
+  return render('late_booking_payment', {
+    subject: 'Your payment arrived after your hold ended',
+    paragraphs: [
+      `We received a payment for booking ${reference} after its hold ended. The stay is unconfirmed. Our finance team will review the payment.`,
+    ],
+  });
+}
+
+export function reservationRequestedEmail(reference: string, respondBy: string): RenderedEmail {
+  return render('reservation_requested', {
+    subject: 'A guest asked to reserve a stay',
+    paragraphs: [
+      `A guest asked to reserve stay ${reference}. Accept or decline it by ${respondBy} (UTC). ` +
+        'If nobody answers by then, the request expires and the nights are released.',
+    ],
+  });
+}
+
+/** `respondBy` is null when the stay was already accepted and stays so. */
+export function reservationAmendedEmail(
+  reference: string,
+  arrival: string,
+  departure: string,
+  respondBy: string | null,
+): RenderedEmail {
+  return render('reservation_amended', {
+    subject: 'A guest changed the dates of a stay',
+    paragraphs: [
+      `The guest changed stay ${reference} to arrive on ${arrival} and leave on ${departure}. ` +
+        (respondBy !== null
+          ? `It still needs your answer on the new dates by ${respondBy} (UTC), or it expires and the nights are released.`
+          : 'It stays confirmed, on the new dates.'),
+    ],
+  });
+}
+
+export function reservationAcceptedEmail(reference: string): RenderedEmail {
+  return render('reservation_accepted', {
+    subject: 'Your stay is confirmed',
+    paragraphs: [
+      `Your request for stay ${reference} was accepted. You settle payment directly with the host; nothing is charged through us.`,
+    ],
+  });
+}
+
+/** The reason is the host's own words, escaped in the HTML like everything else. */
+export function reservationDeclinedEmail(reference: string, reason: string): RenderedEmail {
+  return render('reservation_declined', {
+    subject: 'Your stay request was declined',
+    paragraphs: [`Your request for stay ${reference} was declined. The host said: ${reason}`],
+  });
+}
+
+export function reservationExpiredEmail(reference: string): RenderedEmail {
+  return render('reservation_expired', {
+    subject: 'Your stay request expired',
+    paragraphs: [
+      `Nobody answered your request for stay ${reference} in time, so it has expired and the dates were released. You can ask for them again.`,
+    ],
+  });
+}
+
+/** The dormant payout path (ADR-0010): only the account's last digits are named. */
+export function payoutDetailsChangedEmail(
+  organizationName: string,
+  accountEnding: string,
+): RenderedEmail {
+  return render('payout_details_changed', {
+    subject: 'Your organization’s payout details were changed',
+    paragraphs: [
+      `The account that ${organizationName} is paid out to was changed to one ending ${accountEnding}. ` +
+        'Payouts are paused until the new details are verified. If you did not expect this change, contact support at once.',
+    ],
+  });
 }
 
 function origin(url: string): string {
   return url.replace(/\/+$/, '');
-}
-
-function lines(...parts: string[]): string {
-  return parts.join('\n');
 }

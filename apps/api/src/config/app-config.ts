@@ -206,8 +206,11 @@ export interface AppConfig {
 
   readonly notifications: {
     readonly mailDriver: Env['MAIL_DRIVER'];
-    readonly smsDriver: Env['SMS_DRIVER'];
     readonly mailFrom: string;
+    readonly resend: {
+      readonly apiKey: string;
+      readonly apiUrl: string;
+    };
   };
 
   readonly geo: {
@@ -377,8 +380,11 @@ export function buildAppConfig(env: Env = parseEnv()): AppConfig {
     },
     notifications: {
       mailDriver: env.MAIL_DRIVER,
-      smsDriver: env.SMS_DRIVER,
       mailFrom: env.MAIL_FROM,
+      resend: {
+        apiKey: env.RESEND_API_KEY,
+        apiUrl: env.RESEND_API_URL,
+      },
     },
     geo: {
       provider: env.GEO_PROVIDER,
