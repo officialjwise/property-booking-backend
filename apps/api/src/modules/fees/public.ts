@@ -8,6 +8,7 @@
  */
 export { FeesModule } from './fees.module';
 export { FeeSchedule } from './application/fee-schedule.use-cases';
+export { feeReconciliationWaiting } from './application/fee-reconciliation-waiting';
 export {
   OrganizationEntitlements,
   restoreRoute,

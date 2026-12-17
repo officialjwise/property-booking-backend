@@ -25,9 +25,11 @@ import {
   type IsoDateTime,
   type LicenceView,
   type MembershipView,
+  type OrganizationListItem,
   type OrganizationNoticeView,
   type OrganizationStatusChangeRequest,
   type OrganizationStatusChangeResponse,
+  type OrganizationsQuery,
   type OrganizationView,
   type PublicOrganizationProfile,
   type TrustSignal,
@@ -39,12 +41,14 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
   ValidateBy,
 } from 'class-validator';
-import { CursorPageInfoDto } from '@/common/pagination/cursor';
+import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { IsSearchText } from '@/common/validation/search-text';
 
 /* -------------------------------------------------------------- validators */
 
@@ -430,4 +434,82 @@ export class PublicOrganizationProfileDto implements PublicOrganizationProfile {
     description: 'Verifications in force now: kind, level and end of validity, nothing else.',
   })
   trustSignals!: TrustSignalDto[];
+}
+
+/* --------------------------------------------------------- staff directory */
+
+export class OrganizationsQueryDto extends CursorPageQueryDto implements OrganizationsQuery {
+  @ApiPropertyOptional({
+    example: 'harbour',
+    minLength: 2,
+    maxLength: 100,
+    description: 'Part of a legal or display name, or a whole organization id.',
+  })
+  @IsOptional()
+  @IsSearchText()
+  query?: string;
+
+  @ApiPropertyOptional({ enum: Object.values(OrganizationStatus) })
+  @IsOptional()
+  @IsIn(Object.values(OrganizationStatus))
+  status?: OrganizationStatus;
+
+  @ApiPropertyOptional({ enum: Object.values(OrganizationType) })
+  @IsOptional()
+  @IsIn(Object.values(OrganizationType))
+  type?: OrganizationType;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Organizations this person is an active member of.',
+  })
+  @IsOptional()
+  @IsUUID()
+  memberId?: string;
+}
+
+export class OrganizationListItemDto implements OrganizationListItem {
+  @ApiProperty({ format: 'uuid' })
+  id!: Uuid;
+
+  @ApiProperty({ enum: Object.values(OrganizationType) })
+  type!: OrganizationType;
+
+  @ApiProperty({ enum: Object.values(OrganizationStatus) })
+  status!: OrganizationStatus;
+
+  @ApiProperty({ example: 'Accra Homes Limited' })
+  legalName!: string;
+
+  @ApiProperty({ example: 'Accra Homes' })
+  displayName!: string;
+
+  @ApiProperty({ example: 'GH' })
+  countryCode!: string;
+
+  @ApiProperty({ enum: Object.values(OwnerKind), nullable: true })
+  ownerKind!: OwnerKind | null;
+
+  @ApiProperty({ example: 4, description: 'Active members.' })
+  memberCount!: number;
+
+  @ApiProperty({ example: '2026-12-02T09:41:00.000Z' })
+  createdAt!: IsoDateTime;
+
+  @ApiProperty({ nullable: true, type: String })
+  activatedAt!: IsoDateTime | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  suspendedAt!: IsoDateTime | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  closedAt!: IsoDateTime | null;
+}
+
+export class OrganizationListPageDto implements CursorPage<OrganizationListItem> {
+  @ApiProperty({ type: [OrganizationListItemDto] })
+  items!: OrganizationListItemDto[];
+
+  @ApiProperty({ type: CursorPageInfoDto })
+  pageInfo!: CursorPageInfoDto;
 }

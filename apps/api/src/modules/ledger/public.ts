@@ -14,6 +14,7 @@ export {
   type PostingDetail,
 } from './application/ledger-queries';
 export { FinanceAlerts, type AlertDraft } from './application/finance-alerts';
+export { financeAlertsWaiting } from './application/finance-alerts-waiting';
 export { TrialBalanceJob } from './application/trial-balance.job';
 export { allocateByWeights, splitByBasisPoints, BASIS_POINTS } from './domain/allocation';
 export {

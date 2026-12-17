@@ -12,6 +12,8 @@ export {
   type AccountStatusHook,
   type ChangedAccountStatus,
 } from './application/administration/account-status-hooks';
+// How many accounts there are, for the staff overview.
+export { PeopleDirectory } from './application/administration/people-directory';
 // A connection that outlives a request asks again, each time, whether its session still stands.
 export { LiveSessions, type LiveSession } from './application/sessions/live-sessions';
 export { IdentityEvent } from './application/notifications/identity-events';

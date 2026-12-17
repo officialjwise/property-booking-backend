@@ -17,6 +17,7 @@ import { AccountStatusHooks } from './application/administration/account-status-
 import { ACCOUNT_PROVIDERS } from './application/account/account.providers';
 import { AccountClosureBlockerRegistry } from './application/closure/closure-blockers';
 import { ADMINISTRATION_PROVIDERS } from './application/administration/administration.providers';
+import { PeopleDirectory } from './application/administration/people-directory';
 import { CLOSURE_PROVIDERS } from './application/closure/closure.providers';
 import { CONSENT_PROVIDERS } from './application/consent/consent.providers';
 import { CREDENTIAL_PROVIDERS } from './application/credentials/credentials.providers';
@@ -87,6 +88,7 @@ import { ProfileImageFiles } from './infrastructure/profile-image-files';
     AccountDirectory,
     AccountStatusHooks,
     LiveSessions,
+    PeopleDirectory,
     ProfileImageFiles,
   ],
 })

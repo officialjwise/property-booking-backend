@@ -21,6 +21,16 @@ export class OutboxHandlerRegistry {
     this.handlers.set(eventType, existing);
   }
 
+  /**
+   * Ahead of every handler registered so far. Handlers run in turn and one
+   * that fails stops those after it, so what only writes to the database goes
+   * before what calls a provider: an email that keeps failing never keeps a
+   * notice out of the app.
+   */
+  registerFirst(eventType: string, handler: OutboxHandler): void {
+    this.handlers.set(eventType, [handler, ...(this.handlers.get(eventType) ?? [])]);
+  }
+
   handlersFor(eventType: string): readonly OutboxHandler[] {
     return this.handlers.get(eventType) ?? [];
   }

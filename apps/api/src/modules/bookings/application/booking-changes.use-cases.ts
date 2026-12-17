@@ -174,6 +174,7 @@ export class CancelBookingUseCase {
     private readonly holds: HoldEndings,
     private readonly reconciliation: Reconciliation,
     private readonly refunds: Refunds,
+    private readonly notices: ReservationNotices,
   ) {}
 
   async execute(
@@ -279,6 +280,9 @@ export class CancelBookingUseCase {
           },
           manager,
         );
+        if (booking.status !== BookingStatus.PendingPayment) {
+          await this.notices.cancelled(manager, cancelled, side);
+        }
         return withIntent(manager, cancelled);
       },
       STAY_RETRY_ATTEMPTS,

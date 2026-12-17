@@ -36,6 +36,7 @@ import {
   OrganizationStatusNoticeHandler,
 } from './application/notices/organization-notices';
 import { ModerationBridge } from './application/moderation-bridge';
+import { OrganizationDirectory } from './application/organizations/organization-directory';
 import { CreateOrganizationUseCase } from './application/organizations/create-organization.use-case';
 import {
   CloseOrganizationUseCase,
@@ -91,6 +92,7 @@ import {
     CommercialTermsController,
   ],
   providers: [
+    OrganizationDirectory,
     StaffSeats,
     PutOrganizationLogoUseCase,
     RemoveOrganizationLogoUseCase,
@@ -128,6 +130,7 @@ import {
     OrganizationQueries,
   ],
   exports: [
+    OrganizationDirectory,
     StaffSeats,
     OrganizationStatusHooks,
     OrganizationStatusChanger,

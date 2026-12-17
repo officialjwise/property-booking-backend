@@ -6,12 +6,37 @@ import type { UserSubject } from '../subject';
 import { holdsRole, isNotImpersonated, isNotSelf } from './rules';
 
 type AdministrationAction =
-  'user.suspend' | 'user.reinstate' | 'platform_role.grant' | 'platform_role.revoke';
+  | 'user.suspend'
+  | 'user.reinstate'
+  | 'platform_role.grant'
+  | 'platform_role.revoke'
+  | 'platform_overview.read'
+  | 'person_directory.read'
+  | 'organization_directory.read'
+  | 'listing_directory.read'
+  | 'booking_directory.read'
+  | 'audit_event.read';
 
 /** Who may restrict an account: the people who handle abuse reports. */
 const ACCOUNT_ENFORCERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
 /** Who may change who is staff: administrators only. */
 const ROLE_ADMINISTRATORS = [PlatformRole.Administrator];
+
+/**
+ * Who may search each directory: exactly the staff who may already open one
+ * of its rows by its id, so a list shows nobody anything new. Kept in step
+ * with `organization.read`, `listing.read` and `booking.read`.
+ */
+const DIRECTORY_READERS = {
+  people: ACCOUNT_ENFORCERS,
+  organizations: [
+    PlatformRole.Administrator,
+    PlatformRole.SupportAgent,
+    PlatformRole.VerificationOfficer,
+  ],
+  listings: [PlatformRole.Administrator, PlatformRole.SupportAgent],
+  bookings: [PlatformRole.Administrator, PlatformRole.SupportAgent, PlatformRole.FinanceOperator],
+} as const;
 
 /**
  * Platform staff acting on other people's accounts. ADM-001, ADM-003.
@@ -43,6 +68,13 @@ export const ADMINISTRATION_POLICIES: AreaPolicies<AdministrationAction> = {
       () => isNotImpersonated(subject),
       () => isNotSelf(subject, assignment.userId),
     ),
+  // Counts alone, of no one in particular: the one read the analyst has.
+  'platform_overview.read': (subject) => holdsRole(subject, Object.values(PlatformRole)),
+  'person_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.people),
+  'organization_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.organizations),
+  'listing_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.listings),
+  'booking_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.bookings),
+  'audit_event.read': (subject) => holdsRole(subject, ROLE_ADMINISTRATORS),
 };
 
 function mayRestrict(subject: UserSubject, account: ManagedAccountResource): Decision {

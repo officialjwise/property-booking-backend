@@ -8,6 +8,8 @@ import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { PropertiesModule } from '@/modules/properties/public';
 import { ListingReviewsController } from './api/listing-reviews.controller';
+import { AdminListingsController } from './api/admin-listings.controller';
+import { StaffListings } from './application/staff-listings';
 import { ListingsController } from './api/listings.controller';
 import { PublishedListingsController } from './api/published-listings.controller';
 import { ListingDirectory } from './application/listing-directory';
@@ -64,8 +66,14 @@ import {
     MandatesModule,
     ModerationModule,
   ],
-  controllers: [ListingsController, ListingReviewsController, PublishedListingsController],
+  controllers: [
+    AdminListingsController,
+    ListingsController,
+    ListingReviewsController,
+    PublishedListingsController,
+  ],
   providers: [
+    StaffListings,
     ListingLifecycle,
     ListingDirectory,
     ListingConditionProviders,
@@ -97,6 +105,7 @@ import {
     ListListingRevisionsUseCase,
   ],
   exports: [
+    StaffListings,
     ListingLifecycle,
     ListingDirectory,
     ListingConditionProviders,

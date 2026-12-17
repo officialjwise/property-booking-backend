@@ -29,6 +29,7 @@ import {
 import { DiscloseContactUseCase } from './application/disclosure.use-cases';
 import { CreateEnquiryUseCase, ListMyEnquiriesUseCase } from './application/enquiry.use-cases';
 import { LiveConversations } from './application/live-conversations';
+import { ConversationNotifications } from './application/conversation-notifications';
 import { LeadDirectory } from './application/lead-directory';
 import {
   LeadEscalationNoticeHandler,
@@ -108,6 +109,7 @@ import {
     ListOrganizationConversationsUseCase,
     ListMyConversationsUseCase,
     ListConversationMessagesUseCase,
+    ConversationNotifications,
     SendMessageUseCase,
     MarkConversationReadUseCase,
     LiveConversations,

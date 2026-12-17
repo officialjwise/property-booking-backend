@@ -1,6 +1,266 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me/notifications": {
+      "get": {
+        "description": "Newest first, or only the unread ones. Cursor paginated.",
+        "operationId": "Notifications_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only those not read yet.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cursor, limit or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your notifications",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "operationId": "Notifications_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadNotificationsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How many notifications you have not read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/read-markers": {
+      "post": {
+        "description": "Reads that notification and every older one. Send the newest one shown for “mark all as read”: one that arrived since stays unread.",
+        "operationId": "Notifications_markThrough",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationReadMarkerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadNotificationsViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no such notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark everything up to one notification as read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/{notificationId}": {
+      "patch": {
+        "operationId": "Notifications_update",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no such notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark one notification as read or unread",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/v1/me/photo": {
       "put": {
         "description": "Multipart, one field `file`: a JPEG or PNG, checked by its content. Location and device metadata are stripped and the file is malware-scanned before anything is stored. An infected file is refused. A file no scanner could clear is kept `quarantined` and served to nobody. Replaces any previous photo.",
@@ -1646,6 +1906,129 @@
         ]
       }
     },
+    "/api/v1/admin/users": {
+      "get": {
+        "description": "Every account, newest first, by part of a name or address, status or staff role. Cursor paginated. Platform administrators and support agents.",
+        "operationId": "AdminUsers_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Part of a name or an address, or a whole account id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "mensah",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_verification",
+                "active",
+                "suspended",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "People holding this staff role.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "platform_administrator",
+                "verification_officer",
+                "moderator",
+                "finance_operator",
+                "support_agent",
+                "analyst"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query under two characters, or an unknown status or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find people",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/admin/users/{userId}/suspensions": {
       "post": {
         "description": "Ends every session on the account at once and refuses sign-in until reinstated. Support agents may suspend ordinary accounts; a staff account needs an administrator. The person is told by email; the reason goes to the audit trail only.",
@@ -2601,6 +2984,138 @@
         "summary": "An organization’s public profile",
         "tags": [
           "Organizations"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations": {
+      "get": {
+        "description": "Every organization, newest first, by part of a name, status, type or member. Cursor paginated. Platform administrators, support agents and verification officers.",
+        "operationId": "AdminOrganizations_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Part of a legal or display name, or a whole organization id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "harbour",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "pending_verification",
+                "active",
+                "suspended",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agency",
+                "owner",
+                "developer",
+                "host_operator",
+                "property_manager"
+              ]
+            }
+          },
+          {
+            "name": "memberId",
+            "required": false,
+            "in": "query",
+            "description": "Organizations this person is an active member of.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationListPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query under two characters, or an unknown status, type or member id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find organizations",
+        "tags": [
+          "Administration"
         ]
       }
     },
@@ -8020,6 +8535,141 @@
         "summary": "May we publish this property for this intent now?",
         "tags": [
           "Mandates"
+        ]
+      }
+    },
+    "/api/v1/admin/listings": {
+      "get": {
+        "description": "Every listing in any state, newest first, by part of a title, state, intent or organization. Cursor paginated. Platform administrators and support agents.",
+        "operationId": "AdminListings_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Part of a title, or a whole listing id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "villa",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "submitted",
+                "in_review",
+                "published",
+                "paused",
+                "expired",
+                "withdrawn",
+                "let_or_sold",
+                "archived"
+              ]
+            }
+          },
+          {
+            "name": "intent",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Listings this organization publishes.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingListPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query under two characters, or an unknown status, intent or organization id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find listings",
+        "tags": [
+          "Administration"
         ]
       }
     },
@@ -17017,6 +17667,159 @@
         ]
       }
     },
+    "/api/v1/admin/bookings": {
+      "get": {
+        "description": "Every reservation, newest first, by reference, state, organization, guest or arrival date. Cursor paginated. Platform administrators, support agents and finance operators.",
+        "operationId": "AdminBookings_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "The start of a reservation’s reference, or a whole booking id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "VP2Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "requested",
+                "confirmed",
+                "in_stay",
+                "completed",
+                "cancelled_by_guest",
+                "cancelled_by_host",
+                "cancelled_by_platform",
+                "no_show",
+                "disputed",
+                "declined",
+                "expired"
+              ]
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Stays this organization listed, or whose unit it is.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "guestUserId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "arrivalFrom",
+            "required": false,
+            "in": "query",
+            "description": "Arriving on or after this date.",
+            "schema": {
+              "example": "2027-01-10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "arrivalUntil",
+            "required": false,
+            "in": "query",
+            "description": "Arriving before this date.",
+            "schema": {
+              "example": "2027-01-17",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationListPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query under two characters, an unknown status, or an invalid id or date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find reservations",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/stay-quotes": {
       "post": {
         "description": "The server’s price for the dates and guests, itemised, with the cancellation policy it would be sold under (BOOK-001 to BOOK-007). A quote holds no inventory and is not a booking: the dates may be gone by the time it is held.",
@@ -24729,6 +25532,203 @@
         ]
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "description": "How many people, organizations, listings and reservations there are in each state, and what waits in each staff queue and since when, all as of one instant. Counts only, naming no one, so any staff role may read it, the read-only analyst included. Money is not here: see the revenue report.",
+        "operationId": "BackOffice_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOverviewViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The platform at a glance",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-events": {
+      "get": {
+        "description": "Who did what, to what, when and why, newest first, by action, person, organization, target or time. Cursor paginated. Nobody can change or delete an entry. Platform administrators only.",
+        "operationId": "BackOffice_listAuditEvents",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "description": "A whole action, or an area of them such as `auth` or `auth.login`.",
+            "schema": {
+              "example": "auth.login.failed",
+              "type": "string"
+            }
+          },
+          {
+            "name": "actorId",
+            "required": false,
+            "in": "query",
+            "description": "Who did it.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Within this organization.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "description": "The kind of thing it was done to.",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "description": "The id of the thing it was done to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "At or after this instant.",
+            "schema": {
+              "example": "2026-12-01T00:00:00.000Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": false,
+            "in": "query",
+            "description": "Before this instant.",
+            "schema": {
+              "example": "2026-12-02T00:00:00.000Z",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An unknown filter, an invalid id or instant, or a bad cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The audit trail",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -24887,45 +25887,6 @@
       }
     },
     "schemas": {
-      "ProfileImageViewDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "approved",
-              "quarantined"
-            ]
-          },
-          "contentType": {
-            "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/png"
-            ]
-          },
-          "byteSize": {
-            "type": "number",
-            "example": 48213
-          },
-          "uploadedAt": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "example": "/users/3f0c1a2e-0c55-4b8e-9d55-0f0b3a1c2d4e/photo",
-            "description": "Relative to /api/v1. Null while quarantined."
-          }
-        },
-        "required": [
-          "status",
-          "contentType",
-          "byteSize",
-          "uploadedAt",
-          "url"
-        ]
-      },
       "ApiErrorDetailDto": {
         "type": "object",
         "properties": {
@@ -25115,6 +26076,216 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "NotificationSubjectDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "booking",
+              "conversation",
+              "lead",
+              "viewing",
+              "account",
+              "organization"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "NotificationViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reservation_requested",
+              "reservation_amended",
+              "reservation_accepted",
+              "reservation_declined",
+              "reservation_expired",
+              "reservation_cancelled",
+              "message_received",
+              "enquiry_received",
+              "viewing_requested",
+              "viewing_proposed",
+              "viewing_confirmed",
+              "viewing_cancelled",
+              "security",
+              "organization_notice"
+            ]
+          },
+          "subject": {
+            "description": "What it is about: where it leads.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSubjectDto"
+              }
+            ]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "reference": "VP2Z-QZD1",
+              "respondBy": "2027-01-03T09:00:00.000Z"
+            },
+            "description": "Which keys depends on the kind. Never a message’s words, a name or an address."
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "readAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while unread."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "organizationId",
+          "details",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "CursorPageInfoDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page. Null on the last page."
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNextPage",
+          "limit"
+        ]
+      },
+      "NotificationPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "UnreadNotificationsViewDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "unread"
+        ]
+      },
+      "NotificationReadMarkerRequestDto": {
+        "type": "object",
+        "properties": {
+          "lastReadNotificationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The newest notification the person was shown."
+          }
+        },
+        "required": [
+          "lastReadNotificationId"
+        ]
+      },
+      "UpdateNotificationRequestDto": {
+        "type": "object",
+        "properties": {
+          "isRead": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "isRead"
+        ]
+      },
+      "ProfileImageViewDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "quarantined"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "example": 48213
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "/users/3f0c1a2e-0c55-4b8e-9d55-0f0b3a1c2d4e/photo",
+            "description": "Relative to /api/v1. Null while quarantined."
+          }
+        },
+        "required": [
+          "status",
+          "contentType",
+          "byteSize",
+          "uploadedAt",
+          "url"
         ]
       },
       "RegistrationRequestDto": {
@@ -26010,6 +27181,101 @@
           "noticeVersion"
         ]
       },
+      "PersonViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ama Mensah",
+            "description": "Null until the address is verified, and once the account is closed."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once the account is closed."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "emailVerifiedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "platformRoles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "platform_administrator",
+                "verification_officer",
+                "moderator",
+                "finance_operator",
+                "support_agent",
+                "analyst"
+              ]
+            }
+          },
+          "hasTwoStepVerification": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "suspendedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "closedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "email",
+          "status",
+          "emailVerifiedAt",
+          "platformRoles",
+          "hasTwoStepVerification",
+          "createdAt",
+          "suspendedAt",
+          "closedAt"
+        ]
+      },
+      "PersonPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
       "AccountStatusChangeRequestDto": {
         "type": "object",
         "properties": {
@@ -26240,28 +27506,6 @@
           "closedAt"
         ]
       },
-      "CursorPageInfoDto": {
-        "type": "object",
-        "properties": {
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Pass as `cursor` to get the next page. Null on the last page."
-          },
-          "hasNextPage": {
-            "type": "boolean"
-          },
-          "limit": {
-            "type": "number",
-            "example": 20
-          }
-        },
-        "required": [
-          "nextCursor",
-          "hasNextPage",
-          "limit"
-        ]
-      },
       "OrganizationPageDto": {
         "type": "object",
         "properties": {
@@ -26451,6 +27695,108 @@
           "type",
           "countryCode",
           "trustSignals"
+        ]
+      },
+      "OrganizationListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agency",
+              "owner",
+              "developer",
+              "host_operator",
+              "property_manager"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "legalName": {
+            "type": "string",
+            "example": "Accra Homes Limited"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Accra Homes"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "GH"
+          },
+          "ownerKind": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "company"
+            ],
+            "nullable": true
+          },
+          "memberCount": {
+            "type": "number",
+            "example": 4,
+            "description": "Active members."
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "activatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "suspendedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "legalName",
+          "displayName",
+          "countryCode",
+          "ownerKind",
+          "memberCount",
+          "createdAt",
+          "activatedAt",
+          "suspendedAt",
+          "closedAt"
+        ]
+      },
+      "OrganizationListPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationListItemDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "OrganizationStatusChangeRequestDto": {
@@ -28869,6 +30215,113 @@
         "required": [
           "amount",
           "basis"
+        ]
+      },
+      "ListingListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Accra Homes"
+          },
+          "propertyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "in_review",
+              "published",
+              "paused",
+              "expired",
+              "withdrawn",
+              "let_or_sold",
+              "archived"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Four-bedroom villa for sale in East Legon"
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingPriceViewDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "organizationName",
+          "propertyId",
+          "unitId",
+          "intent",
+          "status",
+          "title",
+          "price",
+          "createdAt",
+          "publishedAt",
+          "expiresAt"
+        ]
+      },
+      "ListingListPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingListItemDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "ListingWithdrawalDto": {
@@ -35107,6 +36560,116 @@
           "text"
         ]
       },
+      "ReservationListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "example": "VP2Z-QZD1"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "requested",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed",
+              "declined",
+              "expired"
+            ]
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingTitle": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The organization that listed the stay, and answers for it."
+          },
+          "organizationName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Accra Homes"
+          },
+          "guestUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guestName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ama Mensah",
+            "description": "Null once the guest’s account is closed."
+          },
+          "arrival": {
+            "type": "string",
+            "example": "2027-01-10"
+          },
+          "departure": {
+            "type": "string",
+            "example": "2027-01-13"
+          },
+          "guests": {
+            "type": "number",
+            "example": 2
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "listingId",
+          "listingTitle",
+          "organizationId",
+          "organizationName",
+          "guestUserId",
+          "guestName",
+          "arrival",
+          "departure",
+          "guests",
+          "total",
+          "createdAt"
+        ]
+      },
+      "ReservationListPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationListItemDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
       "CreateQuoteRequestDto": {
         "type": "object",
         "properties": {
@@ -40115,6 +41678,468 @@
           "figures",
           "definitions",
           "computedAt"
+        ]
+      },
+      "OverviewEnvironmentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "development",
+            "description": "`development`, `test` or `production`."
+          },
+          "paymentProvider": {
+            "type": "string",
+            "example": "sandbox",
+            "description": "`sandbox`: no real money moves."
+          },
+          "feeCollection": {
+            "type": "boolean",
+            "description": "Whether listing fees can be collected at all."
+          }
+        },
+        "required": [
+          "name",
+          "paymentProvider",
+          "feeCollection"
+        ]
+      },
+      "PersonStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "PeopleFiguresDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 40
+          },
+          "byStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonStatusCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus"
+        ]
+      },
+      "OrganizationStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "OrganizationTypeCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "agency",
+              "owner",
+              "developer",
+              "host_operator",
+              "property_manager"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "OrganizationFiguresDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 6
+          },
+          "byStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationStatusCountDto"
+            }
+          },
+          "byType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationTypeCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus",
+          "byType"
+        ]
+      },
+      "ListingStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "in_review",
+              "published",
+              "paused",
+              "expired",
+              "withdrawn",
+              "let_or_sold",
+              "archived"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "ListingIntentCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "long_term_rent",
+              "commercial_lease",
+              "short_stay"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "ListingFiguresDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 120
+          },
+          "byStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingStatusCountDto"
+            }
+          },
+          "publishedByIntent": {
+            "description": "Published listings only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingIntentCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus",
+          "publishedByIntent"
+        ]
+      },
+      "ReservationStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "requested",
+              "confirmed",
+              "in_stay",
+              "completed",
+              "cancelled_by_guest",
+              "cancelled_by_host",
+              "cancelled_by_platform",
+              "no_show",
+              "disputed",
+              "declined",
+              "expired"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "ReservationFiguresDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 32
+          },
+          "byStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationStatusCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus"
+        ]
+      },
+      "StaffQueueFiguresDto": {
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string",
+            "enum": [
+              "verification",
+              "listing_review",
+              "moderation",
+              "moderation_appeal",
+              "storefront_review",
+              "fee_reconciliation",
+              "finance_alert"
+            ]
+          },
+          "waiting": {
+            "type": "number",
+            "example": 3,
+            "description": "Claimed or not."
+          },
+          "oldestAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02T09:41:00.000Z",
+            "description": "When the oldest item still waiting arrived. Null when nothing waits."
+          }
+        },
+        "required": [
+          "queue",
+          "waiting",
+          "oldestAt"
+        ]
+      },
+      "PlatformOverviewViewDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "environment": {
+            "description": "Where these figures come from. Show it unmistakably (ADM-033).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OverviewEnvironmentDto"
+              }
+            ]
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleFiguresDto"
+          },
+          "organizations": {
+            "$ref": "#/components/schemas/OrganizationFiguresDto"
+          },
+          "listings": {
+            "$ref": "#/components/schemas/ListingFiguresDto"
+          },
+          "reservations": {
+            "$ref": "#/components/schemas/ReservationFiguresDto"
+          },
+          "queues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffQueueFiguresDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "environment",
+          "people",
+          "organizations",
+          "listings",
+          "reservations",
+          "queues"
+        ]
+      },
+      "AuditActorDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "partner",
+              "system",
+              "support"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ama Mensah",
+            "description": "A person’s name now. Null for the system, a partner or a closed account."
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "description": "The staff role they acted in, when the action records one."
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "displayName",
+          "role"
+        ]
+      },
+      "AuditTargetDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "user"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "AuditEventViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "action": {
+            "type": "string",
+            "example": "user.suspended"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorDto"
+          },
+          "impersonatorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The support agent who acted as the person, if one did."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "target": {
+            "$ref": "#/components/schemas/AuditTargetDto"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "correlationId": {
+            "type": "string",
+            "description": "Finds everything one request did."
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "action",
+          "actor",
+          "impersonatorId",
+          "organizationId",
+          "target",
+          "reason",
+          "correlationId"
+        ]
+      },
+      "AuditEventPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "LivenessResponseDto": {

@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  NotificationKind,
+  NotificationSubjectType,
   OrganizationNoticeKind,
+  OrganizationRole,
   OrganizationStatus,
   type CursorPage,
   type CursorPageQuery,
@@ -16,9 +19,11 @@ import {
   OrganizationScope,
   type UserSubject,
 } from '@/modules/authorization/public';
+import { notify } from '@/modules/notifications/public';
 import { OutboxHandlerRegistry, type OutboxEventEntity } from '@/modules/outbox/public';
 import type { OrganizationNoticeEntity } from '../../infrastructure/organization.entities';
 import { OrganizationTables } from '../../infrastructure/organization-tables';
+import { activeMembersOf } from '../shared/organization-access';
 import { OrganizationEvent, type OrganizationStatusChangedPayload } from '../organization-events';
 
 export interface NoticeInput {
@@ -51,6 +56,7 @@ export class OrganizationNoticeWriter {
     if (existing > 0) {
       return false;
     }
+    const now = this.clock.now();
     await OrganizationTables.notices.insert(manager, scope, {
       id: randomUUID(),
       organizationId: input.organizationId,
@@ -60,8 +66,23 @@ export class OrganizationNoticeWriter {
       referenceId: input.reference.id,
       details: input.details ?? {},
       sourceEventId: input.sourceEventId,
-      createdAt: this.clock.now(),
+      createdAt: now,
     });
+    // Its administrators are each told, in the app, that there is a notice to read.
+    const administrators = (await activeMembersOf(manager, input.organizationId)).filter(
+      (member) => member.role === OrganizationRole.Administrator,
+    );
+    for (const { userId } of administrators) {
+      await notify(manager, {
+        userId,
+        kind: NotificationKind.OrganizationNotice,
+        subject: { type: NotificationSubjectType.Organization, id: input.organizationId },
+        organizationId: input.organizationId,
+        details: { notice: input.kind },
+        sourceEventId: input.sourceEventId,
+        at: now,
+      });
+    }
     return true;
   }
 }

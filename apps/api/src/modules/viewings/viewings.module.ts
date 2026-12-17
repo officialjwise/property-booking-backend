@@ -39,6 +39,7 @@ import {
   ViewingNames,
 } from './application/viewing.use-cases';
 
+import { ViewingNotifications } from './application/viewing-notifications';
 /**
  * Viewings (TRK-001 to TRK-015): an appointment to see a property, arranged
  * inside a lead's conversation. Attendees' calendars are held by a database
@@ -59,6 +60,7 @@ import {
   providers: [
     ViewingSlots,
     ViewingTaskHooks,
+    ViewingNotifications,
     ViewingDirectory,
     Attendance,
     ViewingNames,

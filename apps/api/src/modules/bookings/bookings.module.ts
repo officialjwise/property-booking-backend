@@ -7,6 +7,10 @@ import { ListingsModule } from '@/modules/listings/public';
 import { MandatesModule } from '@/modules/mandates/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { RatesModule } from '@/modules/rates/public';
+import { IdentityModule } from '@/modules/identity/public';
+import { AdminBookingsController } from './api/admin-bookings.controller';
+import { ReservationNotifications } from './application/reservation-notifications';
+import { StaffBookings } from './application/staff-bookings';
 import { BookingsController } from './api/bookings.controller';
 import { PaymentsController } from './api/payments.controller';
 import { BookingAddressRelease } from './application/booking-address-release';
@@ -74,6 +78,7 @@ import { OutboxModule } from '@/modules/outbox/public';
   imports: [
     AuditModule,
     AuthorizationModule,
+    IdentityModule,
     OrganizationsModule,
     ListingsModule,
     LedgerModule,
@@ -83,13 +88,15 @@ import { OutboxModule } from '@/modules/outbox/public';
     PaymentsModule,
     OutboxModule,
   ],
-  controllers: [BookingsController, PaymentsController],
+  controllers: [AdminBookingsController, BookingsController, PaymentsController],
   providers: [
+    StaffBookings,
     BookingTransitions,
     Allocations,
     Reconciliation,
     HoldEndings,
     ReservationNotices,
+    ReservationNotifications,
     ReservationEndings,
     LapsedClaims,
     BookingAddressRelease,
@@ -120,6 +127,6 @@ import { OutboxModule } from '@/modules/outbox/public';
     CompleteSandboxPaymentUseCase,
     ListReconciliationItemsUseCase,
   ],
-  exports: [BookingDirectory, ChannelInventoryEntry],
+  exports: [BookingDirectory, ChannelInventoryEntry, StaffBookings],
 })
 export class BookingsModule {}

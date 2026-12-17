@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AuditAction,
   ErrorCode,
+  NotificationKind,
   PlatformRole,
   ViewingSide,
   ViewingStatus,
@@ -31,6 +32,7 @@ import {
   mayPropose,
 } from '../domain/viewing-lifecycle';
 import type { ViewingAssignmentEntity, ViewingEntity } from '../infrastructure/viewing.entities';
+import { ViewingNotifications } from './viewing-notifications';
 import { ViewingTables } from '../infrastructure/viewing-tables';
 import {
   Attendance,
@@ -190,6 +192,7 @@ export class RequestViewingUseCase {
     private readonly leads: LeadDirectory,
     private readonly slots: ViewingSlots,
     private readonly names: ViewingNames,
+    private readonly notifications: ViewingNotifications,
   ) {}
 
   async execute(
@@ -252,6 +255,11 @@ export class RequestViewingUseCase {
           version: 1,
         },
       );
+      await this.notifications.announce(manager, viewing, {
+        kind: NotificationKind.ViewingRequested,
+        by: ViewingSide.Seeker,
+        actorUserId: subject.userId,
+      });
       return this.names.one(manager, viewing, subject);
     });
   }
@@ -274,6 +282,7 @@ export class CreateViewingUseCase {
     private readonly slots: ViewingSlots,
     private readonly attendance: Attendance,
     private readonly names: ViewingNames,
+    private readonly notifications: ViewingNotifications,
   ) {}
 
   async execute(
@@ -361,6 +370,11 @@ export class CreateViewingUseCase {
           await this.attendance.replace(manager, viewing, input, actor.userId, now);
           await this.recordAssignment(manager, actor, viewing);
         }
+        await this.notifications.announce(manager, viewing, {
+          kind: NotificationKind.ViewingProposed,
+          by: ViewingSide.Organization,
+          actorUserId: actor.userId,
+        });
         return this.names.one(manager, viewing, actor);
       }),
     );
@@ -573,6 +587,7 @@ export class ProposeViewingTimeUseCase {
     private readonly attendance: Attendance,
     private readonly hooks: ViewingTaskHooks,
     private readonly names: ViewingNames,
+    private readonly notifications: ViewingNotifications,
   ) {}
 
   async execute(
@@ -627,7 +642,16 @@ export class ProposeViewingTimeUseCase {
           organizationId: viewing.organizationId,
           at: now,
         });
-        return this.names.one(manager, await reload(manager, viewing), actor);
+        const moved = await reload(manager, viewing);
+        await this.notifications.announce(manager, moved, {
+          kind:
+            status === ViewingStatus.Requested
+              ? NotificationKind.ViewingRequested
+              : NotificationKind.ViewingProposed,
+          by: sideOf(actor, viewing),
+          actorUserId: actor.userId,
+        });
+        return this.names.one(manager, moved, actor);
       }),
     );
   }
@@ -658,6 +682,7 @@ export class ConfirmViewingUseCase {
     private readonly hooks: ViewingTaskHooks,
     private readonly names: ViewingNames,
     private readonly outbox: OutboxService,
+    private readonly notifications: ViewingNotifications,
   ) {}
 
   async execute(subject: UserSubject, viewingId: string): Promise<ViewingRecord> {
@@ -731,7 +756,13 @@ export class ConfirmViewingUseCase {
         },
         manager,
       );
-      return this.names.one(manager, await reload(manager, viewing), actor);
+      const confirmed = await reload(manager, viewing);
+      await this.notifications.announce(manager, confirmed, {
+        kind: NotificationKind.ViewingConfirmed,
+        by: confirmer,
+        actorUserId: actor.userId,
+      });
+      return this.names.one(manager, confirmed, actor);
     });
   }
 }
@@ -751,6 +782,7 @@ export class CancelViewingUseCase {
     private readonly attendance: Attendance,
     private readonly hooks: ViewingTaskHooks,
     private readonly names: ViewingNames,
+    private readonly notifications: ViewingNotifications,
   ) {}
 
   async execute(
@@ -805,7 +837,14 @@ export class CancelViewingUseCase {
         organizationId: viewing.organizationId,
         at: now,
       });
-      return this.names.one(manager, await reload(manager, viewing), actor);
+      const cancelled = await reload(manager, viewing);
+      await this.notifications.announce(manager, cancelled, {
+        kind: NotificationKind.ViewingCancelled,
+        by: side,
+        actorUserId: actor.userId,
+        reason: input.reason,
+      });
+      return this.names.one(manager, cancelled, actor);
     });
   }
 }

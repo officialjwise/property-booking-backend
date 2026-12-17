@@ -1,5 +1,7 @@
 export { ListingsModule } from './listings.module';
 export { ListingDirectory, type ListingFacts } from './application/listing-directory';
+// How many listings there are, for the staff overview.
+export { StaffListings } from './application/staff-listings';
 export { PublishedListingReader } from './application/public-listings';
 export { ListingPublicationConditions } from './application/publish-gate';
 export { approximateArea, DEFAULT_GRID_DEGREES } from './domain/public-location';

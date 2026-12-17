@@ -13,6 +13,8 @@ export {
   OrganizationNoticeWriter,
   type NoticeInput,
 } from './application/notices/organization-notices';
+// How many organizations there are, for the staff overview.
+export { OrganizationDirectory } from './application/organizations/organization-directory';
 export { OrganizationStatusChanger } from './application/organizations/organization-status-changer';
 export {
   OrganizationStatusHooks,

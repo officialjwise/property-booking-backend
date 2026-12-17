@@ -9,6 +9,7 @@
  */
 export { ModerationModule } from './moderation.module';
 export { ModerationQueries } from './application/moderation-queries';
+export { appealsWaiting, moderationWaiting } from './application/moderation-waiting';
 export { TakedownHooks, type TakedownHook, type TakenDown } from './application/takedown-hooks';
 export { lockContent } from './application/moderation-support';
 export {

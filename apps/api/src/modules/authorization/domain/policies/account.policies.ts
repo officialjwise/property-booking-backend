@@ -19,7 +19,9 @@ type AccountAction =
   | 'mfa.recovery_codes.regenerate'
   | 'consent.read'
   | 'consent.record'
-  | 'account.close';
+  | 'account.close'
+  | 'notification.list'
+  | 'notification.change';
 
 /**
  * A person's own account: profile, sessions, credentials, second factors,
@@ -52,6 +54,8 @@ export const ACCOUNT_POLICIES: AreaPolicies<AccountAction> = {
   'consent.read': (subject, user) => isOwner(subject, user.id),
   'consent.record': (subject, user) => isOwnerActingInPerson(subject, user.id),
   'account.close': (subject, user) => isOwnerActingInPerson(subject, user.id),
+  'notification.list': (subject, user) => isOwner(subject, user.id),
+  'notification.change': (subject, user) => isOwnerActingInPerson(subject, user.id),
 };
 
 /**

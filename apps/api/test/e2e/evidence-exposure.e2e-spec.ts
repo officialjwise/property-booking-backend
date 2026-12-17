@@ -438,7 +438,9 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
     // Each works only on bytes handed to it and none can open the evidence
     // store: `detectEvidenceType` and `stripImageMetadata` are pure functions
     // of a buffer, `MalformedImageError` is an error class, and the two
-    // scanners scan the buffer they are given.
+    // scanners scan the buffer they are given. The back office added
+    // `verificationWaiting`, reviewed: it returns how many cases wait and since
+    // when, a number and a time, and reads the cases table alone.
     expect(Object.keys(surface).sort()).toEqual([
       'ApprovalEnder',
       'FailClosedMalwareScanner',
@@ -453,6 +455,7 @@ describe('INV-D7: evidence never reaches a public, partner, index or moderator s
       'detectEvidenceType',
       'stripImageMetadata',
       'summarise',
+      'verificationWaiting',
     ]);
   });
 });

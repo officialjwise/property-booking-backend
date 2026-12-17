@@ -42,3 +42,5 @@ export * from './subscriptions';
 export * from './partners';
 export * from './referrals';
 export * from './analytics';
+export * from './back-office';
+export * from './notifications';
