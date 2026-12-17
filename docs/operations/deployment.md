@@ -621,12 +621,17 @@ all, because no certificate names it. **The API's address for anyone is
 
 #### CORS_ORIGINS and WEB_APP_URL
 
-Both are in the VM's `.env`, and the API was recreated with them on 2026-12-16:
+Both are in the VM's `.env`. The frontend moved to its own domain on 2026-12-17, and the
+API was recreated with:
 
 ```
-CORS_ORIGINS=https://abode-kappa.vercel.app,http://localhost:5173
-WEB_APP_URL=https://abode-kappa.vercel.app
+CORS_ORIGINS=https://bytebeaconenterprise.com,https://abode-kappa.vercel.app,http://localhost:5173
+WEB_APP_URL=https://bytebeaconenterprise.com
 ```
+
+`www.bytebeaconenterprise.com` redirects to the bare domain, so it is not listed. **Changing
+either setting restarts the API, and for about ten seconds every call fails.** The frontend
+shows that as "Could not reach Abode", the same message as a CORS refusal.
 
 `WEB_APP_URL` is the frontend's address, not the API's: emailed verification and
 password reset links point at it.
@@ -636,6 +641,7 @@ outside:
 
 | Origin                                 | `Access-Control-Allow-Origin`            |
 | -------------------------------------- | ---------------------------------------- |
+| `https://bytebeaconenterprise.com`     | echoed, with `Allow-Credentials: true`   |
 | `https://abode-kappa.vercel.app`       | echoed, with `Allow-Credentials: true`   |
 | `http://localhost:5173`                | echoed, with `Allow-Credentials: true`   |
 | an invented `*.vercel.app` preview URL | absent: the browser refuses the response |
@@ -813,6 +819,59 @@ cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps
 - Every seeded address is a Resend test recipient (`delivered+pmtp-…@resend.dev`). Resend
   accepts and drops the mail. The sends count against the account's quota: a run sends a
   handful.
+
+### pgAdmin, 2026-12-17
+
+The product owner can look through staging's database in a browser.
+
+**To open it:** double-click `infra/staging/open-pgadmin.command` in Finder, or run it. It
+opens `http://localhost:5050` through a tunnel that lasts as long as its window. Sign in
+with `admin@bytebeaconenterprise.com` and the password. The database is under
+"Property booking", "Staging (read-only)", and asks for no password of its own.
+
+- **It is not on the public internet.** It listens on the VM's loopback, and the tunnel goes
+  through IAP, so it needs a Google account with access to the project as well as the
+  pgAdmin password. No DNS record, firewall rule or Caddy route names it.
+- **It can only read.** It signs in as `pmtp_viewer`, which holds `pg_read_all_data` and
+  nothing else. The API's own role, `pmtp`, is a superuser, and could get past the triggers
+  and constraints that hold the invariants. Never register `pmtp` in pgAdmin.
+- **It can read everything,** password hashes and personal data included.
+- Both passwords were generated on the VM, in `/srv/pmtp/pgadmin/`, mode 600.
+
+Setting it up on a new host, once `compose.yml` is in `/srv/pmtp` and
+`infra/staging/pgadmin/servers.json` has been copied to `/tmp`:
+
+```bash
+cd /srv/pmtp
+sudo install -d -o 5050 -g deploy -m 700 pgadmin     # 5050 is the image's user
+sudo install -o 5050 -g deploy -m 600 /tmp/servers.json pgadmin/servers.json
+
+DBPW=$(openssl rand -hex 24)
+sudo sh -c 'umask 077; openssl rand -hex 12 | tr -d "\n" > /srv/pmtp/pgadmin/password'
+printf 'postgres:5432:*:pmtp_viewer:%s\n' "$DBPW" | sudo sh -c 'umask 077; cat > /srv/pmtp/pgadmin/pgpass'
+sudo chown 5050:deploy pgadmin/password pgadmin/pgpass
+
+sudo docker exec -i pmtp-staging-postgres-1 psql -U pmtp -d pmtp -v ON_ERROR_STOP=1 -q <<SQL
+CREATE ROLE pmtp_viewer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 10 PASSWORD '$DBPW';
+GRANT pg_read_all_data TO pmtp_viewer;
+ALTER ROLE pmtp_viewer SET default_transaction_read_only = on;
+ALTER ROLE pmtp_viewer SET statement_timeout = '60s';
+SQL
+unset DBPW
+
+sudo -u deploy docker compose -p pmtp-staging --profile tools up -d pgadmin
+```
+
+- The `tools` profile keeps pgAdmin out of a plain `docker compose up -d`.
+- pgAdmin reads `/srv/pmtp/pgadmin/` on its first start only. After changing a file there,
+  remove the container and the `pmtp-staging_pgadmin` volume, and start it again. The volume
+  holds only pgAdmin's own settings and saved queries.
+- A database restored into a new Postgres has no `pmtp_viewer`: roles are not in the backup.
+
+**Checked on 2026-12-17:** a wrong password is refused; the right one opens the `pmtp`
+database as `pmtp_viewer`; reading `listings` works; a delete and a `CREATE TABLE` inside an
+explicit read-write transaction both answer "permission denied"; and only Caddy and SSH
+listen on the VM's public interface, with SSH closed by the firewall to all but IAP.
 
 ## Runbook: doing the deployment from a local machine
 

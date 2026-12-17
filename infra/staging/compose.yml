@@ -7,9 +7,10 @@
 #
 #   docker compose -f compose.yml up -d
 #
-# Only Caddy publishes host ports, 80 and 443, and proxies to the API. The API,
-# Postgres and Redis publish none. Caddy needs API_DOMAIN in .env and a DNS
-# record pointing it at the VM before it can obtain a certificate.
+# Only Caddy publishes public ports, 80 and 443, and proxies to the API. The API,
+# Postgres and Redis publish none, and pgAdmin only on the VM's loopback. Caddy
+# needs API_DOMAIN in .env and a DNS record pointing it at the VM before it can
+# obtain a certificate.
 #
 # Every data mount is a bind into the database disk with create_host_path off.
 # If the disk is not mounted, the container refuses to start, rather than
@@ -110,5 +111,41 @@ services:
         condition: service_healthy
     networks: [pmtp]
 
+  # A browser view of the database, for the product owner. It is not public: it
+  # listens on the VM's loopback, and open-pgadmin.command tunnels to it. It signs
+  # in to Postgres as pmtp_viewer, which can only read. The profile keeps it out of
+  # a plain `up`, so a host without its secrets still starts.
+  pgadmin:
+    image: dpage/pgadmin4:9.20
+    profiles: [tools]
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@bytebeaconenterprise.com
+      PGADMIN_DEFAULT_PASSWORD_FILE: /run/pgadmin-setup/password
+      PGADMIN_SERVER_JSON_FILE: /run/pgadmin-setup/servers.json
+      PGPASS_FILE: /run/pgadmin-setup/pgpass
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_CONFIG_SHOW_GRAVATAR_IMAGE: "False"
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - type: bind
+        source: ./pgadmin
+        target: /run/pgadmin-setup
+        read_only: true
+        bind:
+          create_host_path: false
+      # Only pgAdmin's own state. Deleting it makes pgAdmin set itself up again.
+      - pgadmin:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [pmtp]
+
 networks:
   pmtp:
+
+volumes:
+  pgadmin:

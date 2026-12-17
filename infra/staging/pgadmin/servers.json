@@ -1,0 +1,18 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Staging (read-only)",
+      "Group": "Property booking",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "pmtp",
+      "DBRestriction": "pmtp",
+      "Username": "pmtp_viewer",
+      "ConnectionParameters": {
+        "sslmode": "prefer",
+        "connect_timeout": 10,
+        "passfile": "/.pgpass"
+      }
+    }
+  }
+}
