@@ -10,6 +10,7 @@ import { validationFailed } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { ListingDirectory } from '@/modules/listings/public';
+import { StaySearch } from '@/modules/rates/public';
 import {
   DISPLAY_CELLS_PER_DEGREE,
   POINT_ZOOM,
@@ -41,6 +42,7 @@ export class ListingMapUseCase {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly geo: GeoStrategies,
     private readonly listings: ListingDirectory,
+    private readonly stays: StaySearch,
   ) {}
 
   async execute(criteria: SearchCriteria, zoom: number): Promise<ListingMap> {
@@ -59,6 +61,7 @@ export class ListingMapUseCase {
     }
     const covered: SearchCriteria = { ...criteria, box: cells.covered };
     const manager = this.dataSource.manager;
+    const available = criteria.stay ? this.stays.condition(`${D}.listing_id`, criteria.stay) : null;
     const localities = await resolveLocalities(manager, criteria);
     if (localities?.length === 0) {
       return { zoom, mode: points ? 'points' : 'clusters', clusters: [], points: [] };
@@ -70,6 +73,7 @@ export class ListingMapUseCase {
         SearchTables.documents.createQueryBuilder(manager, PUBLIC, D),
         covered,
         this.geo.active,
+        available,
         localities,
       )
         .orderBy(`${D}.listing_id`, 'ASC')
@@ -100,6 +104,7 @@ export class ListingMapUseCase {
       SearchTables.documents.createQueryBuilder(manager, PUBLIC, D),
       covered,
       this.geo.active,
+      available,
       localities,
     )
       .select(`${latitudeCell}::integer`, 'lat_cell')

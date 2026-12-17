@@ -286,7 +286,15 @@ export class BookingViewDto implements BookingView {
   @ApiProperty({ format: 'uuid' }) listingId!: Uuid;
   @ApiProperty() listingTitle!: string;
   @ApiProperty({ format: 'uuid' }) guestUserId!: Uuid;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The guest’s name as their account has it now. Null once the account is closed.',
+  })
+  guestName!: string | null;
   @ApiProperty({ format: 'uuid' }) organizationId!: Uuid;
+  @ApiProperty({ description: 'The organization that listed the stay and answers for it.' })
+  organizationName!: string;
   @ApiProperty({ format: 'date' }) arrival!: IsoDate;
   @ApiProperty({ format: 'date' }) departure!: IsoDate;
   @ApiProperty() guests!: number;

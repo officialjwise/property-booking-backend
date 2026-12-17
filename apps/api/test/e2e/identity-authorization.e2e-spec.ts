@@ -79,7 +79,8 @@ describe('authorization on every route (NFR-026, e2e)', () => {
     'GET /api/v1/users/{userId}/photo',
     'GET /api/v1/organizations/{organizationId}/logo',
     // Which nights of a published listing can be had, and nothing about why:
-    // no price, no capacity, no hold (RATE-018, RATE-024). stays-journey.e2e-spec.ts.
+    // no price, no hold, and of a unit with several, how many are left only when
+    // few are (RATE-018, RATE-024). stays-journey.e2e-spec.ts.
     'GET /api/v1/published-listings/{listingId}/availability',
     // A payment provider has no session. Its signature over the exact body is
     // its credential; an unsigned or mis-signed event answers 401

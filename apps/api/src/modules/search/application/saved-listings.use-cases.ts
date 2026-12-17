@@ -140,6 +140,7 @@ export class SavedListings implements OnModuleInit {
             .createQueryBuilder(manager, PUBLIC, 'document')
             .andWhere('document.listingId IN (:...visible)', { visible })
             .getMany();
+    const covers = await this.listings.coverPhotosOf(manager, visible);
     const byListing = new Map(documents.map((document) => [document.listingId, document]));
     return rows.map((row) => {
       const document = byListing.get(row.listingId);
@@ -147,7 +148,9 @@ export class SavedListings implements OnModuleInit {
         listingId: row.listingId as Uuid,
         savedAt: asIsoDateTime(row.createdAt),
         listing: document
-          ? presentSearchResult(document, SearchPlacement.Organic, null, null)
+          ? presentSearchResult(document, SearchPlacement.Organic, null, null, {
+              coverPhotoUrl: covers.get(row.listingId) ?? null,
+            })
           : null,
       };
     });

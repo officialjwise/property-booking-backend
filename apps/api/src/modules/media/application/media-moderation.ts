@@ -8,7 +8,7 @@ import {
   type PublicMediaItem,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AuditService } from '@/modules/audit/public';
 import { OrganizationScope } from '@/modules/authorization/public';
@@ -26,6 +26,9 @@ import {
 import { OutboxHandlerRegistry, type OutboxEventEntity } from '@/modules/outbox/public';
 import { MediaTables } from '../infrastructure/media-tables';
 import { removeMedia } from './media.use-cases';
+
+/** Where a photograph is served from: its variant made for display, never the original (PROP-028). */
+const displayPath = (mediaId: string): string => `/api/v1/media/${mediaId}/variants/display`;
 
 /**
  * Media and moderation, and media in a public read (TRU-026 to TRU-029,
@@ -63,6 +66,33 @@ export class MediaModerationBridge implements OnModuleInit {
         : null;
     });
     this.handlers.register(ModerationEvent.ContentTakenDown, (event) => this.takenDown(event));
+    this.conditions.provideCoverPhotos(async (manager, listingIds) => {
+      const images = await MediaTables.items.find(
+        manager,
+        OrganizationScope.forSystem('public-read'),
+        {
+          where: {
+            listingId: In([...listingIds]),
+            kind: MediaKind.Image,
+            status: MediaStatus.Approved,
+            removedAt: IsNull(),
+          },
+          order: { position: 'ASC', createdAt: 'ASC', id: 'ASC' },
+        },
+      );
+      const down = await this.moderation.takenDownAmong(
+        manager,
+        ModeratedContentType.Media,
+        images.map((image) => image.id),
+      );
+      const covers = new Map<string, string>();
+      for (const image of images) {
+        if (!down.has(image.id) && !covers.has(image.listingId)) {
+          covers.set(image.listingId, displayPath(image.id));
+        }
+      }
+      return covers;
+    });
     this.conditions.providePublicMedia(async (manager, listingId) => {
       const items = await MediaTables.items.find(
         manager,
@@ -84,10 +114,7 @@ export class MediaModerationBridge implements OnModuleInit {
           id: item.id as Uuid,
           kind: item.kind,
           caption: item.caption,
-          url:
-            item.kind === MediaKind.Image
-              ? `/api/v1/media/${item.id}/variants/display`
-              : item.linkUrl!,
+          url: item.kind === MediaKind.Image ? displayPath(item.id) : item.linkUrl!,
         }));
     });
   }

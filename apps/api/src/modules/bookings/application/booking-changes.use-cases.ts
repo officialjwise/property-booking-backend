@@ -49,7 +49,7 @@ import {
   bookingResource,
   unitUnavailable,
 } from './booking-support';
-import { withIntent, type BookingRecord } from './booking.use-cases';
+import { BookingRecords, type BookingRecord } from './booking-records';
 import { STAY_RETRY_ATTEMPTS, bookableListing } from './quote-hold.use-cases';
 import { Refunds } from './refunds';
 import { LapsedClaims, ReservationEndings, ReservationNotices } from './reservation-support';
@@ -175,6 +175,7 @@ export class CancelBookingUseCase {
     private readonly reconciliation: Reconciliation,
     private readonly refunds: Refunds,
     private readonly notices: ReservationNotices,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(
@@ -283,7 +284,7 @@ export class CancelBookingUseCase {
         if (booking.status !== BookingStatus.PendingPayment) {
           await this.notices.cancelled(manager, cancelled, side);
         }
-        return withIntent(manager, cancelled);
+        return this.records.of(manager, cancelled);
       },
       STAY_RETRY_ATTEMPTS,
     );
@@ -337,6 +338,7 @@ export class AmendBookingUseCase {
     private readonly endings: ReservationEndings,
     private readonly notices: ReservationNotices,
     private readonly refunds: Refunds,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(
@@ -463,7 +465,7 @@ export class AmendBookingUseCase {
     if (free) {
       await this.notices.amended(manager, amended);
     }
-    return { kind: 'amended', record: await withIntent(manager, amended) };
+    return { kind: 'amended', record: await this.records.of(manager, amended) };
   }
 
   /**
@@ -534,6 +536,7 @@ export class RecordStayProgressUseCase {
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
     private readonly transitions: BookingTransitions,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(
@@ -583,7 +586,7 @@ export class RecordStayProgressUseCase {
         },
         manager,
       );
-      return withIntent(manager, next);
+      return this.records.of(manager, next);
     });
   }
 }

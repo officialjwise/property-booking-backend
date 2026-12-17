@@ -16,6 +16,7 @@ import {
   type StayPriceSnapshot,
 } from '@officialjwise/property-booking-contracts';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
+import { CloseAccountUseCase } from '../../src/modules/identity/application/closure/close-account.use-case';
 import { presentBooking } from '../../src/modules/bookings/api/presenters';
 import {
   AmendBookingUseCase,
@@ -25,6 +26,7 @@ import {
 import {
   GetBookingUseCase,
   ListBookingEventsUseCase,
+  ListOrganizationBookingsUseCase,
   type BookingRecord,
 } from '../../src/modules/bookings/application/booking.use-cases';
 import { CompleteSandboxPaymentUseCase } from '../../src/modules/bookings/application/payment.use-cases';
@@ -39,7 +41,7 @@ import {
 import { UpdateAvailabilityUseCase } from '../../src/modules/rates/application/availability.use-cases';
 import { AddCancellationPolicyVersionUseCase } from '../../src/modules/rates/application/cancellation-policy.use-cases';
 import { truncateAll } from '../database-harness';
-import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
+import { ORIGIN, bootApplication, type ApplicationHarness } from '../support/identity-harness';
 import { person, staffPerson } from '../support/organization-flows';
 import {
   CLEANING,
@@ -229,6 +231,38 @@ describe('free reservations (BOOK-043 to BOOK-046, ADR-0010)', () => {
         decidedAt: harness.clock.now().toISOString(),
         declineReason: 'Closed for repairs.',
       });
+    });
+
+    it('names the guest and the organization that answers for the stay, to both of them', async () => {
+      const record = await request();
+      const [account] = await query<Array<{ display_name: string }>>(
+        `SELECT display_name FROM users WHERE id = $1`,
+        [guest.userId],
+      );
+      const [agency] = await query<Array<{ display_name: string }>>(
+        `SELECT display_name FROM organizations WHERE id = $1`,
+        [world.agency],
+      );
+      const names = {
+        guestUserId: guest.userId,
+        guestName: account!.display_name,
+        organizationId: world.agency,
+        organizationName: agency!.display_name,
+      };
+      expect(presentBooking(record)).toMatchObject(names);
+      for (const reader of [guest, agent]) {
+        expect(
+          presentBooking(await use(GetBookingUseCase).execute(reader, record.booking.id)),
+        ).toMatchObject(names);
+      }
+      const desk = await use(ListOrganizationBookingsUseCase).execute(agent, world.agency, {});
+      expect(desk.items.map(presentBooking)).toEqual([expect.objectContaining(names)]);
+
+      // A closed account has no name to show, and the stay's record stays.
+      await use(CloseAccountUseCase).execute(guest, ORIGIN);
+      expect(
+        presentBooking(await use(GetBookingUseCase).execute(agent, record.booking.id)),
+      ).toMatchObject({ ...names, guestName: null });
     });
 
     it('tells the listing organization’s front desk that it has a request to answer (BOOK-046)', async () => {

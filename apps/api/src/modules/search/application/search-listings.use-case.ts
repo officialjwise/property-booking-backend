@@ -18,6 +18,7 @@ import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AdDelivery, type Viewer } from '@/modules/advertising/public';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { ListingDirectory, approximateArea } from '@/modules/listings/public';
+import { StaySearch, type StayOffer } from '@/modules/rates/public';
 import { haversineMetres, type GeoPoint } from '../domain/geo';
 import type { SearchCriteria } from '../domain/search-criteria';
 import { cursorKey, decodeSearchCursor, encodeSearchCursor } from '../domain/search-cursor';
@@ -79,6 +80,11 @@ export function presentSearchResult(
   placement: SearchPlacement,
   near: GeoPoint | null,
   clickToken: string | null,
+  shown: {
+    readonly coverPhotoUrl: string | null;
+    /** Set only by a dated search (SEA-005). */
+    readonly offer?: StayOffer;
+  },
 ): ListingSearchResult {
   const location = resultLocation(document);
   const point =
@@ -112,7 +118,9 @@ export function presentSearchResult(
         : null,
     location,
     distanceKm: near ? Math.round(haversineMetres(near, point) / 100) / 10 : null,
-    stayTotal: null,
+    stayTotal: shown.offer?.total ?? null,
+    unitsLeft: shown.offer?.unitsLeft ?? null,
+    coverPhotoUrl: shown.coverPhotoUrl,
     publishedAt: asIsoDateTime(document.publishedAt),
     clickToken,
   };
@@ -140,6 +148,7 @@ export class SearchListingsUseCase {
     private readonly geo: GeoStrategies,
     private readonly listings: ListingDirectory,
     private readonly advertising: AdDelivery,
+    private readonly stays: StaySearch,
   ) {
     this.cursorKey = cursorKey(config.auth.refreshSecret);
   }
@@ -186,17 +195,28 @@ export class SearchListingsUseCase {
       ...promoted.map((row) => row.document.listingId),
       ...examined.map((row) => row.document.listingId),
     ]);
+    const shownIds = [...visible];
+    const covers = await this.listings.coverPhotosOf(manager, shownIds);
+    // A dated search shows what it can price, and nothing a moment's change
+    // has taken since the rows were read (SEA-005).
+    const offers = criteria.stay
+      ? await this.stays.offers(manager, shownIds, {
+          ...criteria.stay,
+          guests: criteria.guests ?? 1,
+        })
+      : null;
+    const showable = (row: Row): boolean =>
+      visible.has(row.document.listingId) && (!offers || offers.has(row.document.listingId));
     const present = (row: Row, placement: SearchPlacement): ListingSearchResult =>
-      presentSearchResult(row.document, placement, criteria.near, row.clickToken ?? null);
+      presentSearchResult(row.document, placement, criteria.near, row.clickToken ?? null, {
+        coverPhotoUrl: covers.get(row.document.listingId) ?? null,
+        offer: offers?.get(row.document.listingId),
+      });
     const last = examined[examined.length - 1];
     return {
       items: [
-        ...promoted
-          .filter((row) => visible.has(row.document.listingId))
-          .map((row) => present(row, SearchPlacement.Promoted)),
-        ...examined
-          .filter((row) => visible.has(row.document.listingId))
-          .map((row) => present(row, SearchPlacement.Organic)),
+        ...promoted.filter(showable).map((row) => present(row, SearchPlacement.Promoted)),
+        ...examined.filter(showable).map((row) => present(row, SearchPlacement.Organic)),
       ],
       pageInfo: {
         nextCursor:
@@ -229,6 +249,7 @@ export class SearchListingsUseCase {
       SearchTables.documents.createQueryBuilder(manager, PUBLIC, D),
       criteria,
       this.geo.active,
+      criteria.stay ? this.stays.condition(`${D}.listing_id`, criteria.stay) : null,
       localities,
     );
     if (position) {

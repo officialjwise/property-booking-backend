@@ -33,6 +33,7 @@ import {
   LapsedClaims,
   ReservationNotices,
 } from '../../src/modules/bookings/application/reservation-support';
+import { BookingRecords } from '../../src/modules/bookings/application/booking-records';
 import {
   CreateBookingUseCase,
   GetBookingUseCase,
@@ -317,6 +318,7 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         use(StayUnits),
         use(Allocations),
         use(ReservationNotices),
+        use(BookingRecords),
       );
       const quote = await quoteStay(harness, guest, world.listingId, day(10), day(13));
       const hold = await holds.execute(guest, quote.id);

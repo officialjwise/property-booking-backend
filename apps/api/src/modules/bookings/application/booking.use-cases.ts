@@ -13,7 +13,6 @@ import {
   PaymentState,
   PlatformRole,
   type CreateBookingRequest,
-  type RefundStatus,
   type CursorPage,
   type CursorPageQuery,
 } from '@officialjwise/property-booking-contracts';
@@ -39,74 +38,22 @@ import { BookingTables } from '../infrastructure/booking-tables';
 import {
   BookingEventEntity,
   PaymentIntentEntity,
-  RefundEntity,
   StayHoldEntity,
   StayQuoteEntity,
   type BookingEntity,
 } from '../infrastructure/booking.entities';
+import { BookingRecords, type BookingRecord } from './booking-records';
 import { Allocations, bookingResource, stayInventoryScope } from './booking-support';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
 import { ReservationNotices } from './reservation-support';
 
-/** A booking with the payment the guest completes it with. */
-export interface BookingRecord {
-  readonly booking: BookingEntity;
-  readonly intent: PaymentIntentEntity | null;
-  /** What its cancellation refunded, when it was cancelled with a refund; otherwise null. */
-  readonly cancellationRefundMinor: number | null;
-  /** Where that refund stands: requested, settled, or handed to finance. */
-  readonly cancellationRefundStatus: RefundStatus | null;
-  /** Its money as the ledger records it (PAY-056). */
-  readonly figures: BookingFigures;
-}
-
-/** A booking just made: nothing captured, nothing owed back. */
-const NO_MONEY: BookingFigures = { paidMinor: 0, refundOwedMinor: 0, refundSettledMinor: 0 };
-
-const CANCELLED_STATUSES: readonly BookingStatus[] = [
-  BookingStatus.CancelledByGuest,
-  BookingStatus.CancelledByHost,
-  BookingStatus.CancelledByPlatform,
-];
+export type { BookingRecord };
 
 const STAFF_READERS = [
   PlatformRole.Administrator,
   PlatformRole.SupportAgent,
   PlatformRole.FinanceOperator,
 ];
-
-export async function withIntent(
-  manager: EntityManager,
-  booking: BookingEntity,
-): Promise<BookingRecord> {
-  const intent = await manager
-    .getRepository(PaymentIntentEntity)
-    .findOne({ where: { bookingId: booking.id } });
-  const figures = await bookingFigures(manager, booking.id, booking.currency);
-  if (!CANCELLED_STATUSES.includes(booking.status)) {
-    return {
-      booking,
-      intent,
-      cancellationRefundMinor: null,
-      cancellationRefundStatus: null,
-      figures,
-    };
-  }
-  const refund = await manager
-    .getRepository(RefundEntity)
-    .createQueryBuilder('refund')
-    .innerJoin(BookingEventEntity, 'event', 'event.id = refund.bookingEventId')
-    .where('refund.bookingId = :bookingId', { bookingId: booking.id })
-    .andWhere('event.type = :cancelled', { cancelled: BookingEventType.Cancelled })
-    .getOne();
-  return {
-    booking,
-    intent,
-    cancellationRefundMinor: refund ? Number(refund.amountMinor) : null,
-    cancellationRefundStatus: refund ? refund.status : null,
-    figures,
-  };
-}
 
 /** A booking the subject may read, or not found. */
 export async function readableBooking(
@@ -154,6 +101,7 @@ export class CreateBookingUseCase {
     private readonly units: StayUnits,
     private readonly allocations: Allocations,
     private readonly notices: ReservationNotices,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(subject: UserSubject, input: CreateBookingRequest): Promise<BookingRecord> {
@@ -163,7 +111,7 @@ export class CreateBookingUseCase {
       STAY_RETRY_ATTEMPTS,
     );
     if (outcome.kind === 'created') {
-      return outcome.record;
+      return this.records.of(this.dataSource.manager, outcome.booking);
     }
     // Recorded on its own: the attempt itself made nothing to roll back into.
     await this.audit.record({
@@ -193,7 +141,7 @@ export class CreateBookingUseCase {
     subject: UserSubject,
     input: CreateBookingRequest,
   ): Promise<
-    | { kind: 'created'; record: BookingRecord }
+    | { kind: 'created'; booking: BookingEntity }
     | { kind: 'mismatch'; totalMinor: number; currency: string }
   > {
     // Locked: the sweeper ending this hold at the same moment waits for this
@@ -288,7 +236,8 @@ export class CreateBookingUseCase {
       booking,
     );
     if (!guestPays) {
-      return { kind: 'created', record: await this.request(manager, subject, hold, booking, now) };
+      await this.request(manager, subject, hold, booking, now);
+      return { kind: 'created', booking };
     }
     await manager.getRepository(BookingEventEntity).insert({
       id: randomUUID(),
@@ -320,16 +269,7 @@ export class CreateBookingUseCase {
       updatedAt: now,
     };
     await manager.getRepository(PaymentIntentEntity).insert(intent);
-    return {
-      kind: 'created',
-      record: {
-        booking,
-        intent,
-        cancellationRefundMinor: null,
-        cancellationRefundStatus: null,
-        figures: NO_MONEY,
-      },
-    };
+    return { kind: 'created', booking };
   }
 
   /**
@@ -345,7 +285,7 @@ export class CreateBookingUseCase {
     hold: StayHoldEntity,
     booking: BookingEntity,
     now: Date,
-  ): Promise<BookingRecord> {
+  ): Promise<void> {
     await this.allocations.book(manager, hold.id, booking.id);
     await manager
       .getRepository(StayHoldEntity)
@@ -371,13 +311,6 @@ export class CreateBookingUseCase {
       occurredAt: now,
     });
     await this.notices.requested(manager, booking);
-    return {
-      booking,
-      intent: null,
-      cancellationRefundMinor: null,
-      cancellationRefundStatus: null,
-      figures: NO_MONEY,
-    };
   }
 
   /** BOOK-022: random, so nothing can be read from it; unique, by constraint as well as by look. */
@@ -401,11 +334,15 @@ export class GetBookingUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly authorization: AuthorizationService,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(subject: UserSubject, bookingId: string): Promise<BookingRecord> {
     return this.dataSource.transaction(async (manager) =>
-      withIntent(manager, await readableBooking(manager, this.authorization, subject, bookingId)),
+      this.records.of(
+        manager,
+        await readableBooking(manager, this.authorization, subject, bookingId),
+      ),
     );
   }
 }
@@ -416,6 +353,7 @@ export class ListMyBookingsUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly authorization: AuthorizationService,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(subject: UserSubject, query: CursorPageQuery): Promise<CursorPage<BookingRecord>> {
@@ -425,6 +363,7 @@ export class ListMyBookingsUseCase {
         .createQueryBuilder(manager, stayInventoryScope(), 'booking')
         .andWhere('booking.guestUserId = :guestUserId', { guestUserId: subject.userId });
       return page(
+        this.records,
         manager,
         await keysetPage(builder, 'booking', 'createdAt', query).getMany(),
         query,
@@ -442,6 +381,7 @@ export class ListOrganizationBookingsUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly authorization: AuthorizationService,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(
@@ -461,6 +401,7 @@ export class ListOrganizationBookingsUseCase {
         'booking',
       );
       return page(
+        this.records,
         manager,
         await keysetPage(builder, 'booking', 'createdAt', query).getMany(),
         query,
@@ -470,6 +411,7 @@ export class ListOrganizationBookingsUseCase {
 }
 
 async function page(
+  records: BookingRecords,
   manager: EntityManager,
   rows: BookingEntity[],
   query: CursorPageQuery,
@@ -480,11 +422,7 @@ async function page(
     (row) => ({ at: row.createdAt, id: row.id }),
     (row) => row,
   );
-  const items: BookingRecord[] = [];
-  for (const booking of bookings.items) {
-    items.push(await withIntent(manager, booking));
-  }
-  return { items, pageInfo: bookings.pageInfo };
+  return { items: await records.ofEach(manager, bookings.items), pageInfo: bookings.pageInfo };
 }
 
 /** A place in one booking's history: the last version read. Opaque to clients. */

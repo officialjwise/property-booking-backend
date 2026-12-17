@@ -125,6 +125,18 @@ export class ListingDirectory {
   }
 
   /**
+   * The photograph each listing is shown by, by listing id: its first
+   * approved one. A listing without one is absent. Whether the listings are
+   * public is the caller's to have asked.
+   */
+  coverPhotosOf(
+    manager: EntityManager,
+    listingIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.conditions.coverPhotos(manager, listingIds);
+  }
+
+  /**
    * One page of the organization's published listings, newest publication
    * first, with one row more than the page so the caller can tell whether
    * another follows. Whether each is public at this instant is left to

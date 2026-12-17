@@ -1,5 +1,6 @@
 import { SearchSort } from '@officialjwise/property-booking-contracts';
 import { Brackets, type EntityManager, type SelectQueryBuilder } from 'typeorm';
+import type { StayCondition } from '@/modules/rates/public';
 import type { SearchCriteria } from '../domain/search-criteria';
 import type { KeyCast } from '../domain/search-cursor';
 import type { SearchDocumentEntity } from '../infrastructure/search.entities';
@@ -13,11 +14,14 @@ const TEXT_QUERY = `websearch_to_tsquery('english'::regconfig, :searchText)`;
 /**
  * Applies every filter the criteria carry. The search list and the map use
  * this one function, so they always describe the same set (SEA-017).
+ * `available` is the dated stay's condition, null when the criteria name no
+ * dates: required, so that no caller forgets to ask (SEA-005).
  */
 export function applyCriteria(
   builder: SelectQueryBuilder<SearchDocumentEntity>,
   criteria: SearchCriteria,
   geo: GeoStrategy,
+  available: StayCondition | null,
   localities?: readonly string[] | null,
 ): SelectQueryBuilder<SearchDocumentEntity> {
   builder.andWhere(`${D}.intent = :intent`, { intent: criteria.intent });
@@ -59,6 +63,9 @@ export function applyCriteria(
   }
   if (criteria.guests !== null) {
     builder.andWhere(`${D}.max_occupancy >= :guests`, { guests: criteria.guests });
+  }
+  if (available) {
+    builder.andWhere(available.sql, available.parameters);
   }
   if (criteria.near && criteria.radiusMetres !== null) {
     const within = geo.within(D, criteria.near, criteria.radiusMetres);

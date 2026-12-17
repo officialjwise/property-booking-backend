@@ -20,7 +20,7 @@ import {
 import type { Clock } from '@/common/clock/clock';
 import type { BookingFigures } from '@/modules/ledger/public';
 import type { CancellationTerms } from '../domain/cancellation-terms';
-import type { BookingRecord } from '../application/booking.use-cases';
+import type { BookingRecord } from '../application/booking-records';
 import type { PaymentEventReceipt } from '../application/payment.use-cases';
 import type {
   BookingEntity,
@@ -118,7 +118,9 @@ export function presentBooking(record: BookingRecord): BookingView {
     listingId: asUuid(booking.listingId),
     listingTitle: booking.listingTitle,
     guestUserId: asUuid(booking.guestUserId),
+    guestName: record.guestName,
     organizationId: asUuid(booking.organizationId),
+    organizationName: record.organizationName,
     arrival: asIsoDate(booking.arrivalDate),
     departure: asIsoDate(booking.departureDate),
     guests: booking.guests,

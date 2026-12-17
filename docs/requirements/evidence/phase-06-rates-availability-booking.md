@@ -79,7 +79,7 @@ unchanged. This note is the record of the predicate.
   finance only) may not be the SRS's. Phase 7 settles them.
 - **BOOK-019 and BOOK-041 are verified against the sandbox adapter only.** Phase 7 names
   them again and proves them against the provider.
-- **SEA-005 stays `in-progress`.** Phase 6 built the dated inventory and the server price
+- **SEA-005 stayed `in-progress` at this phase's close** (closed since: phase 4's evidence, at its end). Phase 6 built the dated inventory and the server price
   a dated search needs; search does not use them yet.
 - **INV-D4 stays `in-progress`.** Its bookings half is proven here (a confirmed stay, its
   nights and its address survive the listing organization's suspension); partner feeds

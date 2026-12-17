@@ -677,7 +677,9 @@ describe('rates and availability (RATE-001 to RATE-034, BOOK-007, BOOK-008, PROP
       const publicView = use(GetPublicAvailabilityUseCase);
       const view = await publicView.execute(world.listingId, { from: day(-2), until: day(25) });
       for (const date of view.days) {
-        expect(Object.keys(date).sort()).toEqual(['available', 'date']);
+        expect(Object.keys(date).sort()).toEqual(['available', 'date', 'unitsLeft']);
+        // There is one of this unit, so a count would say nothing a date does not.
+        expect(date.unitsLeft).toBeNull();
       }
       expect(view.days.filter((date) => !date.available).map((date) => date.date)).toEqual([
         day(-2),

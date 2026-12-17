@@ -324,11 +324,22 @@ export interface UnitAvailabilityView {
   readonly days: readonly AvailabilityDayView[];
 }
 
-/** RATE-018: the public sees available or not, never why. */
+/** The most the public is told are left. Above it, `unitsLeft` is null: there are plenty. */
+export const UNITS_LEFT_SHOWN_MAX = 5;
+
+/**
+ * RATE-018: the public sees available or not, never why. `unitsLeft` is set
+ * on an available date of a unit with a `capacity` above one, when
+ * `UNITS_LEFT_SHOWN_MAX` or fewer are left that night; otherwise null.
+ */
 export interface PublicAvailabilityView {
   readonly listingId: Uuid;
   readonly timeZone: TimeZoneId;
-  readonly days: ReadonlyArray<{ readonly date: IsoDate; readonly available: boolean }>;
+  readonly days: ReadonlyArray<{
+    readonly date: IsoDate;
+    readonly available: boolean;
+    readonly unitsLeft: number | null;
+  }>;
 }
 
 /* ------------------------------------------------------------------ price */
@@ -473,7 +484,11 @@ export interface BookingView {
   readonly listingId: Uuid;
   readonly listingTitle: string;
   readonly guestUserId: Uuid;
+  /** The guest's name as their account has it now; null once the account is closed. */
+  readonly guestName: string | null;
+  /** The organization that listed the stay and answers for it. */
   readonly organizationId: Uuid;
+  readonly organizationName: string;
   readonly arrival: IsoDate;
   readonly departure: IsoDate;
   readonly guests: number;
