@@ -696,3 +696,6 @@ Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
   Its credentials are generated on the VM, in `/srv/pmtp/seed/`, mode 600, and go to the
   product owner, never into the repository. `docs/operations/local-development.md` says
   what the seed builds, and how a re-run treats rows the database never lets it delete.
+- **pgAdmin shows staging's database, read-only and off the public internet.**
+  `infra/staging/open-pgadmin.command` tunnels to it. It uses the `pmtp_viewer` role; never
+  give it `pmtp`, which is a superuser and gets past every guard.
