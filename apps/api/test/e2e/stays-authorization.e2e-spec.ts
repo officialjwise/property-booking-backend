@@ -57,6 +57,7 @@ describe('cross-organization denial on every phase 6 identifier route (NFR-026, 
               (SELECT json_agg(t ORDER BY id) FROM (SELECT id, active_until, retired_at FROM tax_rules) t) AS taxes,
               (SELECT json_agg(t ORDER BY unit_id, date) FROM (SELECT unit_id, date, available_count, closed, min_stay, closed_to_arrival FROM availability_days) t) AS calendar,
               (SELECT count(*)::int FROM stay_quotes) AS quotes,
+              (SELECT count(*)::int FROM conversations) AS conversations,
               (SELECT count(*)::int FROM booking_events) AS events,
               (SELECT count(*)::int FROM payment_events) AS payment_events,
               (SELECT count(*)::int FROM refunds) AS refunds,
@@ -240,6 +241,9 @@ describe('cross-organization denial on every phase 6 identifier route (NFR-026, 
     'GET /api/v1/bookings/{bookingId}/cancellation-terms': concealed(
       call('get', (w) => `/bookings/${w.bookingId}/cancellation-terms`),
       'guest',
+    ),
+    'POST /api/v1/bookings/{bookingId}/conversations': concealed(
+      call('post', (w) => `/bookings/${w.bookingId}/conversations`),
     ),
     'POST /api/v1/bookings/{bookingId}/cancellations': concealed(
       call('post', (w) => `/bookings/${w.bookingId}/cancellations`, {

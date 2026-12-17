@@ -744,6 +744,15 @@ describe('leads, conversations and offers (LEAD-001 to LEAD-026, MSG-001 to MSG-
                              'offers', 'lead_events', 'contact_disclosures', 'lead_settings')`,
     );
     const words = /reserv|hold|book|secur|guarant/i;
-    expect(columns.filter((column) => words.test(column.column_name))).toEqual([]);
+    // A conversation may be about a booking instead of an enquiry (MSG-001),
+    // and that is the one column that names one.
+    expect(columns.filter((column) => words.test(column.column_name))).toEqual([
+      { table_name: 'conversations', column_name: 'booking_id' },
+    ]);
+    // The conversation an enquiry opens has none, and can never be given one.
+    expect(await query(`SELECT booking_id FROM conversations`)).toEqual([{ booking_id: null }]);
+    await expect(query(`UPDATE conversations SET booking_id = gen_random_uuid()`)).rejects.toThrow(
+      'conversations_one_context',
+    );
   });
 });

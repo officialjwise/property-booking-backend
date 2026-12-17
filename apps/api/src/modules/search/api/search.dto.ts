@@ -19,6 +19,8 @@ import {
   type MapCluster,
   type MapPoint,
   type PromotedListingsPage,
+  type SavedListingView,
+  type SavedListingsQuery,
   type SearchPromotionView,
   type SearchResultLocation,
   type Uuid,
@@ -40,7 +42,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { CursorPageInfoDto } from '@/common/pagination/cursor';
+import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
 import {
   ApproximateAreaDto,
   ListingMoneyViewDto,
@@ -460,6 +462,32 @@ export class ListingSearchPageDto implements ListingSearchPage {
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+export class SavedListingsQueryDto extends CursorPageQueryDto implements SavedListingsQuery {
+  @ApiPropertyOptional({
+    enum: Object.values(ListingIntent),
+    description: 'Only listings of this intent that are public now, for comparing side by side.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(ListingIntent))
+  intent?: ListingIntent;
+}
+
+export class SavedListingViewDto implements SavedListingView {
+  @ApiProperty({ format: 'uuid' }) listingId!: Uuid;
+  @ApiProperty({ format: 'date-time' }) savedAt!: IsoDateTime;
+  @ApiProperty({
+    type: ListingSearchResultDto,
+    nullable: true,
+    description: 'As public search shows it now. Null once it has left public view.',
+  })
+  listing!: ListingSearchResultDto | null;
+}
+
+export class SavedListingPageDto implements CursorPage<SavedListingView> {
+  @ApiProperty({ type: [SavedListingViewDto] }) items!: SavedListingViewDto[];
+  @ApiProperty({ type: CursorPageInfoDto }) pageInfo!: CursorPageInfoDto;
 }
 
 export class PromotedListingsPageDto implements PromotedListingsPage {

@@ -124,6 +124,8 @@ export const Action = {
   SearchPromotionCreate: 'search_promotion.create',
   SearchPromotionList: 'search_promotion.list',
   SearchPromotionEnd: 'search_promotion.end',
+  SavedListingList: 'saved_listing.list',
+  SavedListingChange: 'saved_listing.change',
 
   EnquiryCreate: 'enquiry.create',
   EnquiryListOwn: 'enquiry.list_own',
@@ -135,6 +137,8 @@ export const Action = {
   LeadSettingsUpdate: 'lead_settings.update',
   LeadStatisticsRead: 'lead_statistics.read',
   ConversationListOwn: 'conversation.list_own',
+  ConversationList: 'conversation.list',
+  BookingConversationOpen: 'booking_conversation.open',
   ConversationRead: 'conversation.read',
   ConversationMessage: 'conversation.message',
   OfferCreate: 'offer.create',

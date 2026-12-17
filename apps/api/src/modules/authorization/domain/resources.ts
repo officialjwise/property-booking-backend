@@ -175,7 +175,7 @@ export interface LeadResource {
   readonly seekerUserId: string;
 }
 
-/** A lead's conversation, between its two sides. MSG-001 to MSG-011. */
+/** A conversation about a lead or a booking, between its two sides. MSG-001 to MSG-011. */
 export interface ConversationResource {
   readonly type: 'conversation';
   readonly organizationId: string;
@@ -369,6 +369,8 @@ export const ACTION_RESOURCE_TYPES = {
   'search_promotion.create': 'search_promotion',
   'search_promotion.list': 'search_promotion',
   'search_promotion.end': 'search_promotion',
+  'saved_listing.list': 'user',
+  'saved_listing.change': 'user',
   'enquiry.create': 'listing',
   'enquiry.list_own': 'user',
   'lead.list': 'organization',
@@ -379,6 +381,8 @@ export const ACTION_RESOURCE_TYPES = {
   'lead_settings.update': 'organization',
   'lead_statistics.read': 'organization',
   'conversation.list_own': 'user',
+  'conversation.list': 'organization',
+  'booking_conversation.open': 'booking',
   'conversation.read': 'conversation',
   'conversation.message': 'conversation',
   'offer.create': 'listing',

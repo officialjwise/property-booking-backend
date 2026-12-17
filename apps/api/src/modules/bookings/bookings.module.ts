@@ -30,6 +30,7 @@ import {
   ListMyBookingsUseCase,
   ListOrganizationBookingsUseCase,
 } from './application/booking.use-cases';
+import { BookingDirectory } from './application/booking-directory';
 import { ChannelInventoryEntry } from './application/channel-inventory';
 import { HoldExpiryJob } from './application/hold-expiry.job';
 import {
@@ -92,6 +93,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     ReservationEndings,
     LapsedClaims,
     BookingAddressRelease,
+    BookingDirectory,
     ChannelInventoryEntry,
     HoldExpiryJob,
     ReservationExpiryJob,
@@ -118,6 +120,6 @@ import { OutboxModule } from '@/modules/outbox/public';
     CompleteSandboxPaymentUseCase,
     ListReconciliationItemsUseCase,
   ],
-  exports: [ChannelInventoryEntry],
+  exports: [BookingDirectory, ChannelInventoryEntry],
 })
 export class BookingsModule {}

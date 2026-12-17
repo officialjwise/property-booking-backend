@@ -38,7 +38,9 @@ import {
   GetConversationUseCase,
   ListConversationMessagesUseCase,
   ListMyConversationsUseCase,
+  ListOrganizationConversationsUseCase,
   MarkConversationReadUseCase,
+  OpenBookingConversationUseCase,
   SendMessageUseCase,
 } from '../application/conversation.use-cases';
 import { DiscloseContactUseCase } from '../application/disclosure.use-cases';
@@ -68,6 +70,7 @@ import {
   AssignLeadRequestDto,
   ContactDisclosureViewDto,
   ConversationMessagePageDto,
+  ConversationMessagesQueryDto,
   ConversationPageDto,
   ConversationViewDto,
   CounterOfferRequestDto,
@@ -405,13 +408,20 @@ export class ConversationsController {
   constructor(
     private readonly getConversation: GetConversationUseCase,
     private readonly listMine: ListMyConversationsUseCase,
+    private readonly listOrganization: ListOrganizationConversationsUseCase,
+    private readonly openBooking: OpenBookingConversationUseCase,
     private readonly listMessages: ListConversationMessagesUseCase,
     private readonly sendMessage: SendMessageUseCase,
     private readonly markRead: MarkConversationReadUseCase,
   ) {}
 
   @Get('me/conversations')
-  @ApiOperation({ summary: 'My conversations', description: 'Cursor paginated.' })
+  @ApiOperation({
+    summary: 'My conversations',
+    description:
+      'The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. ' +
+      'A conversation nobody has written in yet is not listed.',
+  })
   @ApiOkResponse({ type: ConversationPageDto })
   @ApiErrors([422, 'An invalid cursor or limit'])
   async mine(
@@ -420,6 +430,48 @@ export class ConversationsController {
   ): Promise<CursorPage<ConversationView>> {
     const page = await this.listMine.execute(subject, query);
     return { items: page.items.map(presentConversation), pageInfo: { ...page.pageInfo } };
+  }
+
+  @Get('organizations/:organizationId/conversations')
+  @ApiOperation({
+    summary: 'An organization’s conversations',
+    description:
+      'For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor ' +
+      'paginated. Unread counts are the caller’s own.',
+  })
+  @ApiOkResponse({ type: ConversationPageDto })
+  @ApiErrors(
+    [404, 'No such organization, or one the caller does not belong to'],
+    [422, 'organizationId is not a UUID, or an invalid cursor or limit'],
+  )
+  async organizationInbox(
+    @CurrentUser() subject: UserSubject,
+    @Param('organizationId', uuidParam('organizationId')) organizationId: string,
+    @Query() query: CursorPageQueryDto,
+  ): Promise<CursorPage<ConversationView>> {
+    const page = await this.listOrganization.execute(subject, organizationId, query);
+    return { items: page.items.map(presentConversation), pageInfo: { ...page.pageInfo } };
+  }
+
+  @Post('bookings/:bookingId/conversations')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Open the conversation about a booking',
+    description:
+      'The guest, or an administrator or agent of the organization that listed the stay, in person. A booking ' +
+      'has one conversation, so asking again answers with it. Opening it sends nothing.',
+  })
+  @ApiCreatedResponse({ type: ConversationViewDto })
+  @ApiErrors(
+    [403, 'FORBIDDEN: a member who does not look after guests, or while impersonating'],
+    [404, 'No such booking, or one the caller has no part in'],
+    [422, 'bookingId is not a UUID'],
+  )
+  async openForBooking(
+    @CurrentUser() subject: UserSubject,
+    @Param('bookingId', uuidParam('bookingId')) bookingId: string,
+  ): Promise<ConversationView> {
+    return presentConversation(await this.openBooking.execute(subject, bookingId));
   }
 
   @Get('conversations/:conversationId')
@@ -436,17 +488,20 @@ export class ConversationsController {
   @Get('conversations/:conversationId/messages')
   @ApiOperation({
     summary: 'A conversation’s messages',
-    description: 'Oldest first. Cursor paginated.',
+    description:
+      'In the order of their sequence, which the server gives from 1 with no gaps. Oldest first, or latest ' +
+      'first with order=desc. afterSequence answers with what came after a message the client has. Cursor ' +
+      'paginated.',
   })
   @ApiOkResponse({ type: ConversationMessagePageDto })
   @ApiErrors(CONVERSATION_CONCEALED, [
     422,
-    'conversationId is not a UUID, or an invalid cursor or limit',
+    'conversationId is not a UUID, or an invalid cursor, limit, order or afterSequence',
   ])
   async messages(
     @CurrentUser() subject: UserSubject,
     @Param('conversationId', uuidParam('conversationId')) conversationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: ConversationMessagesQueryDto,
   ): Promise<CursorPage<ConversationMessageView>> {
     const page = await this.listMessages.execute(subject, conversationId, query);
     return { items: page.items.map(presentMessage), pageInfo: { ...page.pageInfo } };

@@ -12,6 +12,8 @@ export {
   type AccountStatusHook,
   type ChangedAccountStatus,
 } from './application/administration/account-status-hooks';
+// A connection that outlives a request asks again, each time, whether its session still stands.
+export { LiveSessions, type LiveSession } from './application/sessions/live-sessions';
 export { IdentityEvent } from './application/notifications/identity-events';
 // Other modules contribute the reasons an account cannot be closed yet:
 // an active booking, an open payment, an open dispute.

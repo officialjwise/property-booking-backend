@@ -131,5 +131,25 @@ export class SearchPromotionEntity {
   endedBy!: string | null;
 }
 
+/** A listing on one person's shortlist. SEA-034. Deleted outright, and with the account. */
+@Entity({ name: 'saved_listings' })
+export class SavedListingEntity {
+  @PrimaryColumn({ type: 'uuid' })
+  id!: string;
+
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId!: string;
+
+  @Column({ name: 'listing_id', type: 'uuid' })
+  listingId!: string;
+
+  @Column({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
 /** Registered with the data source by name, never by glob. */
-export const SEARCH_ENTITIES = [SearchDocumentEntity, SearchPromotionEntity] as const;
+export const SEARCH_ENTITIES = [
+  SearchDocumentEntity,
+  SearchPromotionEntity,
+  SavedListingEntity,
+] as const;

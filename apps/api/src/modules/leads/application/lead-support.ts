@@ -201,7 +201,14 @@ export class ContactPolicies {
     text: string,
     countryCode: string | null,
   ): { readonly stored: string; readonly check: ContactTextCheck } {
-    const policy = this.textPolicyFor(countryCode);
+    return this.applyPolicy(text, this.textPolicyFor(countryCode));
+  }
+
+  /** As `apply`, under a policy the surface itself decides rather than the market. */
+  applyPolicy(
+    text: string,
+    policy: ContactTextPolicy,
+  ): { readonly stored: string; readonly check: ContactTextCheck } {
     const scan = scanForContactDetails(text);
     if (!scan.detected || policy === ContactTextPolicy.Allow) {
       return { stored: text, check: { policy, detected: scan.detected, warning: null } };

@@ -7,13 +7,16 @@ import type {
   ConversationMessageEntity,
 } from '../infrastructure/lead.entities';
 import { LeadTables } from '../infrastructure/lead-tables';
+import { signalConversation } from './conversation-signals';
 import { recordLeadEvent } from './lead-support';
 
 /**
- * Adds a message to a conversation (MSG-003, MSG-004). The author's own
- * read position moves to it, so nobody's own words count as unread. The
- * organization's first message on a lead is its first response, which stops
- * the escalation clock (LEAD-012, MSG-008).
+ * Adds a message to a conversation (MSG-003, MSG-004), numbered next in it,
+ * and tells every node serving live chat once the transaction commits. The
+ * author's own read position moves to it, so nobody's own words count as
+ * unread. The organization's first message on a lead is its first response,
+ * which stops the escalation clock (LEAD-012); a conversation about a booking
+ * has no lead and no such clock.
  */
 export async function appendMessage(
   manager: EntityManager,
@@ -27,8 +30,9 @@ export async function appendMessage(
   },
 ): Promise<ConversationMessageEntity> {
   const scope = OrganizationScope.forSystem('event-reaction', [conversation.organizationId]);
-  // Messages to one conversation are written one at a time, in one order.
-  await LeadTables.conversations.findOne(
+  // Messages to one conversation are written one at a time, in one order:
+  // the count read under this lock is the sequence of the latest message.
+  const locked = await LeadTables.conversations.findOne(
     manager,
     scope,
     { id: conversation.id },
@@ -38,6 +42,7 @@ export async function appendMessage(
     id: randomUUID(),
     organizationId: conversation.organizationId,
     conversationId: conversation.id,
+    sequence: locked!.messageCount + 1,
     authorUserId: message.authorUserId,
     side: message.side,
     body: message.body,
@@ -48,10 +53,10 @@ export async function appendMessage(
     manager,
     scope,
     { id: conversation.id },
-    { messageCount: () => 'message_count + 1', lastMessageAt: message.at },
+    { messageCount: saved.sequence, lastMessageAt: message.at },
   );
   await markRead(manager, conversation, message.authorUserId, saved);
-  if (message.side === ConversationSide.Organization) {
+  if (message.side === ConversationSide.Organization && conversation.leadId !== null) {
     const responded = await LeadTables.leads.update(
       manager,
       scope,
@@ -66,6 +71,11 @@ export async function appendMessage(
       );
     }
   }
+  await signalConversation(manager, {
+    kind: 'message',
+    conversationId: conversation.id,
+    messageId: saved.id,
+  });
   return saved;
 }
 
@@ -83,43 +93,86 @@ export async function markRead(
     { conversationId: conversation.id, userId },
     { lock: 'pessimistic_write' },
   );
+  const position = {
+    lastReadMessageId: message.id,
+    lastReadSequence: message.sequence,
+    lastReadSentAt: message.sentAt,
+    updatedAt: message.sentAt,
+  };
   if (!marker) {
     await LeadTables.readMarkers.insert(manager, scope, {
       conversationId: conversation.id,
       userId,
       organizationId: conversation.organizationId,
-      lastReadMessageId: message.id,
-      lastReadSentAt: message.sentAt,
-      updatedAt: message.sentAt,
+      ...position,
     });
-  } else if (marker.lastReadSentAt.getTime() <= message.sentAt.getTime()) {
+  } else if (marker.lastReadSequence < message.sequence) {
     await LeadTables.readMarkers.update(
       manager,
       scope,
       { conversationId: conversation.id, userId },
-      { lastReadMessageId: message.id, lastReadSentAt: message.sentAt, updatedAt: message.sentAt },
+      position,
     );
   }
 }
 
-/** How many of the other side's messages `userId` has not read (MSG-005). */
-export async function unreadCount(
+/**
+ * How many of the other side's messages `userId` has not read, by
+ * conversation (MSG-005). A conversation with none is absent.
+ */
+export async function unreadCounts(
   manager: EntityManager,
-  conversation: ConversationEntity,
+  conversations: readonly ConversationEntity[],
   userId: string,
-  side: ConversationSide,
-): Promise<number> {
-  const scope = OrganizationScope.forSystem('participant-access', [conversation.organizationId]);
-  const marker = await LeadTables.readMarkers.findOne(manager, scope, {
-    conversationId: conversation.id,
-    userId,
-  });
-  const builder = LeadTables.messages
-    .createQueryBuilder(manager, scope, 'message')
-    .andWhere('message.conversationId = :conversationId', { conversationId: conversation.id })
-    .andWhere('message.side <> :side', { side });
-  if (marker) {
-    builder.andWhere('message.sentAt > :readTo', { readTo: marker.lastReadSentAt });
+): Promise<ReadonlyMap<string, number>> {
+  if (conversations.length === 0) {
+    return new Map();
   }
-  return builder.getCount();
+  const scope = OrganizationScope.forSystem('participant-access', [
+    ...new Set(conversations.map((conversation) => conversation.organizationId)),
+  ]);
+  const rows = await LeadTables.messages
+    .createQueryBuilder(manager, scope, 'message')
+    .select('message.conversationId', 'conversation_id')
+    .addSelect('count(*)::int', 'unread')
+    .andWhere('message.conversationId IN (:...ids)', {
+      ids: conversations.map((conversation) => conversation.id),
+    })
+    .andWhere(
+      `message.side <> (SELECT CASE WHEN c.seeker_user_id = :reader THEN 'seeker' ELSE 'organization' END
+                          FROM conversations c WHERE c.id = message.conversation_id)`,
+      { reader: userId },
+    )
+    .andWhere(
+      `message.sequence > coalesce((SELECT r.last_read_sequence FROM conversation_read_markers r
+                                     WHERE r.conversation_id = message.conversation_id
+                                       AND r.user_id = :reader), 0)`,
+    )
+    .groupBy('message.conversationId')
+    .getRawMany<{ conversation_id: string; unread: number }>();
+  return new Map(rows.map((row) => [row.conversation_id, row.unread]));
+}
+
+/** Each conversation's latest message, by conversation; one with none is absent. */
+export async function latestMessages(
+  manager: EntityManager,
+  conversations: readonly ConversationEntity[],
+): Promise<ReadonlyMap<string, ConversationMessageEntity>> {
+  if (conversations.length === 0) {
+    return new Map();
+  }
+  const scope = OrganizationScope.forSystem('participant-access', [
+    ...new Set(conversations.map((conversation) => conversation.organizationId)),
+  ]);
+  const rows = await LeadTables.messages
+    .createQueryBuilder(manager, scope, 'message')
+    .andWhere('message.conversationId IN (:...ids)', {
+      ids: conversations.map((conversation) => conversation.id),
+    })
+    .andWhere(
+      `message.sequence = (SELECT max(latest.sequence) FROM conversation_messages latest
+                            WHERE latest.conversation_id = message.conversation_id)`,
+    )
+    .getMany();
+  return new Map(rows.map((row) => [row.conversationId, row]));
 }

@@ -1,5 +1,5 @@
 import type { IsoDateTime, Uuid } from './common/branded';
-import type { PageInfo } from './common/pagination';
+import type { CursorPageQuery, PageInfo } from './common/pagination';
 import type {
   AddressDisplayPolicy as AddressDisplayPolicyValues,
   ListingIntent,
@@ -241,4 +241,20 @@ export interface SearchPromotionView {
   readonly createdAt: IsoDateTime;
   /** Set when ended early with `DELETE /admin/search-promotions/{id}`. */
   readonly endedAt: IsoDateTime | null;
+}
+
+/* -------------------------------------------------------------- shortlist */
+
+/** `GET /me/saved-listings`. SEA-034. */
+export interface SavedListingsQuery extends CursorPageQuery {
+  /** Only listings of this intent that are public now, so every price in the answer compares. */
+  readonly intent?: ListingIntent;
+}
+
+/** A listing on the caller's own shortlist. */
+export interface SavedListingView {
+  readonly listingId: Uuid;
+  readonly savedAt: IsoDateTime;
+  /** As public search shows it at this moment; null once it has left public view. */
+  readonly listing: ListingSearchResult | null;
 }

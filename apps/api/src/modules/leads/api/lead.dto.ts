@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ContactTextPolicy,
+  ConversationContext,
   ConversationSide,
   EnquiryChannel,
   LeadEventType,
@@ -15,6 +16,8 @@ import {
   type ContactDisclosureView,
   type ContactTextCheck,
   type ConversationMessageView,
+  type ConversationMessagesQuery,
+  type ConversationPreview,
   type ConversationView,
   type CounterOfferRequest,
   type CreateContactDisclosureRequest,
@@ -310,16 +313,64 @@ export class LeadStatisticsViewDto implements LeadStatisticsView {
 
 /* ---------------------------------------------------------- conversations */
 
+export class ConversationPreviewDto implements ConversationPreview {
+  @ApiProperty({ enum: Object.values(ConversationSide) }) side!: ConversationSide;
+  @ApiProperty() sequence!: number;
+  @ApiProperty({ description: 'At most 160 characters.' }) excerpt!: string;
+}
+
 export class ConversationViewDto implements ConversationView {
   @ApiProperty({ format: 'uuid' }) id!: Uuid;
+  @ApiProperty({ enum: Object.values(ConversationContext) }) context!: ConversationContext;
+  @ApiProperty({
+    format: 'uuid',
+    type: String,
+    nullable: true,
+    description: 'Null when an enquiry opened the conversation.',
+  })
+  bookingId!: Uuid | null;
   @ApiProperty({ format: 'uuid' }) listingId!: Uuid;
   @ApiProperty() listingTitle!: string;
   @ApiProperty({ enum: Object.values(ConversationSide), description: 'The caller’s side.' })
   side!: ConversationSide;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The organization’s name for the person who enquired or booked; that person’s name for a member.',
+  })
+  counterpartName!: string | null;
   @ApiProperty() messageCount!: number;
   @ApiProperty() unreadCount!: number;
   @ApiProperty({ format: 'date-time', type: String, nullable: true })
   lastMessageAt!: IsoDateTime | null;
+  @ApiProperty({ type: ConversationPreviewDto, nullable: true })
+  lastMessage!: ConversationPreviewDto | null;
+}
+
+export class ConversationMessagesQueryDto
+  extends CursorPageQueryDto
+  implements ConversationMessagesQuery
+{
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    default: 'asc',
+    description: '`desc` opens a chat at its latest messages and pages back.',
+  })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  order?: 'asc' | 'desc';
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Only messages after this sequence: what a client missed.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(2_147_483_647)
+  afterSequence?: number;
 }
 
 export class ConversationPageDto implements CursorPage<ConversationView> {
@@ -330,6 +381,8 @@ export class ConversationPageDto implements CursorPage<ConversationView> {
 export class ConversationMessageViewDto implements ConversationMessageView {
   @ApiProperty({ format: 'uuid' }) id!: Uuid;
   @ApiProperty({ format: 'uuid' }) conversationId!: Uuid;
+  @ApiProperty({ minimum: 1, description: 'Its place in the conversation, with no gaps.' })
+  sequence!: number;
   @ApiProperty({ enum: Object.values(ConversationSide) }) side!: ConversationSide;
   @ApiProperty({ format: 'uuid' }) authorUserId!: Uuid;
   @ApiProperty() body!: string;

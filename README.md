@@ -135,6 +135,7 @@ Full statements and the evidence each one requires: [`docs/architecture/invarian
 | ------------------------------------------------------------------------ | --------------------------------------------- |
 | [coding-standards](docs/engineering/coding-standards.md)                 | Module layout, naming, money, time, errors    |
 | [rest-api-standards](docs/engineering/rest-api-standards.md)             | Paths, status codes, pagination, idempotency  |
+| [live-chat](docs/engineering/live-chat.md)                               | Conversations, and the WebSocket protocol     |
 | [database-standards](docs/engineering/database-standards.md)             | Migrations, constraints, indexes, concurrency |
 | [testing-strategy](docs/engineering/testing-strategy.md)                 | What belongs in each of the four suites       |
 | [git-and-release-workflow](docs/engineering/git-and-release-workflow.md) | Branches, commits, tags, releases, versioning |

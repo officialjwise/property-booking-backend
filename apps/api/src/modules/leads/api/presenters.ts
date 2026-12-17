@@ -2,6 +2,7 @@ import {
   asCurrencyCode,
   asIsoDateTime,
   type ContactDisclosureView,
+  ConversationContext,
   type ConversationMessageView,
   type ConversationView,
   type EnquiryView,
@@ -134,19 +135,43 @@ export function presentLeadSettings(settings: LeadSettings): LeadSettingsView {
 export function presentConversation(record: ConversationRecord): ConversationView {
   return {
     id: uuid(record.conversation.id),
+    context:
+      record.conversation.bookingId === null
+        ? ConversationContext.Enquiry
+        : ConversationContext.Booking,
+    bookingId: record.conversation.bookingId === null ? null : uuid(record.conversation.bookingId),
     listingId: uuid(record.conversation.listingId),
     listingTitle: record.listingTitle,
     side: record.side,
+    counterpartName: record.counterpartName,
     messageCount: record.conversation.messageCount,
     unreadCount: record.unreadCount,
     lastMessageAt: instant(record.conversation.lastMessageAt),
+    lastMessage: record.latest
+      ? {
+          side: record.latest.side,
+          sequence: record.latest.sequence,
+          excerpt: excerpt(record.latest.body),
+        }
+      : null,
   };
+}
+
+const EXCERPT_LENGTH = 160;
+
+/** By character rather than code unit, so an emoji is never cut in half. */
+function excerpt(body: string): string {
+  const characters = [...body];
+  return characters.length <= EXCERPT_LENGTH
+    ? body
+    : `${characters.slice(0, EXCERPT_LENGTH - 1).join('')}…`;
 }
 
 export function presentMessage(message: ConversationMessageEntity): ConversationMessageView {
   return {
     id: uuid(message.id),
     conversationId: uuid(message.conversationId),
+    sequence: message.sequence,
     side: message.side,
     authorUserId: uuid(message.authorUserId),
     body: message.body,

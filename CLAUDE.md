@@ -680,6 +680,19 @@ PRT-021, and most of ANL-013 to ANL-025.
   with the follow-ups of later on 2026-12-15 and the per-organization rule of 2026-12-16
   at its end.
 
+**Since phase 8: conversations about bookings, live chat and a shortlist** (2026-12-17,
+MSG-001 to MSG-005, LEAD-026, SEA-034, ADR-0011).
+
+- **The WebSocket delivers and never writes.** Messages go in by `POST` alone. The
+  sequence, given under the conversation's row lock, is the guarantee; the socket is a
+  convenience. `docs/engineering/live-chat.md` is the protocol.
+- **Every delivery is decided again** against the database: the session, then the policy.
+  Never deliver on what was true when the socket opened.
+- A conversation is about a lead or a booking, never both (`conversations_one_context`).
+  Contact details are not masked once a booking is accepted.
+- **The deployed frontend refuses a response with a field it does not know.** Adding one
+  to a response it already reads breaks that screen until its contract checker is fixed.
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

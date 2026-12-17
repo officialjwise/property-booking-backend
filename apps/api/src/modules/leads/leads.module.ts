@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JobsModule } from '@/common/jobs/jobs.module';
 import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
+import { BookingsModule } from '@/modules/bookings/public';
 import { IdentityModule } from '@/modules/identity/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
@@ -14,15 +15,20 @@ import {
   LeadsController,
   OffersController,
 } from './api/leads.controller';
+import { RealtimeGateway } from './api/realtime.gateway';
 import {
+  ConversationReader,
   GetConversationUseCase,
   ListConversationMessagesUseCase,
   ListMyConversationsUseCase,
+  ListOrganizationConversationsUseCase,
   MarkConversationReadUseCase,
+  OpenBookingConversationUseCase,
   SendMessageUseCase,
 } from './application/conversation.use-cases';
 import { DiscloseContactUseCase } from './application/disclosure.use-cases';
 import { CreateEnquiryUseCase, ListMyEnquiriesUseCase } from './application/enquiry.use-cases';
+import { LiveConversations } from './application/live-conversations';
 import { LeadDirectory } from './application/lead-directory';
 import {
   LeadEscalationNoticeHandler,
@@ -70,6 +76,7 @@ import {
     OrganizationsModule,
     PropertiesModule,
     ListingsModule,
+    BookingsModule,
   ],
   controllers: [
     EnquiriesController,
@@ -95,11 +102,16 @@ import {
     GetLeadSettingsUseCase,
     UpdateLeadSettingsUseCase,
     GetLeadStatisticsUseCase,
+    ConversationReader,
     GetConversationUseCase,
+    OpenBookingConversationUseCase,
+    ListOrganizationConversationsUseCase,
     ListMyConversationsUseCase,
     ListConversationMessagesUseCase,
     SendMessageUseCase,
     MarkConversationReadUseCase,
+    LiveConversations,
+    RealtimeGateway,
     AcceptanceNotices,
     CreateOfferUseCase,
     GetOfferUseCase,
