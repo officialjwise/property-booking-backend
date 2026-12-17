@@ -786,6 +786,34 @@ contract change, which CR-002 lists as work it creates.
 
 ---
 
+### Seed data on staging
+
+Staging holds the seed's synthetic world, so the frontend has accounts for every role, a
+listing of each intent and a reservation in each state.
+`docs/operations/local-development.md` ("Seed data") says what the seed builds. It runs
+inside the API image, as a one-off container beside the running one, and builds the world
+through a copy of the application in its own process:
+
+```bash
+# once: a directory the image's user (node, uid 1000) can write, and nobody else can read
+sudo install -d -o 1000 -g 1000 -m 700 /srv/pmtp/seed
+
+cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps \
+  -v /srv/pmtp/seed:/seed api \
+  node dist/infrastructure/database/seeds/run-seed.js \
+  --credentials /seed/credentials.json --public-url https://api.bytebeaconenterprise.com
+```
+
+- **The credentials are generated on the first run** and kept in
+  `/srv/pmtp/seed/credentials.json`, mode 600. `accounts.md` beside it is the account list
+  for the product owner, with the passwords. Neither is printed, committed or put in a
+  ticket. Re-runs read the credentials back, so the passwords people use keep working.
+- **Run it again after the requested reservation expires,** a day after the last run, to
+  have a request waiting again. A run makes nothing twice.
+- Every seeded address is a Resend test recipient (`delivered+pmtp-…@resend.dev`). Resend
+  accepts and drops the mail. The sends count against the account's quota: a run sends a
+  handful.
+
 ## Runbook: doing the deployment from a local machine
 
 This section is written to be executed by a Claude Code session running **on the

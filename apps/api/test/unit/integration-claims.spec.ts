@@ -141,8 +141,12 @@ const HTTP_CLIENT = new Set([
   'ky',
 ]);
 
-/** Files that may call out over HTTP, each reviewed: none yet. */
-const OUTBOUND_ALLOWED: readonly string[] = [];
+/** Files that may call out over HTTP, each reviewed. */
+const OUTBOUND_ALLOWED: readonly string[] = [
+  // The seed drives this application's own API, served in its own process. Its
+  // client refuses any address but loopback, so it reaches nobody else.
+  'apps/api/src/infrastructure/database/seeds/seed-client.ts',
+];
 
 function lockedPackages(): string[] {
   const names = new Set<string>();

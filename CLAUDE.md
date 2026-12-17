@@ -37,7 +37,7 @@ not evidence.
 pnpm bootstrap          # install, build contracts, create .env from the example
 pnpm db:up          # start Postgres and Redis in Docker
 pnpm db:migrate     # apply migrations
-pnpm db:seed        # deterministic synthetic seed data
+pnpm db:seed        # synthetic accounts and a small world, built through the API
 pnpm dev            # run the API with reload
 
 pnpm verify         # format, lint, typecheck, build, all tests. Run before every commit.
@@ -691,3 +691,8 @@ Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 - **`APP_ROLE` defaults to `api`, which runs no background job.** A deployment of one
   container sets `all`. Staging ran its first day without it, and nothing left the
   outbox.
+- **Staging is seeded** with `pnpm db:seed`'s world: nine synthetic accounts, one per
+  role the frontend shows, and a listing of each intent with a reservation in each state.
+  Its credentials are generated on the VM, in `/srv/pmtp/seed/`, mode 600, and go to the
+  product owner, never into the repository. `docs/operations/local-development.md` says
+  what the seed builds, and how a re-run treats rows the database never lets it delete.

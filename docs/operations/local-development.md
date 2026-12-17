@@ -97,29 +97,51 @@ Gated features are off by default and listed at the bottom of `.env.example`. Tu
 on locally is fine; turning one on in an environment with real personal data is a gate
 decision, not an engineering one.
 
-## Seeded accounts
+## Seed data
 
-`pnpm db:seed` creates two synthetic accounts, and puts them back as below whenever it is
-run again. Everything here is public on purpose, which is why the identity seed refuses to
-run unless `NODE_ENV` is `development` or `test`.
+`pnpm db:seed` builds a small synthetic world, enough for every screen the frontend has:
 
-| Account           | Password                   | Two-step verification | Staff role               |
-| ----------------- | -------------------------- | --------------------- | ------------------------ |
-| `guest@pmtp.test` | `pmtp local seed password` | off                   | none                     |
-| `admin@pmtp.test` | `pmtp local seed password` | on                    | `platform_administrator` |
+- **Nine accounts**, at fixed identifiers: a guest, a host (administrator of an owner
+  organization), an agency administrator who is also its licensed agent, and one account
+  for each staff role. Staff sign in with two-step verification.
+- **Two organizations**, both verified and active: the host's, and the agency.
+- **Three properties** the host owns in Accra, each with its ownership verified, and a
+  mandate to the agency over two of them.
+- **A published listing of each intent:** the host's short stay, and the agency's sale and
+  long let. Search, the map and the agency's storefront (`/storefronts/harbour-lane-realty`)
+  all return them.
+- **A bookable short stay:** a rate plan, a flexible cancellation policy, and the next 180
+  nights open.
+- **The guest's reservations of it:** one the host accepted, one she declined, and one
+  waiting for her answer. That one expires after the response window
+  (`RESERVATION_RESPONSE_HOURS`), and the next run makes a new request. From the second
+  day, every state the frontend renders is there, `expired` included.
 
-The administrator's authenticator secret is `OBWXI4BNNRXWGYLMFVZWKZLEFV2G65DQ`. Add it to
-any authenticator app by hand, or render this as a QR code (the issuer is `MFA_ISSUER`):
+Everything is built through the API, by the account a person would use, in a copy of the
+application the seed runs in its own process. So every gate, guard and rule applies, and
+nothing is written behind a use-case's back.
 
-```
-otpauth://totp/PropertyBooking:admin%40pmtp.test?secret=OBWXI4BNNRXWGYLMFVZWKZLEFV2G65DQ&issuer=PropertyBooking&algorithm=SHA1&digits=6&period=30
-```
+**Run it again whenever you like.** Organizations, properties, listings and reservations
+can never be deleted, so a run finds each thing by what names it (a legal name, an
+address, a title), and only does what is missing or unfinished. Accounts are put back as
+seeded: password, authenticator, status, and exactly their staff roles. The world's
+identifiers are the API's. They stay the same across runs on one database, but differ
+between databases.
 
-Its recovery codes are `SEED-0000-0000-0000-0000-0001` to `SEED-0000-0000-0000-0000-0010`.
-Signing in as the administrator answers `202` with a challenge: send the six digits from
-the app, or one recovery code, to `POST /api/v1/auth/mfa-verifications`. Staff routes then
-work for fifteen minutes on that access token. Emails, including every link and security
-notice, are written to `apps/api/.local/mail/`.
+**Credentials are generated, never committed.** The first run writes them to
+`apps/api/.local/seed/credentials.json`, which git ignores, mode 600, and every later run
+reads them back. Beside it, `accounts.md` lists each account with its password, and each
+staff account with its authenticator link and recovery codes. `--credentials <file>` puts
+both elsewhere. Delete the file to have new credentials generated.
+
+Every seeded address is one of Resend's test recipients, `delivered+pmtp-…@resend.dev`.
+Locally, mail is written to `apps/api/.local/mail/`. On a server that sends through
+Resend, the provider accepts and drops it, so no notice reaches anyone. The names are
+invented. The seed refuses to run with `NODE_ENV=production`.
+
+Signing in as staff answers `202` with a challenge: send the six digits from the app, or a
+recovery code, to `POST /api/v1/auth/mfa-verifications`. Staff routes then work for
+fifteen minutes on that access token.
 
 ## Tests
 

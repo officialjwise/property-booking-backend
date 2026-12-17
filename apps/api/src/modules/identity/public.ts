@@ -22,8 +22,15 @@ export {
 // Exported as values, not only types: the data source registry needs the
 // constructors to build TypeORM's metadata.
 export { IDENTITY_ENTITIES } from './infrastructure/entities/identity-entities';
-// Local development only: the seed runner refuses production.
-export { IDENTITY_SEED, seedIdentity } from './identity.seed';
+// The seed runner's accounts, with credentials it generates. It refuses production.
+export {
+  newSeedAuthenticatorSecret,
+  seedAuthenticatorCode,
+  seedAuthenticatorUri,
+  seedIdentity,
+  type SeedAccount,
+  type SeedAuthenticator,
+} from './identity.seed';
 // Profile photos and organization logos share one image pipeline: content
 // checked, metadata stripped, malware-scanned, stored privately.
 export { ProfileImageFiles, type AcceptedImage } from './infrastructure/profile-image-files';
