@@ -814,6 +814,7 @@ cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps
   `/srv/pmtp/seed/credentials.json`, mode 600. `accounts.md` beside it is the account list
   for the product owner, with the passwords. Neither is printed, committed or put in a
   ticket. Re-runs read the credentials back, so the passwords people use keep working.
+- **The image carries the photographs,** beside the seed's own code. Nothing is fetched.
 - **Run it again after the requested reservation expires,** a day after the last run, to
   have a request waiting again. A run makes nothing twice.
 - Every seeded address is a Resend test recipient (`delivered+pmtp-…@resend.dev`). Resend

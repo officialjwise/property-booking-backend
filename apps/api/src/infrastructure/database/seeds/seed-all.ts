@@ -6,7 +6,8 @@ import { seedIdentity, type SeedAccount } from '@/modules/identity/public';
 import { seedPlatform } from './platform.seed';
 import { accountList, loadSeedAccounts, SEED_PEOPLE, type SeedPersonKey } from './seed-accounts';
 import { SeedClient } from './seed-client';
-import { seedWorld, type SeedWorld } from './world.seed';
+import { AGENCY_OFFERS, SHORT_STAYS, type SeedOffer } from './seed-catalogue';
+import { seedWorld, type SeedListingKey, type SeedWorld } from './world.seed';
 
 export interface SeedInput {
   readonly dataSource: DataSource;
@@ -67,12 +68,15 @@ export function worldSummary(world: SeedWorld): string {
     '',
     `- Host organization (owner, ${SEED_PEOPLE.host.displayName}): \`${world.hostOrganizationId}\``,
     `- Agency (${SEED_PEOPLE.agencyAdministrator.displayName}): \`${world.agencyOrganizationId}\``,
-    `- Short-stay listing: \`${world.listings.shortStay}\` (unit \`${world.shortStayUnitId}\`)`,
-    `- Sale listing: \`${world.listings.sale}\``,
-    `- Long-let listing: \`${world.listings.longLet}\``,
+    ...Object.entries<SeedOffer>({ ...SHORT_STAYS, ...AGENCY_OFFERS }).map(
+      ([key, offer]) =>
+        `- ${offer.title}: \`${world.listings[key as SeedListingKey]}\` (${offer.intent}${
+          offer.unit !== null && offer.unit.capacity > 1 ? `, ${offer.unit.capacity} units` : ''
+        })`,
+    ),
     `- Storefront: \`/storefronts/${world.storefrontSlug}\``,
     '',
-    "The guest's reservations of the short stay:",
+    "The guest's reservations of the cottage:",
     '',
     reservations,
     '',

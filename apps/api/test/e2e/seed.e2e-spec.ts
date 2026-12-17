@@ -14,11 +14,20 @@ import {
   type SeedPersonKey,
 } from '../../src/infrastructure/database/seeds/seed-accounts';
 import { SeedClient } from '../../src/infrastructure/database/seeds/seed-client';
+import {
+  AGENCY_OFFERS,
+  SHORT_STAYS,
+  type SeedOffer,
+} from '../../src/infrastructure/database/seeds/seed-catalogue';
+import type { SeedListingKey } from '../../src/infrastructure/database/seeds/world.seed';
 import { truncateAll } from '../database-harness';
 import { api } from '../support/http-harness';
 import { bootHttpApplication, type HttpApplicationHarness } from '../support/identity-harness';
 
 const HOUR_MS = 3_600_000;
+const OFFERS = Object.entries({ ...SHORT_STAYS, ...AGENCY_OFFERS }) as Array<
+  [SeedListingKey, SeedOffer]
+>;
 
 /**
  * `pnpm db:seed` builds its world through the API, as people would, and a
@@ -85,23 +94,30 @@ describe('the seed: synthetic accounts and a world built through the API', () =>
     for (const key of Object.keys(SEED_PEOPLE) as SeedPersonKey[]) {
       expect(list).toContain(first.accounts[key].email);
     }
-    expect(list.match(/otpauth:\/\/totp\//g)).toHaveLength(6);
+    expect(list.match(/otpauth:\/\/totp\//g)).toHaveLength(7);
   });
 
-  it('gives each staff role its own account, signed in with two steps', async () => {
+  it('gives each staff role its own account, and one account every role, signed in with two steps', async () => {
     // The seed signed them in at this instant: a code is accepted once.
     harness.clock.advanceSeconds(60);
     const client = new SeedClient(baseUrl, () => harness.clock.nowMs());
-    const roles: PlatformRole[] = [];
+    const alone: PlatformRole[] = [];
+    const together: PlatformRole[][] = [];
     for (const account of Object.values(first.accounts)) {
       if (account.authenticator === null) {
         continue;
       }
       const session = await client.signIn(account);
       const me = await client.get<CurrentUserResponse>('/me', session);
-      roles.push(...me.platformRoles);
+      if (me.platformRoles.length === 1) {
+        alone.push(...me.platformRoles);
+      } else {
+        together.push([...me.platformRoles]);
+      }
     }
-    expect(roles.sort()).toEqual(Object.values(PlatformRole).sort());
+    const every = Object.values(PlatformRole).sort();
+    expect(alone.sort()).toEqual(every);
+    expect(together.map((roles) => roles.sort())).toEqual([every]);
   });
 
   it('is recognisably synthetic: test-only addresses, and listings that say so (VER-003, NFR-040)', async () => {
@@ -117,30 +133,77 @@ describe('the seed: synthetic accounts and a world built through the API', () =>
     }
   });
 
-  it('publishes one listing of each intent, found by search and on the map', async () => {
-    const { listings } = first.world;
-    for (const [intent, id] of [
-      [ListingIntent.ShortStay, listings.shortStay],
-      [ListingIntent.Sale, listings.sale],
-      [ListingIntent.LongTermRent, listings.longLet],
-    ] as const) {
+  it('publishes several listings of every intent, found by search and on the map', async () => {
+    for (const intent of Object.values(ListingIntent)) {
+      const expected = OFFERS.filter(([, offer]) => offer.intent === intent)
+        .map(([key]) => first.world.listings[key])
+        .sort();
+      expect(expected.length).toBeGreaterThan(1);
       const found = await harness
         .http()
-        .get(api(`/published-listings?intent=${intent}`))
+        .get(api(`/published-listings?intent=${intent}&limit=50`))
         .expect(200);
       expect(
-        (found.body.items as Array<{ listingId: string }>).map((item) => item.listingId),
-      ).toEqual([id]);
+        (found.body.items as Array<{ listingId: string }>).map((item) => item.listingId).sort(),
+      ).toEqual(expected);
+      // All of southern Ghana.
       const map = await harness
         .http()
-        .get(api(`/published-listing-clusters?intent=${intent}&zoom=12&bbox=5.4,-0.4,5.8,0.0`))
+        .get(api(`/published-listing-clusters?intent=${intent}&zoom=8&bbox=5.0,-1.8,6.8,0.0`))
         .expect(200);
-      const shown = map.body.mode === 'points' ? map.body.points : map.body.clusters;
-      expect(shown).toHaveLength(1);
+      const shown: Array<{ count?: number }> =
+        map.body.mode === 'points' ? map.body.points : map.body.clusters;
+      expect(shown.reduce((sum, item) => sum + (item.count ?? 1), 0)).toBe(expected.length);
     }
   });
 
-  it("shows the agency's storefront, live, with the agency's two listings", async () => {
+  it('gives every listing its photographs, captioned and served', async () => {
+    for (const [key, offer] of OFFERS) {
+      const listing = await harness
+        .http()
+        .get(api(`/published-listings/${first.world.listings[key]}`))
+        .expect(200);
+      const media = listing.body.media as Array<{ url: string; caption: string }>;
+      expect(media.map((item) => item.caption)).toEqual(offer.photos.map((item) => item.caption));
+      const photo = await harness.http().get(media[0]!.url).expect(200);
+      expect(photo.headers['content-type']).toBe('image/jpeg');
+    }
+  });
+
+  it('lets several guests book the same nights of a unit with several, until none is left (PROP-007)', async () => {
+    // The seed took one of the two Osu apartments from the 15th for a week.
+    harness.clock.advanceSeconds(60);
+    const client = new SeedClient(baseUrl, () => harness.clock.nowMs());
+    const quote = (as: Parameters<SeedClient['post']>[1]) =>
+      client.post<{ id: string }>('/stay-quotes', as, {
+        listingId: first.world.listings.osuOneBedroom,
+        arrival: '2027-03-16',
+        departure: '2027-03-18',
+        guests: 2,
+      });
+    const hold = async (as: Parameters<SeedClient['post']>[1]) =>
+      client.post<{ id: string }>('/stay-holds', as, { quoteId: (await quote(as)).id }, true);
+
+    const agency = await client.signIn(first.accounts.agencyAdministrator);
+    await hold(agency); // the second of two
+    const guest = await client.signIn(first.accounts.guest);
+    await expect(hold(guest)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('has an exchange about the accepted reservation, and a shortlist', async () => {
+    const client = new SeedClient(baseUrl, () => harness.clock.nowMs());
+    const guest = await client.signIn(first.accounts.guest);
+    const conversations = await client.all<{ bookingId: string; unreadCount: number }>(
+      '/me/conversations',
+      guest,
+    );
+    expect(conversations).toMatchObject([
+      { bookingId: first.world.reservations[BookingStatus.Confirmed]![0], unreadCount: 1 },
+    ]);
+    expect(await client.all('/me/saved-listings', guest)).toHaveLength(3);
+  });
+
+  it("shows the agency's storefront, live, with the agency's listings", async () => {
     const storefront = await harness
       .http()
       .get(api(`/storefronts/${first.world.storefrontSlug}`))
@@ -151,16 +214,18 @@ describe('the seed: synthetic accounts and a world built through the API', () =>
       .get(api(`/storefronts/${first.world.storefrontSlug}/listings`))
       .expect(200);
     expect((listed.body.items as Array<{ id: string }>).map((item) => item.id).sort()).toEqual(
-      [first.world.listings.sale, first.world.listings.longLet].sort(),
+      (Object.keys(AGENCY_OFFERS) as SeedListingKey[])
+        .map((key) => first.world.listings[key])
+        .sort(),
     );
   });
 
-  it('keeps the short stay open to book, and holds a reservation the host accepted, declined, and has yet to answer', async () => {
+  it('keeps the cottage open to book, and holds a reservation the host accepted, declined, and has yet to answer', async () => {
     const calendar = await harness
       .http()
       .get(
         api(
-          `/published-listings/${first.world.listings.shortStay}/availability?from=2027-03-02&until=2027-03-16`,
+          `/published-listings/${first.world.listings.cottage}/availability?from=2027-03-02&until=2027-03-16`,
         ),
       )
       .expect(200);
@@ -193,5 +258,23 @@ describe('the seed: synthetic accounts and a world built through the API', () =>
         Object.entries(second.world.reservations).map(([status, ids]) => [status, ids.length]),
       ),
     ).toEqual({ confirmed: 1, declined: 1, expired: 1, requested: 1 });
+  });
+
+  it('puts the photographs in place of the picture an earlier seed drew', async () => {
+    // As that seed left a listing: published, with one picture and no caption.
+    const listingId = first.world.listings.villa;
+    await harness.dataSource.query(
+      `UPDATE media_items SET caption = NULL WHERE listing_id = $1 AND position = 0`,
+      [listingId],
+    );
+    harness.clock.advanceSeconds(60);
+    await run();
+    const listing = await harness
+      .http()
+      .get(api(`/published-listings/${listingId}`))
+      .expect(200);
+    expect(
+      (listing.body.media as Array<{ caption: string }>).map((item) => item.caption).sort(),
+    ).toEqual(AGENCY_OFFERS.villa.photos.map((item) => item.caption).sort());
   });
 });

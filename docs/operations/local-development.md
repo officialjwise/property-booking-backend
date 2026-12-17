@@ -101,18 +101,27 @@ decision, not an engineering one.
 
 `pnpm db:seed` builds a small synthetic world, enough for every screen the frontend has:
 
-- **Nine accounts**, at fixed identifiers: a guest, a host (administrator of an owner
-  organization), an agency administrator who is also its licensed agent, and one account
-  for each staff role. Staff sign in with two-step verification.
+- **Ten accounts**, at fixed identifiers: a guest, a host (administrator of an owner
+  organization), an agency administrator who is also its licensed agent, one account for
+  each staff role, and one that holds every staff role. The roles are separate by design
+  (ADM-001), so a person who runs the whole platform is given all of them. Staff sign in
+  with two-step verification.
 - **Two organizations**, both verified and active: the host's, and the agency.
-- **Three properties** the host owns in Accra, each with its ownership verified, and a
-  mandate to the agency over two of them.
-- **A published listing of each intent:** the host's short stay, and the agency's sale and
-  long let. Search, the map and the agency's storefront (`/storefronts/harbour-lane-realty`)
-  all return them.
-- **A bookable short stay:** a rate plan, a flexible cancellation policy, and the next 180
-  nights open.
-- **The guest's reservations of it:** one the host accepted, one she declined, and one
+- **Properties** the host owns in Accra, Aburi, Cape Coast and Kumasi, each with its
+  ownership verified, and mandates to the agency over those it lists. `seed-catalogue.ts`
+  is the list.
+- **Fifteen published listings, at least two of each intent:** the host's short stays, and
+  the agency's sales, long lets and offices. Search, the map and the agency's storefront
+  (`/storefronts/harbour-lane-realty`) return them. Each has two to four photographs, kept
+  in `seeds/photos/` and public domain; the `README.md` there names every source.
+- **Bookable short stays:** each has a rate plan, a flexible cancellation policy, and the
+  next 180 nights open. Five are of a unit with a `capacity` above one, so that many guests
+  can book the same nights. The garden cottage has one, so the second guest is refused.
+- **One left:** one of the two Osu one-bedroom apartments is reserved for a week, two weeks
+  after the seed runs.
+- **An exchange of messages** about the guest's accepted reservation, and three listings on
+  the guest's shortlist.
+- **The guest's reservations of the cottage:** one the host accepted, one she declined, and one
   waiting for her answer. That one expires after the response window
   (`RESERVATION_RESPONSE_HOURS`), and the next run makes a new request. From the second
   day, every state the frontend renders is there, `expired` included.
