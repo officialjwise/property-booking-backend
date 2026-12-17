@@ -679,3 +679,15 @@ PRT-021, and most of ANL-013 to ANL-025.
 - Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`,
   with the follow-ups of later on 2026-12-15 and the per-organization rule of 2026-12-16
   at its end.
+
+**Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
+Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
+
+- It runs `NODE_ENV=development`, because no malware scanner is contracted. Every
+  production refusal is inactive there. **A working staging deploy is not evidence
+  that production will boot.**
+- It sends real email through Resend (`MAIL_DRIVER=resend`). Local development keeps
+  `log`, and CI keeps `memory`. Email is the only channel: CR-002 withdrew SMS.
+- **`APP_ROLE` defaults to `api`, which runs no background job.** A deployment of one
+  container sets `all`. Staging ran its first day without it, and nothing left the
+  outbox.

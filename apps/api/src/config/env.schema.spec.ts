@@ -123,6 +123,48 @@ describe('environment schema', () => {
     expect(() => parseEnv({ ...MINIMUM, PORT: '0' })).toThrow(/PORT/);
   });
 
+  describe('mail', () => {
+    const RESEND = {
+      ...MINIMUM,
+      MAIL_DRIVER: 'resend',
+      RESEND_API_KEY: 'fake-resend-key-for-tests',
+      MAIL_FROM: 'Bookings <no-reply@mail.example.com>',
+    };
+
+    it('accepts Resend with a key and a real sender, and defaults to its public API', () => {
+      const env = parseEnv(RESEND);
+
+      expect(env.MAIL_DRIVER).toBe('resend');
+      expect(env.RESEND_API_URL).toBe('https://api.resend.com');
+    });
+
+    it('refuses Resend without a key, or with the example placeholder, in every environment', () => {
+      expect(() => parseEnv({ ...RESEND, RESEND_API_KEY: '' })).toThrow(/RESEND_API_KEY/);
+      expect(() =>
+        parseEnv({ ...RESEND, RESEND_API_KEY: 'replace-me-with-your-resend-api-key' }),
+      ).toThrow(/RESEND_API_KEY/);
+    });
+
+    it('refuses Resend with the example sender, which no provider will send from', () => {
+      expect(() => parseEnv({ ...RESEND, MAIL_FROM: 'no-reply@example.test' })).toThrow(
+        /MAIL_FROM/,
+      );
+      expect(() => parseEnv({ ...RESEND, MAIL_FROM: 'Bookings <no-reply@example.test>' })).toThrow(
+        /MAIL_FROM/,
+      );
+    });
+
+    it('needs no key for the drivers that send nothing', () => {
+      expect(() => parseEnv({ ...MINIMUM, MAIL_DRIVER: 'log' })).not.toThrow();
+      expect(() => parseEnv({ ...MINIMUM, MAIL_DRIVER: 'memory' })).not.toThrow();
+    });
+
+    it('has no SMS driver: CR-002 withdrew SMS (MSG-012)', () => {
+      expect(Object.keys(parseEnv({ ...MINIMUM }))).not.toContain('SMS_DRIVER');
+      expect(() => parseEnv({ ...MINIMUM, MAIL_DRIVER: 'smtp' })).toThrow(/MAIL_DRIVER/);
+    });
+  });
+
   describe('production guards', () => {
     const production = {
       ...MINIMUM,

@@ -22,12 +22,17 @@ export class LogEmailSender implements EmailSender {
       return;
     }
     await mkdir(this.mailboxDirectory, { recursive: true });
-    const name = `${new Date().toISOString().replace(/[:.]/g, '-')}-${message.template}.txt`;
+    const name = `${new Date().toISOString().replace(/[:.]/g, '-')}-${message.template}`;
     await writeFile(
-      join(this.mailboxDirectory, name),
+      join(this.mailboxDirectory, `${name}.txt`),
       `To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`,
       { encoding: 'utf8', mode: 0o600 },
     );
+    // The HTML part, to open in a browser while working on a template.
+    await writeFile(join(this.mailboxDirectory, `${name}.html`), message.html, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
   }
 }
 

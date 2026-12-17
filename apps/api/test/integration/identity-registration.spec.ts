@@ -97,6 +97,18 @@ describe('registration and email verification', () => {
       expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
     });
 
+    it('sends the link as HTML and as text, keyed to its outbox event so a redelivery is one email (MSG-015)', async () => {
+      const token = await linkFor('both-parts@example.test');
+
+      const [message] = harness.mail.messagesTo('both-parts@example.test');
+      const link = `${harness.config.http.webAppUrl.replace(/\/+$/, '')}/verify-email#token=${token}`;
+      expect(message!.text).toContain(link);
+      expect(message!.html).toContain(`href="${link}"`);
+      expect(message!.idempotencyKey).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
+    });
+
     it('tells an existing account holder, instead of sending them a link', async () => {
       await createActiveUser(harness, 'holder@example.test');
       harness.mail.clear();

@@ -301,10 +301,18 @@ export const envSchema = z
     SEARCH_MAP_MAX_POINTS: positiveInt.max(2000).default(300),
 
     /* ------------------------------------------------------ notifications */
-    /* `memory` holds messages in process for the test suites to read. */
-    MAIL_DRIVER: z.enum(['log', 'memory', 'smtp', 'provider']).default('log'),
-    SMS_DRIVER: z.enum(['log', 'provider']).default('log'),
+    /* `memory` holds messages in process for the test suites to read.
+       `resend` sends real email through Resend: staging, and production once
+       contracted. Local development and CI keep `log` and `memory`. There is
+       no SMS: CR-002 withdrew it, and email is the channel for everything. */
+    MAIL_DRIVER: z.enum(['log', 'memory', 'resend']).default('log'),
+    /* The sender, on a domain verified with the provider. "Name <address>"
+       is accepted. */
     MAIL_FROM: z.string().default('no-reply@example.test'),
+    /* A secret. Required when MAIL_DRIVER=resend; never logged. */
+    RESEND_API_KEY: z.string().default(''),
+    /* Only the adapter's tests point this elsewhere. */
+    RESEND_API_URL: z.url().default('https://api.resend.com'),
 
     /* ---------------------------------------------------------------- geo */
     GEO_PROVIDER: z.string().default('none'),
@@ -358,6 +366,26 @@ export const envSchema = z
         path: ['AUTH_ADDRESS_FREE_FAILURES'],
         message: 'AUTH_ADDRESS_FREE_FAILURES must be lower than AUTH_ADDRESS_MAX_FAILURES',
       });
+    }
+
+    // Checked in every environment: a mail driver that cannot send must not
+    // boot and quietly drop every verification and reset link.
+    if (env.MAIL_DRIVER === 'resend') {
+      if (env.RESEND_API_KEY.trim() === '' || env.RESEND_API_KEY.startsWith('replace-me')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RESEND_API_KEY'],
+          message:
+            'MAIL_DRIVER=resend needs RESEND_API_KEY, and the example placeholder is not a key',
+        });
+      }
+      if (!env.MAIL_FROM.includes('@') || /example\.test>?\s*$/i.test(env.MAIL_FROM)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_FROM'],
+          message: 'MAIL_DRIVER=resend needs MAIL_FROM on a domain verified with Resend',
+        });
+      }
     }
 
     if (env.NODE_ENV !== 'production') {

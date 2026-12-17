@@ -11,21 +11,27 @@ import { AuthKeys } from './auth-keys';
 import { CorpusBreachedPasswordChecker } from './corpus-breached-password-checker';
 import { LogEmailSender, MemoryEmailSender } from './email-senders';
 import { createPasswordHasher } from './password-hashers';
+import { ResendEmailSender } from './resend-email-sender';
+
+/** Long enough for a slow provider, short enough not to stall the relay. */
+const MAIL_PROVIDER_TIMEOUT_MS = 10_000;
 
 function createEmailSender(config: AppConfig): EmailSender {
-  switch (config.notifications.mailDriver) {
+  const { mailDriver, mailFrom, resend } = config.notifications;
+  switch (mailDriver) {
     case 'memory':
       return new MemoryEmailSender();
     case 'log':
       return new LogEmailSender(
         config.isProduction ? null : resolve(process.cwd(), '.local', 'mail'),
       );
-    default:
-      // No adapter is claimed until one exists and is contracted. Refusing to
-      // boot is better than silently dropping every email.
-      throw new Error(
-        `MAIL_DRIVER=${config.notifications.mailDriver} has no adapter yet; use log or memory`,
-      );
+    case 'resend':
+      return new ResendEmailSender({
+        apiKey: resend.apiKey,
+        from: mailFrom,
+        apiUrl: resend.apiUrl,
+        timeoutMs: MAIL_PROVIDER_TIMEOUT_MS,
+      });
   }
 }
 

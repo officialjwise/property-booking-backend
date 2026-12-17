@@ -96,6 +96,7 @@ the schema refuses them equal.
 
 ```
 NODE_ENV=development
+APP_ROLE=all             # one container: serve requests AND run the outbox and every job
 PORT=3000
 DATABASE_URL=            # from the Coolify Postgres resource, internal hostname
 REDIS_URL=               # from the Coolify Redis resource, internal hostname
@@ -122,6 +123,13 @@ LOG_PRETTY=false
 
 Use Coolify's internal hostnames for the database and Redis, not the public IP, so
 neither is exposed beyond the Docker network.
+
+**`APP_ROLE` defaults to `api`, which serves requests and runs no background job.**
+The outbox relay, and with it every email, and every scheduled job (expiry,
+sweeps, fee billing and lapse, the partner feed sync) run only under `worker` or
+`all`. A deployment of one container must set `all`, or a second container must
+run as `worker`. Staging ran a day without it before anyone noticed: see "The
+first emails, 2026-12-17".
 
 `.env.example` is the full list. Anything omitted takes its schema default, and
 anything required and missing stops the boot with a message naming it rather than
@@ -432,6 +440,7 @@ checked distinct without showing them. Its variables:
 ```
 APP_IMAGE_TAG=0.8.0          # read by compose.yml
 NODE_ENV=development
+APP_ROLE=all                 # added 2026-12-17: without it no job and no email ran
 PORT=3000
 POSTGRES_PASSWORD=           # generated; compose passes it to the Postgres container
 DATABASE_URL=postgres://pmtp:<that password>@postgres:5432/pmtp
@@ -656,32 +665,124 @@ where the Vercel plan allows it.
 URLs comes from the frontend engineer, not from a guess. Until it does, preview
 deployments are refused by the browser, as before.
 
-#### Mail through Resend: not yet
+#### Mail through Resend
 
-**No Resend adapter exists.** The `EmailSender` port has two implementations,
-`log` and `memory`, and `MAIL_DRIVER=smtp` or `provider` refuses to boot with
-"has no adapter yet". Sending through Resend is a build: an adapter behind the
-port, with a deterministic fake for the tests, a setting for the API key, and the
-sending domain verified with Resend, which means DNS records on
-`bytebeaconenterprise.com`. It also needs the product owner's API key, which was
-not available on 2026-12-16.
+On 2026-12-16 no Resend adapter existed. It is built now. It sits behind the
+existing `EmailSender` port as a third driver, `MAIL_DRIVER=resend`, beside
+`log` and `memory`:
 
-So `MAIL_DRIVER` stays `memory` on staging. Every message is dropped. Registration
-and sign-in work, because sign-in does not require a verified address. Email
-verification and password reset cannot be completed, because the message carrying
-the link never leaves the process.
+- **No SDK.** `ResendEmailSender` makes one `POST /emails` with `fetch`. No
+  provider type exists outside that file, and none in `domain/` or
+  `application/`.
+- **Idempotency.** Every message carries its outbox event's id in Resend's
+  `Idempotency-Key` header, so a redelivered event sends one email within
+  Resend's window (MSG-015).
+- **Failures.** Every failure throws, so the relay retries it and in time marks
+  it dead. A failure names the HTTP status and Resend's error code. It never
+  names the address, the body, the key, or Resend's error message, which can
+  quote the address.
+- **Tests.** The adapter is tested against a deterministic fake of Resend's API
+  (`resend-email-sender.spec.ts`). The port's fake for every other test is still
+  `memory`.
+- **Where each driver runs.** Local development keeps `log`, CI keeps `memory`,
+  and staging alone has `resend`.
+- **Settings.** `RESEND_API_KEY` is a secret. `MAIL_FROM` is the sender. The
+  schema refuses `resend` without a key, with the `.env.example` placeholder, or
+  with the example sender, in every environment.
 
-When Resend is in, one of the two reasons staging runs `NODE_ENV=development` goes
-away. The other, `MALWARE_SCANNER=signature_fake`, stands, because no scanner is
-contracted. So staging stays on `development`, and every production refusal stays
-inactive there.
+**Every email is HTML and plain text,** rendered from one description of the
+message (`email-html.ts`, `email-templates.ts`), and built as email, not as a
+web page:
+
+- inline styles and nested presentation tables;
+- no stylesheet, class, web font, image or remote resource;
+- the button is a coloured table cell, and its link is also printed as text, so
+  the message reads the same with images blocked;
+- everything a person wrote is escaped, a host's decline reason included.
+
+It covers the emails that exist today, and invents none:
+
+- email verification, password reset and the existing-account notice;
+- the account-closed notice and the twelve security notices;
+- the five reservation emails;
+- the two that only the dormant guest-payment and payout paths send.
+
+**Resend's click tracking must stay off for this domain.** It rewrites every link
+through Resend's own address, and the one-time token is in the link. The first
+emails arrived with their links untouched.
+
+**On the VM,** in `/srv/pmtp/.env` (mode 600, owned by `deploy`):
+
+```
+MAIL_DRIVER=resend
+MAIL_FROM="Abode <no-reply@bytebeaconenterprise.com>"
+RESEND_API_KEY=              # the product owner's, entered by them through a silent prompt
+```
+
+The product owner wrote the key without it passing through a transcript:
+
+```
+gcloud --configuration=pmtp compute ssh pmtp-staging --zone europe-west1-b --project pmtp-staging --tunnel-through-iap --command 'read -rs -p "Resend API key: " K && echo && printf "RESEND_API_KEY=%s\n" "$K" | sudo -u deploy tee -a /srv/pmtp/.env >/dev/null && unset K && sudo -u deploy grep -c "^RESEND_API_KEY=" /srv/pmtp/.env' -- -t
+```
+
+The first run left the line twice. The two were compared by length and digest,
+never printed, found identical, and one was removed. The `.env` from before the
+change is kept beside it as `.env.before-resend`, mode 600.
+
+#### The first emails, 2026-12-17
+
+**The first registration sent nothing, because no background job had ever run on
+staging.** `APP_ROLE` defaults to `api`, which serves requests only. The outbox
+relay, and every scheduled job, run under `worker` or `all`. The first deploy's
+`.env` did not set it, and neither did this document, so from 2026-12-16 nothing
+left the outbox, and no expiry, sweep or billing job ran. Staging is one
+container, so it is `APP_ROLE=all` now. The listing above, and the Coolify one,
+say so.
+
+Once it was set, the queued event was delivered at the first attempt. The proof,
+through `https://api.bytebeaconenterprise.com`, against a real inbox read through
+its own mail client:
+
+| Step                                                      | Result                                                                                                                                                   |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Register a plus-address of a real Gmail inbox             | 202. Resend accepted the email and reported it `delivered`. It arrived in the inbox, not spam, from "Abode"                                              |
+| The verification email                                    | HTML and plain text both present. The link was `https://abode-kappa.vercel.app/verify-email#token=…`: the frontend, token in the fragment, not rewritten |
+| `POST /auth/email-verifications` with that token          | 204. Signing in with the chosen password: 201                                                                                                            |
+| `POST /auth/password-resets`                              | 202. "Reset your password" arrived in the inbox                                                                                                          |
+| `POST /auth/password-resets/confirmations` with its token | 204. The old password: 401. The new one: 201. The same link again: 422                                                                                   |
+| The security notice "Your password was reset"             | Sent and `delivered` by Resend                                                                                                                           |
+| Close the account (`DELETE /me`)                          | 204. The address was erased, and "Your account was closed" was sent and `delivered`                                                                      |
+
+Every outbox event is `delivered`.
+
+**Two things the inbox showed:**
+
+- **Two notices were not visible in the inbox.** The security notice and the
+  closure notice were delivered by Resend, but did not appear in the inbox as
+  read through the connector, which cannot see spam. A new sending domain with
+  security-alert wording is the likeliest cause. The domain is authenticated:
+  DKIM at `resend._domainkey`, the return path at `send`, and DMARC `p=none`.
+  Reputation builds with sending.
+- **The preview line repeated the first sentence.** A mail client fills its
+  preview from the hidden preview text and runs on into the body. The preview
+  text is now padded with invisible characters.
+
+**Left on staging:** one account in `pending_verification`, from a first attempt
+whose inbox could not be read. Its link expired unused. It can only be removed by
+verifying and closing it, or by hand.
+
+When Resend went in, one of the two reasons staging runs `NODE_ENV=development`
+went away. The other, `MALWARE_SCANNER=signature_fake`, stands, because no
+scanner is contracted. So staging stays on `development`, and every production
+refusal stays inactive there.
 
 #### SMS
 
-Cancelled. Nothing on staging changes: `SMS_DRIVER` keeps its default, `log`, and
-no code path reads it to send anything. The requirement rows that name SMS
-(MSG-012) are untouched by this note. Withdrawing them is a change to the
-specification, recorded where the specification's changes are.
+Withdrawn by CR-002 (`docs/specs/SRS-PMTP-001-CR-002.md`, baseline 1.2). Email is
+the channel for everything. The unused `SMS_DRIVER` setting is removed from the
+schema and `.env.example`. The `marketing_sms` consent option and the `phone`
+field at registration are still in the published contract. Removing them is a
+contract change, which CR-002 lists as work it creates.
 
 ---
 
