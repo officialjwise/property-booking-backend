@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseCorsOrigin } from './cors-origins';
 
 /**
  * The environment contract.
@@ -65,6 +66,7 @@ export const envSchema = z
     APP_URL: z.url().default('http://localhost:3000'),
     /** The frontend origin. Emailed links point here, never at the API. */
     WEB_APP_URL: z.url().default('http://localhost:5173'),
+    /* Exact origins, or a pattern for preview deployments: cors-origins.ts. */
     CORS_ORIGINS: csv.default([]),
     GIT_COMMIT: z.string().default('unknown'),
 
@@ -331,6 +333,17 @@ export const envSchema = z
     FEATURE_REFERRAL_TRACKING: booleanish.default(false),
   })
   .superRefine((env, ctx) => {
+    for (const entry of env.CORS_ORIGINS) {
+      try {
+        parseCorsOrigin(entry);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGINS'],
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     if (env.SESSION_IDLE_TIMEOUT > env.JWT_REFRESH_TTL) {
       ctx.addIssue({
         code: 'custom',
