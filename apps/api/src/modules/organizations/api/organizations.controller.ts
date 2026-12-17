@@ -3,6 +3,7 @@ import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestj
 import {
   PlatformRole,
   type CursorPage,
+  type OrganizationListItem,
   type OrganizationNoticeView,
   type OrganizationStatusChangeResponse,
   type OrganizationView,
@@ -20,20 +21,24 @@ import {
   SuspendOrganizationUseCase,
 } from '../application/organizations/organization-status-changer';
 import { GetPublicOrganizationProfileUseCase } from '../application/organizations/public-profile.use-case';
+import { OrganizationDirectory } from '../application/organizations/organization-directory';
 import {
   GetOrganizationUseCase,
   ListMyOrganizationsUseCase,
 } from '../application/organizations/read-organizations.use-cases';
 import {
   CreateOrganizationRequestDto,
+  OrganizationListPageDto,
   OrganizationNoticePageDto,
   OrganizationPageDto,
   OrganizationStatusChangeRequestDto,
   OrganizationStatusChangeResponseDto,
   OrganizationViewDto,
+  OrganizationsQueryDto,
   PublicOrganizationProfileDto,
 } from './dto/organization.dto';
 import {
+  presentListItem,
   presentNotice,
   presentOrganization,
   presentPublicProfile,
@@ -136,10 +141,32 @@ const STAFF_REFUSALS = [
 @Controller('admin/organizations')
 export class AdminOrganizationsController {
   constructor(
+    private readonly directory: OrganizationDirectory,
     private readonly suspendOrganization: SuspendOrganizationUseCase,
     private readonly reinstateOrganization: ReinstateOrganizationUseCase,
     private readonly closeOrganization: CloseOrganizationUseCase,
   ) {}
+
+  @Get()
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent, PlatformRole.VerificationOfficer)
+  @ApiOperation({
+    summary: 'Find organizations',
+    description:
+      'Every organization, newest first, by part of a name, status, type or member. Cursor paginated. ' +
+      'Platform administrators, support agents and verification officers.',
+  })
+  @ApiOkResponse({ type: OrganizationListPageDto })
+  @ApiErrors(STAFF_REFUSALS, [
+    422,
+    'A query under two characters, or an unknown status, type or member id',
+  ])
+  async list(
+    @CurrentUser() subject: UserSubject,
+    @Query() query: OrganizationsQueryDto,
+  ): Promise<CursorPage<OrganizationListItem>> {
+    const page = await this.directory.list(subject, query);
+    return { items: page.items.map(presentListItem), pageInfo: { ...page.pageInfo } };
+  }
 
   @Post(':organizationId/suspensions')
   @HttpCode(HttpStatus.CREATED)

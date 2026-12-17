@@ -7,11 +7,13 @@ import {
   type ConsentStateResponse,
   type CurrentUserResponse,
   type MfaFactorView,
+  type PersonView,
   type PlatformRoleAssignmentView,
   type SessionView,
 } from '@officialjwise/property-booking-contracts';
 import type { AccountView } from '../application/account/account-view';
 import type { AccountStatusChange } from '../application/administration/account-status-changer';
+import type { PersonRecord } from '../application/administration/people-directory';
 import type { PurposeState } from '../application/consent/get-consent-state.use-case';
 import { LAWFUL_BASIS_BY_PURPOSE, isWithdrawable } from '../domain/account';
 import type { ConsentRecordEntity } from '../infrastructure/entities/consent-record.entity';
@@ -39,6 +41,27 @@ export function presentAccount({ user, platformRoles, mfa }: AccountView): Curre
     platformRoles: [...platformRoles],
     mfa: { isEnabled: mfa.isEnabled, recoveryCodesRemaining: mfa.recoveryCodesRemaining },
     createdAt: asIsoDateTime(user.createdAt),
+  };
+}
+
+/** An account as staff see it. Never its phone number, sessions or credentials. */
+export function presentPerson({
+  user,
+  platformRoles,
+  hasTwoStepVerification,
+}: PersonRecord): PersonView {
+  const instant = (value: Date | null) => (value ? asIsoDateTime(value) : null);
+  return {
+    id: asUuid(user.id),
+    displayName: user.displayName,
+    email: user.email,
+    status: user.status,
+    emailVerifiedAt: instant(user.emailVerifiedAt),
+    platformRoles: [...platformRoles],
+    hasTwoStepVerification,
+    createdAt: asIsoDateTime(user.createdAt),
+    suspendedAt: instant(user.suspendedAt),
+    closedAt: instant(user.closedAt),
   };
 }
 

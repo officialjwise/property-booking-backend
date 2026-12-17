@@ -25,6 +25,18 @@ export const Action = {
   UserReinstate: 'user.reinstate',
   PlatformRoleGrant: 'platform_role.grant',
   PlatformRoleRevoke: 'platform_role.revoke',
+  /** ADM-008, ADM-033: how much of everything there is, and the work waiting. Any staff role. */
+  PlatformOverviewRead: 'platform_overview.read',
+  /** Find any account. Administrators and support agents. */
+  PersonDirectoryRead: 'person_directory.read',
+  /** Find any organization. The staff who may read one. */
+  OrganizationDirectoryRead: 'organization_directory.read',
+  /** Find any listing, in any state. The staff who may read one. */
+  ListingDirectoryRead: 'listing_directory.read',
+  /** Find any reservation. The staff who may read one. */
+  BookingDirectoryRead: 'booking_directory.read',
+  /** ADM-004: read the audit trail. Administrators. */
+  AuditEventRead: 'audit_event.read',
 
   OrganizationCreate: 'organization.create',
   OrganizationRead: 'organization.read',

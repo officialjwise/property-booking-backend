@@ -164,6 +164,20 @@ export class OrganizationQueries {
       : null;
   }
 
+  /** Display names by organization id, for a list that names several. */
+  async displayNamesOf(
+    manager: EntityManager,
+    organizationIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const organizations = await OrganizationTables.organizations.find(
+      manager,
+      OrganizationScope.forSystem('eligibility-evaluation', organizationIds),
+    );
+    return new Map(
+      organizations.map((organization) => [organization.id, organization.displayName]),
+    );
+  }
+
   async termsInForceAt(
     manager: EntityManager,
     organizationId: string,

@@ -26,6 +26,7 @@ export {
   type VerificationCasePayload,
   type VerificationDecidedPayload,
 } from './application/verification-support';
+export { verificationWaiting } from './application/verification-waiting';
 // Exported as values, not only types: the data source registry needs the
 // constructors to build TypeORM's metadata. Every one is organization-owned
 // or platform-owned and reachable only as the lint rule allows.

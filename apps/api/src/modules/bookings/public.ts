@@ -6,5 +6,7 @@
 export { BookingsModule } from './bookings.module';
 export { ChannelInventoryEntry, type ChannelStay } from './application/channel-inventory';
 export { BookingDirectory, type BookingFacts } from './application/booking-directory';
+// How many reservations there are, for the staff overview.
+export { StaffBookings } from './application/staff-bookings';
 // Exported as values: the data source registry needs the constructors.
 export { BOOKINGS_ENTITIES } from './infrastructure/booking.entities';
