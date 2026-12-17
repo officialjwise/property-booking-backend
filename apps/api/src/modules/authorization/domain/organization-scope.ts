@@ -90,7 +90,13 @@ export type SystemTask =
    * organization comes from the campaign row, never the request (ADS-013 to
    * ADS-017).
    */
-  | 'ad-delivery';
+  | 'ad-delivery'
+  /**
+   * The staff overview: how many rows there are in each state, across every
+   * organization, and since when work has waited. Counts and instants only,
+   * never a row (ADM-008).
+   */
+  | 'staff-overview';
 
 /**
  * The set of organizations a query may read or write. ORG-006.

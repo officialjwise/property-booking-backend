@@ -113,6 +113,12 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       userId: OWNER,
       role: PlatformRole.Moderator,
     },
+    'platform_overview.read': { type: 'platform_setting' },
+    'person_directory.read': { type: 'platform_setting' },
+    'organization_directory.read': { type: 'platform_setting' },
+    'listing_directory.read': { type: 'platform_setting' },
+    'booking_directory.read': { type: 'platform_setting' },
+    'audit_event.read': { type: 'platform_setting' },
     // Organization resources, in ORG_A; organization.policies.spec.ts covers them.
     'organization.create': { type: 'user', id: OWNER },
     'organization.read': { type: 'organization', id: ORG_A },

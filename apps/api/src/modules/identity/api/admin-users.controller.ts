@@ -1,7 +1,18 @@
-import { Body, Controller, Delete, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -9,6 +20,8 @@ import {
 import {
   PlatformRole,
   type AccountStatusChangeResponse,
+  type CursorPage,
+  type PersonView,
   type PlatformRoleAssignmentView,
 } from '@officialjwise/property-booking-contracts';
 import { ApiErrors, ApiSession } from '@/common/http/openapi';
@@ -21,6 +34,7 @@ import {
   type UserSubject,
 } from '@/modules/authorization/public';
 import { GrantPlatformRoleUseCase } from '../application/administration/grant-platform-role.use-case';
+import { PeopleDirectory } from '../application/administration/people-directory';
 import { ReinstateAccountUseCase } from '../application/administration/reinstate-account.use-case';
 import { RevokePlatformRoleUseCase } from '../application/administration/revoke-platform-role.use-case';
 import { SuspendAccountUseCase } from '../application/administration/suspend-account.use-case';
@@ -28,11 +42,13 @@ import type { RequestOrigin } from '../application/shared/request-origin';
 import {
   AccountStatusChangeRequestDto,
   AccountStatusChangeResponseDto,
+  PeopleQueryDto,
+  PersonPageDto,
   PlatformRoleAssignmentViewDto,
   PlatformRoleGrantRequestDto,
 } from './dto/administration.dto';
 import { Origin } from './origin.decorator';
-import { presentAccountStatusChange, presentRoleAssignment } from './presenters';
+import { presentAccountStatusChange, presentPerson, presentRoleAssignment } from './presenters';
 
 /**
  * The `role` path parameter's type, under a name with no runtime value. Typed
@@ -47,6 +63,11 @@ const ROLE_REFUSALS = [
   'FORBIDDEN without the role, or for your own account; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor',
 ] as const;
 
+const STAFF_REFUSALS = [
+  403,
+  'FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor',
+] as const;
+
 /**
  * Staff acting on other people's accounts. ADM-001. `@Roles` rejects early;
  * each use-case decides, against the account in question.
@@ -56,11 +77,30 @@ const ROLE_REFUSALS = [
 @Controller('admin/users')
 export class AdminUsersController {
   constructor(
+    private readonly people: PeopleDirectory,
     private readonly suspendAccount: SuspendAccountUseCase,
     private readonly reinstateAccount: ReinstateAccountUseCase,
     private readonly grantRole: GrantPlatformRoleUseCase,
     private readonly revokeRole: RevokePlatformRoleUseCase,
   ) {}
+
+  @Get()
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @ApiOperation({
+    summary: 'Find people',
+    description:
+      'Every account, newest first, by part of a name or address, status or staff role. Cursor paginated. ' +
+      'Platform administrators and support agents.',
+  })
+  @ApiOkResponse({ type: PersonPageDto })
+  @ApiErrors(STAFF_REFUSALS, [422, 'A query under two characters, or an unknown status or role'])
+  async list(
+    @CurrentUser() subject: UserSubject,
+    @Query() query: PeopleQueryDto,
+  ): Promise<CursorPage<PersonView>> {
+    const page = await this.people.list(subject, query);
+    return { items: page.items.map(presentPerson), pageInfo: { ...page.pageInfo } };
+  }
 
   @Post(':userId/suspensions')
   @HttpCode(HttpStatus.CREATED)

@@ -6,6 +6,7 @@ import {
   type IsoDate,
   type IsoDateTime,
   type MembershipView,
+  type OrganizationListItem,
   type OrganizationNoticeView,
   type OrganizationStatusChangeResponse,
   type OrganizationView,
@@ -17,6 +18,7 @@ import type { Clock } from '@/common/clock/clock';
 import { invitationStatus } from '../domain/memberships';
 import type { InvitationRecord } from '../application/invitations/invitation.use-cases';
 import type { MembershipRecord } from '../application/memberships/membership-describer';
+import type { DirectoryOrganization } from '../application/organizations/organization-directory';
 import type { OrganizationRecord } from '../application/organizations/organization-record';
 import type { OrganizationStatusChange } from '../application/organizations/organization-status-changer';
 import type { PublicProfileRecord } from '../application/organizations/public-profile.use-case';
@@ -45,6 +47,24 @@ export function presentOrganization(record: OrganizationRecord): OrganizationVie
     countryCode: organization.countryCode,
     ownerKind: record.ownerKind,
     myRole: record.myRole,
+    createdAt: asIsoDateTime(organization.createdAt),
+    activatedAt: instant(organization.activatedAt),
+    suspendedAt: instant(organization.suspendedAt),
+    closedAt: instant(organization.closedAt),
+  };
+}
+
+export function presentListItem(record: DirectoryOrganization): OrganizationListItem {
+  const { organization } = record;
+  return {
+    id: uuid(organization.id),
+    type: organization.type,
+    status: organization.status,
+    legalName: organization.legalName,
+    displayName: organization.displayName,
+    countryCode: organization.countryCode,
+    ownerKind: record.ownerKind,
+    memberCount: record.memberCount,
     createdAt: asIsoDateTime(organization.createdAt),
     activatedAt: instant(organization.activatedAt),
     suspendedAt: instant(organization.suspendedAt),
