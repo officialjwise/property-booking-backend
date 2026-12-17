@@ -632,14 +632,29 @@ outside:
 | an invented `*.vercel.app` preview URL | absent: the browser refuses the response |
 | an unrelated origin                    | absent                                   |
 
-**A wildcard is not supported.** `CORS_ORIGINS` is a comma-separated list of exact
-origins, passed to Nest's `enableCors` as strings, which match exactly.
-`https://*.vercel.app` would be taken as a literal origin that no browser ever
-sends. Vercel preview URLs need a code change: accept a pattern in the list and
-compile it to an anchored regular expression, which `enableCors` also takes. That
-pattern must be tied to this project's preview prefix and team suffix, never
-`*.vercel.app`. The API answers with `Allow-Credentials: true`, so trusting every
-Vercel deployment would trust anyone's.
+**A preview pattern is supported, in one narrow form.** `CORS_ORIGINS` is a
+comma-separated list. An entry without `*` is an exact origin and matches exactly.
+An entry with `*` is compiled by `apps/api/src/config/cors-origins.ts` to an
+anchored regular expression, and the API refuses to boot on one that breaks
+these rules:
+
+- `https://host[:port]` only, with no path;
+- `*` in the leftmost host label only, standing for letters, digits and dashes,
+  never a dot;
+- that label keeps fixed text beside the `*` (`https://abode-*-team.vercel.app`),
+  unless three or more labels follow it (`https://*.preview.example.com`). So
+  `https://*.vercel.app` is refused.
+
+The API answers a matching origin with `Allow-Credentials: true`, so a pattern
+trusts every site it matches as much as the frontend. **Under `vercel.app`,
+anyone can create a project whose preview URL fits a pattern** such as
+`abode-*-team.vercel.app`, by choosing its name. A preview domain the team
+owns (`*.preview.bytebeaconenterprise.com`) has no such gap, and is preferred
+where the Vercel plan allows it.
+
+**No pattern is set on staging yet.** The exact form of this project's preview
+URLs comes from the frontend engineer, not from a guess. Until it does, preview
+deployments are refused by the browser, as before.
 
 #### Mail through Resend: not yet
 

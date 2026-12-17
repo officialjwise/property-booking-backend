@@ -7,6 +7,7 @@ import { correlationMiddleware } from '@/common/correlation/correlation.middlewa
 import { securityHeaders } from '@/common/http/security-headers';
 import { createValidationPipe } from '@/common/validation/validation.pipe';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
+import { parseCorsOrigin } from '@/config/cors-origins';
 
 /**
  * Builds the application exactly the same way for `pnpm dev`, for the
@@ -48,7 +49,10 @@ export function configureApp(app: NestExpressApplication): AppConfig {
   app.useGlobalPipes(createValidationPipe());
 
   app.enableCors({
-    origin: config.http.corsOrigins.length > 0 ? [...config.http.corsOrigins] : false,
+    // An exact origin matches exactly; a preview pattern is an anchored
+    // expression (cors-origins.ts). An unknown origin gets no allow header.
+    origin:
+      config.http.corsOrigins.length > 0 ? config.http.corsOrigins.map(parseCorsOrigin) : false,
     credentials: true,
     exposedHeaders: [
       Header.CorrelationId,
