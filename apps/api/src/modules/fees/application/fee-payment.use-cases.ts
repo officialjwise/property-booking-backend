@@ -64,7 +64,7 @@ const LOST_TO_A_CONCURRENT_PAYMENT = new Set([
   // apply again, find it, and reverse the payment with the period it buys.
   'listing_fee_chargebacks_reversed',
 ]);
-const APPLY_ATTEMPTS = 5;
+export const APPLY_ATTEMPTS = 5;
 
 /**
  * A provider's event for a listing-fee invoice, verified and applied once

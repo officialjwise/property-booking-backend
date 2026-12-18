@@ -51,7 +51,7 @@ import {
 import { FeeEvent, type FeeEventPayload } from './fee-events';
 
 /** How often an issue runs again after the database refused a write a concurrent one made stale. */
-const ISSUE_ATTEMPTS = 5;
+export const ISSUE_ATTEMPTS = 5;
 
 /**
  * Refusals that mean "something committed while this ran: look again".

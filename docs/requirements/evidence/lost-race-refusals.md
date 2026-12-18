@@ -32,7 +32,7 @@ for the calendar. The retry helper then rethrew the driver's error.
 This defect was known for the calendar. Phase 5's evidence records the deadlock, and phase
 7's records it again (1 run in 8) as "a pre-existing defect, for a follow-up (TRK-008)".
 This fix is that follow-up. Under the reconciled IDs the calendar is TRK-003; the test
-titles still say TRK-008 to TRK-010.
+titles still said TRK-008 to TRK-010. _Renamed later on 2026-12-18: see the end._
 
 ## What each class means
 
@@ -296,8 +296,151 @@ CI runs every suite on a clean checkout, and is the authority.
   - Stay progress's `STALE_VERSION`. At READ COMMITTED only a deadlock can abort it, and
     no deterministic interleaving was written.
   - The fee and subscription loops' `CONFLICT`, which `refusingLostConflict`'s unit test
-    covers.
+    covers. _Forced later on 2026-12-18: see the end._
   - The paths that refuse with the default `CONFLICT`.
 - **Not taken: one lock per attendee or unit.** That would remove the calendar's
   deadlocks and most serialization aborts before they happen. It changes how the stay
   path is serialised (ADR-0002), which an error-handling fix should not.
+
+## Later on 2026-12-18: the fee and subscription loops, forced
+
+_The "Not forced by a test" limit above named the fee and subscription loops. They are now
+forced. Stay progress's `STALE_VERSION` is still not forced._
+
+Each fee and subscription path that writes money runs at READ COMMITTED in a retry loop
+of its own, and throws `refusingLostConflict(error)` at the loop's exit. READ COMMITTED
+never raises `40001`, so the only race the engine can make these loops lose is a deadlock
+(`40P01`). `test/integration/money-lost-races.spec.ts` makes each one lose every attempt
+to a real deadlock, and asserts what it is refused with.
+
+### How each loses
+
+A rival connection, inside one transaction:
+
+1. holds a lock the path needs late in its transaction (Y below). Each attempt takes its
+   early locks (X), then waits on the rival;
+2. as soon as the attempt waits, asks inside a savepoint for X. Each waits on the other.
+   The engine aborts the attempt with `40P01`, and grants the rival;
+3. rolls back to the savepoint, which gives X up for the next attempt.
+
+This repeats for exactly the path's attempt budget, read from the code's own constant.
+The attempts are then exhausted, and the path does not wait again.
+
+**Which backend the engine aborts.** In a cycle of two, the engine aborts the backend
+whose deadlock check runs first. Each backend's check runs once, a `deadlock_timeout`
+(1 s by default) after it began to wait, and never again during that wait.
+
+The first version closed the cycle from the test process, polling every 10 ms. In its
+first run of the eight, the dispute test's rival was aborted instead. Six reruns of that
+test passed. Closing the cycle faster, from inside the server, lost 4 of 8. The engine's
+report for those runs showed a plain cycle between the two transactions, with the
+attempt's wait 3 to 46 ms old: the two one-second checks fired within milliseconds of
+each other, and either backend could be aborted.
+
+The rival now sets its own `deadlock_timeout` to 20 s, so its check never runs first. It
+also closes the cycle inside the server, in one round trip, as soon as the attempt
+waits, so the cycle exists before the attempt's check runs. Setting `deadlock_timeout`
+needs a superuser. The test role is one, locally and in CI.
+
+Three runs of the whole spec then passed: 24 of 24.
+
+The two forced tests from the first change, the stays and the calendar, still close the
+cycle from the test process with the rival on the default timeout. They are exposed to
+the same tie. They have not failed in CI, and they are not changed here.
+
+### The eight paths
+
+| Path                                          | Attempts                    | The attempt holds (X)                     | It waits on (Y)                                              |
+| --------------------------------------------- | --------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
+| Fee payment (`ApplyListingFeePaymentUseCase`) | `APPLY_ATTEMPTS` (5)        | the invoice it marked paid                | the rival's uncommitted event of the same provider and id    |
+| Fee dispute (`ApplyListingFeeDisputeUseCase`) | `APPLY_ATTEMPTS` (5)        | the key of the dispute it opened          | the rival's uncommitted event of the same provider and id    |
+| Fee invoice (`IssueListingFeeInvoiceUseCase`) | `ISSUE_ATTEMPTS` (5)        | the open invoice it voided, to replace it | the fee the new invoice names, locked by the rival           |
+| Fee reconciliation run                        | `RUN_ATTEMPTS` (3)          | the first settlement line it wrote        | the rival's uncommitted second line of the same key          |
+| Subscribe (`SubscribeUseCase`)                | `SUBSCRIPTION_ATTEMPTS` (5) | the organization                          | the plan version the subscription names, locked by the rival |
+| Subscription payment                          | `SUBSCRIPTION_ATTEMPTS` (5) | the subscription                          | the plan version the month it grants names                   |
+| Upgrade (`ChangeSubscriptionUseCase`)         | `SUBSCRIPTION_ATTEMPTS` (5) | the organization and the subscription     | the dearer plan version it puts in force                     |
+| Subscription billing step                     | `SUBSCRIPTION_ATTEMPTS` (5) | the subscription                          | the plan version the next month's invoice names              |
+
+The four attempt budgets in the fee use-cases were module-private, and are now exported,
+so each test counts rounds against the constant the code uses.
+
+**What each asserts:**
+
+- each round, the attempt waited on the rival, and the rival, not the attempt, was
+  granted;
+- after the last round, nothing waits on the rival again;
+- the refusal is an `AppError` with `CONFLICT` and `409`, carrying no `driverError` and
+  no `query`;
+- it wrote nothing:
+  - the fee payment: the invoice still `issued`, no period, no posting, no event;
+  - the dispute: no dispute, no event;
+  - the invoice: only the open invoice, still `issued`;
+  - the reconciliation: no run and no settlement line;
+  - subscribing: no subscription and no invoice;
+  - the subscription payment: the invoice still `issued`, no month, no event, no posting;
+  - the upgrade: the plan and the scheduled plan unchanged, no upgrade row of either kind;
+  - the billing step: the subscription's invoices exactly as before.
+
+**The billing step.** It runs inside `SubscriptionBillingJob.run()`, which records a
+failed run as a message in `job_runs`. The test replaces `JobRuns.record` for that one
+run with a call to the work itself, so the refusal reaches the assertion rather than a
+string. Nothing in the path is replaced.
+
+### Mutation run
+
+Each mutation was applied alone, its forced test run, and the source restored (by the
+same throwaway runner; the counts are vitest's own).
+
+| #   | Mutation                                                 | Test run                        | With the mutation | What it received                      |
+| --- | -------------------------------------------------------- | ------------------------------- | ----------------- | ------------------------------------- |
+| F01 | The fee payment's exit rethrows the driver's error       | the forced fee payment          | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F02 | The fee dispute's exit, the same                         | the forced dispute              | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F03 | The fee invoice's exit, the same                         | the forced invoice              | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F04 | The reconciliation run's exit, the same                  | the forced reconciliation       | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F05 | Subscribing's exit, the same                             | the forced subscription         | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F06 | The plan change's exit, the same                         | the forced upgrade              | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F07 | The subscription payment's exit, the same                | the forced subscription payment | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F08 | The billing step's exit, the same                        | the forced billing step         | 1 of 1 fails      | `QueryFailedError: deadlock detected` |
+| F09 | The fee payment retries one attempt more than its budget | the forced fee payment          | 1 of 1 fails      | the payment waited a sixth time       |
+
+Nine mutations, nine runs, every run failed. Restored, the spec passes 8 of 8.
+
+### Runs before the pull request
+
+On one machine, one database suite at a time:
+
+| Suite                           | Tests                                          |
+| ------------------------------- | ---------------------------------------------- |
+| `money-lost-races.spec.ts`      | 8 passed, in each of four runs                 |
+| `viewings.spec.ts`              | 11 passed, with the two titles renamed (below) |
+| The whole unit suite, 101 files | 2815 passed                                    |
+
+CI runs every suite on a clean checkout, and is the authority.
+
+### The calendar's test titles
+
+The calendar's two race tests cited TRK-008, a reconstructed ID. In the matrix TRK-008
+is cancellation reasons, and the calendar is TRK-003.
+
+- "never books an attendee into two viewings at once, however the requests interleave"
+  cited TRK-008 to TRK-010. It now cites TRK-003 and TRK-009, for the assignment history
+  it checks survives a cancellation. It checks nothing of TRK-010's eligibility, which
+  "back-to-back viewings do not clash; an unlicensed member only ever attends second"
+  proves.
+- "refuses an assignment that loses every attempt to a deadlock…" cited TRK-008. It now
+  cites TRK-003.
+- Four source comments citing TRK-008 for the calendar now cite TRK-003:
+  `viewing.use-cases.ts` (two), `viewing-support.ts` and `all-exceptions.filter.ts`.
+  Where one also cited TRK-009 and TRK-010, for the assignment, it still does.
+
+Left as they are:
+
+- **The `ATTENDEE_UNAVAILABLE` comment in `packages/contracts`** still says TRK-008. It
+  ships in the published types, so it changes with the next change to the contracts.
+- **Other viewing test titles still cite reconstructed IDs,** outside this change:
+  - "is asked for after an enquiry… (TRK-001 to TRK-003)";
+  - "is confirmed only by the side that did not suggest the time (TRK-004 to TRK-006)";
+  - "back-to-back viewings do not clash… (TRK-009, TRK-010)". The matrix cites it for
+    TRK-003's back-to-back case.
+- **Dated evidence that quotes TRK-008** (phase 5's calendar heading, phase 7's records)
+  is a record of what was written then. The reconciliation file explains those IDs.

@@ -121,7 +121,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     constraint: string | undefined,
   ): NormalisedError {
     // A person's calendar, not inventory: the use-case maps it, and this is
-    // the backstop should one ever reach here unmapped (TRK-008).
+    // the backstop should one ever reach here unmapped (TRK-003).
     if (driverCode === '23P01' && constraint === 'viewing_assignments_no_overlap') {
       return {
         code: ErrorCode.ATTENDEE_UNAVAILABLE,

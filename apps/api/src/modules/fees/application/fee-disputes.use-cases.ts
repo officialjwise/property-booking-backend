@@ -136,7 +136,7 @@ const LOST_TO_A_CONCURRENT_WRITE = new Set([
   // run again, find it paid, and reverse it.
   'listing_fee_chargebacks_reversed',
 ]);
-const APPLY_ATTEMPTS = 5;
+export const APPLY_ATTEMPTS = 5;
 
 export interface DisputeReceipt {
   readonly invoiceId: string | null;
