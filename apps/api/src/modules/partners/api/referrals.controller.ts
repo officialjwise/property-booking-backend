@@ -132,7 +132,7 @@ export class ReferralsAdminController {
 
 /**
  * A visitor arriving by a partner's link, and claiming the arrival once
- * signed in (PRT-017, PRT-020, PRT-022). This API sets no cookie.
+ * signed in (PRT-017, PRT-020, PRT-022). Referral tracking sets no cookie.
  */
 @ApiTags('Partners')
 @Controller('referral-arrivals')

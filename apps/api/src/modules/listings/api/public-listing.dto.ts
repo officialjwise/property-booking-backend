@@ -116,6 +116,28 @@ export class ApproximateAreaLocationDto {
   area!: ApproximateAreaDto;
 }
 
+/**
+ * The schema of a public location: one of three shapes, told apart by
+ * `precision`. The mapping names the schema for each value, because a
+ * discriminator without one leaves generators to guess from schema names,
+ * and they guess wrong.
+ */
+export const PUBLIC_LOCATION_SCHEMA = {
+  oneOf: [
+    { $ref: getSchemaPath(FullAddressLocationDto) },
+    { $ref: getSchemaPath(StreetOnlyLocationDto) },
+    { $ref: getSchemaPath(ApproximateAreaLocationDto) },
+  ],
+  discriminator: {
+    propertyName: 'precision',
+    mapping: {
+      [AddressDisplayPolicy.FullAddress]: getSchemaPath(FullAddressLocationDto),
+      [AddressDisplayPolicy.StreetOnly]: getSchemaPath(StreetOnlyLocationDto),
+      [AddressDisplayPolicy.ApproximateArea]: getSchemaPath(ApproximateAreaLocationDto),
+    },
+  },
+};
+
 export class PublicFloorAreaDto implements FloorArea {
   @ApiProperty()
   value!: number;
@@ -192,12 +214,7 @@ export class PublicListingDto implements PublicListing {
   land!: PublicLandDto | null;
 
   @ApiProperty({
-    oneOf: [
-      { $ref: getSchemaPath(FullAddressLocationDto) },
-      { $ref: getSchemaPath(StreetOnlyLocationDto) },
-      { $ref: getSchemaPath(ApproximateAreaLocationDto) },
-    ],
-    discriminator: { propertyName: 'precision' },
+    ...PUBLIC_LOCATION_SCHEMA,
     description: 'Only full_address carries coordinates; the others have no field for one.',
   })
   location!: PublicLocation;

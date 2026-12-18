@@ -5,7 +5,6 @@ import {
   ErrorCode,
   SessionRevocationReason,
   UserStatus,
-  type AuthTokensResponse,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
@@ -20,7 +19,7 @@ import { SessionEntity } from '../../infrastructure/entities/session.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
 import { IdentityEvent, SecurityNotice, USER_AGGREGATE } from '../notifications/identity-events';
 import type { RequestOrigin } from '../shared/request-origin';
-import { SessionIssuer } from './session-issuer';
+import { SessionIssuer, type IssuedTokens } from './session-issuer';
 import { SessionRevoker } from './session-revoker';
 
 export interface RefreshSessionCommand {
@@ -55,7 +54,7 @@ export class RefreshSessionUseCase {
     private readonly audit: AuditService,
   ) {}
 
-  async execute(command: RefreshSessionCommand): Promise<AuthTokensResponse> {
+  async execute(command: RefreshSessionCommand): Promise<IssuedTokens> {
     const claims = decodeRefreshToken(this.keys.refreshTokenKey, command.refreshToken);
     if (!claims) {
       throw unauthenticated();

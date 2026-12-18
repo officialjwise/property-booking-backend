@@ -270,6 +270,13 @@ them. LEAD-001, for one, which phase 6 closed on its short-stay refusal, also as
 preferred contact method and viewing times, and is `in-progress`. Where a note and the
 matrix disagree, the matrix is current.
 
+**The refresh token is a cookie, never a field** (2026-12-18, the product owner): HttpOnly,
+Secure, SameSite=Strict, host-only, `Path=/api/v1/auth`, named `pmtp_refresh`. Sign-in, the
+second factor and `POST /auth/tokens` set it; the refresh reads it and takes no body;
+sign-out clears it. Never put the token back in a body, and never widen the cookie to
+`Domain=.bytebeaconenterprise.com` or `SameSite=None`: `refresh-cookie.ts` says why.
+Pages on another site (`*.vercel.app`, `localhost` calling staging) cannot refresh.
+
 **Phase 2 complete.** Organizations, memberships, mandates, verification and evidence,
 licensing, moderation. The tenant-scoping lint rule and the scoping proof over real
 organization-owned tables are in place.

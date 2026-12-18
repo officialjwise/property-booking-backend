@@ -1,6 +1,5 @@
 import type {
   AuthTokensResponse,
-  LoginResponse,
   MfaChallengeResponse,
   PlatformRole,
 } from '@officialjwise/property-booking-contracts';
@@ -10,6 +9,7 @@ import { RegisterAccountUseCase } from '../../src/modules/identity/application/r
 import { VerifyEmailUseCase } from '../../src/modules/identity/application/registration/verify-email.use-case';
 import { AuthenticateAccessTokenUseCase } from '../../src/modules/identity/application/sessions/authenticate-access-token.use-case';
 import { CompleteMfaSignInUseCase } from '../../src/modules/identity/application/sessions/complete-mfa-sign-in.use-case';
+import type { IssuedTokens } from '../../src/modules/identity/application/sessions/session-issuer';
 import { SignInUseCase } from '../../src/modules/identity/application/sessions/sign-in.use-case';
 import { base32Decode, totp } from '../../src/modules/identity/domain/totp';
 import { UserEntity } from '../../src/modules/identity/infrastructure/entities/user.entity';
@@ -60,7 +60,7 @@ export function passwordStep(
   harness: ApplicationHarness,
   email: string,
   password = PASSWORD,
-): Promise<LoginResponse> {
+): Promise<IssuedTokens | MfaChallengeResponse> {
   return harness.moduleRef.get(SignInUseCase).execute({ email, password, origin: ORIGIN });
 }
 
@@ -69,7 +69,7 @@ export async function signIn(
   harness: ApplicationHarness,
   email: string,
   password = PASSWORD,
-): Promise<AuthTokensResponse> {
+): Promise<IssuedTokens> {
   const response = await passwordStep(harness, email, password);
   if (response.outcome !== 'authenticated') {
     throw new Error(`Expected a session for ${email}, got a second-factor challenge`);
@@ -136,7 +136,7 @@ export async function signInWithTotp(
   email: string,
   secret: Buffer,
   password = PASSWORD,
-): Promise<AuthTokensResponse> {
+): Promise<IssuedTokens> {
   const challenge = await challengeFor(harness, email, password);
   return harness.moduleRef.get(CompleteMfaSignInUseCase).execute({
     challengeToken: challenge.challengeToken,
@@ -149,7 +149,7 @@ export interface StaffMember {
   readonly userId: string;
   readonly authenticator: Authenticator;
   /** A multi-factor session, freshly authenticated. */
-  readonly tokens: AuthTokensResponse;
+  readonly tokens: IssuedTokens;
 }
 
 /**

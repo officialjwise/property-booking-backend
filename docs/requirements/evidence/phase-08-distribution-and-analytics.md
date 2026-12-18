@@ -1828,8 +1828,10 @@ asks for more and in places for something else:
 - **The claim.** `POST /referral-arrivals/claims`, signed in, binds that arrival to the
   person, once, while its window is open. The database lets an arrival change in that
   one way only (`referral_arrivals_claimed_once`), and never be deleted.
-- **No cookie.** The platform sets nothing in the browser. The frontend keeps the token and
-  sends it back once.
+- **No cookie.** Referral tracking sets nothing in the browser. The frontend keeps the token
+  and sends it back once. (Since 2026-12-18 the platform sets one cookie, the sign-in's
+  HttpOnly refresh token. It is strictly necessary, holds nothing but the session, and
+  tracks nobody.)
 
 ### PRT-022: exclusions, at the arrival and again at the conversion
 

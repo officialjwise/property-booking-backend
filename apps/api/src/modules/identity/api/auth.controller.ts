@@ -1,15 +1,27 @@
-import { Body, Controller, Header, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthTokensResponse, LoginResponse } from '@officialjwise/property-booking-contracts';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiErrors } from '@/common/http/openapi';
 import { SensitiveRateLimit } from '@/common/throttling/sensitive-rate-limit';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { Public } from '@/modules/authorization/public';
 import { ConfirmPasswordResetUseCase } from '../application/credentials/confirm-password-reset.use-case';
 import { RequestPasswordResetUseCase } from '../application/credentials/request-password-reset.use-case';
@@ -29,9 +41,25 @@ import {
   PasswordResetConfirmationRequestDto,
   PasswordResetRequestDto,
   RegistrationRequestDto,
-  TokenRefreshRequestDto,
 } from './dto/auth.dto';
 import { Origin } from './origin.decorator';
+import {
+  REFRESH_COOKIE,
+  presentedRefreshToken,
+  refreshCookiePath,
+  sendTokens,
+} from './refresh-cookie';
+
+/** How the token responses document the cookie they set. */
+const SETS_REFRESH_COOKIE = {
+  'Set-Cookie': {
+    description:
+      `\`${REFRESH_COOKIE}\`: the single-use refresh token, HttpOnly, Secure, SameSite=Strict, for the ` +
+      'authentication routes only, expiring with the session. The browser keeps it and sends it to ' +
+      'POST /auth/tokens; no script can read it. Make these requests with `credentials: "include"`.',
+    schema: { type: 'string' },
+  },
+};
 
 @ApiTags('Authentication')
 @Public()
@@ -45,7 +73,12 @@ export class AuthController {
     private readonly refreshSession: RefreshSessionUseCase,
     private readonly requestPasswordReset: RequestPasswordResetUseCase,
     private readonly confirmPasswordReset: ConfirmPasswordResetUseCase,
-  ) {}
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    this.cookiePath = refreshCookiePath(config.http.globalPrefix);
+  }
+
+  private readonly cookiePath: string;
 
   @Post('registrations')
   @HttpCode(HttpStatus.ACCEPTED)
@@ -99,14 +132,19 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in with a password',
     description:
-      'Creates a session and returns an access token and a single-use refresh token (201). When the account has ' +
+      'Creates a session and returns an access token (201), with the single-use refresh token in an HttpOnly ' +
+      'cookie, never in the body. When the account has ' +
       'two-step verification on, a correct password creates no session: the answer is 202 with a challenge, ' +
       'completed at POST /auth/mfa-verifications within five minutes. Switch on `outcome`. An unknown address, a ' +
       'wrong password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. ' +
       'Repeated failures slow the identifier and the address down (429 with Retry-After) and then lock the ' +
       'identifier (423).',
   })
-  @ApiCreatedResponse({ type: AuthTokensResponseDto, description: 'Signed in.' })
+  @ApiCreatedResponse({
+    type: AuthTokensResponseDto,
+    description: 'Signed in.',
+    headers: SETS_REFRESH_COOKIE,
+  })
   @ApiAcceptedResponse({
     type: MfaChallengeResponseDto,
     description: 'Password accepted; the second factor is needed.',
@@ -126,8 +164,9 @@ export class AuthController {
     const outcome = await this.signIn.execute({ ...body, origin });
     if (outcome.outcome === 'mfa_required') {
       response.status(HttpStatus.ACCEPTED);
+      return outcome;
     }
-    return outcome;
+    return sendTokens(response, outcome, this.cookiePath);
   }
 
   @Post('mfa-verifications')
@@ -142,7 +181,7 @@ export class AuthController {
       'within thirty seconds either side of now; a recovery code works once, ever. Wrong answers count towards the ' +
       'same lock as wrong passwords, and the fifth on one challenge ends it.',
   })
-  @ApiCreatedResponse({ type: AuthTokensResponseDto })
+  @ApiCreatedResponse({ type: AuthTokensResponseDto, headers: SETS_REFRESH_COOKIE })
   @ApiErrors(
     [
       401,
@@ -153,11 +192,13 @@ export class AuthController {
     [423, 'ACCOUNT_LOCKED after repeated failures'],
     [429, 'RATE_LIMITED; Retry-After says when'],
   )
-  verifySecondFactor(
+  async verifySecondFactor(
     @Body() body: MfaVerificationRequestDto,
     @Origin() origin: RequestOrigin,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<AuthTokensResponse> {
-    return this.completeMfaSignIn.execute({ ...body, origin });
+    const tokens = await this.completeMfaSignIn.execute({ ...body, origin });
+    return sendTokens(response, tokens, this.cookiePath);
   }
 
   @Post('tokens')
@@ -166,24 +207,26 @@ export class AuthController {
   @ApiOperation({
     summary: 'Rotate the refresh token',
     description:
-      'Exchanges a refresh token for a new access token and a new refresh token. Each refresh token works once. ' +
+      `Exchanges the refresh token in the \`${REFRESH_COOKIE}\` cookie for a new access token, and sets the cookie ` +
+      'to a new refresh token. Takes no body; send it with `credentials: "include"`. Each refresh token works once. ' +
       'Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers ' +
       '401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or ' +
       'after 14 days without a refresh, whichever comes first.',
   })
-  @ApiCreatedResponse({ type: AuthTokensResponseDto })
-  @ApiErrors(
-    [
-      401,
-      'UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token',
-    ],
-    [422, 'Malformed request'],
-  )
+  @ApiCookieAuth('refreshCookie')
+  @ApiCreatedResponse({ type: AuthTokensResponseDto, headers: SETS_REFRESH_COOKIE })
+  @ApiErrors([
+    401,
+    'REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token',
+  ])
   async rotateTokens(
-    @Body() body: TokenRefreshRequestDto,
+    @Req() request: Request,
     @Origin() origin: RequestOrigin,
-  ): Promise<AuthTokensResponseDto> {
-    return this.refreshSession.execute({ ...body, origin });
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuthTokensResponse> {
+    const refreshToken = presentedRefreshToken(request);
+    const tokens = await this.refreshSession.execute({ refreshToken, origin });
+    return sendTokens(response, tokens, this.cookiePath);
   }
 
   @Post('password-resets')

@@ -1,4 +1,4 @@
-import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ChannelAdapterStatus,
   ListingIntent,
@@ -50,6 +50,7 @@ import { CursorPageInfoDto } from '@/common/pagination/cursor';
 import {
   ApproximateAreaLocationDto,
   FullAddressLocationDto,
+  PUBLIC_LOCATION_SCHEMA,
   ListingPriceViewDto,
   PublicLandDto,
   PublicMediaItemDto,
@@ -371,12 +372,7 @@ export class PartnerFeedListingDto implements PartnerFeedListing {
   @ApiPropertyOptional({ type: PublicUnitDto, nullable: true }) unit?: PublicUnitDto | null;
   @ApiPropertyOptional({ type: PublicLandDto, nullable: true }) land?: PublicLandDto | null;
   @ApiPropertyOptional({
-    oneOf: [
-      { $ref: getSchemaPath(FullAddressLocationDto) },
-      { $ref: getSchemaPath(StreetOnlyLocationDto) },
-      { $ref: getSchemaPath(ApproximateAreaLocationDto) },
-    ],
-    discriminator: { propertyName: 'precision' },
+    ...PUBLIC_LOCATION_SCHEMA,
     description:
       'At the precision the listing’s address policy allows; only full_address has coordinates.',
   })

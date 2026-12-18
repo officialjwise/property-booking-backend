@@ -52,6 +52,38 @@ describe('CORS_ORIGINS entries', () => {
     });
   });
 
+  /**
+   * Staging's pattern since 2026-12-18: a preview domain the product owner
+   * owns, so nobody else can create a name it matches, unlike one under
+   * `vercel.app`. docs/operations/deployment.md records it.
+   */
+  describe('staging’s preview domain', () => {
+    const STAGING = 'https://*.preview.bytebeaconenterprise.com';
+
+    it.each([
+      'https://abode-git-main-acme.preview.bytebeaconenterprise.com',
+      'https://abode-a1b2c3d4e.preview.bytebeaconenterprise.com',
+    ])('matches a preview at %s', (origin) => {
+      expect(matches(STAGING, origin)).toBe(true);
+    });
+
+    it.each([
+      ['the frontend itself, which is listed exactly', 'https://bytebeaconenterprise.com'],
+      ['the preview domain itself', 'https://preview.bytebeaconenterprise.com'],
+      ['the API', 'https://api.bytebeaconenterprise.com'],
+      ['two labels below it', 'https://a.b.preview.bytebeaconenterprise.com'],
+      [
+        'a host that ends the same elsewhere',
+        'https://x.preview.bytebeaconenterprise.com.evil.example',
+      ],
+      ['a lookalike domain', 'https://x.preview-bytebeaconenterprise.com'],
+      ['plain http', 'http://abode.preview.bytebeaconenterprise.com'],
+      ['a Vercel preview', 'https://abode-a1b2c3d4e-acme.vercel.app'],
+    ])('does not match %s', (_case, origin) => {
+      expect(matches(STAGING, origin)).toBe(false);
+    });
+  });
+
   it.each([
     ['every site on a shared host', 'https://*.vercel.app'],
     ['every site in a top-level domain', 'https://*.com'],

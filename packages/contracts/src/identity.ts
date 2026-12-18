@@ -98,7 +98,7 @@ export const LoginOutcome = {
 } as const;
 export type LoginOutcome = (typeof LoginOutcome)[keyof typeof LoginOutcome];
 
-/** `201` from `POST /auth/sessions` and `POST /auth/tokens`. */
+/** `201` from `POST /auth/sessions`, `POST /auth/mfa-verifications` and `POST /auth/tokens`. */
 export interface AuthTokensResponse {
   readonly outcome: 'authenticated';
   readonly tokenType: 'Bearer';
@@ -106,11 +106,13 @@ export interface AuthTokensResponse {
   readonly accessToken: string;
   readonly accessTokenExpiresInSeconds: number;
   /**
-   * Single use. Exchange it at `POST /auth/tokens` for a new pair and discard
-   * it. Presenting a used one again revokes the whole session, so a client
-   * must never send two refreshes at once.
+   * When the session ends at the latest. The refresh token itself is never in
+   * a body: it is the HttpOnly `pmtp_refresh` cookie, which no script can
+   * read. Make sign-in, `POST /auth/mfa-verifications`, `POST /auth/tokens`
+   * and `DELETE /me/sessions/current` with `credentials: 'include'`, and the
+   * browser keeps and sends it. Each refresh token works once, and presenting
+   * a used one revokes the whole session, so never send two refreshes at once.
    */
-  readonly refreshToken: string;
   readonly refreshTokenExpiresAt: IsoDateTime;
   readonly sessionId: Uuid;
   readonly assuranceLevel: AssuranceLevel;
@@ -139,11 +141,6 @@ export interface MfaVerificationRequest {
   readonly challengeToken: string;
   readonly code?: string;
   readonly recoveryCode?: string;
-}
-
-/** `POST /auth/tokens`. Rotates the refresh token. */
-export interface TokenRefreshRequest {
-  readonly refreshToken: string;
 }
 
 /** One entry in `GET /me/sessions`. */
