@@ -31802,6 +31802,14 @@
                 "$ref": "#/components/schemas/AreaResultLocationDto"
               }
             ],
+            "discriminator": {
+              "propertyName": "precision",
+              "mapping": {
+                "full_address": "#/components/schemas/FullAddressResultLocationDto",
+                "street_only": "#/components/schemas/AreaResultLocationDto",
+                "approximate_area": "#/components/schemas/AreaResultLocationDto"
+              }
+            },
             "description": "Only full_address carries coordinates; the others have no field for one."
           },
           "distanceKm": {
@@ -31942,6 +31950,14 @@
                 "$ref": "#/components/schemas/AreaResultLocationDto"
               }
             ],
+            "discriminator": {
+              "propertyName": "precision",
+              "mapping": {
+                "full_address": "#/components/schemas/FullAddressResultLocationDto",
+                "street_only": "#/components/schemas/AreaResultLocationDto",
+                "approximate_area": "#/components/schemas/AreaResultLocationDto"
+              }
+            },
             "description": "Only full_address carries coordinates; the others have no field for one."
           }
         },
@@ -40395,7 +40411,7 @@
         "properties": {
           "nextCursor": {
             "type": "string",
-            "nullable": true,
+            "nullable": false,
             "description": "Always set: poll again from it."
           },
           "hasNextPage": {

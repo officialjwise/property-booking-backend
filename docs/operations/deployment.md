@@ -220,35 +220,42 @@ frontend engineer either way.
 deploys, migrates or works with the frontend. Update this section with every deploy to
 staging.
 
-| As of 2026-12-18   |                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Staging runs       | `89c26b7`, the seed fix (#73), deployed 2026-12-18 09:54 UTC                                                                                                                          |
-| `main` is ahead by | `9965537`, dated search (#72), and every commit after it                                                                                                                              |
-| Not applied there  | migrations `1797580000000` and every one after it (`StayOffers`, `RetireSmsConsent`, `SubscriptionUpgradeChargebacks`)                                                                |
-| Held back because  | the deployed frontend refuses response fields it does not know (below); and, since #77, it sends the refresh token in a body that `main` no longer reads                              |
-| It may move when   | the frontend accepts unknown fields (Part 0 of its brief), refreshes from the `pmtp_refresh` cookie with `credentials: 'include'`, and sends no `marketingSmsConsent` at registration |
+| As of 2026-12-18  |                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging runs      | `9965537`, dated search (#72), deployed 2026-12-18 12:16 UTC                                                                                    |
+| `main` is ahead   | from #74 on: the search budgets, the merge script, this record, the refresh cookie (#77), and the SMS and chargeback answers (#78)              |
+| Not applied there | migrations `1797590000000` and every one after it (`RetireSmsConsent`, `SubscriptionUpgradeChargebacks`)                                        |
+| Held back because | since #77 the refresh token is a cookie the deployed frontend does not read yet, and a registration that sends `marketingSmsConsent` is refused |
+| It may move when  | the frontend refreshes from the `pmtp_refresh` cookie with `credentials: 'include'`, and sends no `marketingSmsConsent` (Part 0b of its brief)  |
 
-**Why it is held.** #72 adds `guestName` and `organizationName` to bookings, and
-`stayTotal`, `unitsLeft` and `coverPhotoUrl` to search results. Adding a field is not a
-breaking change, but the frontend's contract checker refuses any field it does not name,
-so those screens would break the moment staging served them ("Fields the deployed
-frontend does not know yet", below, says how to check the bundle).
+**Why it was held until 2026-12-18.** #72 adds `guestName` and `organizationName` to
+bookings, and `stayTotal`, `unitsLeft` and `coverPhotoUrl` to search results. Adding a
+field is not a breaking change, but the frontend's contract checker refused any field it
+did not name. It accepts them since Part 0 of its brief shipped on 2026-12-18 ("Fields the
+deployed frontend does not know yet", below, says how to check), and staging moved to
+`9965537` the same day. Each of the five was then seen in staging's responses from
+outside: on `/published-listings` with and without dates, `/published-listings/{id}/availability`,
+`/me/saved-listings`, `/me/bookings`, `/bookings/{id}`, `/organizations/{id}/bookings` and
+`/admin/bookings`, every key present, null only where the contract allows it.
 
-**Why it is held, since #77 and the consent change.** Moving staging to `main` today would
-also end every frontend session at its first access token: `main` answers a refresh
+**Why it is held now, since #77 and the consent change.** Moving staging to `main` today
+would end every frontend session at its first access token: `main` answers a refresh
 without the cookie `401 REFRESH_COOKIE_MISSING`. And a registration form that still sends
 `marketingSmsConsent`, even `false`, is refused `422`, because unknown fields are
 rejected. `docs/releases/v0.9.0.md` lists what the frontend changes.
 
 **What it means:**
 
-- Every merge after #72 is untried on a server until staging moves. Its first deploy
-  will apply every migration since `1797580000000` at once.
-- A fix staging needs before then is built from `89c26b7` plus that fix, on a branch,
+- Every merge from #74 on is untried on a server until staging moves. Its first deploy
+  will apply every migration since `1797590000000` at once.
+- A fix staging needs before then is built from `9965537` plus that fix, on a branch,
   and the archive says which commit it is. It is never `main`.
 - To see what staging runs: `curl -s https://api.bytebeaconenterprise.com/api/v1/health/info`
   names the commit. If it is not `main`'s head, this section says why, or it is out of
   date.
+- The deploy of 2026-12-18 took a backup first (`pmtp-20261218T121303Z.dump`), kept the
+  previous source as `/srv/pmtp/src-89c26b7`, and applied one migration,
+  `StayOffers1797580000000`.
 
 ### One VM, not Cloud Run
 
@@ -887,17 +894,17 @@ cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps
 
 ### Fields the deployed frontend does not know yet, 2026-12-17
 
-The frontend checks each response against its own copy of the contract and refuses any
-field that copy does not name. A field added to a response it already reads breaks that
-screen, although adding a field is not a breaking change.
+The frontend checks each response against its own copy of the contract. Until 2026-12-18
+it refused any field that copy did not name, so a field added to a response it already
+read broke that screen, although adding a field is not a breaking change. Part 0 of its
+brief changed that, and staging took the dated search (#72) the same day.
 
-**Do not deploy a `main` that carries the dated search (#72) until the frontend accepts
-unknown fields** (Part 0 of the frontend brief). It adds `guestName` and
-`organizationName` to bookings, `stayTotal`, `unitsLeft` and `coverPhotoUrl` to search
-results, and `unitsLeft` to the public calendar. Until then, staging runs the commit
-before it. To check the deployed bundle, fetch the chunk named `contractCheck-*.js` (the
-index page names it) and look for `additionalProperties:()=>!1`. While that is there, it
-is still strict. It was on 2026-12-17.
+**To check the deployed bundle:** the index page loads a chunk (`useAsync-*.js` on
+2026-12-18) that imports `contractCheck-*.js` and calls `createContractCheck`. It is
+lenient when that call passes ``unknownFields:`allow` ``, and strict without it. Do not
+look for `additionalProperties:()=>!1`: that string is in the validator library's own
+meta-schema, and is in the bundle either way, so it alone never showed the checker strict.
+This record said otherwise until 2026-12-18.
 
 ### pgAdmin, 2026-12-17
 

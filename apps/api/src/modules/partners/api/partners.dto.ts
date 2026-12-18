@@ -395,7 +395,8 @@ export class PartnerFeedChangeDto {
 }
 
 export class PartnerFeedPageInfoDto extends CursorPageInfoDto {
-  @ApiProperty({ description: 'Always set: poll again from it.' })
+  // `nullable: false` overrides the inherited `nullable: true`: this cursor is never null.
+  @ApiProperty({ type: String, nullable: false, description: 'Always set: poll again from it.' })
   declare nextCursor: string;
 }
 

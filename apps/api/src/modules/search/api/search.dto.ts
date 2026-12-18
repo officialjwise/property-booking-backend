@@ -384,11 +384,24 @@ export class AreaResultLocationDto {
   area!: ApproximateAreaDto;
 }
 
+/**
+ * Two shapes told apart by `precision`, one of them for two values. The mapping
+ * names the schema for each value, as `PUBLIC_LOCATION_SCHEMA` does, so that a
+ * generator need not guess from schema names.
+ */
 const LOCATION = {
   oneOf: [
     { $ref: getSchemaPath(FullAddressResultLocationDto) },
     { $ref: getSchemaPath(AreaResultLocationDto) },
   ],
+  discriminator: {
+    propertyName: 'precision',
+    mapping: {
+      [AddressDisplayPolicy.FullAddress]: getSchemaPath(FullAddressResultLocationDto),
+      [AddressDisplayPolicy.StreetOnly]: getSchemaPath(AreaResultLocationDto),
+      [AddressDisplayPolicy.ApproximateArea]: getSchemaPath(AreaResultLocationDto),
+    },
+  },
   description: 'Only full_address carries coordinates; the others have no field for one.',
 };
 
