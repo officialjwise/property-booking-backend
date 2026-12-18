@@ -107,8 +107,8 @@ const R = 'refuse' as const;
 //                        admin agent finance readOnly stranger support moderator impersonated
 const MATRIX: { [K in CatalogueAction]: readonly Outcome[] } = {
   'property.create': [A, A, R, R, C, C, C, R],
-  'property.list': [A, A, A, A, C, A, C, A],
-  'property.read': [A, A, A, A, C, A, C, A],
+  'property.list': [A, A, A, A, C, A, C, R],
+  'property.read': [A, A, A, A, C, A, C, R],
   'property.update': [A, A, R, R, C, C, C, R],
   'property.archive': [A, R, R, R, C, C, C, R],
   'unit.create': [A, A, R, R, C, C, C, R],

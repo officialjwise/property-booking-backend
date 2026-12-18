@@ -51,6 +51,14 @@ export const Action = {
   SupportCaseManage: 'support_case.manage',
   /** ADM-024: the queue of every case. Support staff. */
   SupportCaseQueueRead: 'support_case_queue.read',
+  /** ADM-025: agree that support may view the site as oneself, for one case. Its requester, in person. */
+  ImpersonationConsentGrant: 'impersonation_consent.grant',
+  /** ADM-025: withdraw that consent. Its requester, in person. */
+  ImpersonationConsentWithdraw: 'impersonation_consent.withdraw',
+  /** ADM-025: view the site as a case's requester. Support staff, in person, freshly re-authenticated. */
+  ImpersonationStart: 'impersonation.start',
+  /** ADM-025: end an impersonation early. Whoever started it, or an administrator. */
+  ImpersonationEnd: 'impersonation.end',
   /** ADM-008, ADM-033: how much of everything there is, and the work waiting. Any staff role. */
   PlatformOverviewRead: 'platform_overview.read',
   /** Find any account. Administrators and support agents. */

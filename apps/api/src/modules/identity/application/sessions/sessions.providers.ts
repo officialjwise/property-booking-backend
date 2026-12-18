@@ -2,6 +2,8 @@ import type { Provider } from '@nestjs/common';
 import { AccessTokenService } from './access-token.service';
 import { AuthenticateAccessTokenUseCase } from './authenticate-access-token.use-case';
 import { CompleteMfaSignInUseCase } from './complete-mfa-sign-in.use-case';
+import { ImpersonationGrounds } from './impersonation-grounds';
+import { ImpersonationTokens } from './impersonation-tokens';
 import { ListSessionsUseCase } from './list-sessions.use-case';
 import { LiveSessions } from './live-sessions';
 import { RefreshSessionUseCase } from './refresh-session.use-case';
@@ -18,6 +20,8 @@ export const SESSION_PROVIDERS: Provider[] = [
   SessionIssuer,
   SessionRevoker,
   AuthenticateAccessTokenUseCase,
+  ImpersonationGrounds,
+  ImpersonationTokens,
   LiveSessions,
   ListSessionsUseCase,
   RefreshSessionUseCase,

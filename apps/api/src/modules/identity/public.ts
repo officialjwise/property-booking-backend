@@ -19,7 +19,21 @@ export { StaffRoster } from './application/administration/staff-roster';
 export { PeopleDirectory } from './application/administration/people-directory';
 // A connection that outlives a request asks again, each time, whether its session still stands.
 export { LiveSessions, type LiveSession } from './application/sessions/live-sessions';
-export { IdentityEvent } from './application/notifications/identity-events';
+export { IdentityEvent, SecurityNotice } from './application/notifications/identity-events';
+// A staff action on an account: the staff lock, the actor's standing as it is
+// now, the audit row and the notice to the account's own address, together.
+export { StaffActions } from './application/administration/staff-actions';
+// Viewing the site as a user (ADM-025): support records the impersonation and
+// says, on every request, whether it still stands; identity signs its token
+// and checks the two people.
+export {
+  ImpersonationGrounds,
+  type ImpersonationGround,
+  type ImpersonationGroundResolver,
+} from './application/sessions/impersonation-grounds';
+export { ImpersonationTokens } from './application/sessions/impersonation-tokens';
+export { type RequestOrigin } from './application/shared/request-origin';
+export { Origin } from './api/origin.decorator';
 // Other modules contribute the reasons an account cannot be closed yet:
 // an active booking, an open payment, an open dispute.
 export {

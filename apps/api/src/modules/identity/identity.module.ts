@@ -10,6 +10,9 @@ import { AdminWarningsController } from './api/admin-warnings.controller';
 import { MeWarningsController } from './api/me-warnings.controller';
 import { AccountWarnings } from './application/administration/warnings';
 import { StaffRoster } from './application/administration/staff-roster';
+import { StaffActions } from './application/administration/staff-actions';
+import { ImpersonationGrounds } from './application/sessions/impersonation-grounds';
+import { ImpersonationTokens } from './application/sessions/impersonation-tokens';
 import { AdminUsersController } from './api/admin-users.controller';
 import { AuthController } from './api/auth.controller';
 import { LegalNoticesController } from './api/legal-notices.controller';
@@ -96,9 +99,12 @@ import { ProfileImageFiles } from './infrastructure/profile-image-files';
     AccountDirectory,
     AccountStatusHooks,
     AccountWarnings,
+    ImpersonationGrounds,
+    ImpersonationTokens,
     LiveSessions,
     PeopleDirectory,
     ProfileImageFiles,
+    StaffActions,
     StaffRoster,
   ],
 })

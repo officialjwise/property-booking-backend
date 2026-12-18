@@ -27,6 +27,14 @@ export const Header = {
   PartnerKey: 'x-partner-key',
   /** Returned on every response so a client can pin the contract version. */
   ApiVersion: 'x-api-version',
+  /**
+   * On every response to a request made while viewing the site as a user
+   * (ADM-025): the impersonation's id. Its presence is the signal that the
+   * session is impersonated: show it, plainly, on every screen.
+   */
+  ImpersonationId: 'x-impersonation-id',
+  /** With `x-impersonation-id`: when the impersonation ends, an ISO 8601 instant. */
+  ImpersonationExpiresAt: 'x-impersonation-expires-at',
 } as const;
 
 export type HeaderName = (typeof Header)[keyof typeof Header];

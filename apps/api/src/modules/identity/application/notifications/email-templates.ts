@@ -215,6 +215,17 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
       'If you think this is wrong, you can appeal: open a support case about this warning from your account, ' +
       'choosing "appeal", and a member of our team will look at it again.',
   },
+  impersonation_started: {
+    subject: 'Our support team is viewing your account',
+    body:
+      'As you agreed on your support case, a member of our support team has begun viewing the site as you see ' +
+      'it, for up to 30 minutes, to help with the case. They can only look: they cannot change anything, make ' +
+      'or answer a booking, send a message, or change your password, your two-step verification or your ' +
+      'consents. Everything they do is recorded.',
+    footer:
+      'You can stop it at any time by withdrawing your consent on the support case. If you did not agree to ' +
+      'this, withdraw it and tell us on the case.',
+  },
   warning_withdrawn: {
     subject: 'A warning on your account was withdrawn',
     body:

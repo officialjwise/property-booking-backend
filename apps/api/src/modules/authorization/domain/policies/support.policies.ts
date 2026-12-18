@@ -1,7 +1,7 @@
 import { PlatformRole } from '@officialjwise/property-booking-contracts';
-import { firstDenial } from '../decision';
+import { allow, firstDenial } from '../decision';
 import type { AreaPolicies } from '../policy';
-import type { SupportCaseResource } from '../resources';
+import type { ImpersonationResource, SupportCaseResource } from '../resources';
 import type { UserSubject } from '../subject';
 import {
   holdsRole,
@@ -18,7 +18,11 @@ type SupportAction =
   | 'support_case.reply'
   | 'support_case.note'
   | 'support_case.manage'
-  | 'support_case_queue.read';
+  | 'support_case_queue.read'
+  | 'impersonation_consent.grant'
+  | 'impersonation_consent.withdraw'
+  | 'impersonation.start'
+  | 'impersonation.end';
 
 /** Who works support cases. */
 const SUPPORT_STAFF = [PlatformRole.Administrator, PlatformRole.SupportAgent];
@@ -53,4 +57,23 @@ export const SUPPORT_POLICIES: AreaPolicies<SupportAction> = {
   'support_case.note': worksCase,
   'support_case.manage': worksCase,
   'support_case_queue.read': (subject) => holdsRole(subject, SUPPORT_STAFF),
+  // ADM-025. The consent is the requester's alone, given and withdrawn in
+  // person. Viewing the site as them is support's, on someone else's case,
+  // with a fresh step-up (`STEP_UP_ACTIONS`); whether the case is open, the
+  // consent in force and the requester no member of staff, the use-case
+  // checks under the case's lock.
+  'impersonation_consent.grant': (subject, supportCase) =>
+    isOwnerActingInPerson(subject, supportCase.requesterId),
+  'impersonation_consent.withdraw': (subject, supportCase) =>
+    isOwnerActingInPerson(subject, supportCase.requesterId),
+  'impersonation.start': worksCase,
+  'impersonation.end': (subject, impersonation: ImpersonationResource) =>
+    firstDenial(
+      () => holdsRole(subject, SUPPORT_STAFF),
+      () => isNotImpersonated(subject),
+      () =>
+        impersonation.startedBy === subject.userId
+          ? allow()
+          : holdsRole(subject, [PlatformRole.Administrator]),
+    ),
 };

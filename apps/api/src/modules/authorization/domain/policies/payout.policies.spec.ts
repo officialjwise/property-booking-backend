@@ -112,14 +112,16 @@ describe('payout policies (PAY-049)', () => {
     });
   });
 
-  it('never lets the details change through someone else’s session', () => {
+  it('never lets the details change, or be read, through someone else’s session (ADM-026)', () => {
     const impersonated = caller(PERSON, {
       memberships: [[ORGANIZATION, OrganizationRole.Administrator]],
       impersonatorId: STAFF,
     });
-    expect(evaluate(impersonated, 'payout_beneficiary.set', THE_ORGANIZATION, NOW)).toMatchObject({
-      allowed: false,
-      reason: DenialReason.ImpersonationForbidden,
-    });
+    for (const action of ['payout_beneficiary.set', 'payout_beneficiary.read'] as const) {
+      expect(evaluate(impersonated, action, THE_ORGANIZATION, NOW)).toMatchObject({
+        allowed: false,
+        reason: DenialReason.ImpersonationForbidden,
+      });
+    }
   });
 });

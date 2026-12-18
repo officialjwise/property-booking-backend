@@ -222,3 +222,55 @@ export interface AccountWarningsQuery extends CursorPageQuery {
 
 /** `GET /me/warnings`. Newest first. */
 export type MyWarningsQuery = CursorPageQuery;
+
+/* --------------------------------------------------- viewing the site as a user */
+
+/** ADM-025: an impersonation lasts at most this long, and the database refuses longer. */
+export const IMPERSONATION_MAX_MINUTES = 30;
+/** How long an impersonation lasts when `minutes` is not given. */
+export const IMPERSONATION_DEFAULT_MINUTES = 15;
+
+/**
+ * `POST /support-cases/{caseId}/impersonation-consent`, by the case's
+ * requester alone (ADM-025). Support may then view the site as them, for this
+ * case, while the case is open and until they withdraw it with
+ * `DELETE /support-cases/{caseId}/impersonation-consent`.
+ */
+export interface ImpersonationConsentView {
+  readonly caseId: Uuid;
+  readonly grantedAt: IsoDateTime;
+}
+
+/** `POST /support-cases/{caseId}/impersonations`: support staff, with a fresh step-up. */
+export interface StartImpersonationRequest {
+  /** Recorded in the audit trail. 3 to 500 characters. */
+  readonly reason: string;
+  /** 1 to `IMPERSONATION_MAX_MINUTES`. `IMPERSONATION_DEFAULT_MINUTES` if absent. */
+  readonly minutes?: number;
+}
+
+/** An impersonation, as the member of staff who started it sees it. */
+export interface ImpersonationView {
+  readonly id: Uuid;
+  readonly caseId: Uuid;
+  /** Whose view of the site it is: the case's requester. */
+  readonly userId: Uuid;
+  readonly startedBy: Uuid;
+  readonly startedAt: IsoDateTime;
+  readonly expiresAt: IsoDateTime;
+  /** Set once ended early. An impersonation past `expiresAt` has ended too. */
+  readonly endedAt: IsoDateTime | null;
+}
+
+/**
+ * The answer to starting one. `accessToken` is a bearer token for the user's
+ * view of the site, shown once. It reads and never writes: anything but a
+ * `GET` answers `403 IMPERSONATION_READ_ONLY`. It is refused by the live
+ * channel, cannot be refreshed, and stops working at `expiresAt`, when it is
+ * ended, when the case is resolved, when the consent is withdrawn, or when
+ * the member of staff loses their session or their role. Every response to it
+ * carries `x-impersonation-id` and `x-impersonation-expires-at`.
+ */
+export interface StartedImpersonation extends ImpersonationView {
+  readonly accessToken: string;
+}

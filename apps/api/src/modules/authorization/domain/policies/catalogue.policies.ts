@@ -59,6 +59,19 @@ function read(subject: UserSubject, organizationId: string): Decision {
 }
 
 /**
+ * A property's record carries its precise address and coordinates, which
+ * nobody reads while viewing the site as someone (ADM-026). Staff read it in
+ * their own right. Someone outside the organization is still told nothing
+ * exists, before the refusal could say otherwise.
+ */
+function readProperty(subject: UserSubject, organizationId: string): Decision {
+  return firstDenial(
+    () => read(subject, organizationId),
+    () => isNotImpersonated(subject),
+  );
+}
+
+/**
  * Properties and units (PROP-001 to PROP-009). The organization's
  * administrators and agents describe its stock; any member reads it. Only an
  * administrator archives a property, because that withdraws its listings.
@@ -66,8 +79,8 @@ function read(subject: UserSubject, organizationId: string): Decision {
  */
 export const CATALOGUE_POLICIES: AreaPolicies<CatalogueAction> = {
   'property.create': (subject, organization) => edit(subject, organization.id),
-  'property.list': (subject, organization) => read(subject, organization.id),
-  'property.read': (subject, property) => read(subject, property.organizationId),
+  'property.list': (subject, organization) => readProperty(subject, organization.id),
+  'property.read': (subject, property) => readProperty(subject, property.organizationId),
   'property.update': (subject, property) => edit(subject, property.organizationId),
   'property.archive': (subject, property) =>
     firstDenial(

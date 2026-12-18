@@ -16,12 +16,17 @@ const FINANCE = [PlatformRole.Administrator, PlatformRole.FinanceOperator];
  * where its money goes.
  */
 export const PAYOUT_POLICIES: AreaPolicies<PayoutAction> = {
+  // ADM-026: where money goes is not read while viewing the site as someone.
   'payout_beneficiary.read': (subject, organization) =>
-    staffOr(subject, FINANCE, () =>
-      holdsOrganizationRole(subject, organization.id, [
-        OrganizationRole.Administrator,
-        OrganizationRole.Finance,
-      ]),
+    firstDenial(
+      () => isNotImpersonated(subject),
+      () =>
+        staffOr(subject, FINANCE, () =>
+          holdsOrganizationRole(subject, organization.id, [
+            OrganizationRole.Administrator,
+            OrganizationRole.Finance,
+          ]),
+        ),
     ),
   'payout_beneficiary.set': (subject, organization) =>
     firstDenial(

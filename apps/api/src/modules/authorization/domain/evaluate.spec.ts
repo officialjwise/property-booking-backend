@@ -136,6 +136,10 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'support_case.note': { type: 'support_case', requesterId: OWNER },
     'support_case.manage': { type: 'support_case', requesterId: OWNER },
     'support_case_queue.read': { type: 'platform_setting' },
+    'impersonation_consent.grant': { type: 'support_case', requesterId: OWNER },
+    'impersonation_consent.withdraw': { type: 'support_case', requesterId: OWNER },
+    'impersonation.start': { type: 'support_case', requesterId: OWNER },
+    'impersonation.end': { type: 'impersonation', startedBy: OWNER },
     'platform_overview.read': { type: 'platform_setting' },
     'person_directory.read': { type: 'platform_setting' },
     'organization_directory.read': { type: 'platform_setting' },
@@ -902,6 +906,8 @@ describe('step-up freshness (ACC-029)', () => {
         // ACC-030: a staff reset of someone's two-step verification.
         Action.MfaResetRequest,
         Action.MfaResetApprove,
+        // ADM-025: viewing the site as a user.
+        Action.ImpersonationStart,
       ].sort(),
     );
   });
@@ -917,7 +923,10 @@ describe('step-up freshness (ACC-029)', () => {
           action !== Action.LedgerAdjust &&
           action !== Action.ListingFeeSet &&
           action !== Action.SubscriptionPlanManage &&
-          action !== Action.PartnerManage,
+          action !== Action.PartnerManage &&
+          // A support-staff operation on a case, refused openly as noting or
+          // assigning one is: the refusal names no case.
+          action !== Action.ImpersonationStart,
       });
     }
   });

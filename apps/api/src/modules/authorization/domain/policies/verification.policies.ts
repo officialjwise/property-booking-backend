@@ -47,8 +47,12 @@ export const VERIFICATION_POLICIES: AreaPolicies<VerificationAction> = {
       () => holdsOrganizationRole(subject, verificationCase.organizationId, ADMINISTRATOR),
     ),
   // What was uploaded and how its scan went; never the content.
+  // ADM-026: never while viewing the site as someone.
   'verification_evidence.list': (subject, verificationCase) =>
-    staffOr(subject, OFFICERS, () => isMemberOf(subject, verificationCase.organizationId)),
+    firstDenial(
+      () => isNotImpersonated(subject),
+      () => staffOr(subject, OFFICERS, () => isMemberOf(subject, verificationCase.organizationId)),
+    ),
   'verification_queue.read': (subject) => holdsRole(subject, OFFICERS),
   'verification_case.claim': (subject) =>
     firstDenial(
