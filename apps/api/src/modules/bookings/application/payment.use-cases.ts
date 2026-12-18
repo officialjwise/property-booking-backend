@@ -99,7 +99,7 @@ export class ReceivePaymentEventUseCase implements OnModuleInit {
       return await runSerializableWithRetry(
         this.dataSource,
         (manager) => this.apply(manager, event),
-        STAY_RETRY_ATTEMPTS,
+        { maxAttempts: STAY_RETRY_ATTEMPTS },
       );
     } catch (error) {
       if (!isDuplicateDelivery(error)) {

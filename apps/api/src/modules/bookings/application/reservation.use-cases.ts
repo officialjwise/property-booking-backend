@@ -18,7 +18,12 @@ import { Action, AuthorizationService, type UserSubject } from '@/modules/author
 import { withCurrentMemberships } from '@/modules/organizations/public';
 import { StayCheck, StayUnits } from '@/modules/rates/public';
 import type { BookingEntity } from '../infrastructure/booking.entities';
-import { Allocations, BookingTransitions, bookingResource } from './booking-support';
+import {
+  Allocations,
+  BookingTransitions,
+  bookingChanged,
+  bookingResource,
+} from './booking-support';
 import { BookingRecords, type BookingRecord } from './booking-records';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
 import { ReservationEndings, ReservationNotices } from './reservation-support';
@@ -82,7 +87,7 @@ export class DecideReservationUseCase {
           input.decision,
           reason ?? null,
         ),
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS, refusal: bookingChanged },
     );
     if (outcome.kind === 'expired') {
       throw new AppError(

@@ -48,6 +48,7 @@ import {
   Reconciliation,
   bookingResource,
   unitUnavailable,
+  bookingChanged,
 } from './booking-support';
 import { BookingRecords, type BookingRecord } from './booking-records';
 import { STAY_RETRY_ATTEMPTS, bookableListing } from './quote-hold.use-cases';
@@ -286,7 +287,7 @@ export class CancelBookingUseCase {
         }
         return this.records.of(manager, cancelled);
       },
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS, refusal: bookingChanged },
     );
   }
 }
@@ -349,7 +350,7 @@ export class AmendBookingUseCase {
     const outcome = await runSerializableWithRetry(
       this.dataSource,
       async (manager) => this.amend(manager, subject, bookingId, input),
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS, refusal: unitUnavailable },
     );
     if (outcome.kind === 'expired') {
       throw new AppError(
@@ -544,49 +545,53 @@ export class RecordStayProgressUseCase {
     bookingId: string,
     input: RecordStayProgressRequest,
   ): Promise<BookingRecord> {
-    return runWithConflictRetry(this.dataSource, async (manager) => {
-      const booking = await lockedBooking(manager, this.transitions, bookingId);
-      const actor = await withCurrentMemberships(manager, subject);
-      this.authorization.ensure(actor, Action.BookingRecordStay, bookingResource(booking));
-      staleUnless(booking, input.expectedVersion);
-      const move = PROGRESS[input.status];
-      if (booking.status !== move.from) {
-        throw new AppError(
-          ErrorCode.BOOKING_STATE_INVALID,
-          `A booking that is ${booking.status} cannot become ${move.to}.`,
+    return runWithConflictRetry(
+      this.dataSource,
+      async (manager) => {
+        const booking = await lockedBooking(manager, this.transitions, bookingId);
+        const actor = await withCurrentMemberships(manager, subject);
+        this.authorization.ensure(actor, Action.BookingRecordStay, bookingResource(booking));
+        staleUnless(booking, input.expectedVersion);
+        const move = PROGRESS[input.status];
+        if (booking.status !== move.from) {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            `A booking that is ${booking.status} cannot become ${move.to}.`,
+          );
+        }
+        const now = this.clock.now();
+        if (move.needsArrival && localDateAt(now, booking.timeZone) < booking.arrivalDate) {
+          throw new AppError(
+            ErrorCode.BOOKING_STATE_INVALID,
+            'The stay has not begun: it is not yet the arrival date at the property.',
+          );
+        }
+        const next = await this.transitions.apply(manager, booking, {
+          status: move.to,
+          event: {
+            type: move.type,
+            // Only a front desk may record a stay, so it is always the organization.
+            actor: BookingActor.Organization,
+            actorUserId: actor.userId,
+            reason: `Recorded by the front desk: ${input.status}.`,
+          },
+          at: now,
+        });
+        await this.audit.record(
+          {
+            action: AuditAction.BookingStateChanged,
+            actorType: 'user',
+            actorId: actor.userId,
+            organizationId: booking.organizationId,
+            targetType: 'booking',
+            targetId: booking.id,
+            metadata: { from: booking.status, to: move.to },
+          },
+          manager,
         );
-      }
-      const now = this.clock.now();
-      if (move.needsArrival && localDateAt(now, booking.timeZone) < booking.arrivalDate) {
-        throw new AppError(
-          ErrorCode.BOOKING_STATE_INVALID,
-          'The stay has not begun: it is not yet the arrival date at the property.',
-        );
-      }
-      const next = await this.transitions.apply(manager, booking, {
-        status: move.to,
-        event: {
-          type: move.type,
-          // Only a front desk may record a stay, so it is always the organization.
-          actor: BookingActor.Organization,
-          actorUserId: actor.userId,
-          reason: `Recorded by the front desk: ${input.status}.`,
-        },
-        at: now,
-      });
-      await this.audit.record(
-        {
-          action: AuditAction.BookingStateChanged,
-          actorType: 'user',
-          actorId: actor.userId,
-          organizationId: booking.organizationId,
-          targetType: 'booking',
-          targetId: booking.id,
-          metadata: { from: booking.status, to: move.to },
-        },
-        manager,
-      );
-      return this.records.of(manager, next);
-    });
+        return this.records.of(manager, next);
+      },
+      { refusal: bookingChanged },
+    );
   }
 }

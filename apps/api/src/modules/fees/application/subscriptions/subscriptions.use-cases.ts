@@ -19,7 +19,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
@@ -287,7 +287,7 @@ export class SubscribeUseCase {
           refusal === 'organization_subscriptions_one_live' ||
           refusal === 'organization_subscriptions_one_trial_per_plan';
         if (!(raced || isRetryableConflict(error)) || attempt === SUBSCRIPTION_ATTEMPTS) {
-          throw error;
+          throw refusingLostConflict(error);
         }
       }
     }
@@ -486,7 +486,7 @@ export class ChangeSubscriptionUseCase {
           refusal === 'subscription_invoices_one_per_period' ||
           refusal === 'subscription_immediate_upgrades_one_uncarried';
         if (!(raced || isRetryableConflict(error)) || attempt === SUBSCRIPTION_ATTEMPTS) {
-          throw error;
+          throw refusingLostConflict(error);
         }
       }
     }

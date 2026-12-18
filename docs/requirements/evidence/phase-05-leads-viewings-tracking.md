@@ -196,6 +196,11 @@ and still demands exactly one success and five `ATTENDEE_UNAVAILABLE`.
 `src/common/database/transaction.spec.ts` pins the retry: it retries only `40P01` and
 `40001`, at the isolation asked for, and gives up with the engine's own error.
 
+**Closed on 2026-12-18.** Giving up with the engine's own error was the defect. Main's CI
+met it again at `24f94e7`, when the retry's five attempts ran out. A calendar write that
+loses every attempt is now refused `ATTENDEE_UNAVAILABLE`, and a test forces that with a
+real deadlock on each attempt: `lost-race-refusals.md`.
+
 This is a person's calendar, not inventory. INV-A, inventory never double-sold, is
 phase 6.
 

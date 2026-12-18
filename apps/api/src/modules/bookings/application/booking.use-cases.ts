@@ -121,7 +121,7 @@ export class CreateBookingUseCase {
     const outcome = await runSerializableWithRetry(
       this.dataSource,
       async (manager) => this.create(manager, subject, input),
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS },
     );
     if (outcome.kind === 'created') {
       return this.records.of(this.dataSource.manager, outcome.booking);

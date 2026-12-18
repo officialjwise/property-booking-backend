@@ -7,7 +7,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
 import { AppError } from '@/common/errors/app-error';
 import { InventoryAllocationEntity } from '../infrastructure/booking.entities';
-import { claimingInventory, stayRange } from './booking-support';
+import { claimingInventory, stayRange, unitUnavailable } from './booking-support';
 import { LapsedClaims } from './reservation-support';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
 
@@ -88,7 +88,7 @@ export class ChannelInventoryEntry {
         );
         return { allocationId: id, duplicate: false };
       },
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS, refusal: unitUnavailable },
     );
   }
 
@@ -105,7 +105,7 @@ export class ChannelInventoryEntry {
           );
         return (result.affected ?? 0) > 0;
       },
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS },
     );
   }
 }

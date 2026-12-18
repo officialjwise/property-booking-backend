@@ -12,7 +12,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, In, IsNull, MoreThan, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { notFound } from '@/common/errors/app-error';
 import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
@@ -171,7 +171,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
         const lost =
           isRetryableConflict(error) ||
           (refusal !== null && LOST_TO_A_CONCURRENT_WRITE.has(refusal));
-        if (!lost || attempt === SUBSCRIPTION_ATTEMPTS) throw error;
+        if (!lost || attempt === SUBSCRIPTION_ATTEMPTS) throw refusingLostConflict(error);
       }
     }
   }
@@ -880,7 +880,8 @@ export class SubscriptionBillingJob {
           return this.lifecycle.advance(manager, subscription, this.clock.now(), collecting);
         });
       } catch (error) {
-        if (!isRetryableConflict(error) || attempt === SUBSCRIPTION_ATTEMPTS) throw error;
+        if (!isRetryableConflict(error) || attempt === SUBSCRIPTION_ATTEMPTS)
+          throw refusingLostConflict(error);
       }
     }
   }
