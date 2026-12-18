@@ -1324,7 +1324,7 @@ So the proofs were run again against this lifecycle, to phase 6's standard, in
 | Layers | A raw allocation over a request is refused by the counted decrement and, with the counts made wrong, by `inventory_allocations_no_overlap`. Two overlapping requests inserted raw at a barrier, with no allocation behind them: one lands, the other refused by `bookings_no_overlap_excl`. Forced interleaving on two requests: the second, its own check clear, is seen waiting on the first; refused at the first's commit, accepted after its rollback |
 | INV-A3 | Twelve guests request a pool of three: exactly three win. A day later, with the sweeper never run, exactly three of twelve more win, and the first three are expired                                                                                                                                                                                                                                                                                       |
 | INV-A5 | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| INV-A7 | A channel and five guests race for a lapsed request's nights: exactly one wins, the sweeper never run                                                                                                                                                                                                                                                                                                                                                      |
+| INV-A7 | A channel and five guests race for a lapsed request's nights: exactly one wins, the sweeper never run. A claimant that loses all ten attempts is refused `UNIT_UNAVAILABLE`, never `40001` (`lost-race-refusals.md`, 2026-12-18)                                                                                                                                                                                                                           |
 
 **The 24-hour expiry is held to INV-A5's standard.** Phase 6 proved that an expired
 hold's nights go to exactly one of six racing guests with the sweeper never running.
@@ -1923,6 +1923,9 @@ recorded in the pull request.
 return `40P01` to a requester when six or more requests race for one attendee, about one
 run in eight. More attempts, or ordering the writers by a lock, would close it. It belongs
 in a fix to the viewings module, not in a fees pull request.
+
+_Closed on 2026-12-18, in `lost-race-refusals.md`: an exhausted retry is now refused in
+the path's own code, `ATTENDEE_UNAVAILABLE` here._
 
 ### Slice boundary handoff
 

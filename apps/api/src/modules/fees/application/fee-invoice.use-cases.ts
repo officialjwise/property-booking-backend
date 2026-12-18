@@ -14,7 +14,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
@@ -193,7 +193,7 @@ export class IssueListingFeeInvoiceUseCase {
       } catch (error) {
         const refusal = databaseRefusal(error);
         const stale = isRetryableConflict(error) || (refusal !== null && STALE_WRITE.has(refusal));
-        if (!stale || attempt === ISSUE_ATTEMPTS) throw error;
+        if (!stale || attempt === ISSUE_ATTEMPTS) throw refusingLostConflict(error);
       }
     }
   }

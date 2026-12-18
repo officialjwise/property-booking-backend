@@ -6,6 +6,7 @@ import {
   asIsoDate,
 } from '@officialjwise/property-booking-contracts';
 import { Client } from 'pg';
+import { AppError } from '../../src/common/errors/app-error';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
 import {
   AmendBookingUseCase,
@@ -13,7 +14,10 @@ import {
 } from '../../src/modules/bookings/application/booking-changes.use-cases';
 import type { BookingRecord } from '../../src/modules/bookings/application/booking.use-cases';
 import { ChannelInventoryEntry } from '../../src/modules/bookings/application/channel-inventory';
-import { CreateHoldUseCase } from '../../src/modules/bookings/application/quote-hold.use-cases';
+import {
+  CreateHoldUseCase,
+  STAY_RETRY_ATTEMPTS,
+} from '../../src/modules/bookings/application/quote-hold.use-cases';
 import { ReservationExpiryJob } from '../../src/modules/bookings/application/reservation-expiry.job';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
@@ -220,6 +224,22 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     throw new Error(`backend ${pid} never waited on the first writer`);
+  };
+  /**
+   * The backend waiting on a lock `pid` holds, or null once `done()` says the
+   * work that would be waiting has ended.
+   */
+  const waitingOn = async (pid: number, done: () => boolean): Promise<number | null> => {
+    for (let attempt = 0; attempt < 500; attempt += 1) {
+      if (done()) return null;
+      const [row] = await query<Array<{ pid: number }>>(
+        `SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) LIMIT 1`,
+        [pid],
+      );
+      if (row) return row.pid;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`nothing waited on backend ${pid}`);
   };
   const refusalOf = async (work: Promise<unknown>): Promise<DatabaseRefusal | null> => {
     try {
@@ -1157,5 +1177,180 @@ describe('inventory is never double-sold on the free-reservation lifecycle (INV-
       expect(await overlappingAllocations(world.dwellingUnitId)).toBe(0);
       await expectCountsToMatchAllocations(world.dwellingUnitId);
     });
+  });
+
+  /**
+   * The race above is the one CI lost on 2026-12-18 (4f3440b): a claimant
+   * aborted as unserializable on every one of its attempts, and its caller
+   * got the driver's `40001` instead of `UNIT_UNAVAILABLE`. Nothing was
+   * double-sold; the loser was answered in the wrong words.
+   *
+   * Here a claimant loses every attempt on purpose. Each claim ends the
+   * lapsed claim in its way first (BOOK-012, BOOK-045). Two raw connections
+   * take turns holding that lapsed row's lock. The claimant, at
+   * SERIALIZABLE, reaches the row and waits; the next connection queues
+   * behind it; the holder writes the row and commits. The claimant then
+   * meets a row changed after its snapshot, and the engine aborts it with a
+   * real `40001` ("could not serialize access due to concurrent update"). It
+   * runs again, waits on the next holder, and loses again, for exactly
+   * `STAY_RETRY_ATTEMPTS` rounds.
+   */
+  describe('a stay path that loses every attempt is refused with its own code (INV-A7, BOOK-025)', () => {
+    interface Contest {
+      /** The row the claimant must lock or change first, and a write to it the guards allow. */
+      readonly lockRow: string;
+      readonly writeRow: string;
+      readonly rowId: string;
+      readonly claim: () => Promise<unknown>;
+      readonly refusal: ErrorCode;
+      /** Live allocations on the unit afterwards: the claimant added none. */
+      readonly allocations: number;
+    }
+    const lapsedRequestRow = {
+      lockRow: `SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`,
+      writeRow: `UPDATE bookings SET version = version + 1, updated_at = now() WHERE id = $1`,
+    };
+    const lapsedHoldRow = {
+      lockRow: `SELECT 1 FROM stay_holds WHERE id = $1 FOR UPDATE`,
+      writeRow: `UPDATE stay_holds SET status = status WHERE id = $1`,
+    };
+
+    const contests: Record<string, () => Promise<Contest>> = {
+      // INV-A7's own race: a channel against a lapsed request.
+      'a channel claiming a lapsed request’s nights': async () => {
+        const lapsed = await request(guest, 30, 32);
+        harness.clock.advanceSeconds(DAY_SECONDS);
+        return {
+          ...lapsedRequestRow,
+          rowId: lapsed.booking.id,
+          claim: () =>
+            use(ChannelInventoryEntry).allocate({
+              unitId: world.dwellingUnitId,
+              arrival: day(30),
+              departure: day(32),
+              channelReference: 'CHANNEL-LOSES',
+            }),
+          refusal: ErrorCode.UNIT_UNAVAILABLE,
+          allocations: 1,
+        };
+      },
+      // Quoted while the nights were free, since a quote ends a lapsed claim
+      // itself, and claimed once the other hold had lapsed.
+      'a guest holding a lapsed hold’s nights': async () => {
+        const [racer] = await guests(1);
+        const quote = await quoteStay(harness, racer!, world.listingId, day(30), day(32));
+        const lapsed = await holdStay(harness, guest, world.listingId, day(30), day(32));
+        harness.clock.advanceSeconds(1_000);
+        return {
+          ...lapsedHoldRow,
+          rowId: lapsed.id,
+          claim: () => use(CreateHoldUseCase).execute(racer!, quote.id),
+          refusal: ErrorCode.UNIT_UNAVAILABLE,
+          allocations: 1,
+        };
+      },
+      'a guest amending into a lapsed hold’s nights': async () => {
+        const [mover] = await guests(1);
+        const record = await request(mover!, 20, 22);
+        const lapsed = await holdStay(harness, guest, world.listingId, day(30), day(32));
+        harness.clock.advanceSeconds(1_000);
+        return {
+          ...lapsedHoldRow,
+          rowId: lapsed.id,
+          claim: () =>
+            use(AmendBookingUseCase).execute(mover!, record.booking.id, {
+              expectedVersion: record.booking.version,
+              arrival: asIsoDate(day(30)),
+              departure: asIsoDate(day(32)),
+            }),
+          refusal: ErrorCode.UNIT_UNAVAILABLE,
+          allocations: 2,
+        };
+      },
+      // A decision and a cancellation lock the booking itself first.
+      'the front desk answering a request someone else keeps writing': async () => {
+        const record = await request(guest, 30, 32);
+        return {
+          ...lapsedRequestRow,
+          rowId: record.booking.id,
+          claim: () => accept(record),
+          refusal: ErrorCode.STALE_VERSION,
+          allocations: 1,
+        };
+      },
+      'a guest cancelling a request someone else keeps writing': async () => {
+        const record = await request(guest, 30, 32);
+        return {
+          ...lapsedRequestRow,
+          rowId: record.booking.id,
+          claim: () =>
+            use(CancelBookingUseCase).execute(guest, record.booking.id, {
+              expectedVersion: record.booking.version,
+              reason: 'Plans changed.',
+            }),
+          refusal: ErrorCode.STALE_VERSION,
+          allocations: 1,
+        };
+      },
+    };
+
+    it.each(Object.keys(contests))(
+      'refuses %s with its code, never the driver’s 40001, after every attempt',
+      async (name) => {
+        const contest = await contests[name]!();
+        const holders = await connections(2);
+        const pids = await Promise.all(holders.map(backendOf));
+        const lockRow = (client: Client) => client.query(contest.lockRow, [contest.rowId]);
+        try {
+          await holders[0]!.query('BEGIN');
+          await lockRow(holders[0]!);
+
+          let settled = false;
+          const refusal = refusalOf(
+            contest.claim().finally(() => {
+              settled = true;
+            }),
+          );
+
+          for (let round = 0; round < STAY_RETRY_ATTEMPTS; round += 1) {
+            const holder = holders[round % 2]!;
+            const next = holders[(round + 1) % 2]!;
+            const claimant = await waitingOn(pids[round % 2]!, () => settled);
+            expect(claimant, `attempt ${round + 1} never reached the contested row`).not.toBeNull();
+            await next.query('BEGIN');
+            const queued = lockRow(next);
+            await blockedOnLock(pids[(round + 1) % 2]!);
+            await holder.query(contest.writeRow, [contest.rowId]);
+            await holder.query('COMMIT');
+            // The next holder has the row only once the claimant gave it up.
+            await queued;
+          }
+
+          // No attempt is left: the claimant does not wait again, and is refused.
+          expect(await waitingOn(pids[STAY_RETRY_ATTEMPTS % 2]!, () => settled)).toBeNull();
+          const refused = await refusal;
+          expect(refused).toBeInstanceOf(AppError);
+          expect(refused).toMatchObject({ code: contest.refusal, httpStatus: 409 });
+          expect(refused).not.toHaveProperty('driverError');
+          expect(refused).not.toHaveProperty('query');
+        } finally {
+          await Promise.all(holders.map((client) => client.query('ROLLBACK')));
+          await Promise.all(holders.map((client) => client.end()));
+        }
+
+        // It wrote nothing: no claim of its own, and every request still requested.
+        const [claims] = await query<Array<{ allocations: number; holds: number; moved: number }>>(
+          `SELECT (SELECT count(*)::int FROM inventory_allocations
+                    WHERE unit_id = $1 AND released_at IS NULL) AS allocations,
+                  (SELECT count(*)::int FROM stay_holds
+                    WHERE guest_user_id <> $2 AND quote_id NOT IN (
+                      SELECT quote_id FROM bookings)) AS holds,
+                  (SELECT count(*)::int FROM bookings WHERE status <> 'requested') AS moved`,
+          [world.dwellingUnitId, guest.userId],
+        );
+        expect(claims).toEqual({ allocations: contest.allocations, holds: 0, moved: 0 });
+        expect(await overlappingAllocations(world.dwellingUnitId)).toBe(0);
+      },
+    );
   });
 });

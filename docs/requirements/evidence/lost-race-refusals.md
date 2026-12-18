@@ -1,0 +1,300 @@
+# A lost race is refused in its path's words
+
+Fixed on 2026-12-18, after two of `main`'s CI runs failed on races the database won. Three
+rows gain evidence: INV-A7, TRK-003 and PLT-030. None changes status. INV-A7 proved that
+nothing is double-sold; it did not prove that the request that lost is told so in a stable
+code. It does now.
+
+No migration. No contract change: no type changes and no error code is added. A response
+changes in one way. On the paths in the table below, a request that loses every attempt
+to a concurrent one gets `409` with that path's code, where it used to get `409 CONFLICT`.
+
+## What failed
+
+| Run           | Commit    | Test                                                                    | Expected               | Received                       |
+| ------------- | --------- | ----------------------------------------------------------------------- | ---------------------- | ------------------------------ |
+| `50330630803` | `4f3440b` | INV-A7, "lets a channel and direct guests race for a lapsed request's…" | 5 `UNIT_UNAVAILABLE`   | `40001` + 4 `UNIT_UNAVAILABLE` |
+| `50287307008` | `24f94e7` | "never books an attendee into two viewings at once…" (TRK-003)          | `ATTENDEE_UNAVAILABLE` | `40P01`                        |
+
+In both runs the invariant held: one winner, no overlap. The loser's transaction was
+aborted by the engine on every attempt its retry allowed: ten for the stay claim, five
+for the calendar. The retry helper then rethrew the driver's error.
+
+- **A use-case's caller got the driver's `QueryFailedError`.** That means a test, a job,
+  or an outbox handler. The error carries the statement and its parameters.
+- **An HTTP client got `409 CONFLICT`, "The request conflicted with another. Retry it."**
+  `AllExceptionsFilter` maps `40001` and `40P01` to that, so no client ever saw a
+  SQLSTATE or a statement. But the code was not the path's: a guest who lost the nights
+  was told to retry, not that the dates were gone.
+- **The statement was printed on every lost attempt.** `QueryLogger` printed it, up to ten
+  times per request, to the console in every environment. See "Logging" below.
+
+This defect was known for the calendar. Phase 5's evidence records the deadlock, and phase
+7's records it again (1 run in 8) as "a pre-existing defect, for a follow-up (TRK-008)".
+This fix is that follow-up. Under the reconciled IDs the calendar is TRK-003; the test
+titles still say TRK-008 to TRK-010.
+
+## What each class means
+
+The two SQLSTATEs are not the same thing. Neither one, on first sight, is a final answer.
+
+**`40001`, serialization failure, on the stay paths (SERIALIZABLE).** CI's server log for
+`4f3440b` shows two forms within 25 ms of each other:
+
+- "could not serialize access due to concurrent update". A row this transaction had to
+  lock or change was changed after its snapshot, and the change was committed. Something
+  committed, but not necessarily a claim on these nights. In the forced tests below it is
+  a version bump. In a real race it may be another claimant that ended the same lapsed
+  request and was then refused itself.
+- "could not serialize access due to read/write dependencies among transactions". This is
+  serializable snapshot isolation finding a dangerous structure. PostgreSQL can abort a
+  transaction for a conflict with another that later rolls back. It also keeps predicate
+  locks at page granularity and may promote them to the whole relation, so two claims
+  that never touch the same night can still conflict.
+  - Seven backends got this form in one burst: six racers and a channel, of whom at most
+    one could win. Most of those aborts were losers aborting losers.
+
+So a `40001` does not mean "someone else took the nights". It means this attempt's view
+of the nights could not be serialised with another's. PostgreSQL's documented response is
+to run the whole transaction again. A fresh attempt sees what was committed:
+`UNIT_UNAVAILABLE` if a claim won, success if none did.
+
+**`40P01`, deadlock, on the viewing calendar (READ COMMITTED).**
+
+- **Every deadlock in CI's log for `24f94e7` sits in the same check.** Each is in an
+  `INSERT INTO "viewing_assignments"`, "while checking exclusion constraint". Only
+  assignments of the same person over overlapping time wait there. So a deadlock there
+  means another request was claiming the same person's time.
+- **Which transaction dies is chosen by timing, not by merit.** The one whose
+  `deadlock_timeout` expires first runs the check and aborts itself. The survivor may
+  still fail, so the deadlock says nothing final. Run again, the victim either meets the
+  survivor's committed row (`23P01`, mapped to `ATTENDEE_UNAVAILABLE`) or finds it gone
+  and succeeds.
+- **The stay paths meet `40P01` too.** The same log shows deadlocks in
+  `INSERT INTO bookings` and `UPDATE bookings` in other tests. They are retried within the
+  same ten attempts.
+
+## The decision
+
+**Both classes are retried, within a bound, and then refused with the path's own code.**
+They differ in why a retry helps: an over-eager abort for `40001`, an arbitrary victim for
+`40P01`. They are the same in what exhaustion means. The request contended on every
+attempt with other writers of the same nights, booking or calendar, so it is answered as
+the loser of that contest.
+
+**The bounds are unchanged.**
+
+| Bound                                  | Value | Why                                                                                                                                                  |
+| -------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stay paths (`STAY_RETRY_ATTEMPTS`)     | 10    | Backoff is `10 × attempt + 0–19` ms, so a loser waits at most about 0.6 s. CI exhausted ten: a higher bound delays every loser and still has a tail. |
+| Viewing calendar (`CALENDAR_ATTEMPTS`) | 5     | Each deadlock costs `deadlock_timeout` (1 s) before the engine breaks it, so five bounds a request's wait to about five seconds.                     |
+| Other paths                            | 3     | Their default.                                                                                                                                       |
+
+What makes the tail correct is the typed refusal, not a larger bound.
+
+**Mapped by SQLSTATE at the transaction boundary, and only those two.**
+`runWithConflictRetry` and `runSerializableWithRetry` (`src/common/database/transaction.ts`)
+take the path's refusal (`options.refusal`).
+
+- When the last attempt is aborted with `40001` or `40P01`, they throw that refusal.
+  - With none given, they throw `lostToConcurrentRequests()`: `409 CONFLICT` with the
+    filter's own message. That is what HTTP already answered, now also what a job or a
+    handler receives.
+- Any other error leaves unchanged, on the attempt that raised it. There is no catch-all.
+- The refusal carries no cause, so the driver's error, its statement and its parameters
+  go no further.
+- A loop of its own calls `refusingLostConflict(error)` at its exit, with the same rule.
+  The fees and subscription loops do, because they also retry a constraint a concurrent
+  write tripped.
+
+| Path                                                                                                  | Isolation      | Attempts  | Refused with           | Why                                                              |
+| ----------------------------------------------------------------------------------------------------- | -------------- | --------- | ---------------------- | ---------------------------------------------------------------- |
+| A hold (`CreateHoldUseCase`)                                                                          | SERIALIZABLE   | 10        | `UNIT_UNAVAILABLE`     | It claims nights                                                 |
+| A channel's allocation (`ChannelInventoryEntry.allocate`, INV-A7)                                     | SERIALIZABLE   | 10        | `UNIT_UNAVAILABLE`     | It claims nights                                                 |
+| An amendment (`AmendBookingUseCase`)                                                                  | SERIALIZABLE   | 10        | `UNIT_UNAVAILABLE`     | It claims new nights; see "Limits"                               |
+| An answer to a request (`DecideReservationUseCase`)                                                   | SERIALIZABLE   | 10        | `STALE_VERSION`        | It changes one booking as it was read (BOOK-025)                 |
+| A cancellation (`CancelBookingUseCase`)                                                               | SERIALIZABLE   | 10        | `STALE_VERSION`        | The same                                                         |
+| Stay progress (`RecordStayProgressUseCase`)                                                           | READ COMMITTED | 3         | `STALE_VERSION`        | The same                                                         |
+| Booking a hold (`CreateBookingUseCase`)                                                               | SERIALIZABLE   | 10        | `CONFLICT`             | Its hold already has the nights, so "unavailable" would be false |
+| Releasing a hold or a channel booking, a guest payment event, the expiry jobs, rates, ledger, payouts | as before      | as before | `CONFLICT`             | No code more precise                                             |
+| A calendar write: proposing a viewing, proposing a time, assigning                                    | READ COMMITTED | 5         | `ATTENDEE_UNAVAILABLE` | Only a clash waits in that constraint                            |
+| Fee and subscription loops (six use-cases, eight exits)                                               | READ COMMITTED | own       | `CONFLICT`             | No code more precise                                             |
+
+## The sweep
+
+Every area the brief named, read for where a transaction can be aborted under concurrency
+and whether the abort could reach a caller raw.
+
+- **Reservations and amendments.**
+  - Decide, cancel and amend retried and then rethrew raw; they now refuse as in the table.
+  - Stay progress did the same, at READ COMMITTED, where only `40P01` can occur.
+  - The hold and request expiry jobs now get the typed `CONFLICT`. A run still fails and
+    is retried at the next tick, as before.
+- **Listing fee periods.** They are written by a fee payment event
+  (`ApplyListingFeePaymentUseCase.apply`), invoice issue, disputes and reconciliation.
+  - All run at READ COMMITTED, so `40001` cannot occur.
+  - Their own loops retried `40P01` and rethrew the driver's error on the last attempt.
+    They now throw `CONFLICT`.
+  - The lapse job and fee publication run plain transactions with no retry. A `40P01`
+    there fails the run with the engine's message, which carries no statement, and the
+    filter answers `409 CONFLICT` over HTTP. Not changed.
+- **The subscription upgrade and the chargeback.** These are
+  `ChangeSubscriptionUseCase`'s loop (`subscriptions.use-cases.ts`) and the subscription
+  payment and dispute loop (`subscription-payments.ts`). They are the same case as fees:
+  READ COMMITTED, and a raw `40P01` on the last attempt. They now throw `CONFLICT`. So do
+  the subscribe loop and the billing job's per-subscription loop.
+- **The advertising budget trigger.** Not changed.
+  - A delivery is one statement at READ COMMITTED, so `40001` cannot occur.
+  - The trigger locks the organization, then the listing, then the campaign. Every
+    campaign change locks the organization first (`pmtp_ad_deliveries_charge`,
+    `1797100000000-Advertising.ts`). So a delivery cannot deadlock against a change.
+  - No retry is added. A `40P01` there would mean the documented lock order is broken, and
+    that should fail loudly, not be retried away.
+- **Referral attribution.** Not changed.
+  - It runs plain reads, then one `INSERT` into `referral_attributions`, with no row lock
+    taken before it, at READ COMMITTED.
+  - That cannot raise `40001`, and a single lock cannot form a deadlock cycle.
+  - `referral_attributions_once` answers a duplicate, as before. It runs as an outbox
+    handler, and the outbox retries any failure.
+
+## Logging
+
+| Where                                  | What it logged on this path                                                                          | Now                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `AllExceptionsFilter`                  | Code, method, path, correlation id; a stack only for a 5xx outside production. A lost race is a 409. | Unchanged                                                      |
+| `JobRuns`, the outbox relay            | `error.message`: for a driver error, the engine's sentence, with no statement                        | The refusal's message                                          |
+| `QueryLogger` (TypeORM console logger) | `query failed: <statement>` for every failed attempt, parameters dropped, in every environment       | `Database statement lost a race: SQLSTATE 40001`, no statement |
+
+`QueryLogger` writes straight to the console, past the structured logger's redaction. It
+is enabled for errors in production too. It never printed parameters. It did print the
+statement of every lost attempt, and it now prints none for `40001` or `40P01`.
+
+**Every other failed statement still prints its statement this way**, parameters dropped,
+in every environment. The brief limited this change to the two classes, so that is not
+changed here. It is recorded for a decision. A statement built with literals inlined,
+rather than bound, would put those values in the log.
+
+## Tests
+
+**Forced losses.** Each test makes one request lose every attempt it has, to a real
+engine abort, deterministically, and asserts the code it is refused with. These are the
+assertions the race tests could not make reliably.
+
+- **The stay paths:** `reservation-inventory.spec.ts`, "a stay path that loses every
+  attempt is refused with its own code (INV-A7, BOOK-025)". Five cases:
+
+  | Claimant                                                     | Row it must lock or change first | Refused with       |
+  | ------------------------------------------------------------ | -------------------------------- | ------------------ |
+  | A channel claiming a lapsed request's nights (INV-A7's race) | The lapsed request               | `UNIT_UNAVAILABLE` |
+  | A guest holding a lapsed hold's nights                       | The lapsed hold                  | `UNIT_UNAVAILABLE` |
+  | A guest amending into a lapsed hold's nights                 | The lapsed hold                  | `UNIT_UNAVAILABLE` |
+  | The front desk answering a request someone keeps writing     | The request                      | `STALE_VERSION`    |
+  | A guest cancelling a request someone keeps writing           | The request                      | `STALE_VERSION`    |
+  - **How each loses.** Two raw connections take turns holding the row's lock. The
+    claimant, at SERIALIZABLE, reaches the row and waits. The next connection queues
+    behind it, and the holder writes the row and commits. The engine then aborts the
+    claimant with a real `40001` ("concurrent update"). This repeats for exactly
+    `STAY_RETRY_ATTEMPTS` rounds.
+  - **What each case asserts:**
+    - the claimant never waits an eleventh time;
+    - its refusal is an `AppError` with the code and `409`, carrying no `driverError`
+      and no `query`;
+    - it wrote nothing: no allocation or hold of its own, and every request is still
+      requested;
+    - no two live allocations overlap.
+
+- **The calendar:** `viewings.spec.ts`, "refuses an assignment that loses every attempt
+  to a deadlock with ATTENDEE_UNAVAILABLE, never the driver's 40P01".
+  - **How it loses.** A raw connection holds an uncommitted assignment of the same agent
+    over part of the hour, and the assignment's insert waits on it. The connection then
+    inserts another overlapping assignment, which waits on the assignment's row. The
+    engine aborts the one that waited first, which is the assignment, with a real
+    `40P01`.
+  - **Five rounds.** Each of the connection's rows takes its own ten minutes, so they
+    never clash with each other.
+  - **What it asserts:** the same as each stay case, and no assignment written.
+
+- **The two race tests are unchanged.** They still demand exactly one winner and every
+  loser's code. They held only when retries happened to resolve in time; the forced tests
+  show the code holds when they do not.
+
+**Unit.**
+
+- `transaction.spec.ts`:
+  - the path's refusal on exhaustion;
+  - the default `CONFLICT`;
+  - another error on the last attempt keeping its path, with the refusal never called;
+  - no refusal when an attempt succeeds;
+  - the serializable form;
+  - `refusingLostConflict`.
+- One test was rewritten. It pinned "gives up after the attempts allowed, with the
+  engine's own error", which is the defect itself; it now pins the refusal.
+- `query-logger.spec.ts`:
+  - a lost race prints neither its statement nor its parameters;
+  - every other failure still takes the parent's path;
+  - nothing is printed when query errors are off.
+
+## Mutation run
+
+Each mutation was applied alone, its tests run, and the source restored
+(by a throwaway runner, not committed; the counts are vitest's own).
+
+| #   | Mutation                                                 | Tests run                            | With the mutation | What they received                              |
+| --- | -------------------------------------------------------- | ------------------------------------ | ----------------- | ----------------------------------------------- |
+| M01 | Drop the mapping: the helper rethrows the driver's error | the five forced stay losses          | 5 of 5 fail       | `QueryFailedError: could not serialize access…` |
+| M01 | The same                                                 | the forced calendar loss             | 1 of 1 fails      | `QueryFailedError: deadlock detected`           |
+| M01 | The same                                                 | `transaction.spec.ts`                | 3 of 9 fail       | the driver's error instead of the refusal       |
+| M02 | Drop the channel allocation's refusal                    | the channel against a lapsed request | 1 of 1 fails      | `CONFLICT`, not `UNIT_UNAVAILABLE`              |
+| M03 | Drop the hold's refusal                                  | the guest against a lapsed hold      | 1 of 1 fails      | `CONFLICT`, not `UNIT_UNAVAILABLE`              |
+| M04 | Drop the amendment's refusal                             | the amendment against a lapsed hold  | 1 of 1 fails      | `CONFLICT`, not `UNIT_UNAVAILABLE`              |
+| M05 | Drop the answer's refusal                                | the front desk's answer              | 1 of 1 fails      | `CONFLICT`, not `STALE_VERSION`                 |
+| M06 | Drop the cancellation's refusal                          | the guest's cancellation             | 1 of 1 fails      | `CONFLICT`, not `STALE_VERSION`                 |
+| M07 | Drop the calendar's refusal                              | the forced calendar loss             | 1 of 1 fails      | `CONFLICT`, not `ATTENDEE_UNAVAILABLE`          |
+| M08 | Retry one attempt more than the bound (`>` for `>=`)     | the channel against a lapsed request | 1 of 1 fails      | the claimant waited an eleventh time            |
+| M09 | `refusingLostConflict` returns the driver's error        | `transaction.spec.ts`                | 1 of 9 fails      | the driver's error                              |
+| M10 | `QueryLogger` treats a lost race like any other failure  | `query-logger.spec.ts`               | 1 of 3 fails      | the statement printed                           |
+
+Ten mutations, twelve runs, every run failed. Restored, the same tests pass:
+the five forced stay losses 5 of 5, inside `reservation-inventory.spec.ts` at 39 of 39;
+the forced calendar loss 1 of 1, inside `viewings.spec.ts` at 11 of 11;
+`transaction.spec.ts` 9 of 9; `query-logger.spec.ts` 3 of 3.
+
+## Runs before the pull request
+
+On one machine, one database suite at a time:
+
+| Suite                             | Tests       |
+| --------------------------------- | ----------- |
+| `reservation-inventory.spec.ts`   | 39 passed   |
+| `viewings.spec.ts`                | 11 passed   |
+| `stay-inventory.spec.ts`          | 26 passed   |
+| `listing-fees.spec.ts`            | 19 passed   |
+| `listing-fee-periods.spec.ts`     | 16 passed   |
+| `listing-fee-chargebacks.spec.ts` | 24 passed   |
+| `fee-reconciliation.spec.ts`      | 9 passed    |
+| `subscriptions.spec.ts`           | 25 passed   |
+| `subscription-endings.spec.ts`    | 79 passed   |
+| `advertising-budget.spec.ts`      | 9 passed    |
+| `referrals.spec.ts`               | 15 passed   |
+| The whole unit suite, 99 files    | 2809 passed |
+
+CI runs every suite on a clean checkout, and is the authority.
+
+## Limits
+
+- **`UNIT_UNAVAILABLE` on exhaustion can be pessimistic.** If every transaction a
+  claimant lost to was itself refused, the nights may be free when it is told they are
+  not. The refusal changes nothing, and the guest's next attempt succeeds. That is the
+  safe direction: a wrong refusal costs a retry, a wrong sale costs INV-A.
+- **An amendment contends on two things.** It locks its booking, then claims new nights,
+  and it is refused `UNIT_UNAVAILABLE` whichever it lost on. Losing ten attempts in a row
+  on one booking's row, rather than on contested nights, is not a case anyone has seen.
+- **Not forced by a test:**
+  - Stay progress's `STALE_VERSION`. At READ COMMITTED only a deadlock can abort it, and
+    no deterministic interleaving was written.
+  - The fee and subscription loops' `CONFLICT`, which `refusingLostConflict`'s unit test
+    covers.
+  - The paths that refuse with the default `CONFLICT`.
+- **Not taken: one lock per attendee or unit.** That would remove the calendar's
+  deadlocks and most serialization aborts before they happen. It changes how the stay
+  path is serialised (ADR-0002), which an error-handling fix should not.

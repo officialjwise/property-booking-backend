@@ -150,22 +150,35 @@ async function ensureNoOpenViewing(manager: EntityManager, organizationId: strin
   }
 }
 
-/** Runs work that may trip an attendee's calendar, naming the clash for what it is. */
+/** How many times a calendar write runs, counting the first. */
+export const CALENDAR_ATTEMPTS = 5;
+
 /**
  * A transaction that writes attendees' calendars (TRK-008). Two that insert
  * clashing assignments at the same instant can each find the other's row in
  * the exclusion constraint and wait on it, and the engine breaks the tie by
  * aborting one with a deadlock. That one runs again, and then meets the
- * winner's row and is refused as a clash, or finds it gone and succeeds:
- * the requester never sees the deadlock itself.
+ * winner's row and is refused as a clash, or finds it gone and succeeds.
+ *
+ * The deadlocks these transactions meet are that wait ("while checking
+ * exclusion constraint"), and only a clash waits there: one that loses all
+ * five attempts was racing another request for the same person's time, and
+ * is refused as that clash (`ATTENDEE_UNAVAILABLE`). The requester never
+ * sees the deadlock itself. Each deadlock costs the
+ * engine's `deadlock_timeout` (a second) before it is broken, which is why
+ * the budget is five and not the stay path's ten.
  */
 function calendarTransaction<T>(
   dataSource: DataSource,
   work: (manager: EntityManager) => Promise<T>,
 ): Promise<T> {
-  return runWithConflictRetry(dataSource, work, { maxAttempts: 5 });
+  return runWithConflictRetry(dataSource, work, {
+    maxAttempts: CALENDAR_ATTEMPTS,
+    refusal: attendeeUnavailable,
+  });
 }
 
+/** Runs work that may trip an attendee's calendar, naming the clash for what it is. */
 async function mappingCalendarClash<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();

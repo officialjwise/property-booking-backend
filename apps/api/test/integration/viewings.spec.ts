@@ -7,6 +7,8 @@ import {
   ViewingOutcome,
   ViewingStatus,
 } from '@officialjwise/property-booking-contracts';
+import { Client } from 'pg';
+import { AppError } from '../../src/common/errors/app-error';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
 import { AssignLeadUseCase } from '../../src/modules/leads/application/lead.use-cases';
 import { ReleasePreciseAddressUseCase } from '../../src/modules/listings/application/public-listings';
@@ -15,6 +17,7 @@ import { RecordTravelStatusUseCase } from '../../src/modules/viewings/applicatio
 import { UpdateViewingSettingsUseCase } from '../../src/modules/viewings/application/viewing-settings.use-cases';
 import {
   AssignViewingUseCase,
+  CALENDAR_ATTEMPTS,
   CancelViewingUseCase,
   CompleteViewingUseCase,
   ConfirmViewingUseCase,
@@ -224,6 +227,103 @@ describe('viewings (TRK-001 to TRK-015)', () => {
       [world.agent.userId],
     );
     expect(history!.n).toBe(2);
+  });
+
+  /**
+   * The race above is the one CI lost on 2026-12-18 (24f94e7): an
+   * assignment was chosen as a deadlock's victim on every one of its
+   * attempts, and its caller got the driver's `40P01` instead of
+   * `ATTENDEE_UNAVAILABLE`. The calendar held; the loser was answered in the
+   * wrong words.
+   *
+   * Here the assignment loses every attempt on purpose, to a real deadlock.
+   * A raw connection holds an uncommitted assignment of the same agent that
+   * overlaps the hour, so the assignment's insert waits on it in the
+   * exclusion constraint. The connection then inserts another overlapping
+   * assignment, which waits on the assignment's row: each waits on the
+   * other, and the engine aborts the one that waited first, the
+   * assignment, with `40P01`. Each of the connection's rows takes its own
+   * ten minutes of the hour, so they never clash with each other. It runs
+   * again, waits again, and loses again, for exactly `CALENDAR_ATTEMPTS`
+   * rounds.
+   */
+  it('refuses an assignment that loses every attempt to a deadlock with ATTENDEE_UNAVAILABLE, never the driver’s 40P01 (TRK-008)', async () => {
+    const viewings: string[] = [];
+    for (let index = 0; index <= CALENDAR_ATTEMPTS + 1; index += 1) {
+      const subject = await (await person(harness, `loser-${index}@public.test`)).subject();
+      await enquire(harness, subject, world.rentListingId);
+      viewings.push((await request(subject, 24 * 60)).viewing.id);
+    }
+    const [target, ...others] = viewings;
+    const rival = new Client({ connectionString: process.env.DATABASE_URL });
+    await rival.connect();
+    const { rows } = await rival.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    const rivalPid = rows[0]!.pid;
+    /** The agent at slice `index` of the target's hour, on another viewing, uncommitted. */
+    const clash = (index: number) =>
+      rival.query(
+        `INSERT INTO viewing_assignments
+           (id, organization_id, viewing_id, user_id, role, period, assigned_at, assigned_by, ended_at)
+         SELECT $1, organization_id, $2, $3, 'assignee',
+                tstzrange(starts_at + $4 * interval '10 minutes',
+                          starts_at + ($4 + 1) * interval '10 minutes', '[)'),
+                now(), NULL, NULL
+           FROM viewings WHERE id = $5`,
+        [randomUUID(), others[index], world.agent.userId, index, target],
+      );
+    /** The backend waiting on the rival's lock, or null once the assignment has settled. */
+    const waitingOnRival = async (done: () => boolean): Promise<number | null> => {
+      for (let attempt = 0; attempt < 500; attempt += 1) {
+        if (done()) return null;
+        const [row] = await query<Array<{ pid: number }>>(
+          `SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) LIMIT 1`,
+          [rivalPid],
+        );
+        if (row) return row.pid;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error('nothing waited on the rival');
+    };
+
+    let refused: unknown;
+    try {
+      await rival.query('BEGIN');
+      await clash(0);
+
+      let settled = false;
+      const outcome = use(AssignViewingUseCase)
+        .execute(agent, target!, { assigneeUserId: world.agent.userId, secondAttendeeUserId: null })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        )
+        .finally(() => {
+          settled = true;
+        });
+
+      for (let round = 1; round <= CALENDAR_ATTEMPTS; round += 1) {
+        expect(await waitingOnRival(() => settled), `attempt ${round} never waited`).not.toBeNull();
+        // Closes the cycle; returns once the engine has aborted the assignment.
+        await clash(round);
+      }
+
+      // No attempt is left: the assignment does not wait again, and is refused.
+      expect(await waitingOnRival(() => settled)).toBeNull();
+      refused = await outcome;
+    } finally {
+      await rival.query('ROLLBACK');
+      await rival.end();
+    }
+
+    expect(refused).toBeInstanceOf(AppError);
+    expect(refused).toMatchObject({ code: ErrorCode.ATTENDEE_UNAVAILABLE, httpStatus: 409 });
+    expect(refused).not.toHaveProperty('driverError');
+    expect(refused).not.toHaveProperty('query');
+    const [held] = await query<Array<{ n: number }>>(
+      `SELECT count(*)::int AS n FROM viewing_assignments WHERE user_id = $1`,
+      [world.agent.userId],
+    );
+    expect(held!.n).toBe(0);
   });
 
   it('back-to-back viewings do not clash; an unlicensed member only ever attends second (TRK-009, TRK-010)', async () => {

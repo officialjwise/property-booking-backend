@@ -10,7 +10,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { notFound } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
@@ -128,7 +128,7 @@ export class ApplyListingFeePaymentUseCase implements OnModuleInit {
         const lost =
           isRetryableConflict(error) ||
           (refusal !== null && LOST_TO_A_CONCURRENT_PAYMENT.has(refusal));
-        if (!lost || attempt === APPLY_ATTEMPTS) throw error;
+        if (!lost || attempt === APPLY_ATTEMPTS) throw refusingLostConflict(error);
       }
     }
   }

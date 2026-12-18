@@ -19,7 +19,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, In, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { AppError, notFound } from '@/common/errors/app-error';
 import { canonicalDigest } from '@/common/idempotency/idempotency.service';
 import { decodeCursor, toCursorPage } from '@/common/pagination/cursor';
@@ -212,7 +212,7 @@ export class ApplyListingFeeDisputeUseCase implements OnModuleInit {
         const lost =
           isRetryableConflict(error) ||
           (refusal !== null && LOST_TO_A_CONCURRENT_WRITE.has(refusal));
-        if (!lost || attempt === APPLY_ATTEMPTS) throw error;
+        if (!lost || attempt === APPLY_ATTEMPTS) throw refusingLostConflict(error);
       }
     }
   }

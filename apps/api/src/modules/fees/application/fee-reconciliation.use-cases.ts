@@ -13,7 +13,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { isRetryableConflict } from '@/common/database/transaction';
+import { isRetryableConflict, refusingLostConflict } from '@/common/database/transaction';
 import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
 import { canonicalDigest } from '@/common/idempotency/idempotency.service';
 import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
@@ -224,7 +224,7 @@ export class RunFeeReconciliationUseCase {
         const lost =
           isRetryableConflict(error) ||
           databaseRefusal(error) === 'fee_reconciliation_runs_once_per_result';
-        if (!lost || attempt === RUN_ATTEMPTS) throw error;
+        if (!lost || attempt === RUN_ATTEMPTS) throw refusingLostConflict(error);
       }
     }
   }

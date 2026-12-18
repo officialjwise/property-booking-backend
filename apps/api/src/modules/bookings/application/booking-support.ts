@@ -78,6 +78,14 @@ export function unitUnavailable(): AppError {
   return new AppError(ErrorCode.UNIT_UNAVAILABLE, 'Those dates are not available.');
 }
 
+/**
+ * A change to a booking that lost every attempt to concurrent writes on it:
+ * the refusal an answer to a booking as it was read already gives.
+ */
+export function bookingChanged(): AppError {
+  return new AppError(ErrorCode.STALE_VERSION, 'The booking has changed since you read it.');
+}
+
 /** Runs `work`, turning the inventory's refusal into `UNIT_UNAVAILABLE`. */
 export async function claimingInventory<T>(work: () => Promise<T>): Promise<T> {
   try {

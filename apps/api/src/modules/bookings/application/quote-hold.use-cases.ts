@@ -249,7 +249,7 @@ export class CreateHoldUseCase {
         });
         return hold;
       },
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS, refusal: unitUnavailable },
     );
   }
 }
@@ -316,7 +316,7 @@ export class ReleaseHoldUseCase {
         }
         await this.holds.end(manager, hold, HoldStatus.Released, now);
       },
-      STAY_RETRY_ATTEMPTS,
+      { maxAttempts: STAY_RETRY_ATTEMPTS },
     );
   }
 
