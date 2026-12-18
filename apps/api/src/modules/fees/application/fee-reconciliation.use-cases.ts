@@ -163,7 +163,7 @@ export interface FeeReconciliationRunRecord {
   readonly replayed: boolean;
 }
 
-const RUN_ATTEMPTS = 3;
+export const RUN_ATTEMPTS = 3;
 
 /**
  * Compares what the platform recorded moving on a settlement date with the

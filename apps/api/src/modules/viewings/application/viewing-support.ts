@@ -215,7 +215,7 @@ export function attendeeUnavailable(): AppError {
 }
 
 /**
- * Who attends a viewing, and their calendars (TRK-008 to TRK-010).
+ * Who attends a viewing, and their calendars (TRK-003, TRK-009, TRK-010).
  *
  * A current assignment blocks its person's calendar for the slot; the
  * database refuses a second current assignment overlapping it

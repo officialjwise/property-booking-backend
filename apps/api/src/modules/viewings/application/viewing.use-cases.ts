@@ -154,7 +154,7 @@ async function ensureNoOpenViewing(manager: EntityManager, organizationId: strin
 export const CALENDAR_ATTEMPTS = 5;
 
 /**
- * A transaction that writes attendees' calendars (TRK-008). Two that insert
+ * A transaction that writes attendees' calendars (TRK-003). Two that insert
  * clashing assignments at the same instant can each find the other's row in
  * the exclusion constraint and wait on it, and the engine breaks the tie by
  * aborting one with a deadlock. That one runs again, and then meets the
@@ -940,7 +940,7 @@ export class CompleteViewingUseCase {
 }
 
 /**
- * `PUT /viewings/{viewingId}/assignment`. TRK-008 to TRK-010. Names who
+ * `PUT /viewings/{viewingId}/assignment`. TRK-003, TRK-009, TRK-010. Names who
  * attends, replacing whoever did. Each must be eligible now and free for
  * the slot; the database refuses a clash in anyone's calendar. Replacing
  * the assignee ends any live tracking they were sharing (INV-C5).

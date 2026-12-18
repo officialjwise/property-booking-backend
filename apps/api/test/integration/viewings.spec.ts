@@ -160,7 +160,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     expect(enquiry.enquiry.id).not.toBe(otherEnquiry.enquiry.id);
   });
 
-  it('never books an attendee into two viewings at once, however the requests interleave (TRK-008 to TRK-010)', async () => {
+  it('never books an attendee into two viewings at once, however the requests interleave (TRK-003, TRK-009)', async () => {
     // Six people each ask to see the house at the same hour.
     const subjects: UserSubject[] = [];
     for (let index = 0; index < 6; index += 1) {
@@ -247,7 +247,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
    * again, waits again, and loses again, for exactly `CALENDAR_ATTEMPTS`
    * rounds.
    */
-  it('refuses an assignment that loses every attempt to a deadlock with ATTENDEE_UNAVAILABLE, never the driver’s 40P01 (TRK-008)', async () => {
+  it('refuses an assignment that loses every attempt to a deadlock with ATTENDEE_UNAVAILABLE, never the driver’s 40P01 (TRK-003)', async () => {
     const viewings: string[] = [];
     for (let index = 0; index <= CALENDAR_ATTEMPTS + 1; index += 1) {
       const subject = await (await person(harness, `loser-${index}@public.test`)).subject();
