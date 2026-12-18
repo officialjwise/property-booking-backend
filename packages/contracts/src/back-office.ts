@@ -265,3 +265,70 @@ export interface AuditEventView {
   /** Finds everything one request did. */
   readonly correlationId: string;
 }
+
+/* ----------------------------------------------- resetting two-step verification */
+
+/**
+ * ACC-030: where a staff reset of someone's two-step verification stands.
+ * `pending` waits for a second administrator; `expired` is a pending request
+ * nobody completed within a day, and is read as such from that moment.
+ */
+export const MfaResetStatus = {
+  Pending: 'pending',
+  Completed: 'completed',
+  Refused: 'refused',
+  Expired: 'expired',
+} as const;
+export type MfaResetStatus = (typeof MfaResetStatus)[keyof typeof MfaResetStatus];
+
+/**
+ * `POST /admin/users/{userId}/mfa-resets`. An administrator or support agent,
+ * freshly re-authenticated, asks for the reset. Nothing changes on the
+ * account yet; its owner is told at once, at the account's own address.
+ */
+export interface MfaResetRequest {
+  /** Why, for the audit trail: the support case, and what the person said. 3 to 500 characters. */
+  readonly reason: string;
+}
+
+/**
+ * `POST /admin/mfa-resets/{resetId}/approvals`. A different administrator,
+ * freshly re-authenticated, who has checked the person's identity out of
+ * band, completes the reset.
+ */
+export interface MfaResetApproval {
+  /** How the identity was checked, and when: a video call, an identity document seen. 3 to 500 characters. */
+  readonly identityCheck: string;
+}
+
+/** `POST /admin/mfa-resets/{resetId}/refusals`. Any administrator, or the support agent who asked. */
+export interface MfaResetRefusal {
+  /** 3 to 500 characters. */
+  readonly reason: string;
+}
+
+/** `GET /admin/mfa-resets`. Pending first by default, oldest first. */
+export interface MfaResetsQuery extends CursorPageQuery {
+  readonly status?: MfaResetStatus;
+  readonly userId?: Uuid;
+}
+
+/** A reset request, as staff see it. Never a secret, a code or a factor. */
+export interface MfaResetView {
+  readonly id: Uuid;
+  /** Whose two-step verification. */
+  readonly userId: Uuid;
+  readonly status: MfaResetStatus;
+  readonly reason: string;
+  readonly requestedBy: Uuid;
+  readonly requestedAt: IsoDateTime;
+  /** A pending request lapses at this instant. */
+  readonly expiresAt: IsoDateTime;
+  /** Who completed or refused it. Null while pending, and for a request that lapsed. */
+  readonly decidedBy: Uuid | null;
+  readonly decidedAt: IsoDateTime | null;
+  /** How the second administrator checked the person. Set when completed. */
+  readonly identityCheck: string | null;
+  /** Why it was refused. Set when refused. */
+  readonly refusalReason: string | null;
+}

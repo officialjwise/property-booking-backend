@@ -9,6 +9,10 @@ import type { FindOptionsWhere } from 'typeorm';
 import { AuditEventEntity } from '../../src/modules/audit/infrastructure/audit-event.entity';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
 import { GrantPlatformRoleUseCase } from '../../src/modules/identity/application/administration/grant-platform-role.use-case';
+import {
+  ApproveMfaResetUseCase,
+  RequestMfaResetUseCase,
+} from '../../src/modules/identity/application/administration/mfa-resets';
 import { ReinstateAccountUseCase } from '../../src/modules/identity/application/administration/reinstate-account.use-case';
 import { RevokePlatformRoleUseCase } from '../../src/modules/identity/application/administration/revoke-platform-role.use-case';
 import { SuspendAccountUseCase } from '../../src/modules/identity/application/administration/suspend-account.use-case';
@@ -243,6 +247,105 @@ describe('staff acting on accounts', () => {
           (status) => status === UserStatus.Active,
         ),
       ).toHaveLength(1);
+    });
+  });
+
+  describe('resetting two-step verification (ACC-030)', () => {
+    const CHECK = 'Video call; passport matched the account.';
+    const requestReset = (actor: UserSubject, userId: string) =>
+      use(RequestMfaResetUseCase).execute(actor, userId, REASON, ORIGIN);
+    const approveReset = (actor: UserSubject, resetId: string) =>
+      use(ApproveMfaResetUseCase).execute(actor, resetId, CHECK, ORIGIN);
+    const liveFactors = (userId: string) =>
+      harness.dataSource.query<Array<{ count: string }>>(
+        `SELECT count(*) FROM mfa_factors WHERE user_id = $1 AND status = 'active'`,
+        [userId],
+      );
+
+    async function lockedOut(email: string): Promise<string> {
+      const userId = await createActiveUser(harness, email);
+      await enableTotp(harness, await signIn(harness, email));
+      return userId;
+    }
+
+    it('is refused by the database without two people, an identity check, or in time', async () => {
+      const asker = await staffSubject('asker@example.test', [PlatformRole.SupportAgent]);
+      const person = await lockedOut('person@example.test');
+      const { request } = await requestReset(asker.subject, person);
+      // `at` is a fixed SQL expression of this test's, never input.
+      const complete = (
+        decidedBy: string,
+        check: string | null,
+        at = "requested_at + interval '1 hour'",
+      ) =>
+        harness.dataSource.query(
+          `UPDATE mfa_reset_requests
+              SET status = 'completed', decided_by = $2, identity_check = $3, decided_at = ${at}
+            WHERE id = $1`,
+          [request.id, decidedBy, check],
+        );
+
+      await expect(complete(asker.userId, CHECK)).rejects.toThrow(/mfa_reset_requests_two_people/);
+      await expect(complete(person, CHECK)).rejects.toThrow(/mfa_reset_requests_two_people/);
+      const other = await createActiveUser(harness, 'other@example.test');
+      await expect(complete(other, null)).rejects.toThrow(/mfa_reset_requests_checked/);
+      await expect(complete(other, CHECK, 'expires_at')).rejects.toThrow(
+        /mfa_reset_requests_in_time/,
+      );
+      await expect(
+        harness.dataSource.query(
+          `INSERT INTO mfa_reset_requests (id, user_id, reason, requested_by, requested_at, expires_at)
+           VALUES (gen_random_uuid(), $1, 'Another', $2, now(), now() + interval '1 day')`,
+          [person, other],
+        ),
+      ).rejects.toThrow(/mfa_reset_requests_one_pending/);
+      await expect(
+        harness.dataSource.query(
+          `INSERT INTO mfa_reset_requests (id, user_id, reason, requested_by, requested_at, expires_at)
+           VALUES (gen_random_uuid(), $1, 'Myself', $1, now(), now() + interval '1 day')`,
+          [other],
+        ),
+      ).rejects.toThrow(/mfa_reset_requests_not_own/);
+      expect(await liveFactors(person)).toEqual([{ count: '1' }]);
+    });
+
+    it('is completed once when two administrators complete it at once', async () => {
+      const asker = await staffSubject('asker@example.test', [PlatformRole.SupportAgent]);
+      const first = await staffSubject('first@example.test', [PlatformRole.Administrator]);
+      const second = await staffSubject('second@example.test', [PlatformRole.Administrator]);
+      const person = await lockedOut('person@example.test');
+      const { request } = await requestReset(asker.subject, person);
+
+      const results = await Promise.allSettled([
+        approveReset(first.subject, request.id),
+        approveReset(second.subject, request.id),
+      ]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+        reason: { code: ErrorCode.CONFLICT },
+      });
+      expect(await liveFactors(person)).toEqual([{ count: '0' }]);
+    });
+
+    it('never leaves a staff role without a second factor, whichever of a grant and a reset wins', async () => {
+      const asker = await staffSubject('asker@example.test', [PlatformRole.SupportAgent]);
+      const granter = await staffSubject('granter@example.test', [PlatformRole.Administrator]);
+      const resetter = await staffSubject('resetter@example.test', [PlatformRole.Administrator]);
+      const person = await lockedOut('person@example.test');
+      const { request } = await requestReset(asker.subject, person);
+
+      const [granted, reset] = await Promise.allSettled([
+        grant(granter.subject, person),
+        approveReset(resetter.subject, request.id),
+      ]);
+
+      expect([granted.status, reset.status].sort()).toEqual(['fulfilled', 'rejected']);
+      const roles = await count(UserPlatformRoleEntity, { userId: person });
+      const factors = Number((await liveFactors(person))[0]!.count);
+      // The grant first: the reset refuses a staff account. The reset first:
+      // the grant refuses an account without two-step verification.
+      expect([roles, factors]).toEqual(granted.status === 'fulfilled' ? [1, 1] : [0, 0]);
     });
   });
 

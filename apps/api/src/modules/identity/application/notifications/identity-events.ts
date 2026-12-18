@@ -73,6 +73,12 @@ export const SecurityNotice = {
   PlatformRoleRevoked: 'platform_role_revoked',
   AccountSuspended: 'account_suspended',
   AccountReinstated: 'account_reinstated',
+  /** ACC-030: staff asked for the account's two-step verification to be reset. */
+  MfaResetRequested: 'mfa_reset_requested',
+  /** ACC-030: a second administrator completed it. */
+  MfaReset: 'mfa_reset',
+  /** ACC-030: the request was refused or withdrawn, and nothing changed. */
+  MfaResetRefused: 'mfa_reset_refused',
 } as const;
 export type SecurityNotice = (typeof SecurityNotice)[keyof typeof SecurityNotice];
 

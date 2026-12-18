@@ -114,6 +114,23 @@ export interface ModerationDecisionRequest {
 }
 
 /**
+ * `POST /moderation-takedowns`. ADM-019: a platform administrator or a
+ * moderator takes published content down at once, without waiting for a
+ * report. It is a decision like any other: the organization is told the
+ * category and the reason, and may appeal it once, to someone else
+ * (ADM-022, TRU-030). Overturned, the content is restored (ADM-023). An open
+ * report of the same content is decided by it.
+ */
+export interface DirectTakedownRequest {
+  readonly contentType: ModeratedContentType;
+  readonly contentId: Uuid;
+  /** The category the organization is told (ADM-019, ADM-022). */
+  readonly reasonCode: ReportReason;
+  /** Shown to the content's owner (TRU-029). 3 to 500 characters. */
+  readonly reason: string;
+}
+
+/**
  * A decision about an organization's content, with the reason: what `POST
  * /moderation-flags/{id}/decisions` made, and what `GET
  * /organizations/{id}/moderation-decisions` shows the organization's members

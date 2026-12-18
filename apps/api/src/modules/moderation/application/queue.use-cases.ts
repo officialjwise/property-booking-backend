@@ -24,6 +24,7 @@ import type {
   ModerationDecisionEntity,
 } from '../infrastructure/moderation.entities';
 import { ModerationTables } from '../infrastructure/moderation-tables';
+import { worstReason } from '../domain/moderation';
 import { TakedownHooks } from './takedown-hooks';
 import {
   MODERATION_AGGREGATE,
@@ -289,6 +290,7 @@ export class DecideModerationFlagUseCase {
         contentId: found.contentId,
         action: input.action,
         reason: input.reason,
+        reasonCode: input.action === ModerationAction.TakeDown ? worstReason(found.reasons) : null,
         decidedBy: subject.userId,
         decidedAt: now,
       });
@@ -326,6 +328,7 @@ export class DecideModerationFlagUseCase {
           contentType: found.contentType,
           contentId: found.contentId,
           reason: input.reason,
+          reasonCode: decision.reasonCode ?? undefined,
           takenDownAt: now.toISOString(),
         };
         await this.outbox.publish(

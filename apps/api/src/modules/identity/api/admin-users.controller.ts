@@ -21,6 +21,7 @@ import {
   PlatformRole,
   type AccountStatusChangeResponse,
   type CursorPage,
+  type MfaResetView,
   type PersonDetailView,
   type PersonView,
   type PlatformRoleAssignmentView,
@@ -35,6 +36,7 @@ import {
   type UserSubject,
 } from '@/modules/authorization/public';
 import { GrantPlatformRoleUseCase } from '../application/administration/grant-platform-role.use-case';
+import { RequestMfaResetUseCase } from '../application/administration/mfa-resets';
 import { PeopleDirectory } from '../application/administration/people-directory';
 import { ReinstateAccountUseCase } from '../application/administration/reinstate-account.use-case';
 import { RevokePlatformRoleUseCase } from '../application/administration/revoke-platform-role.use-case';
@@ -43,6 +45,8 @@ import type { RequestOrigin } from '../application/shared/request-origin';
 import {
   AccountStatusChangeRequestDto,
   AccountStatusChangeResponseDto,
+  MfaResetRequestDto,
+  MfaResetViewDto,
   PeopleQueryDto,
   PersonDetailViewDto,
   PersonPageDto,
@@ -52,6 +56,7 @@ import {
 import { Origin } from './origin.decorator';
 import {
   presentAccountStatusChange,
+  presentMfaReset,
   presentPerson,
   presentPersonDetail,
   presentRoleAssignment,
@@ -89,6 +94,7 @@ export class AdminUsersController {
     private readonly reinstateAccount: ReinstateAccountUseCase,
     private readonly grantRole: GrantPlatformRoleUseCase,
     private readonly revokeRole: RevokePlatformRoleUseCase,
+    private readonly requestMfaReset: RequestMfaResetUseCase,
   ) {}
 
   @Get()
@@ -230,5 +236,39 @@ export class AdminUsersController {
     @Origin() origin: RequestOrigin,
   ): Promise<void> {
     await this.revokeRole.execute(subject, userId, role, origin);
+  }
+
+  @Post(':userId/mfa-resets')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'Ask for a person’s two-step verification to be reset',
+    description:
+      'ACC-030, the first of two people. For someone who lost their authenticator and their recovery codes. ' +
+      'Administrators and support agents, with a fresh step-up, never for themselves. Nothing on the account ' +
+      'changes yet: a different administrator completes it, having checked the person’s identity out of band, ' +
+      'at `POST /admin/mfa-resets/{resetId}/approvals`, within a day. The person is told at once, at the ' +
+      'account’s own address. A staff account is refused: take its staff roles away first.',
+  })
+  @ApiCreatedResponse({ type: MfaResetViewDto })
+  @ApiErrors(
+    [403, `${ROLE_REFUSALS[1]}; STEP_UP_REQUIRED without a fresh step-up`],
+    [404, 'No such account'],
+    [
+      409,
+      'The account is not active, has no two-step verification, holds a staff role, or already has a reset waiting',
+    ],
+    [422, 'userId is not a UUID, or the reason is missing'],
+  )
+  async requestReset(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() body: MfaResetRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<MfaResetView> {
+    return presentMfaReset(
+      await this.requestMfaReset.execute(subject, userId, body.reason, origin),
+    );
   }
 }

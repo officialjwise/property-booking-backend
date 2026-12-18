@@ -327,6 +327,7 @@ export class DecideModerationAppealUseCase {
           contentId: decision.contentId,
           action: ModerationAction.Restore,
           reason: input.reason,
+          reasonCode: null,
           decidedBy: subject.userId,
           decidedAt: now,
         });

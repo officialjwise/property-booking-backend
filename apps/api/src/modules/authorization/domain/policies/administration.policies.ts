@@ -10,6 +10,10 @@ type AdministrationAction =
   | 'user.reinstate'
   | 'platform_role.grant'
   | 'platform_role.revoke'
+  | 'mfa_reset.request'
+  | 'mfa_reset.approve'
+  | 'mfa_reset.refuse'
+  | 'mfa_reset.read'
   | 'platform_overview.read'
   | 'person_directory.read'
   | 'organization_directory.read'
@@ -68,6 +72,25 @@ export const ADMINISTRATION_POLICIES: AreaPolicies<AdministrationAction> = {
       () => isNotImpersonated(subject),
       () => isNotSelf(subject, assignment.userId),
     ),
+  // ACC-030: asking is an enforcer's, as a suspension is, under the same
+  // rules; completing is a second administrator's, never the asker's.
+  'mfa_reset.request': (subject, account) => mayRestrict(subject, account),
+  'mfa_reset.approve': (subject, reset) =>
+    firstDenial(
+      () => holdsRole(subject, ROLE_ADMINISTRATORS),
+      () => isNotImpersonated(subject),
+      () => isNotSelf(subject, reset.userId),
+      () => isNotSelf(subject, reset.requestedBy),
+    ),
+  // Any enforcer who may ask may also refuse, the asker included: that is
+  // withdrawing it. Refusing changes nothing on the account.
+  'mfa_reset.refuse': (subject, reset) =>
+    mayRestrict(subject, {
+      type: 'managed_account',
+      id: reset.userId,
+      platformRoles: reset.platformRoles,
+    }),
+  'mfa_reset.read': (subject) => holdsRole(subject, ACCOUNT_ENFORCERS),
   // Counts alone, of no one in particular: the one read the analyst has.
   'platform_overview.read': (subject) => holdsRole(subject, Object.values(PlatformRole)),
   'person_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.people),

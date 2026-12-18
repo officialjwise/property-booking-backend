@@ -40,6 +40,19 @@ export interface ManagedAccountResource {
   readonly platformRoles: readonly PlatformRole[];
 }
 
+/**
+ * A request to reset a person's two-step verification (ACC-030). It carries
+ * who asked, because whoever completes it must be someone else, and the
+ * staff roles the account holds, because a staff account answers to
+ * administrators alone.
+ */
+export interface MfaResetRequestResource {
+  readonly type: 'mfa_reset_request';
+  readonly userId: string;
+  readonly requestedBy: string;
+  readonly platformRoles: readonly PlatformRole[];
+}
+
 /** A platform role, held or to be held by a person. */
 export interface PlatformRoleAssignmentResource {
   readonly type: 'platform_role_assignment';
@@ -254,6 +267,7 @@ export type Resource =
   | SessionResource
   | MfaFactorResource
   | ManagedAccountResource
+  | MfaResetRequestResource
   | PlatformRoleAssignmentResource
   | OrganizationResource
   | MembershipResource
@@ -285,6 +299,10 @@ export const ACTION_RESOURCE_TYPES = {
   'user.reinstate': 'managed_account',
   'platform_role.grant': 'platform_role_assignment',
   'platform_role.revoke': 'platform_role_assignment',
+  'mfa_reset.request': 'managed_account',
+  'mfa_reset.approve': 'mfa_reset_request',
+  'mfa_reset.refuse': 'mfa_reset_request',
+  'mfa_reset.read': 'platform_setting',
   'platform_overview.read': 'platform_setting',
   'person_directory.read': 'platform_setting',
   'organization_directory.read': 'platform_setting',
@@ -341,6 +359,7 @@ export const ACTION_RESOURCE_TYPES = {
   'moderation_flag.read': 'moderation_flag',
   'moderation_flag.claim': 'moderation_flag',
   'moderation_flag.decide': 'moderation_flag',
+  'moderation.take_down': 'moderated_content',
   'moderation_decision.list': 'organization',
   'moderation_appeal.create': 'moderation_decision',
   'moderation_appeal.decide': 'moderation_appeal',

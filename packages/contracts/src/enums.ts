@@ -215,7 +215,11 @@ export const OrganizationNoticeKind = {
   MandateRevoked: 'mandate_revoked',
   MandateExpired: 'mandate_expired',
   VerificationExpired: 'verification_expired',
-  /** Content of the organization's was taken down, with the moderator's reason (TRU-029). */
+  /**
+   * Content of the organization's was taken down, with the moderator's reason (TRU-029). `details.reasonCode`
+   * is its category, a `ReportReason` (ADM-022), absent from notices written before 2026-12-18. `reference` is
+   * the decision: its administrators appeal at `POST /moderation-decisions/{reference.id}/appeals`.
+   */
   ContentTakenDown: 'content_taken_down',
   /** Its appeal was decided: upheld, so the content stays down, or overturned and restored (TRU-031). */
   ModerationAppealDecided: 'moderation_appeal_decided',
@@ -620,6 +624,12 @@ export const AuditAction = {
   AuthMfaRecoveryCodeUsed: 'auth.mfa.recovery_code_used',
   /** A code or recovery code that had already been accepted was presented again, and refused. */
   AuthMfaCodeReplayed: 'auth.mfa.code_replayed',
+  /** ACC-030: a member of staff asked for a person's two-step verification to be reset. */
+  AuthMfaResetRequested: 'auth.mfa.reset_requested',
+  /** ACC-030: a second administrator checked the person out of band, and the reset took effect. */
+  AuthMfaReset: 'auth.mfa.reset',
+  /** ACC-030: a reset request was refused, or withdrawn, before it took effect. */
+  AuthMfaResetRefused: 'auth.mfa.reset_refused',
   UserSuspended: 'user.suspended',
   UserReinstated: 'user.reinstated',
   UserPlatformRoleGranted: 'user.platform_role_granted',

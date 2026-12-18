@@ -358,6 +358,45 @@ describe('moderation and trust signals (TRU-022 to TRU-033)', () => {
       });
     });
 
+    it('tells a take-down under its worst reason, and the database refuses one without a category (ADM-019, ADM-022)', async () => {
+      await reportProfile(harness, await reporter('first'), organizationId, ReportReason.Spam);
+      const { decisionId } = await takenDownProfile(
+        harness,
+        await reporter('second'),
+        moderator,
+        organizationId,
+      );
+
+      const [row] = await harness.dataSource.query<Array<{ reason_code: string }>>(
+        `SELECT reason_code FROM moderation_decisions WHERE id = $1`,
+        [decisionId],
+      );
+      expect(row?.reason_code).toBe(ReportReason.Fraud);
+      const [event] = await events('moderation.content_taken_down');
+      expect(event!.payload).toMatchObject({ decisionId, reasonCode: ReportReason.Fraud });
+      await harness.deliverOutbox();
+      await harness.deliverOutbox();
+      const [told] = await notices(OrganizationNoticeKind.ContentTakenDown);
+      expect(told?.details).toMatchObject({ reasonCode: ReportReason.Fraud });
+
+      await expect(
+        harness.dataSource.query(
+          `INSERT INTO moderation_decisions (id, flag_id, organization_id, content_type, content_id,
+                                             action, reason, reason_code, decided_by, decided_at)
+           VALUES (gen_random_uuid(), NULL, $1, 'profile', $1, 'take_down', 'No category given', NULL, $2, now())`,
+          [organizationId, moderator.userId],
+        ),
+      ).rejects.toThrow(/moderation_decisions_takedown_coded/);
+      await expect(
+        harness.dataSource.query(
+          `INSERT INTO moderation_decisions (id, flag_id, organization_id, content_type, content_id,
+                                             action, reason, reason_code, decided_by, decided_at)
+           VALUES (gen_random_uuid(), NULL, $1, 'profile', $1, 'take_down', 'An unknown category', 'rude', $2, now())`,
+          [organizationId, moderator.userId],
+        ),
+      ).rejects.toThrow(/moderation_decisions_reason_code_valid/);
+    });
+
     it('shows the organization its take-downs and why, never who reported, and not its dismissals', async () => {
       const someone = await reporter('someone');
       await reportProfile(harness, someone, organizationId, ReportReason.Spam);

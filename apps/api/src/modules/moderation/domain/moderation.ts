@@ -18,6 +18,18 @@ const RANK: Readonly<Record<ModerationSeverity, number>> = {
   critical: 4,
 };
 
+/**
+ * ADM-019, ADM-022: the category a take-down of a reported item is told
+ * under. The first of the flag's most severe reasons, the one its severity
+ * comes from.
+ */
+export function worstReason(reasons: readonly ReportReason[]): ReportReason {
+  return reasons.reduce<ReportReason>(
+    (worst, next) => (RANK[SEVERITY_OF[next]] > RANK[SEVERITY_OF[worst]] ? next : worst),
+    reasons[0] ?? ReportReason.Other,
+  );
+}
+
 /** The most severe of a flag's reasons: a flag is as serious as its worst report. */
 export function severityOf(reasons: readonly ReportReason[]): ModerationSeverity {
   return reasons

@@ -2503,6 +2503,404 @@
         ]
       }
     },
+    "/api/v1/admin/users/{userId}/mfa-resets": {
+      "post": {
+        "description": "ACC-030, the first of two people. For someone who lost their authenticator and their recovery codes. Administrators and support agents, with a fresh step-up, never for themselves. Nothing on the account changes yet: a different administrator completes it, having checked the person’s identity out of band, at `POST /admin/mfa-resets/{resetId}/approvals`, within a day. The person is told at once, at the account’s own address. A staff account is refused: take its staff roles away first.",
+        "operationId": "AdminUsers_requestReset",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaResetRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaResetViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role, or for your own account; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; STEP_UP_REQUIRED without a fresh step-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is not active, has no two-step verification, holds a staff role, or already has a reset waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "userId is not a UUID, or the reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask for a person’s two-step verification to be reset",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/mfa-resets": {
+      "get": {
+        "description": "Oldest first. `status=pending` is the second administrator’s queue; a request nobody completed within a day is `expired`. Administrators and support agents.",
+        "operationId": "AdminMfaResets_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`pending` is the second administrator’s queue.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "completed",
+                "refused",
+                "expired"
+              ]
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "description": "One person’s requests.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaResetPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An unknown status, a userId that is not a UUID, or a bad cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reset requests",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/mfa-resets/{resetId}/approvals": {
+      "post": {
+        "description": "ACC-030, the second person: a platform administrator who did not ask for it, with a fresh step-up, having checked the person’s identity by a route other than this account. Removes every second factor and recovery code on the account and ends every session on it, at once. The person is told at the account’s own address, signs in with their password, and sets up two-step verification again.",
+        "operationId": "AdminMfaResets_approve",
+        "parameters": [
+          {
+            "name": "resetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaResetApprovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaResetViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN for the administrator who asked, or for one's own account; STEP_UP_REQUIRED without a fresh step-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already completed or refused, lapsed, or the account now holds a staff role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "resetId is not a UUID, or identityCheck is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Complete a reset, having checked who the person is",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/mfa-resets/{resetId}/refusals": {
+      "post": {
+        "description": "Any administrator, or a support agent for an ordinary account, the one who asked included. Nothing on the account changes; the person is told.",
+        "operationId": "AdminMfaResets_refuse",
+        "parameters": [
+          {
+            "name": "resetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaResetRefusalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaResetViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN for one's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already completed or refused, or lapsed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "resetId is not a UUID, or the reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refuse or withdraw a reset",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/logo": {
       "put": {
         "description": "Administrators only. Multipart, one field `file`: a JPEG or PNG, checked by its content, stripped of metadata and malware-scanned before anything is stored. An infected file is refused; a file no scanner could clear is kept `quarantined` and served to nobody.",
@@ -5191,6 +5589,94 @@
           }
         ],
         "summary": "Appeal a take-down",
+        "tags": [
+          "Moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation-takedowns": {
+      "post": {
+        "description": "ADM-019: a moderator or a platform administrator withdraws published content, a listing for one, without waiting for a report, with a category and a reason. It is unavailable to every public surface the moment this answers, a listing is withdrawn, and the organization is told the category and the reason (ADM-022). Its administrators may appeal once, at `POST /moderation-decisions/{decisionId}/appeals`, to a moderator other than whoever took it down; overturned, it is restored (ADM-023). An open report of the same content is decided by this.",
+        "operationId": "ModerationTakedowns_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectTakedownRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationDecisionViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN unless a moderator or a platform administrator, or while impersonating; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such content, or nobody outside its organization can see it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already taken down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take content down at once",
         "tags": [
           "Moderation"
         ]
@@ -28142,6 +28628,142 @@
           "grantedBy"
         ]
       },
+      "MfaResetRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Lost phone and recovery codes. Support case opened by phone, 18 December.",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Recorded in the audit trail. Never shown to the person."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "MfaResetViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose two-step verification."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "refused",
+              "expired"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "A pending request lapses at this instant."
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who completed or refused it. Null while pending, and for a request that lapsed."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "identityCheck": {
+            "type": "string",
+            "nullable": true,
+            "description": "How the second administrator checked the person. Set when completed."
+          },
+          "refusalReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it was refused. Set when refused."
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "status",
+          "reason",
+          "requestedBy",
+          "requestedAt",
+          "expiresAt",
+          "decidedBy",
+          "decidedAt",
+          "identityCheck",
+          "refusalReason"
+        ]
+      },
+      "MfaResetPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MfaResetViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "MfaResetApprovalDto": {
+        "type": "object",
+        "properties": {
+          "identityCheck": {
+            "type": "string",
+            "example": "Video call 18 December 14:10 UTC; passport matched the account name and photograph.",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "How you checked who the person is, by a route other than this account, and when. Recorded in the audit trail. Never shown to the person."
+          }
+        },
+        "required": [
+          "identityCheck"
+        ]
+      },
+      "MfaResetRefusalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Could not confirm the caller’s identity.",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Recorded in the audit trail. Never shown to the person."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "CreateOrganizationRequestDto": {
         "type": "object",
         "properties": {
@@ -29503,6 +30125,50 @@
         },
         "required": [
           "statement"
+        ]
+      },
+      "DirectTakedownRequestDto": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "media",
+              "review",
+              "profile"
+            ]
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "For a listing, its id; for a profile, the organization’s."
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "fraud",
+              "illegal_content",
+              "personal_data",
+              "misleading",
+              "offensive",
+              "spam",
+              "other"
+            ],
+            "description": "The category the organization is told (ADM-019, ADM-022)."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Shown to the content’s organization, with the category."
+          }
+        },
+        "required": [
+          "contentType",
+          "contentId",
+          "reasonCode",
+          "reason"
         ]
       },
       "ModerationDecisionPageDto": {

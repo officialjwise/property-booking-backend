@@ -54,6 +54,7 @@ const RESOURCES: { [A in ModerationAction]: ResourceFor<A> } = {
   'moderation_flag.read': { type: 'moderation_flag', organizationId: ORG },
   'moderation_flag.claim': { type: 'moderation_flag', organizationId: ORG },
   'moderation_flag.decide': { type: 'moderation_flag', organizationId: ORG },
+  'moderation.take_down': { type: 'moderated_content', organizationId: ORG },
   'moderation_decision.list': { type: 'organization', id: ORG },
   'moderation_appeal.create': { type: 'moderation_decision', organizationId: ORG },
   'moderation_appeal.decide': {
@@ -86,6 +87,8 @@ const MATRIX: { [K in ModerationAction]: readonly Outcome[] } = {
   'moderation_flag.read': [R, R, R, A, R, R, R, R],
   'moderation_flag.claim': [R, R, R, A, R, R, R, R],
   'moderation_flag.decide': [R, R, R, A, R, R, R, R],
+  // ADM-019: a moderator or a platform administrator, at once and in person.
+  'moderation.take_down': [R, R, R, A, R, A, R, R],
   'moderation_decision.list': [C, A, A, A, C, C, C, A],
   'moderation_appeal.create': [C, R, A, C, C, C, C, R],
   'moderation_appeal.decide': [R, R, R, A, R, R, R, R],

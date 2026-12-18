@@ -166,6 +166,33 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
     body: 'Your account is active again. Sign in to continue.',
     footer: ASK_SUPPORT,
   },
+  mfa_reset_requested: {
+    subject: 'We were asked to turn off two-step verification on your account',
+    body:
+      'A member of our support team asked for two-step verification on your account to be turned off, usually ' +
+      'because someone lost their authenticator and their recovery codes. Nothing has changed yet: a second ' +
+      'administrator must first confirm who you are, by a route other than this account.',
+    footer:
+      'If you did not ask for this, contact support now, before it is completed. Nobody from our team will ever ask ' +
+      'you for your password or a sign-in code.',
+  },
+  mfa_reset: {
+    subject: 'Two-step verification was turned off by our support team',
+    body:
+      'After checking who you are, our support team turned off two-step verification on your account. Your ' +
+      'authenticator and recovery codes no longer work, and every device that was signed in has been signed out. ' +
+      'Sign in with your password and set up two-step verification again.',
+    footer:
+      'If you did not ask for this, contact support now: someone may have impersonated you. Nobody from our team ' +
+      'will ever ask you for your password or a sign-in code.',
+  },
+  mfa_reset_refused: {
+    subject: 'Two-step verification on your account was not turned off',
+    body:
+      'The request to turn off two-step verification on your account was refused or withdrawn. Nothing changed: ' +
+      'your authenticator and recovery codes work as before.',
+    footer: ASK_SUPPORT,
+  },
 };
 
 export function securityNoticeEmail(notice: SecurityNotice): RenderedEmail {

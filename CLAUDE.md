@@ -780,6 +780,22 @@ MSG-029, SEA-005).
   and under its permission (`ReservationCounts`, `ListingCounts`, `LeadCounts`,
   `ViewingCounts`). The `dashboards` module owns no table. Never cache a count.
 
+**Staff enforcement: two-step verification resets and direct take-downs** (2026-12-18;
+`docs/requirements/evidence/staff-enforcement.md`).
+
+- **A reset of someone's two-step verification takes two people** (ACC-030). An
+  administrator or support agent asks; a different administrator, having checked the
+  person's identity out of band, completes it and says how. Both need a fresh step-up.
+  `mfa_reset_requests_two_people`, `_checked` and `_in_time` hold it in the database.
+  Never let one person do both, and never reset without the audit row and the notice to
+  the account's own address, which `StaffActions.record` writes in the same transaction.
+- **A staff account's two-step verification is never reset:** take its roles away first.
+  `mfa_factors_staff_keep_one` refuses it anyway.
+- **A direct take-down is a moderation decision like any other** (ADM-019):
+  `POST /moderation-takedowns` is appealable, and reversed by an appeal overturned. Every
+  take-down carries a category (`moderation_decisions_takedown_coded`, `NOT VALID` for the
+  history: never `VALIDATE` it).
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

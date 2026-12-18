@@ -25,6 +25,14 @@ export const Action = {
   UserReinstate: 'user.reinstate',
   PlatformRoleGrant: 'platform_role.grant',
   PlatformRoleRevoke: 'platform_role.revoke',
+  /** ACC-030: ask for a person's two-step verification to be reset. Administrators and support agents. */
+  MfaResetRequest: 'mfa_reset.request',
+  /** ACC-030: complete a reset, after an out-of-band identity check. An administrator who did not ask. */
+  MfaResetApprove: 'mfa_reset.approve',
+  /** ACC-030: refuse a pending reset, or withdraw one's own request. */
+  MfaResetRefuse: 'mfa_reset.refuse',
+  /** ACC-030: read the reset requests. Administrators and support agents. */
+  MfaResetRead: 'mfa_reset.read',
   /** ADM-008, ADM-033: how much of everything there is, and the work waiting. Any staff role. */
   PlatformOverviewRead: 'platform_overview.read',
   /** Find any account. Administrators and support agents. */
@@ -101,6 +109,8 @@ export const Action = {
   ModerationFlagRead: 'moderation_flag.read',
   ModerationFlagClaim: 'moderation_flag.claim',
   ModerationFlagDecide: 'moderation_flag.decide',
+  /** ADM-019: take published content down without waiting for a report. Administrators and moderators. */
+  ModerationTakeDown: 'moderation.take_down',
   ModerationDecisionList: 'moderation_decision.list',
   ModerationAppealCreate: 'moderation_appeal.create',
   ModerationAppealDecide: 'moderation_appeal.decide',

@@ -11,6 +11,7 @@ import {
   type AppealView,
   type ContentReportReceipt,
   type ContentReportRequest,
+  type DirectTakedownRequest,
   type CursorPage,
   type IsoDateTime,
   type ModerationDecisionRequest,
@@ -137,6 +138,36 @@ export class ModerationDecisionRequestDto implements ModerationDecisionRequest {
     minLength: 3,
     maxLength: 500,
     description: 'Shown to the content’s organization when the content is taken down.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class DirectTakedownRequestDto implements DirectTakedownRequest {
+  @ApiProperty({ enum: Object.values(ModeratedContentType) })
+  @IsIn(Object.values(ModeratedContentType))
+  contentType!: ModeratedContentType;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'For a listing, its id; for a profile, the organization’s.',
+  })
+  @IsUUID('all', { message: 'contentId must be a UUID' })
+  contentId!: Uuid;
+
+  @ApiProperty({
+    enum: Object.values(ReportReason),
+    description: 'The category the organization is told (ADM-019, ADM-022).',
+  })
+  @IsIn(Object.values(ReportReason))
+  reasonCode!: ReportReason;
+
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 500,
+    description: 'Shown to the content’s organization, with the category.',
   })
   @Transform(trim)
   @IsString()

@@ -13,6 +13,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   session: 'Session',
   mfa_factor: 'Factor',
   managed_account: 'Account',
+  mfa_reset_request: 'Reset request',
   platform_role_assignment: 'Role assignment',
   organization: 'Organization',
   organization_membership: 'Membership',

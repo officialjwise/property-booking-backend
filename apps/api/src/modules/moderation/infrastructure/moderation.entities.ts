@@ -105,6 +105,14 @@ export class ModerationDecisionEntity {
   @Column({ type: 'text' })
   reason!: string;
 
+  /**
+   * The category the organization is told (ADM-019, ADM-022). Every take-down
+   * carries one; a dismissal or a restoration has none, and neither do the
+   * take-downs decided before 2026-12-18.
+   */
+  @Column({ name: 'reason_code', type: 'text', nullable: true })
+  reasonCode!: ReportReason | null;
+
   @Column({ name: 'decided_by', type: 'uuid' })
   decidedBy!: string;
 
