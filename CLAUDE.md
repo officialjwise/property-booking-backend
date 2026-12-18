@@ -152,8 +152,15 @@ nothing stops a red merge but this rule. Wait:
 
 ```bash
 gh pr checks <number> --watch
-gh pr merge <number> --squash --delete-branch
+node scripts/merge-pr.mjs <number> [--body-file <path>]
 ```
+
+The script merges only when every check has passed and GitHub calls the pull request
+`MERGEABLE`, and only the head commit those checks ran on. **It never deletes a branch
+itself:** `gh pr merge --squash --delete-branch` does, and only after GitHub has merged.
+Never chain a `git push --delete` after a merge command. On 2026-12-17 one ran after
+GitHub refused a merge as `CONFLICTING`, because the merge was piped through `tail` and
+its failure lost, and it closed #70.
 
 A passing local `pnpm verify` is not a substitute and does not license an early merge. It
 runs on one machine, with one `.env` that may hold values the committed example does not,
