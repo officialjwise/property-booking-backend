@@ -220,19 +220,25 @@ frontend engineer either way.
 deploys, migrates or works with the frontend. Update this section with every deploy to
 staging.
 
-| As of 2026-12-18   |                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| Staging runs       | `89c26b7`, the seed fix (#73), deployed 2026-12-18 09:54 UTC                          |
-| `main` is ahead by | `9965537`, dated search (#72), and every commit after it                              |
-| Not applied there  | migration `1797580000000-StayOffers`, so `pmtp_stay_offers` does not exist on staging |
-| Held back because  | the deployed frontend refuses response fields it does not know (below)                |
-| It may move when   | the frontend ships Part 0 of its brief: unknown fields accepted                       |
+| As of 2026-12-18   |                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging runs       | `89c26b7`, the seed fix (#73), deployed 2026-12-18 09:54 UTC                                                                                                                          |
+| `main` is ahead by | `9965537`, dated search (#72), and every commit after it                                                                                                                              |
+| Not applied there  | migrations `1797580000000` and every one after it (`StayOffers`, `RetireSmsConsent`, `SubscriptionUpgradeChargebacks`)                                                                |
+| Held back because  | the deployed frontend refuses response fields it does not know (below); and, since #77, it sends the refresh token in a body that `main` no longer reads                              |
+| It may move when   | the frontend accepts unknown fields (Part 0 of its brief), refreshes from the `pmtp_refresh` cookie with `credentials: 'include'`, and sends no `marketingSmsConsent` at registration |
 
 **Why it is held.** #72 adds `guestName` and `organizationName` to bookings, and
 `stayTotal`, `unitsLeft` and `coverPhotoUrl` to search results. Adding a field is not a
 breaking change, but the frontend's contract checker refuses any field it does not name,
 so those screens would break the moment staging served them ("Fields the deployed
 frontend does not know yet", below, says how to check the bundle).
+
+**Why it is held, since #77 and the consent change.** Moving staging to `main` today would
+also end every frontend session at its first access token: `main` answers a refresh
+without the cookie `401 REFRESH_COOKIE_MISSING`. And a registration form that still sends
+`marketingSmsConsent`, even `false`, is refused `422`, because unknown fields are
+rejected. `docs/releases/v0.9.0.md` lists what the frontend changes.
 
 **What it means:**
 
@@ -838,9 +844,11 @@ refusal stays inactive there.
 
 Withdrawn by CR-002 (`docs/specs/SRS-PMTP-001-CR-002.md`, baseline 1.2). Email is
 the channel for everything. The unused `SMS_DRIVER` setting is removed from the
-schema and `.env.example`. The `marketing_sms` consent option and the `phone`
-field at registration are still in the published contract. Removing them is a
-contract change, which CR-002 lists as work it creates.
+schema and `.env.example`. The `marketing_sms` consent option is retired from the
+contract in v0.9.0 (the product owner, 2026-12-18): registration refuses
+`marketingSmsConsent`, and the database refuses a new grant. The `phone` field stays:
+it is a contact detail, not an SMS channel. Push is not withdrawn; it is not built,
+because no mobile app exists to receive it.
 
 ---
 

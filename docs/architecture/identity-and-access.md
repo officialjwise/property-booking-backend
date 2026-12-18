@@ -177,8 +177,15 @@ POST /me/consent-records { purpose, decision, noticeVersion } → 201 one more r
   insertion order (an identity column), never by timestamp, and decisions on one account
   are recorded one at a time under its lock.
 - **Marketing is separate** (ACC-033). Each purpose rests on one lawful basis. Marketing by
-  email and by SMS rest on consent and can be granted and withdrawn here, without touching
-  the service; the database refuses marketing on any other basis. The terms (contract) and
+  email rests on consent and can be granted and withdrawn here, without touching the
+  service; the database refuses marketing on any other basis.
+- **Marketing by SMS is retired** (CR-002; the product owner, 2026-12-18). Nobody is
+  asked: registration has no `marketingSmsConsent`, `GET /me/consents` no `marketingSms`,
+  and `POST /me/consent-records` refuses `marketing_sms` with `422`. The database refuses
+  a new grant (`consent_records_sms_retired`, `NOT VALID` so that it leaves every earlier
+  record alone). A decision made before then stays in `GET /me/consent-records`, as
+  `RetiredConsentPurpose.MarketingSms`, because a consent history is evidence. The phone
+  number stays on the account: it is a contact detail, not a channel. The terms (contract) and
   the privacy notice (legal obligation) can be accepted again at the version in force,
   which moves the account's accepted version on, but end only with the account.
 - **Location sharing is not an account setting.** It is agreed per viewing, by the
@@ -201,7 +208,7 @@ Identity contributes `staff_role`; bookings, payments and disputes contribute
 is returned, not just the first.
 
 **Otherwise, in one transaction** (ACC-036): marketing consent still granted is withdrawn
-as new records; every session ends and loses its device and address; every emailed link
+as new records, a grant of the retired SMS purpose included; every session ends and loses its device and address; every emailed link
 and sign-in challenge is voided; the credential is deleted, second factors lose their
 secrets and recovery codes go; and the account row is anonymised. The address is then free
 to register again, as a new account with a new id. The database refuses a closed account

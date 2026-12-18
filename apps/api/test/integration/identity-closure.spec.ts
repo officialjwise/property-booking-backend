@@ -6,6 +6,7 @@ import {
   ConsentPurpose,
   ErrorCode,
   PlatformRole,
+  RetiredConsentPurpose,
   SessionRevocationReason,
   UserStatus,
 } from '@officialjwise/property-booking-contracts';
@@ -30,6 +31,7 @@ import {
   createActiveUser,
   createStaffMember,
   enableTotp,
+  grantSmsMarketingBeforeRetirement,
   signIn,
   signInWithTotp,
   subjectOf,
@@ -153,6 +155,26 @@ describe('closing an account', () => {
     await expect(signIn(harness, email)).rejects.toMatchObject({
       code: ErrorCode.INVALID_CREDENTIALS,
     });
+  });
+
+  it('ends a grant of marketing by SMS left from before its retirement, keeping the grant (CR-002)', async () => {
+    const email = 'sms-leaving@example.test';
+    const userId = await createActiveUser(harness, email);
+    await grantSmsMarketingBeforeRetirement(harness.dataSource, userId);
+    const tokens = await signIn(harness, email);
+    const records = () =>
+      harness.dataSource.getRepository(ConsentRecordEntity).find({
+        where: { userId, purpose: RetiredConsentPurpose.MarketingSms },
+        order: { sequence: 'ASC' },
+      });
+    const [grant] = await records();
+
+    await close(tokens.accessToken);
+
+    expect(await records()).toEqual([
+      grant,
+      expect.objectContaining({ decision: ConsentDecision.Withdrawn, lawfulBasis: 'consent' }),
+    ]);
   });
 
   describe('telling the person', () => {

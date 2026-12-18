@@ -43,6 +43,22 @@ export function anySubscription(): OrganizationScope {
  * and subscribing again does not reset it. The database holds one such
  * upgrade per organization (`subscription_immediate_upgrades_one_uncarried`).
  */
+/**
+ * The organization's immediate-upgrade flag, held to the end of the
+ * transaction. Whoever reads the flag to carry it, record it again or spend
+ * it takes this first, after the subscription's lock, so a payment, a
+ * chargeback and an upgrade on two subscriptions of one organization never
+ * each read the flag blind to the other (the product owner, 2026-12-18).
+ */
+export async function lockUpgradeFlag(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<void> {
+  await manager.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+    `subscription-upgrade-flag:${organizationId}`,
+  ]);
+}
+
 export async function immediateUpgradeAvailable(
   manager: EntityManager,
   organizationId: string,

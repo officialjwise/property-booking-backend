@@ -3,6 +3,8 @@ import type {
   MfaChallengeResponse,
   PlatformRole,
 } from '@officialjwise/property-booking-contracts';
+import type { DataSource } from 'typeorm';
+import { RetireSmsConsent1797590000000 } from '../../src/infrastructure/database/migrations/1797590000000-RetireSmsConsent';
 import { ActivateMfaFactorUseCase } from '../../src/modules/identity/application/mfa/activate-mfa-factor.use-case';
 import { StartTotpEnrolmentUseCase } from '../../src/modules/identity/application/mfa/start-totp-enrolment.use-case';
 import { RegisterAccountUseCase } from '../../src/modules/identity/application/registration/register-account.use-case';
@@ -24,7 +26,7 @@ export async function createActiveUser(
   harness: ApplicationHarness,
   email: string,
   password = PASSWORD,
-  extras: { marketingEmailConsent?: boolean; marketingSmsConsent?: boolean } = {},
+  extras: { marketingEmailConsent?: boolean } = {},
 ): Promise<string> {
   await harness.moduleRef.get(RegisterAccountUseCase).execute({ email, origin: ORIGIN });
   await harness.deliverOutbox();
@@ -175,4 +177,37 @@ export async function createStaffMember(
     authenticator,
     tokens: await signInWithTotp(harness, email, authenticator.secret),
   };
+}
+
+/**
+ * A grant of marketing by SMS, as a database holds one from before CR-002
+ * retired it: written with the retirement's constraint reverted, then the
+ * migration applied over it, exactly as it ran on a populated database. One
+ * transaction, so no other test ever sees the constraint missing.
+ */
+export async function grantSmsMarketingBeforeRetirement(
+  dataSource: DataSource,
+  userId: string,
+): Promise<void> {
+  const migration = new RetireSmsConsent1797590000000();
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    await migration.down(runner);
+    await runner.query(
+      `INSERT INTO consent_records (user_id, purpose, decision, lawful_basis, notice_version,
+                                    capture_mechanism, recorded_at, correlation_id)
+       VALUES ($1, 'marketing_sms', 'granted', 'consent', '2026-12-01', 'registration_form',
+               now(), 'before-retirement')`,
+      [userId],
+    );
+    await migration.up(runner);
+    await runner.commitTransaction();
+  } catch (error) {
+    await runner.rollbackTransaction();
+    throw error;
+  } finally {
+    await runner.release();
+  }
 }

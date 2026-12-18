@@ -31,6 +31,7 @@ import { FeeTables } from '../../infrastructure/fee-tables';
 import {
   SubscriptionPaymentEventEntity,
   type OrganizationSubscriptionEntity,
+  type SubscriptionImmediateUpgradeEntity,
   type SubscriptionInvoiceEntity,
 } from '../../infrastructure/subscription.entities';
 import { utcDateOf } from '../../domain/subscription-rules';
@@ -43,7 +44,9 @@ import {
   SubscriptionEvent,
   anySubscription,
   ensureSubscriptionBillingEnabled,
+  immediateUpgradeAvailable,
   isSubscriptionReference,
+  lockUpgradeFlag,
   subscriptionInvoiceSource,
   subscriptionsOf,
 } from './subscription-support';
@@ -75,6 +78,11 @@ const LOST_TO_A_CONCURRENT_WRITE = new Set([
   // A payment committed while this chargeback read the invoice unpaid: run
   // again, find it paid, and reverse it.
   'subscription_chargebacks_reversed',
+  // The same, for the immediate upgrade that payment carried: run again,
+  // find it carried, and record it again. Backstops: every writer of the
+  // flag takes its lock first.
+  'subscription_chargebacks_upgrade_reinstated',
+  'subscription_immediate_upgrades_one_uncarried',
 ]);
 
 /**
@@ -105,6 +113,8 @@ const LOST_TO_A_CONCURRENT_WRITE = new Set([
  *     bought on today's date, or before the month began. No period's row is
  *     touched;
  *   - the invoice's `subscription_paid` is reversed, if it was paid;
+ *   - an immediate upgrade the invoice carried is recorded again, beside it
+ *     (`recordUpgradeAgain`): the courtesy goes back with the money;
  *   - the organization is told, and the subscription is settled again: with
  *     no later month paid for, it lapses at once, because a cover a
  *     chargeback cut short has no dunning sequence.
@@ -287,13 +297,14 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
         WHERE p.invoice_id = $1`,
       [invoice.id],
     );
+    const chargebackId = randomUUID();
     await manager.query(
       `INSERT INTO subscription_chargebacks
          (id, event_id, invoice_id, subscription_id, amount_minor, currency, ends_on,
           charged_back_at, recorded_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
-        randomUUID(),
+        chargebackId,
         eventId,
         invoice.id,
         invoice.subscriptionId,
@@ -310,6 +321,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       invoice.status === SubscriptionInvoiceStatus.Paid
         ? await this.reverse(manager, invoice.id)
         : null;
+    const upgradeRecordedAgain = await this.recordUpgradeAgain(manager, invoice, chargebackId, now);
     await this.audit.record(
       {
         action: AuditAction.SubscriptionInvoiceChargedBack,
@@ -324,6 +336,9 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
           periodEnd: invoice.periodEnd,
           endsOn,
           reversalPostingId,
+          ...(upgradeRecordedAgain === null
+            ? {}
+            : { immediateUpgradeRecordedAgain: upgradeRecordedAgain }),
         },
       },
       manager,
@@ -340,6 +355,84 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       upgradedOn: upgraded?.ends_on,
     });
     await this.lifecycle.settle(manager, subscription, now);
+  }
+
+  /**
+   * The product owner, 2026-12-18: the money came back, so the courtesy it
+   * bought goes back too. If this invoice carried the organization's
+   * immediate upgrade, the upgrade is recorded again beside the chargeback,
+   * keeping its version, instant and person, and never editing the row the
+   * invoice carried (FEE-019's shape). The carry rule then reads it as it read
+   * the first: an invoice already paid that the rule accepts, and that
+   * carries no other upgrade, carries it at once, the earliest first;
+   * otherwise it is the flag again, and the organization's next upgrade
+   * waits for its invoice. The flag is one per organization: set already, it
+   * stays as it is, and nothing more is recorded.
+   * `subscription_chargebacks_upgrade_reinstated` holds this at commit.
+   */
+  private async recordUpgradeAgain(
+    manager: EntityManager,
+    invoice: SubscriptionInvoiceEntity,
+    chargebackId: string,
+    now: Date,
+  ): Promise<string | null> {
+    const scope = subscriptionsOf(invoice.organizationId);
+    const undone = await FeeTables.immediateUpgrades.findOne(manager, scope, {
+      carriedByInvoiceId: invoice.id,
+    });
+    if (!undone) return null;
+    await lockUpgradeFlag(manager, invoice.organizationId);
+    const carrier = await this.earliestCarrier(manager, undone);
+    if (carrier === null && !(await immediateUpgradeAvailable(manager, invoice.organizationId))) {
+      return null;
+    }
+    const id = randomUUID();
+    await FeeTables.immediateUpgrades.insert(manager, scope, {
+      id,
+      organizationId: undone.organizationId,
+      subscriptionId: undone.subscriptionId,
+      upgradedTo: undone.upgradedTo,
+      takenAt: undone.takenAt,
+      takenBy: undone.takenBy,
+      carriedByInvoiceId: carrier,
+      carriedAt: carrier === null ? null : now,
+      reinstatesId: undone.id,
+      reinstatedByChargebackId: chargebackId,
+      reinstatedAt: now,
+    });
+    return id;
+  }
+
+  /**
+   * The earliest invoice of the organization already paid that the carry
+   * rule accepts for this upgrade, and that carries no other: one month at
+   * the upgraded price pays for one courtesy
+   * (`subscription_immediate_upgrades_one_per_invoice`).
+   */
+  private async earliestCarrier(
+    manager: EntityManager,
+    upgrade: SubscriptionImmediateUpgradeEntity,
+  ): Promise<string | null> {
+    const scope = subscriptionsOf(upgrade.organizationId);
+    const paid = await FeeTables.subscriptionInvoices.find(manager, scope, {
+      where: { status: SubscriptionInvoiceStatus.Paid },
+      order: { paidAt: 'ASC', id: 'ASC' },
+    });
+    for (const candidate of paid) {
+      const [verdict] = await manager.query<Array<{ carries: boolean }>>(
+        `SELECT pmtp_subscription_upgrade_carried_by($1, $2, $3, $4) AS carries`,
+        [upgrade.organizationId, upgrade.upgradedTo, upgrade.takenAt, candidate.id],
+      );
+      if (
+        verdict?.carries &&
+        (await FeeTables.immediateUpgrades.count(manager, scope, {
+          carriedByInvoiceId: candidate.id,
+        })) === 0
+      ) {
+        return candidate.id;
+      }
+    }
+    return null;
   }
 
   /**
@@ -483,7 +576,10 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
    * upgrade may have been taken on an earlier subscription: cancelling and
    * subscribing again leaves it to be carried. A payment the provider had
    * charged back already carries nothing. The guard on
-   * `subscription_immediate_upgrades` checks the invoice again.
+   * `subscription_immediate_upgrades` checks the invoice again. Read under the
+   * flag's lock: a chargeback recording an upgrade again, on another of the
+   * organization's subscriptions, then either sees this payment or is seen
+   * by it.
    */
   private async carryImmediateUpgrade(
     manager: EntityManager,
@@ -491,6 +587,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
     now: Date,
   ): Promise<string | null> {
     const scope = subscriptionsOf(invoice.organizationId);
+    await lockUpgradeFlag(manager, invoice.organizationId);
     const uncarried = await FeeTables.immediateUpgrades.findOne(manager, scope, {
       carriedAt: IsNull(),
     });

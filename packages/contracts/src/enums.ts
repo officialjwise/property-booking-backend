@@ -39,10 +39,25 @@ export const ConsentPurpose = {
   TermsOfService: 'terms_of_service',
   PrivacyNotice: 'privacy_notice',
   MarketingEmail: 'marketing_email',
-  MarketingSms: 'marketing_sms',
   LocationSharing: 'location_sharing',
 } as const;
 export type ConsentPurpose = (typeof ConsentPurpose)[keyof typeof ConsentPurpose];
+
+/**
+ * A purpose nobody is asked for any more. CR-002 withdrew SMS, so marketing by
+ * SMS can never happen: the API refuses it, and the database refuses a new
+ * grant. A decision made before then is history, and history is evidence that
+ * is never edited or hidden (ACC-034), so `GET /me/consent-records` can still
+ * show one.
+ */
+export const RetiredConsentPurpose = {
+  MarketingSms: 'marketing_sms',
+} as const;
+export type RetiredConsentPurpose =
+  (typeof RetiredConsentPurpose)[keyof typeof RetiredConsentPurpose];
+
+/** Any purpose a consent record can name: one offered now, or one retired. */
+export type RecordedConsentPurpose = ConsentPurpose | RetiredConsentPurpose;
 
 /** A consent record is an event. Withdrawal is a new record, never an edit (ACC-034). */
 export const ConsentDecision = {

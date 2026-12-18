@@ -9,6 +9,7 @@ import type {
   MfaFactorStatus,
   MfaFactorType,
   PlatformRole,
+  RecordedConsentPurpose,
   UserStatus,
 } from './enums';
 
@@ -80,8 +81,6 @@ export interface EmailVerificationRequest {
   readonly acceptedPrivacyVersion: string;
   /** Opt-in. Absent or false records nothing. */
   readonly marketingEmailConsent?: boolean;
-  /** Opt-in. Absent or false records nothing. */
-  readonly marketingSmsConsent?: boolean;
 }
 
 /* ---------------------------------------------------------------- sessions */
@@ -317,13 +316,16 @@ export interface ConsentStateResponse {
   readonly termsOfService: ConsentState;
   readonly privacyNotice: ConsentState;
   readonly marketingEmail: ConsentState;
-  readonly marketingSms: ConsentState;
 }
 
 /** One entry in `GET /me/consent-records`, newest first. Records are never edited. */
 export interface ConsentRecordView {
   readonly id: Uuid;
-  readonly purpose: ConsentPurpose;
+  /**
+   * A retired purpose (`marketing_sms`) appears only in a decision made before
+   * it was retired. Show it as history; never offer it.
+   */
+  readonly purpose: RecordedConsentPurpose;
   readonly decision: ConsentDecision;
   readonly lawfulBasis: LawfulBasis;
   readonly noticeVersion: string;

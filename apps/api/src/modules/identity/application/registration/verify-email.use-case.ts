@@ -180,13 +180,6 @@ export class VerifyEmailUseCase {
         noticeVersion: marketingVersion,
       });
     }
-    if (command.marketingSmsConsent === true) {
-      entries.push({
-        ...base,
-        purpose: ConsentPurpose.MarketingSms,
-        noticeVersion: marketingVersion,
-      });
-    }
     return entries;
   }
 }

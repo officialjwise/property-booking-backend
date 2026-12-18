@@ -45,6 +45,8 @@ export class RecordConsentDecisionUseCase {
 
     const { purpose, decision, noticeVersion } = request;
     if (!isAccountConsentPurpose(purpose)) {
+      // Marketing by SMS never reaches here: CR-002 retired it, and the request
+      // DTO, then the database, refuse it.
       throw refused('purpose', 'Location sharing is agreed for each viewing, not on the account.');
     }
     if (decision === ConsentDecision.Withdrawn && !isWithdrawable(purpose)) {

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { ConsentPurpose } from '@officialjwise/property-booking-contracts';
+import type { RecordedConsentPurpose } from '@officialjwise/property-booking-contracts';
 import { DataSource } from 'typeorm';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
@@ -27,7 +27,7 @@ export class GetConsentStateUseCase {
   async execute(subject: UserSubject): Promise<readonly PurposeState[]> {
     this.authorization.ensure(subject, Action.ConsentRead, { type: 'user', id: subject.userId });
 
-    const latest: ReadonlyMap<ConsentPurpose, ConsentRecordEntity> = await latestDecisions(
+    const latest: ReadonlyMap<RecordedConsentPurpose, ConsentRecordEntity> = await latestDecisions(
       this.dataSource.manager,
       subject.userId,
     );

@@ -425,7 +425,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"\",\n  \"password\": \"\",\n  \"displayName\": \"Ama Mensah\",\n  \"phone\": \"+233201234567\",\n  \"acceptedTermsVersion\": \"2026-12-01\",\n  \"acceptedPrivacyVersion\": \"2026-12-01\",\n  \"marketingEmailConsent\": false,\n  \"marketingSmsConsent\": false\n}",
+              "raw": "{\n  \"token\": \"\",\n  \"password\": \"\",\n  \"displayName\": \"Ama Mensah\",\n  \"phone\": \"+233201234567\",\n  \"acceptedTermsVersion\": \"2026-12-01\",\n  \"acceptedPrivacyVersion\": \"2026-12-01\",\n  \"marketingEmailConsent\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -13477,7 +13477,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"termsOfService\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  },\n  \"privacyNotice\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  },\n  \"marketingEmail\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  },\n  \"marketingSms\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  }\n}"
+              "body": "{\n  \"termsOfService\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  },\n  \"privacyNotice\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  },\n  \"marketingEmail\": {\n    \"decision\": \"granted\",\n    \"noticeVersion\": \"2026-12-01\",\n    \"decidedAt\": \"2026-12-02T09:41:00.000Z\",\n    \"lawfulBasis\": \"consent\",\n    \"currentNoticeVersion\": \"2026-12-01\",\n    \"isWithdrawable\": false\n  }\n}"
             },
             {
               "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",

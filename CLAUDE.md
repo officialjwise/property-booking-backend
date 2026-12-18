@@ -259,7 +259,14 @@ extracted from it and is lossy, so check the PDF before relying on a statement. 
 baseline is 1.2: the PDF plus CR-001 and CR-002. **CR-002 (2026-12-16) withdraws SMS
 entirely:** MSG-012 and ACC-005 are withdrawn, MSG-029 restates the channels as in-app,
 email and push, and email, through a provider adapter, carries everything SMS would have.
-Never build an SMS sender. Whether push goes too is the product owner's open question. On
+Never build an SMS sender. **Push is not withdrawn** (the product owner, 2026-12-18). CR-002
+removed SMS because it costs money per message and needs a provider; push is neither. It
+is not built because no mobile app exists to receive it: that is "not built", never
+"withdrawn", so do not reopen it. **Marketing by SMS is retired** with it: nobody is asked,
+the API refuses it, and the database refuses a new grant (`consent_records_sms_retired`),
+while a grant from before stays as history and closure still ends it. **The `phone` field
+stays:** it is a contact detail, and the leads module's contact detection is built around
+phone numbers. On
 2026-12-14 every matrix row was set against its real statement, and none carries
 reconstructed text any more. A row is `verified` only if its tests prove every clause.
 The record, with every finding:
@@ -565,6 +572,16 @@ PRT-021, and most of ANL-013 to ANL-025.
       the month it bought ended by `subscription_chargebacks`, and the entitlements ending
       with it, with no dunning. Proven by concurrent transactions in both orders and a
       mutation run; `subscription_chargebacks_reversed` holds the reversal at commit.
+      - **It gives back the immediate upgrade the payment carried** (2026-12-18): the
+        upgrade is recorded again beside the chargeback (`reinstates_id`), never by
+        editing the carried row, and the carry rule reads it as before. An invoice
+        already paid at its price, carrying no other, carries it at once; otherwise it
+        is the flag again. An invoice carries one upgrade (`_one_per_invoice`). A flag
+        already set stays set: courtesies are not counted.
+        `subscription_chargebacks_upgrade_reinstated` holds it at commit. **Whoever reads
+        the flag to carry, record or spend it takes `lockUpgradeFlag` first,** after the
+        subscription's lock: a payment and a chargeback on two subscriptions of one
+        organization otherwise each read it blind.
     - **Dunning stops while fee collection is off.** The billing job records each stretch
       in `fee_collection_pauses`, and `pmtp_dunning_clock_reaches` counts only the time
       collection was on. It resumes without resetting, and never revives a lapse.
@@ -731,7 +748,8 @@ MSG-029, SEA-005).
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 
 - **Staging is behind `main`** (2026-12-18). It runs `89c26b7`, because the deployed
-  frontend refuses the fields dated search (#72) adds, until it ships Part 0 of its brief.
+  frontend refuses the fields dated search (#72) adds, until it ships Part 0 of its brief,
+  and since #77 also until it refreshes from the cookie and sends no `marketingSmsConsent`.
   A healthy staging box is no evidence that `main` deploys. "What staging runs" in the
   deployment doc says which commit and why; update it with every staging deploy.
 
