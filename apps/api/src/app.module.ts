@@ -41,6 +41,7 @@ import { AnalyticsModule } from './modules/analytics/public';
 import { BackOfficeModule } from './modules/backoffice/public';
 import { DashboardsModule } from './modules/dashboards/public';
 import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
+import { SupportModule } from './modules/support/public';
 
 /**
  * The composition root.
@@ -118,6 +119,7 @@ import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
     AnalyticsModule,
     BackOfficeModule,
     DashboardsModule,
+    SupportModule,
     HealthModule,
   ],
   providers: [

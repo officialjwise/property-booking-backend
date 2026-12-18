@@ -20,6 +20,8 @@ export interface StaffActionRecord {
   readonly targetUserId: string;
   /** What the person acted on is told. */
   readonly notice: SecurityNotice;
+  /** Strings the notice carries, in the app and the email: never a name, an address or a message's words. */
+  readonly noticeDetails?: Readonly<Record<string, string>>;
   readonly origin: RequestOrigin;
   readonly metadata: Record<string, unknown>;
   /** Why, in the audit trail's own column, where staff read it. */
@@ -76,7 +78,9 @@ export class StaffActions {
         aggregateType: USER_AGGREGATE,
         aggregateId: record.targetUserId,
         eventType: IdentityEvent.SecurityNoticeRaised,
-        payload: { notice: record.notice },
+        payload: record.noticeDetails
+          ? { notice: record.notice, details: record.noticeDetails }
+          : { notice: record.notice },
       },
       manager,
     );

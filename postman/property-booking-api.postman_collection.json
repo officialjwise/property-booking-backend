@@ -8619,6 +8619,161 @@
           ]
         },
         {
+          "name": "Warn a person",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reasonCode\": \"fraud\",\n  \"reason\": \"Your listing photographs showed a different flat from the one you advertise.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/:userId/warnings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":userId",
+                "warnings"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADM-019: the lightest enforcement action, a warning in the account’s record with a reason code. Nothing on the account is restricted. Administrators and support agents, never for themselves; a staff account only by an administrator. The person is told the category and how to appeal (ADM-022), in the app and by email, and reads the reason at `GET /me/warnings`. Withdrawn at `POST /admin/warnings/{warningId}/withdrawals`.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"userId\": \"00000000-0000-4000-8000-000000000000\",\n  \"reasonCode\": \"fraud\",\n  \"reason\": \"\",\n  \"issuedBy\": \"00000000-0000-4000-8000-000000000000\",\n  \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"withdrawnAt\": \"2026-12-02T09:00:00.000Z\",\n  \"withdrawnBy\": \"00000000-0000-4000-8000-000000000000\",\n  \"withdrawalReason\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role, or for your own account; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the role, or for your own account; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such account",
+              "status": "No such account",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 The account is closed",
+              "status": "The account is closed",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 userId is not a UUID, an unknown reasonCode, or the reason is missing",
+              "status": "userId is not a UUID, an unknown reasonCode, or the reason is missing",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Reset requests",
           "request": {
             "method": "GET",
@@ -9026,6 +9181,294 @@
             {
               "name": "422 resetId is not a UUID, or the reason is missing",
               "status": "resetId is not a UUID, or the reason is missing",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Warnings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/warnings?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "warnings"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "One person’s warnings.",
+                  "disabled": true
+                },
+                {
+                  "key": "withdrawn",
+                  "value": "",
+                  "description": "`false`: only warnings still standing; `true`: only withdrawn ones.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Newest first, withdrawn ones included unless `withdrawn=false`. Administrators and support agents.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"userId\": \"00000000-0000-4000-8000-000000000000\",\n      \"reasonCode\": \"fraud\",\n      \"reason\": \"\",\n      \"issuedBy\": \"00000000-0000-4000-8000-000000000000\",\n      \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"withdrawnAt\": \"2026-12-02T09:00:00.000Z\",\n      \"withdrawnBy\": \"00000000-0000-4000-8000-000000000000\",\n      \"withdrawalReason\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A userId that is not a UUID, a bad withdrawn flag, or a bad cursor",
+              "status": "A userId that is not a UUID, a bad withdrawn flag, or a bad cursor",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw a warning",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Upheld on appeal: the photographs were of the right flat.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/warnings/:warningId/withdrawals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "warnings",
+                ":warningId",
+                "withdrawals"
+              ],
+              "variable": [
+                {
+                  "key": "warningId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "ADM-023: the warning stays in the record, marked withdrawn, with who withdrew it and why. Anyone who could have given it, the one who did included; never the person warned. The person is told.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"userId\": \"00000000-0000-4000-8000-000000000000\",\n  \"reasonCode\": \"fraud\",\n  \"reason\": \"\",\n  \"issuedBy\": \"00000000-0000-4000-8000-000000000000\",\n  \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n  \"withdrawnAt\": \"2026-12-02T09:00:00.000Z\",\n  \"withdrawnBy\": \"00000000-0000-4000-8000-000000000000\",\n  \"withdrawalReason\": \"\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN for a warning on one's own account, or on a staff account unless an administrator",
+              "status": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN for a warning on one's own account, or on a staff account unless an administrator",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such warning",
+              "status": "No such warning",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 Already withdrawn",
+              "status": "Already withdrawn",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 warningId is not a UUID, or the reason is missing",
+              "status": "warningId is not a UUID, or the reason is missing",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -10710,6 +11153,424 @@
             {
               "name": "422 An unknown filter, an invalid id or instant, or a bad cursor",
               "status": "An unknown filter, an invalid id or instant, or a bad cursor",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Support cases",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/support-cases?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "support-cases"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "assigneeId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "unassigned",
+                  "value": "",
+                  "description": "`true`: only cases nobody has.",
+                  "disabled": true
+                },
+                {
+                  "key": "requesterId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "subjectType",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "subjectId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Oldest first: the queue. `unassigned=true` lists the cases nobody has. Administrators and support agents.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"requesterId\": \"00000000-0000-4000-8000-000000000000\",\n      \"category\": \"account\",\n      \"subject\": {\n        \"type\": null,\n        \"id\": null\n      },\n      \"title\": \"\",\n      \"state\": \"open\",\n      \"assigneeId\": \"00000000-0000-4000-8000-000000000000\",\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"lastActivityAt\": \"2026-12-02T09:00:00.000Z\",\n      \"resolvedAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 An unknown state, category or subject type, a bad id, or a bad cursor",
+              "status": "An unknown state, category or subject type, a bad id, or a bad cursor",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Move a support case, or give it to someone",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"open\",\n  \"assigneeId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/support-cases/:caseId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "support-cases",
+                ":caseId"
+              ],
+              "variable": [
+                {
+                  "key": "caseId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Administrators and support agents, never on their own case. Each change is an event in the case’s history and a line in the audit trail. `assigneeId: null` takes the case back.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"requesterId\": \"00000000-0000-4000-8000-000000000000\",\n  \"category\": \"account\",\n  \"subject\": {\n    \"type\": \"account\",\n    \"id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n  \"title\": \"\",\n  \"state\": \"open\",\n  \"assigneeId\": \"00000000-0000-4000-8000-000000000000\",\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"lastActivityAt\": \"2026-12-02T09:00:00.000Z\",\n  \"resolvedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN on your own case",
+              "status": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN on your own case",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such case",
+              "status": "No such case",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 An unknown state, or an assignee who is not active support staff, or is the requester",
+              "status": "An unknown state, or an assignee who is not active support staff, or is the requester",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "description": "",
+      "item": [
+        {
+          "name": "My warnings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/warnings?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "warnings"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Newest first, withdrawn ones included and marked. No member of staff is named. To appeal one, open a support case at `POST /support-cases` with `category: appeal` and `subject: { type: warning, id }`.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"reasonCode\": \"fraud\",\n      \"reason\": \"\",\n      \"issuedAt\": \"2026-12-02T09:00:00.000Z\",\n      \"withdrawnAt\": \"2026-12-02T09:00:00.000Z\",\n      \"withdrawalReason\": \"\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A bad cursor or limit",
+              "status": "A bad cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -37357,6 +38218,655 @@
             {
               "name": "422 VALIDATION_FAILED",
               "status": "VALIDATION_FAILED",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "description": "",
+      "item": [
+        {
+          "name": "Open a support case",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"account\",\n  \"subject\": {\n    \"type\": \"account\",\n    \"id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n  \"title\": \"I cannot see my reservation\",\n  \"message\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/support-cases",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support-cases"
+              ]
+            },
+            "description": "ADM-024. About your own account unless `subject` names an organization you belong to, a reservation you made or your organization received, or a warning you were given. To appeal a warning (ADM-022), send `category: appeal` and the warning as the subject; a warning has one open appeal at a time.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"requesterId\": \"00000000-0000-4000-8000-000000000000\",\n  \"category\": \"account\",\n  \"subject\": {\n    \"type\": \"account\",\n    \"id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n  \"title\": \"\",\n  \"state\": \"open\",\n  \"assigneeId\": \"00000000-0000-4000-8000-000000000000\",\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"lastActivityAt\": \"2026-12-02T09:00:00.000Z\",\n  \"resolvedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN while impersonating",
+              "status": "FORBIDDEN while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 The subject is not yours, or does not exist",
+              "status": "The subject is not yours, or does not exist",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "409 The warning already has an appeal open",
+              "status": "The warning already has an appeal open",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 A missing or unknown field, or an appeal that does not name a warning",
+              "status": "A missing or unknown field, or an appeal that does not name a warning",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A support case",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/support-cases/:caseId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support-cases",
+                ":caseId"
+              ],
+              "variable": [
+                {
+                  "key": "caseId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Your own, or any case to support staff. Only staff see who on staff has it.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"requesterId\": \"00000000-0000-4000-8000-000000000000\",\n  \"category\": \"account\",\n  \"subject\": {\n    \"type\": \"account\",\n    \"id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n  \"title\": \"\",\n  \"state\": \"open\",\n  \"assigneeId\": \"00000000-0000-4000-8000-000000000000\",\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n  \"lastActivityAt\": \"2026-12-02T09:00:00.000Z\",\n  \"resolvedAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such case, or not yours",
+              "status": "No such case, or not yours",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 caseId is not a UUID",
+              "status": "caseId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A support case’s history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/support-cases/:caseId/entries?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support-cases",
+                ":caseId",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "caseId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Oldest first, never edited or removed. The requester sees messages and changes of state; support staff also see notes and assignments, and who on staff wrote each entry.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"kind\": \"message\",\n      \"fromStaff\": false,\n      \"authorId\": \"00000000-0000-4000-8000-000000000000\",\n      \"body\": \"\",\n      \"event\": \"state_changed\",\n      \"details\": {},\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such case, or not yours",
+              "status": "No such case, or not yours",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 caseId is not a UUID, or a bad cursor",
+              "status": "caseId is not a UUID, or a bad cursor",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write on a support case",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"\",\n  \"internal\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/support-cases/:caseId/entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support-cases",
+                ":caseId",
+                "entries"
+              ],
+              "variable": [
+                {
+                  "key": "caseId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "A message from the requester or support staff. `internal: true` writes a note the requester never sees: support staff only, never on their own case. A message from the requester on a case waiting for them, or resolved, opens it again, and carries `details.state: open`.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "201",
+              "status": "",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"kind\": \"message\",\n  \"fromStaff\": false,\n  \"authorId\": \"00000000-0000-4000-8000-000000000000\",\n  \"body\": \"\",\n  \"event\": \"state_changed\",\n  \"details\": {},\n  \"createdAt\": \"2026-12-02T09:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN for a note without the role or on your own case, or while impersonating",
+              "status": "FORBIDDEN for a note without the role or on your own case, or while impersonating",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such case, or not yours",
+              "status": "No such case, or not yours",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 caseId is not a UUID, or the body is missing or too long",
+              "status": "caseId is not a UUID, or the body is missing or too long",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My support cases",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/support-cases?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "support-cases"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Newest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000000\",\n      \"requesterId\": \"00000000-0000-4000-8000-000000000000\",\n      \"category\": \"account\",\n      \"subject\": {\n        \"type\": null,\n        \"id\": null\n      },\n      \"title\": \"\",\n      \"state\": \"open\",\n      \"assigneeId\": \"00000000-0000-4000-8000-000000000000\",\n      \"createdAt\": \"2026-12-02T09:00:00.000Z\",\n      \"lastActivityAt\": \"2026-12-02T09:00:00.000Z\",\n      \"resolvedAt\": \"2026-12-02T09:00:00.000Z\"\n    }\n  ],\n  \"pageInfo\": {\n    \"nextCursor\": \"\",\n    \"hasNextPage\": false,\n    \"limit\": 20\n  }\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 An unknown state, or a bad cursor",
+              "status": "An unknown state, or a bad cursor",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [

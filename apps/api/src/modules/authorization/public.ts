@@ -38,6 +38,7 @@ export {
   type ResourceFor,
   type ResourceType,
   type SessionResource,
+  type SupportCaseResource,
   type UserResource,
   type VerificationCaseResource,
   type WorkQueueResource,

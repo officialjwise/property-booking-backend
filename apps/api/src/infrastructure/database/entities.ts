@@ -23,6 +23,7 @@ import { VIEWINGS_ENTITIES } from '@/modules/viewings/public';
 import { STOREFRONTS_ENTITIES } from '@/modules/storefronts/public';
 import { ADVERTISING_ENTITIES } from '@/modules/advertising/public';
 import { PARTNER_ENTITIES } from '@/modules/partners/public';
+import { SUPPORT_ENTITIES } from '@/modules/support/public';
 
 /**
  * Explicit entity registration.
@@ -37,6 +38,7 @@ export const ENTITIES = [
   OutboxEventEntity,
   IdempotencyRecordEntity,
   ...IDENTITY_ENTITIES,
+  ...SUPPORT_ENTITIES,
   ...ORGANIZATIONS_ENTITIES,
   ...VERIFICATION_ENTITIES,
   ...PROPERTIES_ENTITIES,

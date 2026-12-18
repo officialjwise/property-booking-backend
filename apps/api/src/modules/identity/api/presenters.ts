@@ -2,6 +2,8 @@ import {
   asIsoDateTime,
   asUuid,
   type AccountStatusChangeResponse,
+  type AccountWarningView,
+  type MyWarningView,
   type ConsentRecordView,
   type ConsentState,
   type ConsentStateResponse,
@@ -24,6 +26,7 @@ import type { PurposeState } from '../application/consent/get-consent-state.use-
 import { LAWFUL_BASIS_BY_PURPOSE, isWithdrawable } from '../domain/account';
 import type { ConsentRecordEntity } from '../infrastructure/entities/consent-record.entity';
 import type { MfaFactorEntity } from '../infrastructure/entities/mfa-factor.entity';
+import type { AccountWarningEntity } from '../infrastructure/entities/account-warning.entity';
 import type { SessionEntity } from '../infrastructure/entities/session.entity';
 import type { UserPlatformRoleEntity } from '../infrastructure/entities/user-platform-role.entity';
 
@@ -185,5 +188,32 @@ export function presentMfaReset({ request, status }: MfaResetRecord): MfaResetVi
     decidedAt: request.decidedAt ? asIsoDateTime(request.decidedAt) : null,
     identityCheck: request.identityCheck,
     refusalReason: request.refusalReason,
+  };
+}
+
+/** A warning, as staff see it (ADM-019). */
+export function presentWarning(warning: AccountWarningEntity): AccountWarningView {
+  return {
+    id: asUuid(warning.id),
+    userId: asUuid(warning.userId),
+    reasonCode: warning.reasonCode,
+    reason: warning.reason,
+    issuedBy: asUuid(warning.issuedBy),
+    issuedAt: asIsoDateTime(warning.issuedAt),
+    withdrawnAt: warning.withdrawnAt ? asIsoDateTime(warning.withdrawnAt) : null,
+    withdrawnBy: warning.withdrawnBy ? asUuid(warning.withdrawnBy) : null,
+    withdrawalReason: warning.withdrawalReason,
+  };
+}
+
+/** A warning, as the person given it sees it (ADM-022): no member of staff is named. */
+export function presentMyWarning(warning: AccountWarningEntity): MyWarningView {
+  return {
+    id: asUuid(warning.id),
+    reasonCode: warning.reasonCode,
+    reason: warning.reason,
+    issuedAt: asIsoDateTime(warning.issuedAt),
+    withdrawnAt: warning.withdrawnAt ? asIsoDateTime(warning.withdrawnAt) : null,
+    withdrawalReason: warning.withdrawalReason,
   };
 }

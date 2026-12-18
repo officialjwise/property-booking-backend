@@ -72,7 +72,9 @@ const EVERY_EMAIL: readonly RenderedEmail[] = [
   passwordResetEmail(WEB_APP, TOKEN),
   existingAccountNoticeEmail(WEB_APP),
   accountClosedEmail(),
-  ...Object.values(SecurityNotice).map(securityNoticeEmail),
+  ...Object.values(SecurityNotice).map((notice) =>
+    securityNoticeEmail(notice, { reasonCode: 'fraud' }),
+  ),
   latePaymentEmail('PMTP-0001'),
   reservationRequestedEmail('PMTP-0001', '2027-01-02T10:00:00.000Z'),
   reservationAmendedEmail('PMTP-0001', '2027-01-10', '2027-01-12', '2027-01-03T10:00:00.000Z'),

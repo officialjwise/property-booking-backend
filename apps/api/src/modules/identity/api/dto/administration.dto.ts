@@ -2,8 +2,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   MfaResetStatus,
   PlatformRole,
+  ReportReason,
   UserStatus,
   type AccountStatusChangeRequest,
+  type AccountWarningRequest,
+  type AccountWarningView,
+  type AccountWarningWithdrawalRequest,
+  type AccountWarningsQuery,
+  type MyWarningView,
   type MfaResetApproval,
   type MfaResetRefusal,
   type MfaResetRequest,
@@ -19,7 +25,8 @@ import {
   type PlatformRoleGrantRequest,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
 import { IsSearchText } from '@/common/validation/search-text';
 import { IsStaffReason } from './validators';
@@ -252,6 +259,127 @@ export class MfaResetViewDto implements MfaResetView {
 export class MfaResetPageDto implements CursorPage<MfaResetView> {
   @ApiProperty({ type: [MfaResetViewDto] })
   items!: MfaResetViewDto[];
+
+  @ApiProperty({ type: CursorPageInfoDto })
+  pageInfo!: CursorPageInfoDto;
+}
+
+/* ---------------------------------------------------------------- warnings */
+
+export class AccountWarningRequestDto implements AccountWarningRequest {
+  @ApiProperty({
+    enum: Object.values(ReportReason),
+    description: 'The category the person is told (ADM-022).',
+  })
+  @IsIn(Object.values(ReportReason))
+  reasonCode!: ReportReason;
+
+  @ApiProperty({
+    example: 'Your listing photographs showed a different flat from the one you advertise.',
+    minLength: 3,
+    maxLength: 500,
+    description:
+      'Written to the person, who reads it in their account. Recorded in the audit trail.',
+  })
+  @IsStaffReason()
+  reason!: string;
+}
+
+export class AccountWarningWithdrawalRequestDto implements AccountWarningWithdrawalRequest {
+  @ApiProperty({
+    example: 'Upheld on appeal: the photographs were of the right flat.',
+    minLength: 3,
+    maxLength: 500,
+    description: 'The person reads it beside the withdrawn warning. Recorded in the audit trail.',
+  })
+  @IsStaffReason()
+  reason!: string;
+}
+
+export class AccountWarningsQueryDto extends CursorPageQueryDto implements AccountWarningsQuery {
+  @ApiPropertyOptional({ format: 'uuid', description: 'One person’s warnings.' })
+  @IsOptional()
+  @IsUUID()
+  userId?: Uuid;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: '`false`: only warnings still standing; `true`: only withdrawn ones.',
+  })
+  @IsOptional()
+  // A query string says `true`, never true.
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.withdrawn === 'true' ? true : obj.withdrawn === 'false' ? false : obj.withdrawn,
+  )
+  @IsBoolean()
+  withdrawn?: boolean;
+}
+
+export class AccountWarningViewDto implements AccountWarningView {
+  @ApiProperty({ format: 'uuid' })
+  id!: Uuid;
+
+  @ApiProperty({ format: 'uuid', description: 'Who was warned.' })
+  userId!: Uuid;
+
+  @ApiProperty({ enum: Object.values(ReportReason) })
+  reasonCode!: ReportReason;
+
+  @ApiProperty({ description: 'As the person reads it.' })
+  reason!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  issuedBy!: Uuid;
+
+  @ApiProperty({ format: 'date-time' })
+  issuedAt!: IsoDateTime;
+
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Set once withdrawn. A withdrawn warning stays in the record.',
+  })
+  withdrawnAt!: IsoDateTime | null;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  withdrawnBy!: Uuid | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  withdrawalReason!: string | null;
+}
+
+export class AccountWarningPageDto implements CursorPage<AccountWarningView> {
+  @ApiProperty({ type: [AccountWarningViewDto] })
+  items!: AccountWarningViewDto[];
+
+  @ApiProperty({ type: CursorPageInfoDto })
+  pageInfo!: CursorPageInfoDto;
+}
+
+export class MyWarningViewDto implements MyWarningView {
+  @ApiProperty({ format: 'uuid' })
+  id!: Uuid;
+
+  @ApiProperty({ enum: Object.values(ReportReason) })
+  reasonCode!: ReportReason;
+
+  @ApiProperty()
+  reason!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  issuedAt!: IsoDateTime;
+
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  withdrawnAt!: IsoDateTime | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  withdrawalReason!: string | null;
+}
+
+export class MyWarningPageDto implements CursorPage<MyWarningView> {
+  @ApiProperty({ type: [MyWarningViewDto] })
+  items!: MyWarningViewDto[];
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;

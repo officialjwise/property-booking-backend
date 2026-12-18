@@ -20,6 +20,7 @@ import {
 import {
   PlatformRole,
   type AccountStatusChangeResponse,
+  type AccountWarningView,
   type CursorPage,
   type MfaResetView,
   type PersonDetailView,
@@ -41,10 +42,13 @@ import { PeopleDirectory } from '../application/administration/people-directory'
 import { ReinstateAccountUseCase } from '../application/administration/reinstate-account.use-case';
 import { RevokePlatformRoleUseCase } from '../application/administration/revoke-platform-role.use-case';
 import { SuspendAccountUseCase } from '../application/administration/suspend-account.use-case';
+import { WarnAccountUseCase } from '../application/administration/warnings';
 import type { RequestOrigin } from '../application/shared/request-origin';
 import {
   AccountStatusChangeRequestDto,
   AccountStatusChangeResponseDto,
+  AccountWarningRequestDto,
+  AccountWarningViewDto,
   MfaResetRequestDto,
   MfaResetViewDto,
   PeopleQueryDto,
@@ -60,6 +64,7 @@ import {
   presentPerson,
   presentPersonDetail,
   presentRoleAssignment,
+  presentWarning,
 } from './presenters';
 
 /**
@@ -95,6 +100,7 @@ export class AdminUsersController {
     private readonly grantRole: GrantPlatformRoleUseCase,
     private readonly revokeRole: RevokePlatformRoleUseCase,
     private readonly requestMfaReset: RequestMfaResetUseCase,
+    private readonly warnAccount: WarnAccountUseCase,
   ) {}
 
   @Get()
@@ -269,6 +275,41 @@ export class AdminUsersController {
   ): Promise<MfaResetView> {
     return presentMfaReset(
       await this.requestMfaReset.execute(subject, userId, body.reason, origin),
+    );
+  }
+
+  @Post(':userId/warnings')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @ApiOperation({
+    summary: 'Warn a person',
+    description:
+      'ADM-019: the lightest enforcement action, a warning in the account’s record with a reason code. Nothing ' +
+      'on the account is restricted. Administrators and support agents, never for themselves; a staff account ' +
+      'only by an administrator. The person is told the category and how to appeal (ADM-022), in the app and ' +
+      'by email, and reads the reason at `GET /me/warnings`. Withdrawn at ' +
+      '`POST /admin/warnings/{warningId}/withdrawals`.',
+  })
+  @ApiCreatedResponse({ type: AccountWarningViewDto })
+  @ApiErrors(
+    ROLE_REFUSALS,
+    [404, 'No such account'],
+    [409, 'The account is closed'],
+    [422, 'userId is not a UUID, an unknown reasonCode, or the reason is missing'],
+  )
+  async warn(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() body: AccountWarningRequestDto,
+    @Origin() origin: RequestOrigin,
+  ): Promise<AccountWarningView> {
+    return presentWarning(
+      await this.warnAccount.execute(
+        subject,
+        userId,
+        { reasonCode: body.reasonCode, reason: body.reason },
+        origin,
+      ),
     );
   }
 }

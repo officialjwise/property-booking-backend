@@ -10,7 +10,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { forgetNotifications, notify } from '@/modules/notifications/public';
 import { OutboxHandlerRegistry, type OutboxEventEntity } from '@/modules/outbox/public';
 import { AccountStatusHooks } from '../administration/account-status-hooks';
-import { IdentityEvent } from './identity-events';
+import { IdentityEvent, noticeDetailsOf } from './identity-events';
 
 /**
  * A security notice, in the app as well as by email (MSG-013), and the end
@@ -40,7 +40,7 @@ export class SecurityNotifications implements OnModuleInit {
       kind: NotificationKind.Security,
       subject: { type: NotificationSubjectType.Account, id: event.aggregateId },
       organizationId: null,
-      details: { notice: String(event.payload['notice']) },
+      details: { ...noticeDetailsOf(event), notice: String(event.payload['notice']) },
       sourceEventId: event.id,
       at: this.clock.now(),
     });

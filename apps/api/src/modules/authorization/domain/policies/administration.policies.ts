@@ -14,6 +14,9 @@ type AdministrationAction =
   | 'mfa_reset.approve'
   | 'mfa_reset.refuse'
   | 'mfa_reset.read'
+  | 'user.warn'
+  | 'warning.withdraw'
+  | 'warning.read'
   | 'platform_overview.read'
   | 'person_directory.read'
   | 'organization_directory.read'
@@ -91,6 +94,11 @@ export const ADMINISTRATION_POLICIES: AreaPolicies<AdministrationAction> = {
       platformRoles: reset.platformRoles,
     }),
   'mfa_reset.read': (subject) => holdsRole(subject, ACCOUNT_ENFORCERS),
+  // ADM-019, ADM-023: a warning is a restriction's lightest form, given and
+  // withdrawn by whoever may restrict the account.
+  'user.warn': (subject, account) => mayRestrict(subject, account),
+  'warning.withdraw': (subject, account) => mayRestrict(subject, account),
+  'warning.read': (subject) => holdsRole(subject, ACCOUNT_ENFORCERS),
   // Counts alone, of no one in particular: the one read the analyst has.
   'platform_overview.read': (subject) => holdsRole(subject, Object.values(PlatformRole)),
   'person_directory.read': (subject) => holdsRole(subject, DIRECTORY_READERS.people),

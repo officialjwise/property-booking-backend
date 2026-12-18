@@ -12,6 +12,9 @@ export {
   type AccountStatusHook,
   type ChangedAccountStatus,
 } from './application/administration/account-status-hooks';
+// Whose a warning is, for an appeal; whether someone is staff, for an assignment.
+export { AccountWarnings } from './application/administration/warnings';
+export { StaffRoster } from './application/administration/staff-roster';
 // How many accounts there are, for the staff overview.
 export { PeopleDirectory } from './application/administration/people-directory';
 // A connection that outlives a request asks again, each time, whether its session still stands.

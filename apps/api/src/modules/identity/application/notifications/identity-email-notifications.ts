@@ -21,7 +21,7 @@ import {
   securityNoticeEmail,
   type RenderedEmail,
 } from './email-templates';
-import { IdentityEvent, SecurityNotice } from './identity-events';
+import { IdentityEvent, SecurityNotice, noticeDetailsOf } from './identity-events';
 
 /**
  * Sends identity emails from committed outbox events.
@@ -51,7 +51,7 @@ export class IdentityEmailNotifications implements OnModuleInit {
       this.sendToAccount(event, () => existingAccountNoticeEmail(this.config.http.webAppUrl)),
     );
     this.registry.register(IdentityEvent.SecurityNoticeRaised, (event) =>
-      this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event))),
+      this.sendToAccount(event, () => securityNoticeEmail(noticeOf(event), noticeDetailsOf(event))),
     );
     this.registry.register(IdentityEvent.LatePaymentNotice, (event) =>
       this.sendToAccount(event, () => latePaymentEmail(stringField(event, 'reference'))),

@@ -53,6 +53,12 @@ export interface MfaResetRequestResource {
   readonly platformRoles: readonly PlatformRole[];
 }
 
+/** A support case (ADM-024). It carries its requester, who reads it as their own. */
+export interface SupportCaseResource {
+  readonly type: 'support_case';
+  readonly requesterId: string;
+}
+
 /** A platform role, held or to be held by a person. */
 export interface PlatformRoleAssignmentResource {
   readonly type: 'platform_role_assignment';
@@ -268,6 +274,7 @@ export type Resource =
   | MfaFactorResource
   | ManagedAccountResource
   | MfaResetRequestResource
+  | SupportCaseResource
   | PlatformRoleAssignmentResource
   | OrganizationResource
   | MembershipResource
@@ -303,6 +310,15 @@ export const ACTION_RESOURCE_TYPES = {
   'mfa_reset.approve': 'mfa_reset_request',
   'mfa_reset.refuse': 'mfa_reset_request',
   'mfa_reset.read': 'platform_setting',
+  'user.warn': 'managed_account',
+  'warning.withdraw': 'managed_account',
+  'warning.read': 'platform_setting',
+  'support_case.open': 'user',
+  'support_case.read': 'support_case',
+  'support_case.reply': 'support_case',
+  'support_case.note': 'support_case',
+  'support_case.manage': 'support_case',
+  'support_case_queue.read': 'platform_setting',
   'platform_overview.read': 'platform_setting',
   'person_directory.read': 'platform_setting',
   'organization_directory.read': 'platform_setting',

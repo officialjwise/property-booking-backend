@@ -46,7 +46,10 @@ The front desk is every active member who is an administrator or an agent.
 2. `guest`, `organization` or `platform`.
 3. A value of `ViewingCancellationReason`. The free-text note is not repeated.
 4. Such as `password_changed`, `authenticator_added` or `platform_role_granted`: the values
-   of `SecurityNotice` in `identity-events.ts`.
+   of `SecurityNotice` in `identity-events.ts`. `account_warned` also carries `warningId`
+   and `reasonCode`, a value of `ReportReason`; `warning_withdrawn` carries `warningId`.
+   The person reads the warning at `GET /me/warnings`, and appeals it by opening a support
+   case about it.
 5. A value of `OrganizationNoticeKind`. What it says is at
    `GET /organizations/{organizationId}/notices`.
 
