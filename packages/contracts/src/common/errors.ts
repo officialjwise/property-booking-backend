@@ -40,6 +40,13 @@ export const ErrorCode = {
    * made with `credentials: 'include'`, or the browser has none. Sign in again.
    */
   REFRESH_COOKIE_MISSING: 'REFRESH_COOKIE_MISSING',
+  /**
+   * A route that sets or reads the `pmtp_refresh` cookie was called by a page
+   * on a site the API does not trust (ACC-024). The browser named that site in
+   * `Origin`, or said `Sec-Fetch-Site: cross-site`. Call from the frontend's
+   * own origin.
+   */
+  CROSS_SITE_REQUEST_REFUSED: 'CROSS_SITE_REQUEST_REFUSED',
   MFA_REQUIRED: 'MFA_REQUIRED',
   MFA_INVALID: 'MFA_INVALID',
   /** A platform staff role is held but cannot be used until multi-factor is in force. */

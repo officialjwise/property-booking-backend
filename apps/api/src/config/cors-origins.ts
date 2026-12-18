@@ -66,3 +66,10 @@ export function parseCorsOrigin(entry: string): CorsOrigin {
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/** Whether a browser's `Origin` is one `CORS_ORIGINS` trusts, exactly or by pattern. */
+export function isTrustedOrigin(origin: string, trusted: readonly CorsOrigin[]): boolean {
+  return trusted.some((allowed) =>
+    typeof allowed === 'string' ? allowed === origin : allowed.test(origin),
+  );
+}

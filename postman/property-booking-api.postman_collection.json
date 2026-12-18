@@ -587,8 +587,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "403 ACCOUNT_SUSPENDED, only after a correct password",
-              "status": "ACCOUNT_SUSPENDED, only after a correct password",
+              "name": "403 ACCOUNT_SUSPENDED, only after a correct password; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
+              "status": "ACCOUNT_SUSPENDED, only after a correct password; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
               "code": 403,
               "_postman_previewlanguage": "json",
               "header": [
@@ -736,8 +736,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "403 ACCOUNT_SUSPENDED",
-              "status": "ACCOUNT_SUSPENDED",
+              "name": "403 ACCOUNT_SUSPENDED; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
+              "status": "ACCOUNT_SUSPENDED; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
               "code": 403,
               "_postman_previewlanguage": "json",
               "header": [
@@ -839,7 +839,7 @@
                 "tokens"
               ]
             },
-            "description": "Exchanges the refresh token in the `pmtp_refresh` cookie for a new access token, and sets the cookie to a new refresh token. Takes no body; send it with `credentials: \"include\"`. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first.\n\nNo authentication required.",
+            "description": "Exchanges the refresh token in the `pmtp_refresh` cookie for a new access token, and sets the cookie to a new refresh token. Takes no body; send it with `credentials: \"include\"`. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first. A browser request from a page on a site the API does not trust is refused before the cookie is read.\n\nNo authentication required.",
             "auth": {
               "type": "noauth"
             }
@@ -862,6 +862,19 @@
               "name": "401 REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
               "status": "REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
               "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024). The cookie is not read, and the session is unchanged",
+              "status": "CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024). The cookie is not read, and the session is unchanged",
+              "code": 403,
               "_postman_previewlanguage": "json",
               "header": [
                 {

@@ -642,7 +642,7 @@
             }
           },
           "403": {
-            "description": "ACCOUNT_SUSPENDED, only after a correct password",
+            "description": "ACCOUNT_SUSPENDED, only after a correct password; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
             "content": {
               "application/json": {
                 "schema": {
@@ -733,7 +733,7 @@
             }
           },
           "403": {
-            "description": "ACCOUNT_SUSPENDED",
+            "description": "ACCOUNT_SUSPENDED; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)",
             "content": {
               "application/json": {
                 "schema": {
@@ -781,7 +781,7 @@
     },
     "/api/v1/auth/tokens": {
       "post": {
-        "description": "Exchanges the refresh token in the `pmtp_refresh` cookie for a new access token, and sets the cookie to a new refresh token. Takes no body; send it with `credentials: \"include\"`. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first.",
+        "description": "Exchanges the refresh token in the `pmtp_refresh` cookie for a new access token, and sets the cookie to a new refresh token. Takes no body; send it with `credentials: \"include\"`. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first. A browser request from a page on a site the API does not trust is refused before the cookie is read.",
         "operationId": "Auth_rotateTokens",
         "parameters": [],
         "responses": {
@@ -805,6 +805,16 @@
           },
           "401": {
             "description": "REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024). The cookie is not read, and the session is unchanged",
             "content": {
               "application/json": {
                 "schema": {
@@ -25953,6 +25963,7 @@
               "TOKEN_EXPIRED",
               "TOKEN_REUSE_DETECTED",
               "REFRESH_COOKIE_MISSING",
+              "CROSS_SITE_REQUEST_REFUSED",
               "MFA_REQUIRED",
               "MFA_INVALID",
               "MFA_ENROLMENT_REQUIRED",

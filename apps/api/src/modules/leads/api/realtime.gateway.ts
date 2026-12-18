@@ -17,7 +17,7 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
-import { parseCorsOrigin, type CorsOrigin } from '@/config/cors-origins';
+import { isTrustedOrigin, parseCorsOrigin, type CorsOrigin } from '@/config/cors-origins';
 import { LiveSessions } from '@/modules/identity/public';
 import {
   LiveConversations,
@@ -150,12 +150,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
 
   /** A browser always names its origin; a client that is not one names none. */
   private allows(origin: string | undefined): boolean {
-    return (
-      origin === undefined ||
-      this.origins.some((allowed) =>
-        typeof allowed === 'string' ? allowed === origin : allowed.test(origin),
-      )
-    );
+    return origin === undefined || isTrustedOrigin(origin, this.origins);
   }
 }
 

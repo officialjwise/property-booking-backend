@@ -52,12 +52,16 @@ export interface HttpBootOptions {
   readonly partnerFeed?: boolean;
   /** `FEATURE_REFERRAL_TRACKING`: on unless a suite turns it off. */
   readonly referralTracking?: boolean;
+  /** `CORS_ORIGINS`, for a suite whose result depends on it; otherwise the environment's. */
+  readonly corsOrigins?: string;
 }
 
 export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarness> {
   const previous = process.env.FEATURE_GUEST_PAYMENTS;
   const previousFeed = process.env.FEATURE_PARTNER_FEED;
   const previousReferrals = process.env.FEATURE_REFERRAL_TRACKING;
+  const previousOrigins = process.env.CORS_ORIGINS;
+  if (options.corsOrigins !== undefined) process.env.CORS_ORIGINS = options.corsOrigins;
   process.env.FEATURE_GUEST_PAYMENTS = options.guestPayments === true ? 'true' : 'false';
   process.env.FEATURE_PARTNER_FEED = options.partnerFeed === false ? 'false' : 'true';
   process.env.FEATURE_REFERRAL_TRACKING = options.referralTracking === false ? 'false' : 'true';
@@ -71,6 +75,8 @@ export async function bootHttp(options: HttpBootOptions = {}): Promise<HttpHarne
     else process.env.FEATURE_PARTNER_FEED = previousFeed;
     if (previousReferrals === undefined) delete process.env.FEATURE_REFERRAL_TRACKING;
     else process.env.FEATURE_REFERRAL_TRACKING = previousReferrals;
+    if (previousOrigins === undefined) delete process.env.CORS_ORIGINS;
+    else process.env.CORS_ORIGINS = previousOrigins;
   }
   const { app } = created;
   await app.init();

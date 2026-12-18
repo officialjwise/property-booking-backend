@@ -301,6 +301,10 @@ second factor and `POST /auth/tokens` set it; the refresh reads it and takes no 
 sign-out clears it. Never put the token back in a body, and never widen the cookie to
 `Domain=.bytebeaconenterprise.com` or `SameSite=None`: `refresh-cookie.ts` says why.
 Pages on another site (`*.vercel.app`, `localhost` calling staging) cannot refresh.
+The three routes that set or read it carry `RefuseCrossSiteGuard` (ACC-024): a browser
+request whose `Origin` is not trusted is refused `403` before the cookie is read. A new
+route that sets or reads the cookie carries it too; `refresh-cookie-surface.spec.ts` fails
+otherwise.
 
 **Phase 2 complete.** Organizations, memberships, mandates, verification and evidence,
 licensing, moderation. The tenant-scoping lint rule and the scoping proof over real
