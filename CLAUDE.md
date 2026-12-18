@@ -723,6 +723,11 @@ MSG-029, SEA-005).
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 
+- **Staging is behind `main`** (2026-12-18). It runs `89c26b7`, because the deployed
+  frontend refuses the fields dated search (#72) adds, until it ships Part 0 of its brief.
+  A healthy staging box is no evidence that `main` deploys. "What staging runs" in the
+  deployment doc says which commit and why; update it with every staging deploy.
+
 - It runs `NODE_ENV=development`, because no malware scanner is contracted. Every
   production refusal is inactive there. **A working staging deploy is not evidence
   that production will boot.**

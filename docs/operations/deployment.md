@@ -214,6 +214,36 @@ document first said 2026-03-10, a year early) and the billing account closes wit
 before then. Decide that before anyone builds against staging, and tell the
 frontend engineer either way.
 
+### What staging runs, and why it is behind `main`
+
+**Staging is not running `main`.** A healthy staging box is no evidence that `main`
+deploys, migrates or works with the frontend. Update this section with every deploy to
+staging.
+
+| As of 2026-12-18   |                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| Staging runs       | `89c26b7`, the seed fix (#73), deployed 2026-12-18 09:54 UTC                          |
+| `main` is ahead by | `9965537`, dated search (#72), and every commit after it                              |
+| Not applied there  | migration `1797580000000-StayOffers`, so `pmtp_stay_offers` does not exist on staging |
+| Held back because  | the deployed frontend refuses response fields it does not know (below)                |
+| It may move when   | the frontend ships Part 0 of its brief: unknown fields accepted                       |
+
+**Why it is held.** #72 adds `guestName` and `organizationName` to bookings, and
+`stayTotal`, `unitsLeft` and `coverPhotoUrl` to search results. Adding a field is not a
+breaking change, but the frontend's contract checker refuses any field it does not name,
+so those screens would break the moment staging served them ("Fields the deployed
+frontend does not know yet", below, says how to check the bundle).
+
+**What it means:**
+
+- Every merge after #72 is untried on a server until staging moves. Its first deploy
+  will apply every migration since `1797580000000` at once.
+- A fix staging needs before then is built from `89c26b7` plus that fix, on a branch,
+  and the archive says which commit it is. It is never `main`.
+- To see what staging runs: `curl -s https://api.bytebeaconenterprise.com/api/v1/health/info`
+  names the commit. If it is not `main`'s head, this section says why, or it is out of
+  date.
+
 ### One VM, not Cloud Run
 
 Cloud Run scales to zero. This API is not a request-response service alone: the
