@@ -99,6 +99,12 @@ The latency budgets measured at catalogue scale: search p95 within 400 ms and a 
 viewport within 600 ms over 250,000 listings (NFR-001, NFR-002). The test fails when a
 budget is missed.
 
+Two dated searches miss those targets, and are held to wider ceilings instead: a stay
+nobody can have anywhere in the country (2,500 ms), and the map of a city holding every
+short stay (1,600 ms). Both ask about all 62,500 short stays one calendar at a time. The
+ceilings catch a regression; they do not meet the requirement, so NFR-002 and SEA-012 are
+`in-progress`. Phase 4's evidence, at its end, has the figures and the way to meet them.
+
 It runs in CI as its own job, **Search latency at catalogue scale**, and not in `pnpm
 verify`. On CI's runner it measures search near 177 ms; on a laptop with Docker's VM at
 1.9 GiB and other applications sharing the CPU the same code measured from 234 ms to over
