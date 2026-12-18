@@ -842,7 +842,9 @@ MSG-029, SEA-005).
   `FEATURE_*` is on and no switch has turned it off. `featureOn` answers `false` for a
   feature the environment has off before it reads anything, and the database accepts no
   switch value but `false`. So nothing production refuses at boot can be turned on at
-  runtime: never add a value that turns one on.
+  runtime: never add a value that turns one on. A flag's variable and reader live in
+  `src/config/feature-flags.ts`, so a flag nothing may act on (ADS-019) is named only in
+  configuration.
 - **Money, retention and legal compliance take two administrators** (ADM-032): the asker
   never approves (`setting_changes_two_people`), both step up, and the switches count as
   legal compliance. Whether turning a feature off should take one person is the product

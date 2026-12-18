@@ -5,6 +5,7 @@ import {
   SettingKind,
 } from '@officialjwise/property-booking-contracts';
 import type { AppConfig } from '@/config/app-config';
+import { FEATURE_FLAG_ENVIRONMENT } from '@/config/feature-flags';
 
 /** The features a runtime switch can turn off, by their name in `AppConfig['features']`. */
 export type SwitchableFeature = 'referralTracking' | 'partnerFeed' | 'channelSync';
@@ -194,7 +195,7 @@ export interface FeatureFlagDefinition {
   readonly variable: string;
   readonly description: string;
   readonly gate: string | null;
-  /** Whether `env.schema.ts` refuses production to start with it on; `feature-flags.spec.ts` checks. */
+  /** Whether `env.schema.ts` refuses production to start with it on; `catalogue.spec.ts` checks. */
   readonly refusedInProduction: boolean;
   readonly environment: (config: AppConfig) => boolean;
   /** The runtime switch that turns it off, or `null` when only a deployment changes it. */
@@ -211,68 +212,68 @@ export interface FeatureFlagDefinition {
 export const FEATURE_FLAGS: readonly FeatureFlagDefinition[] = [
   {
     flag: FeatureFlag.LiveTracking,
-    variable: 'FEATURE_LIVE_TRACKING',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.LiveTracking].variable,
     description: 'Consented live tracking for physical viewings (TRK).',
     gate: 'GATE-DPIA',
     refusedInProduction: true,
-    environment: (config) => config.features.liveTracking,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.LiveTracking].enabled,
     switchable: null,
   },
   {
     flag: FeatureFlag.Payments,
-    variable: 'FEATURE_PAYMENTS',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.Payments].variable,
     description:
       'Collecting listing fees, subscriptions and advertising through the payment port (ADR-0010).',
     gate: 'GATE-PSP',
     refusedInProduction: true,
-    environment: (config) => config.features.payments,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.Payments].enabled,
     switchable: null,
   },
   {
     flag: FeatureFlag.GuestPayments,
-    variable: 'FEATURE_GUEST_PAYMENTS',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.GuestPayments].variable,
     description:
       'The dormant path on which guests pay for stays. Guests reserve for free (ADR-0010); production never allows it.',
     gate: null,
     refusedInProduction: true,
-    environment: (config) => config.features.guestPayments,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.GuestPayments].enabled,
     switchable: null,
   },
   {
     flag: FeatureFlag.PartnerFeed,
-    variable: 'FEATURE_PARTNER_FEED',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.PartnerFeed].variable,
     description: 'The partner feed and its sync job (PRT-005).',
     gate: 'GATE-PARTNER',
     refusedInProduction: true,
-    environment: (config) => config.features.partnerFeed,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.PartnerFeed].enabled,
     switchable: 'partnerFeed',
   },
   {
     flag: FeatureFlag.ChannelSync,
-    variable: 'FEATURE_CHANNEL_SYNC',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ChannelSync].variable,
     description: 'Channel sync with marketplaces (PRT-023). No adapter exists.',
     gate: 'GATE-PARTNER',
     refusedInProduction: true,
-    environment: (config) => config.features.channelSync,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ChannelSync].enabled,
     switchable: 'channelSync',
   },
   {
     flag: FeatureFlag.ReferralTracking,
-    variable: 'FEATURE_REFERRAL_TRACKING',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ReferralTracking].variable,
     description: 'Referral arrivals, claims and attribution (PRT-015 to PRT-020).',
     gate: 'GATE-DPIA',
     refusedInProduction: true,
-    environment: (config) => config.features.referralTracking,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ReferralTracking].enabled,
     switchable: 'referralTracking',
   },
   {
     flag: FeatureFlag.ThirdPartyAdTracking,
-    variable: 'FEATURE_THIRD_PARTY_AD_TRACKING',
+    variable: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ThirdPartyAdTracking].variable,
     description:
       'A third-party advertising network, tracker or pixel (ADS-019). None is built, and nothing reads it.',
     gate: 'GATE-DPIA',
     refusedInProduction: true,
-    environment: (config) => config.features.thirdPartyAdTracking,
+    environment: FEATURE_FLAG_ENVIRONMENT[FeatureFlag.ThirdPartyAdTracking].enabled,
     switchable: null,
   },
 ];

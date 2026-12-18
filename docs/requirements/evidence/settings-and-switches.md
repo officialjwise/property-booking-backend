@@ -155,4 +155,50 @@ request keeps the deadline it was given.
 
 ## Mutation runs
 
-Filled in below once run.
+Each check was removed in turn, and the test meant to catch it run against the change, on
+2026-12-18. A run that fails is a check the tests hold. Each of the 30 runs below failed.
+
+| Removed or changed                                              | Run                                              | Result                                                                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `setting_changes_two_people`                                    | integration, "the word of the one who asked"     | caught                                                                                                             |
+| the trigger's next-version check                                | integration, "1, 2, 3"                           | caught                                                                                                             |
+| `setting_changes_one_pending` made non-unique                   | integration, "one decision per setting"          | caught                                                                                                             |
+| a switch accepting `true` in the database                       | integration, "range, as the catalogue states it" | caught                                                                                                             |
+| the trigger's refusal to delete                                 | integration, "keeps every change"                | caught                                                                                                             |
+| `needsSecondPerson` always false                                | integration, "a second administrator on money"   | caught                                                                                                             |
+| `featureOn` not asking the environment first                    | integration, "with the environment off"          | caught: following the environment turned an environment-off feature on                                             |
+| the same                                                        | unit, `platform-settings.spec.ts`                | caught, for each of the three switches                                                                             |
+| the setting's advisory lock                                     | integration, "two administrators at once"        | caught: two changes took one version, and `setting_changes_one_version` refused the second as an error, not a wait |
+| `isNotSelf` on an approval                                      | e2e, "a second administrator"                    | caught: the asker's own approval answered `201`                                                                    |
+| the same                                                        | unit, `setting.policies.spec.ts`                 | caught                                                                                                             |
+| deciding only a waiting change                                  | integration, "an approval races a refusal"       | caught: the trigger refused the second decision (`0A000`), not the use-case (`CONFLICT`)                           |
+| restoring only an applied change                                | integration, "never applied"                     | caught                                                                                                             |
+| a reservation request's response time read from the environment | integration, BOOK-045                            | caught                                                                                                             |
+| the hold limit read from the environment                        | integration, BOOK-014                            | caught                                                                                                             |
+| a hold's life read from the environment                         | integration, BOOK-014                            | caught                                                                                                             |
+| a new lead's first response time read from the environment      | integration, LEAD-012                            | caught                                                                                                             |
+| search's promoted share read from the environment               | integration, SEA-022                             | caught                                                                                                             |
+| the advertising catalogue's cap read from the environment       | integration, SEA-022                             | caught                                                                                                             |
+| the baseline staff seats read from the environment              | integration, ADS-020                             | caught                                                                                                             |
+| the raw position retention read from the environment            | integration, TRK-037                             | caught                                                                                                             |
+| the feed sync job ignoring the switch                           | integration, "partner feed off"                  | caught                                                                                                             |
+| the feed ignoring the switch                                    | integration, "partner feed off"                  | caught                                                                                                             |
+| a partner's standing ignoring the switch                        | integration, "partner feed off"                  | caught                                                                                                             |
+| attribution ignoring the switch                                 | integration, "referral tracking off"             | caught                                                                                                             |
+| links, arrivals and claims ignoring the switch                  | integration, "referral tracking off"             | caught                                                                                                             |
+| the referral report ignoring the switch                         | integration, "referral tracking off"             | caught                                                                                                             |
+| the channel adapter list ignoring the switch                    | integration, "channel sync"                      | caught, in both environments                                                                                       |
+| a switch's `effective` ignoring the environment                 | e2e, "never on"                                  | caught, on the second run                                                                                          |
+| the flag list's `enabled` ignoring the switch                   | e2e, "never on"                                  | caught                                                                                                             |
+
+Two runs needed a second go, and neither first run counts as evidence:
+
+- The first unit run of the approval mutation filtered on a word no test title holds, so no
+  test ran.
+- The first run of the presenter mutation survived. No test read a switch's `effective`
+  with the environment off. The e2e test now reads channel sync, which is off in its
+  environment and never switched, and expects `effective: false`; the second run failed.
+
+The referral report's mutation would have survived the tests as first written. The switch
+test now also asks for the report while the switch is off, and again after it follows the
+environment.

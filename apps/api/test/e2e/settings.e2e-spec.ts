@@ -330,6 +330,21 @@ describe('settings and feature switches (ADM-028 to ADM-032, e2e)', () => {
       value: false,
       effective: false,
     });
+    // Channel sync is off in this environment and never switched: the switch
+    // stands at "not switched off", and the feature is still off.
+    expect(flags.items.find((item) => item.flag === FeatureFlag.ChannelSync)).toMatchObject({
+      environmentEnabled: false,
+      switchKey: SettingKey.ChannelSyncSwitch,
+      enabled: false,
+      switchedBy: null,
+    });
+    expect(await setting(SettingKey.ChannelSyncSwitch)).toMatchObject({
+      environmentValue: false,
+      value: true,
+      followsEnvironment: true,
+      effective: false,
+      version: 0,
+    });
   });
 
   it('refuses what is not a setting, a value it does not take, and a body that says two things', async () => {
