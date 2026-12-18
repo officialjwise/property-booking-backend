@@ -17,7 +17,10 @@ jobs:
   release:
     name: Publish contracts and cut the release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Verify runs the whole suite again. On 2026-12-18 integration alone took 25 minutes,
+    # and v0.9.0's run was cancelled at 30 in the end-to-end tests, before anything was
+    # published. CI's Tests job has 60 for less than this job does.
+    timeout-minutes: 90
 
     services:
       postgres:
