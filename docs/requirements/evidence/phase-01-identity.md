@@ -163,3 +163,46 @@ e2e          test/e2e/identity-consent-closure.e2e-spec.ts                  4
 | Closure wins over a sign-in it overtakes                       | `identity-closure.spec.ts`: wins over a sign-in whose password check it overtakes                                                                                                                                                                                                                               |
 | Audit events for consent grant and withdrawal (phase exit)     | `identity-consent.spec.ts`: `consent.withdrawn`; `identity-registration.spec.ts`: `consent.granted`; `identity-closure.spec.ts`: `user.closed`                                                                                                                                                                  |
 | Negative authorization on the new routes (NFR-026)             | `identity-authorization.e2e-spec.ts` route inventory: `GET /me/consents`, `GET` and `POST /me/consent-records`, `DELETE /me` refuse every bad credential; `identity-consent-closure.e2e-spec.ts`: never another person's records                                                                                |
+
+## Since: the refresh cookie refuses another site (ACC-024), 2026-12-18
+
+ACC-024 asks for a CSRF defence, tested, on every state-changing route a cookie
+authenticates. Until #77 there was none to defend: every route took a bearer token. Since
+#77 the refresh token is the `pmtp_refresh` cookie, and the row said otherwise until #79
+corrected it to `in-progress`. The cookie's own defence, `SameSite=Strict` on a host-only
+cookie limited to `/api/v1/auth`, rests on the browser, and nothing tested that a
+cross-site refresh fails.
+
+**Design.** `RefuseCrossSiteGuard` (`identity/api/cross-site.guard.ts`) sits on the three
+handlers that set or read the cookie: `POST /auth/sessions`, `POST /auth/mfa-verifications`
+and `POST /auth/tokens`. It runs before the body is validated or the cookie read, and
+answers `403 CROSS_SITE_REQUEST_REFUSED` when:
+
+- `Origin` is neither trusted by `CORS_ORIGINS`, exactly or by a preview pattern, nor the
+  API's own origin. That covers another site, `Origin: null`, the trusted name over plain
+  `http`, and a sibling under the same site that `SameSite` would let by;
+- there is no `Origin` and `Sec-Fetch-Site` says `cross-site`.
+
+A request with neither header is from a client that is not a browser, and passes. Login
+CSRF is covered with the refresh: a refused sign-in opens no session and sets no cookie.
+The origin matcher is shared with the WebSocket's (`isTrustedOrigin` in `cors-origins.ts`),
+so the two cannot disagree about which origin is trusted.
+
+| Evidence                                                      | Test                                                                                                                                                                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A cross-site refresh is refused, and the session is untouched | `identity-cross-site.e2e-spec.ts`: another site, an untrusted sibling, plain `http`, `Origin: null`, and `Sec-Fetch-Site: cross-site`. No cookie is set, and the same token then refreshes once from the frontend |
+| The frontend, its previews and the API itself still refresh   | `identity-cross-site.e2e-spec.ts`: the trusted origin, a preview the pattern trusts, the API's own origin, `same-site`, and a client naming no origin                                                             |
+| Sign-in and the second factor refuse another site             | `identity-cross-site.e2e-spec.ts`: no session opened, no cookie set; the challenge still works from the frontend                                                                                                  |
+| No other route is authenticated by the cookie                 | `identity-cross-site.e2e-spec.ts`: `DELETE /me/sessions/current` with the cookie alone is `401`; `refresh-cookie-surface.spec.ts`: no source reads a cookie but the refresh helpers                               |
+| Every handler that sets or reads the cookie carries the guard | `refresh-cookie-surface.spec.ts`: the three handlers, by parsing the controller                                                                                                                                   |
+
+**Mutation runs**, each restored:
+
+- the guard removed from the refresh: 5 of 13 e2e tests and the surface test fail;
+- `Sec-Fetch-Site` ignored: 2 fail;
+- the API's own origin no longer allowed: 1 fails.
+
+**Matrix:** ACC-024 `in-progress` to `verified`.
+
+**Contract:** a new error code, `CROSS_SITE_REQUEST_REFUSED` (403), documented on the three
+routes. No shape changes.

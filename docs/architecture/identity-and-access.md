@@ -274,12 +274,28 @@ A page on another site, `abode-kappa.vercel.app` or `localhost` calling staging 
 cross-site: the browser never sends it the cookie, so its session lasts one access token,
 about 15 minutes. Develop against a local API, or a preview on the site's own domain.
 
+**And the API refuses another site itself** (ACC-024, 2026-12-18). The three routes that
+set or read the cookie (`POST /auth/sessions`, `POST /auth/mfa-verifications` and
+`POST /auth/tokens`) carry `RefuseCrossSiteGuard`, which answers
+`403 CROSS_SITE_REQUEST_REFUSED` before the body or the cookie is read when the browser
+names a page the API does not trust. That is an `Origin` neither in `CORS_ORIGINS` (exact,
+or by its preview pattern) nor the API's own, `Origin: null` included, or
+`Sec-Fetch-Site: cross-site` with no `Origin`. A browser sets both headers and no script can
+change them. `SameSite=Strict` already keeps the cookie off another site's requests; the
+guard does not rely on the browser honouring it, and also refuses a sibling under the same
+site that `SameSite` would let by. A request naming no origin comes from a client that is
+not a browser, holds its own cookies and cannot be tricked into sending them, so it passes.
+No other route reads a cookie: everything else authenticates by the bearer token, which a
+browser never attaches by itself. `refresh-cookie-surface.spec.ts` holds both to that.
+
 **Client guidance.** Send `Authorization: Bearer <accessToken>`, and keep the access token
 in memory. Make sign-in, the second factor, refresh and sign-out with
 `credentials: 'include'`, or the browser neither stores nor sends the cookie. On
 `401 TOKEN_EXPIRED`, refresh. Never send two refreshes at once: the second is
 indistinguishable from a replay and ends the session. On `401 TOKEN_REUSE_DETECTED`,
-`UNAUTHENTICATED` or `REFRESH_COOKIE_MISSING` from a refresh, sign in again. All token
+`UNAUTHENTICATED` or `REFRESH_COOKIE_MISSING` from a refresh, sign in again.
+`403 CROSS_SITE_REQUEST_REFUSED` means the page's origin is not one the API trusts: a
+configuration fault to fix, not a reason to retry. All token
 responses carry `Cache-Control: no-store`.
 
 ## Sign-in throttling and lockout

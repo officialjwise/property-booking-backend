@@ -8,6 +8,7 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
@@ -49,6 +50,7 @@ import {
   refreshCookiePath,
   sendTokens,
 } from './refresh-cookie';
+import { RefuseCrossSiteGuard } from './cross-site.guard';
 
 /** How the token responses document the cookie they set. */
 const SETS_REFRESH_COOKIE = {
@@ -151,11 +153,15 @@ export class AuthController {
   })
   @ApiErrors(
     [401, 'INVALID_CREDENTIALS'],
-    [403, 'ACCOUNT_SUSPENDED, only after a correct password'],
+    [
+      403,
+      'ACCOUNT_SUSPENDED, only after a correct password; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)',
+    ],
     [422, 'Malformed request'],
     [423, 'ACCOUNT_LOCKED after repeated failures; retryAfterSeconds says when'],
     [429, 'RATE_LIMITED; Retry-After says when'],
   )
+  @UseGuards(RefuseCrossSiteGuard)
   async createSession(
     @Body() body: LoginRequestDto,
     @Origin() origin: RequestOrigin,
@@ -187,11 +193,15 @@ export class AuthController {
       401,
       'MFA_INVALID for a wrong code; UNAUTHENTICATED when the challenge is unknown, used, expired or worn out: sign in again',
     ],
-    [403, 'ACCOUNT_SUSPENDED'],
+    [
+      403,
+      'ACCOUNT_SUSPENDED; CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024)',
+    ],
     [422, 'Malformed request, or not exactly one of code and recoveryCode'],
     [423, 'ACCOUNT_LOCKED after repeated failures'],
     [429, 'RATE_LIMITED; Retry-After says when'],
   )
+  @UseGuards(RefuseCrossSiteGuard)
   async verifySecondFactor(
     @Body() body: MfaVerificationRequestDto,
     @Origin() origin: RequestOrigin,
@@ -211,14 +221,22 @@ export class AuthController {
       'to a new refresh token. Takes no body; send it with `credentials: "include"`. Each refresh token works once. ' +
       'Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers ' +
       '401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or ' +
-      'after 14 days without a refresh, whichever comes first.',
+      'after 14 days without a refresh, whichever comes first. A browser request from a page on a site the API ' +
+      'does not trust is refused before the cookie is read.',
   })
   @ApiCookieAuth('refreshCookie')
   @ApiCreatedResponse({ type: AuthTokensResponseDto, headers: SETS_REFRESH_COOKIE })
-  @ApiErrors([
-    401,
-    'REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token',
-  ])
+  @ApiErrors(
+    [
+      401,
+      'REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token',
+    ],
+    [
+      403,
+      'CROSS_SITE_REQUEST_REFUSED from a page on a site the API does not trust (ACC-024). The cookie is not read, and the session is unchanged',
+    ],
+  )
+  @UseGuards(RefuseCrossSiteGuard)
   async rotateTokens(
     @Req() request: Request,
     @Origin() origin: RequestOrigin,
