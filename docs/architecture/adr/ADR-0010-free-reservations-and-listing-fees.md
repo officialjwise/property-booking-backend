@@ -15,14 +15,15 @@
   still: an upgrade is carried by one invoice before a downgrade takes effect, and an
   overdue listing's days are not invoiced. 2026-12-16: an immediate upgrade is the
   organization's, once until paid for; upgrading every other month is accepted; and a
-  subscriber's pause days are not a listing's overdue days
+  subscriber's pause days are not a listing's overdue days. 2026-12-18: a chargeback of
+  the invoice that paid for an immediate upgrade gives the courtesy back
 - **Requirements:** BOOK-019, BOOK-020, BOOK-028, BOOK-029, BOOK-031, BOOK-037, BOOK-040 to
   BOOK-042, PAY-001, PAY-013, PAY-019, PAY-032 to PAY-049, INV-B; new rows FEE-001 to
   FEE-016 and BOOK-043 to BOOK-046 (`[DERIVED]`); ADS-020 to ADS-024 re-pointed in
   phase 8; ANL-011, PRT-021, FEE-013, FEE-017 and ADS-021 to ADS-025 settled on 2026-12-15;
   ADS-021 to ADS-025 revised, and FEE-010 to FEE-012, FEE-020 and INV-D8 settled, later
   that day; ADS-021 to ADS-023 and ADS-025 amended, and FEE-012 settled, later still;
-  ADS-021 to ADS-025 settled on 2026-12-16
+  ADS-021 to ADS-025 settled on 2026-12-16; ADS-022 amended, with FEE-019, on 2026-12-18
 
 ## Context
 
@@ -491,3 +492,22 @@ and now gates listing-fee collection.
     - The sentence stands beside both behaviours, in both evidence files, so that a
       later reconciliation does not pair them up and make one match the other.
     - Requirements ADS-024, FEE-012, FEE-017 and FEE-021.
+  - **A chargeback gives back the courtesy its payment bought.** Decided by the product
+    owner on 2026-12-18, closing the limitation phase 8's evidence recorded on
+    2026-12-16: a chargeback of the invoice that cleared the immediate-upgrade flag sets
+    the flag again. The money came back, so the courtesy it bought goes back too.
+    - **FEE-019's shape:** a record beside the payment, never an edit. The row the
+      invoice carried stays as it was. The chargeback records the upgrade again beside
+      it, with its version, instant and person, naming the chargeback.
+    - **The carry rule reads the new row as it read the first.** Where the decision is
+      silent, it is read so that a payment and a chargeback end the same way in either
+      order: an invoice of the organization already paid since the upgrade, at its
+      price, not charged back and carrying no other upgrade, carries it at once.
+      Otherwise it is the flag again, and the next upgrade waits for its invoice.
+    - **One month at the upgraded price pays for one courtesy:** an invoice carries at
+      most one upgrade.
+    - **The flag is one per organization.** If it is already set when the chargeback
+      comes, by an upgrade taken since, it stays set and nothing more is recorded.
+      Courtesies are not counted. That is the reading of "sets the flag again", and is
+      the product owner's to revisit.
+    - Requirements ADS-022 and FEE-019; phase 8's evidence, at its end.

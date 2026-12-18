@@ -46,6 +46,7 @@ import { StaffDirectories1797560000000 } from './1797560000000-StaffDirectories'
 import { UserNotifications1797570000000 } from './1797570000000-UserNotifications';
 import { StayOffers1797580000000 } from './1797580000000-StayOffers';
 import { RetireSmsConsent1797590000000 } from './1797590000000-RetireSmsConsent';
+import { SubscriptionUpgradeChargebacks1797600000000 } from './1797600000000-SubscriptionUpgradeChargebacks';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -102,4 +103,5 @@ export const MIGRATIONS = [
   UserNotifications1797570000000,
   StayOffers1797580000000,
   RetireSmsConsent1797590000000,
+  SubscriptionUpgradeChargebacks1797600000000,
 ];

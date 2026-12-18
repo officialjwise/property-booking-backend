@@ -572,6 +572,16 @@ PRT-021, and most of ANL-013 to ANL-025.
       the month it bought ended by `subscription_chargebacks`, and the entitlements ending
       with it, with no dunning. Proven by concurrent transactions in both orders and a
       mutation run; `subscription_chargebacks_reversed` holds the reversal at commit.
+      - **It gives back the immediate upgrade the payment carried** (2026-12-18): the
+        upgrade is recorded again beside the chargeback (`reinstates_id`), never by
+        editing the carried row, and the carry rule reads it as before. An invoice
+        already paid at its price, carrying no other, carries it at once; otherwise it
+        is the flag again. An invoice carries one upgrade (`_one_per_invoice`). A flag
+        already set stays set: courtesies are not counted.
+        `subscription_chargebacks_upgrade_reinstated` holds it at commit. **Whoever reads
+        the flag to carry, record or spend it takes `lockUpgradeFlag` first,** after the
+        subscription's lock: a payment and a chargeback on two subscriptions of one
+        organization otherwise each read it blind.
     - **Dunning stops while fee collection is off.** The billing job records each stretch
       in `fee_collection_pauses`, and `pmtp_dunning_clock_reaches` counts only the time
       collection was on. It resumes without resetting, and never revives a lapse.

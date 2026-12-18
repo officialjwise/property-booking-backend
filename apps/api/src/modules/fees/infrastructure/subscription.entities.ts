@@ -292,6 +292,20 @@ export class SubscriptionImmediateUpgradeEntity {
 
   @Column({ name: 'carried_at', type: 'timestamptz', nullable: true })
   carriedAt!: Date | null;
+
+  /**
+   * Set when a chargeback gave the courtesy back (the product owner,
+   * 2026-12-18): the row whose carry the chargeback undid. This row keeps its
+   * every fact, and is carried by the rule as that one was.
+   */
+  @Column({ name: 'reinstates_id', type: 'uuid', nullable: true })
+  reinstatesId!: string | null;
+
+  @Column({ name: 'reinstated_by_chargeback_id', type: 'uuid', nullable: true })
+  reinstatedByChargebackId!: string | null;
+
+  @Column({ name: 'reinstated_at', type: 'timestamptz', nullable: true })
+  reinstatedAt!: Date | null;
 }
 
 export const SUBSCRIPTION_ENTITIES = [

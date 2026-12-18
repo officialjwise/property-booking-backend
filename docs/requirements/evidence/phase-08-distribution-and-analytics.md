@@ -3794,6 +3794,8 @@ after acceptance", recorded in a commit of their own (`f10b659`) before any code
     costs it a lost dispute, which finance sees and the payment provider counts.
   - This is a known limitation, not a decision. Setting the flag again on a chargeback
     is one more state, and the product owner did not ask for it. It is theirs to raise.
+  - **Closed on 2026-12-18.** The product owner raised it: the chargeback sets the flag
+    again. See "A chargeback gives back the courtesy it bought", at the end.
 - **Nothing here reaches production before `[GATE-PSP]`.** Nobody can subscribe or change
   plan while fee collection is off (`SUBSCRIPTION_BILLING_OFF`).
 
@@ -4166,3 +4168,135 @@ had recovered, and passed. CI, on a clean machine, is the authority.
 | Full run on the branch, on the final code: lint, typecheck, build, every suite                          | All pass: unit 2,362 of 2,362 in 81 files; integration 1,262 of 1,262 in 67 files, in 36 minutes with no restart; e2e 339 of 339 in 38 files; realtime 6 of 6, against the rebuilt app                         | Each suite ran alone                                                                                                                                                                                                                                                                                                                                        |
 | gitleaks 8.30.1, over the branch's commits and the documents of the last                                | No leaks                                                                                                                                                                                                       | —                                                                                                                                                                                                                                                                                                                                                           |
 | `pnpm format:check`                                                                                     | Every tracked file passes. Three files fail, all in `docs/testing/`, which is untracked and not this branch's                                                                                                  | CI checks out only tracked files                                                                                                                                                                                                                                                                                                                            |
+
+## A chargeback gives back the courtesy it bought (2026-12-18)
+
+Branch `feat/product-owner-answers`. The product owner closed the limitation recorded
+under "Read this first: the per-organization rule before production": **a chargeback on
+the invoice that cleared the immediate-upgrade flag sets the flag again. The money came
+back, so the courtesy it bought goes back too.** Same shape as FEE-019: a record beside
+the payment rather than an edit, proven by concurrent transactions in both orders and a
+mutation run. ADR-0010's "Settled after acceptance" records the decision.
+
+### Read this first
+
+- **This changes no contract.** `immediateUpgradeAvailable` already reads the flag; after
+  such a chargeback it reads `false` until an invoice at the upgraded price is paid.
+- **Nothing reaches production before `[GATE-PSP]`.** Nobody can subscribe while fee
+  collection is off.
+- **Where the decision is silent, this is how it is read.** Each is the product owner's
+  to revisit:
+  - _An invoice already paid can carry the upgrade given back._ If the organization paid
+    a month at the upgraded price after taking the upgrade, and that month carries no
+    other upgrade, it carries the one given back at once, and the flag stays clear. That
+    is the carry rule as it stands, read again without the charged-back invoice, and it
+    makes a payment and the chargeback end the same way in either order.
+  - _One month pays for one courtesy._ An invoice carries at most one upgrade
+    (`subscription_immediate_upgrades_one_per_invoice`). Until now only one upgrade could
+    wait to be carried, so this was true already, and no row breaks it.
+  - _The flag is one per organization, and courtesies are not counted._ If the flag is
+    already set when the chargeback comes, by an upgrade taken since the charged-back
+    invoice paid for the first, it stays set and nothing more is recorded. One invoice at
+    the upgraded price then clears it, as for any flag. The bound: one extra courtesy per
+    lost dispute, which is itself a chargeback finance sees.
+- **The chargeback notice to the organization is unchanged.** It does not say that the
+  next upgrade will wait; the subscription view does.
+
+### What is built
+
+| Piece                                                                                   | What it does                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reinstates_id`, `reinstated_by_chargeback_id`, `reinstated_at`                         | A row recorded again names the row whose carry the chargeback undid, and the chargeback. The carried row is never edited                                                                                                                   |
+| `pmtp_subscription_immediate_upgrades_guard`                                            | A row recorded again keeps the undone row's organization, subscription, version, instant and person, sits only beside the chargeback of the invoice that carried it, and is born uncarried or carried by an invoice the carry rule accepts |
+| `_reinstated_once`, `_reinstated_by_one`                                                | A carry is undone once, by one chargeback                                                                                                                                                                                                  |
+| `_one_per_invoice`                                                                      | An invoice carries one upgrade                                                                                                                                                                                                             |
+| `subscription_chargebacks_upgrade_reinstated`                                           | At commit: a chargeback of the invoice that carried an upgrade has recorded it again, unless the organization's flag is set already                                                                                                        |
+| `recordUpgradeAgain`, in `ApplySubscriptionPaymentUseCase`                              | Called by the chargeback after the reversal and before the audit record, which names the row (`immediateUpgradeRecordedAgain`)                                                                                                             |
+| `lockUpgradeFlag` (`pg_advisory_xact_lock` on the organization)                         | Taken after the subscription's lock by the payment before it carries, the chargeback before it records, and the upgrade before it reads the flag                                                                                           |
+| `subscription_chargebacks_upgrade_reinstated`, `_one_uncarried` in the retried refusals | Backstops: an event applied again meets what the other writer committed                                                                                                                                                                    |
+
+**Why the lock.** The chargeback takes the lock of the subscription the charged-back
+invoice belongs to; a payment or an upgrade takes its own. After a cancellation and a new
+subscription they are different rows, so nothing else orders them. Without the flag's
+lock, a payment of the new subscription's first invoice and the chargeback of the old one
+each read the flag blind to the other: the chargeback records the upgrade uncarried
+because the payment is not committed, and the payment carries nothing because the record
+is not. The flag then stays set although a month at the upgraded price was paid. The
+mutation run below shows exactly that.
+
+The lock order is unchanged: the organization's row, where the use-case takes it, then
+the subscription's, then the flag's. Nothing holding the flag's lock waits on a
+subscription or an organization.
+
+### Proof
+
+`subscription-endings.spec.ts`, "a chargeback gives back the courtesy its payment
+bought", 10 tests:
+
+| Test                                                          | What it proves                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Charged back, the invoice gives the flag back                 | The carried row is untouched; the row recorded again matches it and names the chargeback; the audit record names it; subscribed again, the next upgrade waits; its invoice at the upgraded price carries it                                                                                                                           |
+| A month at the upgraded price already paid carries it         | Born carried by July, which carried nothing; the flag stays clear                                                                                                                                                                                                                                                                     |
+| One month pays for one courtesy                               | July carried a later upgrade, so it does not carry the one given back: the flag is set                                                                                                                                                                                                                                                |
+| The flag is one per organization                              | Set by a later upgrade when the chargeback comes: it stays set, and nothing more is recorded                                                                                                                                                                                                                                          |
+| Forced: the payment reads the flag first                      | On two subscriptions. The chargeback then finds the payment and records the upgrade carried by it                                                                                                                                                                                                                                     |
+| Forced: the chargeback reads the flag first                   | The payment then finds the row recorded again and carries it. The same end as the order before                                                                                                                                                                                                                                        |
+| Forced: the upgrade reads the flag first                      | In force at once; the chargeback finds the flag set and records nothing more                                                                                                                                                                                                                                                          |
+| Forced: the chargeback reads the flag first, then the upgrade | The upgrade finds the flag set and waits for its invoice                                                                                                                                                                                                                                                                              |
+| The database, on its own                                      | A second recording, one not as taken, one beside a chargeback of another invoice, one born carried by a charged-back invoice, a second carry for one invoice, and an edit or delete are each refused; with the use-case's recording switched off, the chargeback is refused at commit (`subscription_chargebacks_upgrade_reinstated`) |
+| The migration                                                 | Will not revert while a row recorded again exists, and says why. Reverted and applied again over a database holding two undone carries, it records each exactly as the application did                                                                                                                                                |
+
+**How the forced orders are forced.** A third connection holds `audit_events` in
+`SHARE` mode. Every writer reaches its first audit record just after reading the flag.
+The first transaction is let in and seen waiting there; the second is let in and seen
+waiting either at the flag's lock or, were the lock not taken, at the audit trail too,
+having read the flag blind. Then the holder commits.
+
+### Mutation run
+
+Each mutation was applied to the working tree alone and the block run; each was undone
+before the next.
+
+| Mutation                                                     | Result                                                                                                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1: the chargeback records nothing again                     | Killed: 8 of 10 fail. The two that pass are the cases where nothing is recorded: the flag already set, and the upgrade reading the flag first |
+| M2: `lockUpgradeFlag` takes no lock                          | Killed: both forced orders of a payment against the chargeback fail, the flag left set with a month at the upgraded price paid                |
+| M3: no `subscription_chargebacks_upgrade_reinstated` trigger | Killed: the database test, its chargeback accepted with nothing recorded; and the migration test, whose `down` no longer matches              |
+
+M2 leaves the two forced orders of an upgrade against the chargeback passing, as it
+should: there the second writer's insert waits on `_one_uncarried`, which refuses it once
+the first commits, and the retry meets what the first wrote. The lock spares that retry;
+the index is the guarantee.
+
+### Tests changed by the rule
+
+Two existing tests changed. Neither lost a case.
+
+- **`subscription-endings.spec.ts`, "the database holds one immediate upgrade not carried
+  per organization…".** Its last step charged June back and then showed June could carry
+  no fresh upgrade. It assumed the chargeback left no row waiting, which was the
+  limitation now closed: the fresh row met `_one_uncarried`, the flag the chargeback gave
+  back, before the carry could be refused. The step now proves the same thing on that
+  row: June cannot carry the upgrade its own chargeback gave back
+  (`_carried_at_its_price`). It also asserts that the given-back row exists, beside the
+  untouched one, and that a fresh row is now a second flag (`_one_uncarried`).
+- **`subscriptions.spec.ts`, "nothing that decides a listing's visibility reads a
+  subscription…".** It lists every database function that names a subscription, so a new
+  one is seen. `pmtp_subscription_chargeback_upgrade_reinstated` is added to the list. The
+  query after it, unchanged, proves no supply table's trigger calls any of them.
+
+### Migration `1797600000000-SubscriptionUpgradeChargebacks`
+
+- Adds the three columns, the guard's new cases, the two unique constraints, the unique
+  index and the commit-time trigger.
+- Records again every carry a chargeback had undone before it, in the order the
+  chargebacks were recorded, read exactly as the application reads one now. The test
+  above proves it on a populated database. Production and staging have none: nobody can
+  subscribe while fee collection is off.
+- `down` refuses while any row recorded again exists, rather than drop the record, and
+  says why.
+
+### The matrix
+
+ADS-022's text records the rule, its migration and its tests. No status changes:
+ADS-022 was `verified`, and its new clause is proven here.

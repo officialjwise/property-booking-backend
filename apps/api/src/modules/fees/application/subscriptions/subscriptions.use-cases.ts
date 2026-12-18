@@ -58,6 +58,7 @@ import {
   SUBSCRIPTION_ATTEMPTS,
   ensureSubscriptionBillingEnabled,
   immediateUpgradeAvailable,
+  lockUpgradeFlag,
   subscriptionsOf,
 } from './subscription-support';
 
@@ -616,7 +617,9 @@ export class ChangeSubscriptionUseCase {
         // The flag, checked once: an organization holding an immediate
         // upgrade no invoice at its price has carried gets its next upgrade
         // when that upgrade's invoice is paid, as a change from the next
-        // month (ADR-0010, 2026-12-16).
+        // month (ADR-0010, 2026-12-16). Read under the flag's lock, which a
+        // chargeback giving the flag back takes too (2026-12-18).
+        await lockUpgradeFlag(manager, subscription.organizationId);
         if (await immediateUpgradeAvailable(manager, subscription.organizationId)) {
           return this.upgrade(manager, subscription, target, actor, now);
         }
@@ -797,6 +800,9 @@ export class ChangeSubscriptionUseCase {
         takenBy: actor.userId,
         carriedByInvoiceId: null,
         carriedAt: null,
+        reinstatesId: null,
+        reinstatedByChargebackId: null,
+        reinstatedAt: null,
       },
     );
     const written = await this.lifecycle.write(manager, subscription, {

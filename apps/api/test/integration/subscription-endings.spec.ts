@@ -13,6 +13,7 @@ import { SubscriptionEndingsAndPauses1797500000000 } from '../../src/infrastruct
 import { SubscriptionUpgradesInPlace1797520000000 } from '../../src/infrastructure/database/migrations/1797520000000-SubscriptionUpgradesInPlace';
 import { SubscriptionUpgradesCarried1797530000000 } from '../../src/infrastructure/database/migrations/1797530000000-SubscriptionUpgradesCarried';
 import { SubscriptionImmediateUpgrades1797540000000 } from '../../src/infrastructure/database/migrations/1797540000000-SubscriptionImmediateUpgrades';
+import { SubscriptionUpgradeChargebacks1797600000000 } from '../../src/infrastructure/database/migrations/1797600000000-SubscriptionUpgradeChargebacks';
 import { FeeCollectionPauses } from '../../src/modules/fees/application/fee-collection-pauses';
 import { OrganizationEntitlements } from '../../src/modules/fees/application/subscriptions/entitlements';
 import { SubscriptionLifecycle } from '../../src/modules/fees/application/subscriptions/subscription-lifecycle';
@@ -2804,8 +2805,21 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
           [taken!.id],
         ]),
       ).toBe('23514:subscription_immediate_upgrades_immutable');
-      // Charged back, June carries nothing it had not carried already.
+      // Charged back, June carries nothing it had not carried already: not
+      // even the upgrade its chargeback gave back, beside it, as the flag
+      // again (2026-12-18). Another taken now would be a second flag.
       await lose(june!.id);
+      const rows = () =>
+        query<Array<{ id: string; carried_by: string | null; reinstates: string | null }>>(
+          `SELECT id, carried_by_invoice_id AS carried_by, reinstates_id AS reinstates
+             FROM subscription_immediate_upgrades WHERE organization_id = $1
+            ORDER BY reinstated_at NULLS FIRST`,
+          [agency.organizationId],
+        );
+      const [carriedByJune, givenBack] = await rows();
+      expect(carriedByJune).toEqual({ id: taken!.id, carried_by: june!.id, reinstates: null });
+      expect(givenBack).toEqual({ id: expect.any(String), carried_by: null, reinstates: taken!.id });
+      expect(await verdict(carry(givenBack!.id, june!.id))).toBe(atPrice);
       expect(
         await verdict(
           takenRow(fresh, {
@@ -2814,10 +2828,9 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
             to: middle.version.id,
             at: '2027-05-10T09:00:00Z',
           }),
-          carry(fresh, june!.id),
         ),
-      ).toBe(atPrice);
-      expect((await immediateUpgradesOf()).map((row) => row.carried_by)).toEqual([june!.id]);
+      ).toBe('23505:subscription_immediate_upgrades_one_uncarried');
+      expect(await rows()).toEqual([carriedByJune, givenBack]);
     });
 
     it('the database refuses at commit a live subscription standing at an upgrade no invoice has carried unless that is its organization’s one immediate upgrade, naming it and that version; and will not revert its migration while one is recorded', async () => {
@@ -2911,6 +2924,526 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
           ),
         ),
       ).toBe('accepted');
+    });
+  });
+
+  /* ============================== a chargeback gives back the courtesy it bought */
+
+  describe('a chargeback gives back the courtesy its payment bought (the product owner, 2026-12-18; FEE-019, ADS-021, ADS-023, ADS-025)', () => {
+    let middle: PlanVersionRecord;
+
+    beforeEach(async () => {
+      middle = await publishPlan(harness, {
+        entitlements: { ...LITTLE, feedAccess: true },
+        priceMinor: 120_00,
+      });
+    });
+
+    interface FlagRow {
+      readonly id: string;
+      readonly subscription_id: string;
+      readonly upgraded_to: string;
+      readonly taken_at: string;
+      readonly taken_by: string;
+      readonly carried_by: string | null;
+      readonly reinstates: string | null;
+      /** The invoice whose chargeback recorded this row again. */
+      readonly charged_back: string | null;
+      readonly reinstated_at: string | null;
+    }
+    /** The organization's immediate upgrades: those taken, then those recorded again. */
+    const flagRowsOf = (who: Subscriber = agency) =>
+      query<FlagRow[]>(
+        `SELECT u.id, u.subscription_id, u.upgraded_to,
+                to_char(u.taken_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS taken_at,
+                u.taken_by, u.carried_by_invoice_id AS carried_by, u.reinstates_id AS reinstates,
+                c.invoice_id AS charged_back,
+                to_char(u.reinstated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reinstated_at
+           FROM subscription_immediate_upgrades u
+           LEFT JOIN subscription_chargebacks c ON c.id = u.reinstated_by_chargeback_id
+          WHERE u.organization_id = $1
+          ORDER BY u.reinstated_at NULLS FIRST, u.taken_at, u.id`,
+        [who.organizationId],
+      );
+    const available = async (who: Subscriber = agency) =>
+      (await read(who)).immediateUpgradeAvailable;
+    const cancel = async (who: Subscriber = agency) =>
+      changeSubscription(harness, await signedIn(who), who.organizationId, {
+        cancelAtPeriodEnd: true,
+      });
+    const recordedAgainIn = async (invoiceId: string) =>
+      (
+        await query<Array<{ again: string | null }>>(
+          `SELECT metadata->>'immediateUpgradeRecordedAgain' AS again FROM audit_events
+            WHERE action = $1 AND target_id = $2`,
+          [AuditAction.SubscriptionInvoiceChargedBack, invoiceId],
+        )
+      )[0]!.again;
+
+    /**
+     * Subscribed at the cheap plan on 3 May and upgraded at once on 10 May;
+     * June, invoiced at the upgraded price and paid on 27 May, carried the
+     * upgrade, so the flag is clear.
+     */
+    const carried = async (who: Subscriber = agency) => {
+      const subscription = (await subscribedAndPaid(cheap, who)).subscription.id;
+      at('2027-05-10T09:00:00.000Z');
+      expect((await upgrade(middle, who)).plan.version.id).toBe(middle.version.id);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const june = (await invoicesOf(subscription))[1]!;
+      expect(june).toMatchObject({ total: '12000', plan_version_id: middle.version.id });
+      await pay(june.id);
+      expect(await available(who)).toBe(true);
+      const [taken, ...none] = await flagRowsOf(who);
+      expect(none).toEqual([]);
+      expect(taken).toMatchObject({ carried_by: june.id, reinstates: null });
+      return { subscription, june: june.id, taken: taken! };
+    };
+    /** The row recorded again, as the chargeback of `invoiceId` writes it. */
+    const recordedAgain = (
+      taken: FlagRow,
+      invoiceId: string,
+      instant: string,
+      carriedBy: string | null,
+    ): FlagRow => ({
+      id: expect.any(String) as string,
+      subscription_id: taken.subscription_id,
+      upgraded_to: taken.upgraded_to,
+      taken_at: taken.taken_at,
+      taken_by: taken.taken_by,
+      carried_by: carriedBy,
+      reinstates: taken.id,
+      charged_back: invoiceId,
+      reinstated_at: instant,
+    });
+
+    it('charged back, the invoice that carried it gives the flag back, beside it: the row it carried is untouched, and the next upgrade waits for its invoice until one at the upgraded price is paid', async () => {
+      const { subscription, june, taken } = await carried();
+
+      at('2027-06-10T09:00:00.000Z');
+      expect(await lose(june)).toMatchObject({ outcome: 'charged_back' });
+      await expectChargedBack(june);
+      // June was the month in force and nothing later is paid for: the
+      // subscription lapses, as for any chargeback.
+      expect(await stateOf(subscription)).toEqual({ state: 'lapsed', end_reason: 'lapsed' });
+      const rows = await flagRowsOf();
+      expect(rows).toEqual([
+        taken,
+        recordedAgain(taken, june, '2027-06-10T09:00:00.000Z', null),
+      ]);
+      expect(await recordedAgainIn(june)).toBe(rows[1]!.id);
+
+      // The organization subscribes again; its next upgrade waits for its invoice.
+      const again = (await subscribedAndPaid(cheap)).subscription.id;
+      expect(await available()).toBe(false);
+      at('2027-06-11T09:00:00.000Z');
+      const waiting = await upgrade(middle);
+      expect(waiting.plan.version.id).toBe(cheap.version.id);
+      expect(waiting.nextPlan!.version.id).toBe(middle.version.id);
+      expect(waiting.entitlements).toMatchObject({ planVersionId: cheap.version.id });
+
+      // That invoice, at the upgraded price and paid, carries the row recorded again.
+      at('2027-07-03T09:00:00.000Z');
+      await runJob();
+      const next = (await invoicesOf(again))[1]!;
+      expect(next).toMatchObject({ total: '12000', plan_version_id: middle.version.id });
+      await pay(next.id);
+      expect(await available()).toBe(true);
+      expect(await flagRowsOf()).toEqual([
+        taken,
+        recordedAgain(taken, june, '2027-06-10T09:00:00.000Z', next.id),
+      ]);
+    });
+
+    it('a month at the upgraded price already paid, carrying nothing, carries it at once, as it would have carried the upgrade: the flag stays clear', async () => {
+      const { subscription, june, taken } = await carried();
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      const july = (await invoicesOf(subscription))[2]!;
+      expect(july).toMatchObject({ total: '12000', plan_version_id: middle.version.id });
+      await pay(july.id);
+
+      at('2027-07-10T09:00:00.000Z');
+      await lose(june);
+      await expectChargedBack(june);
+      expect(await stateOf(subscription)).toMatchObject({ state: 'live' });
+      expect(await flagRowsOf()).toEqual([
+        taken,
+        recordedAgain(taken, june, '2027-07-10T09:00:00.000Z', july.id),
+      ]);
+      expect(await available()).toBe(true);
+    });
+
+    it('one month at the upgraded price pays for one courtesy: an invoice that carried a later upgrade does not carry the one given back', async () => {
+      const { subscription, june, taken } = await carried();
+      at('2027-06-10T09:00:00.000Z');
+      expect((await upgrade(dear)).plan.version.id).toBe(dear.version.id);
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      const july = (await invoicesOf(subscription))[2]!;
+      expect(july).toMatchObject({ plan_version_id: dear.version.id });
+      await pay(july.id);
+      expect(await available()).toBe(true);
+
+      at('2027-07-10T09:00:00.000Z');
+      await lose(june);
+      const [first, later, again] = await flagRowsOf();
+      expect(first).toEqual(taken);
+      expect(later).toMatchObject({ upgraded_to: dear.version.id, carried_by: july.id });
+      expect(again).toEqual(recordedAgain(taken, june, '2027-07-10T09:00:00.000Z', null));
+      expect(await available()).toBe(false);
+    });
+
+    it('the flag is one per organization: set already when the chargeback comes, it stays set, and nothing more is recorded', async () => {
+      const { june, taken } = await carried();
+      at('2027-06-10T09:00:00.000Z');
+      await upgrade(dear);
+      expect(await available()).toBe(false);
+
+      at('2027-06-12T09:00:00.000Z');
+      await lose(june);
+      await expectChargedBack(june);
+      const [first, later, ...none] = await flagRowsOf();
+      expect(first).toEqual(taken);
+      expect(later).toMatchObject({ upgraded_to: dear.version.id, carried_by: null });
+      expect(none).toEqual([]);
+      expect(await recordedAgainIn(june)).toBeNull();
+      expect(await available()).toBe(false);
+    });
+
+    /* ------------------------------------------- forced orders, two subscriptions */
+
+    /**
+     * The organization's June carried the upgrade; the subscription was then
+     * cancelled and ran out on 3 July, and a second was taken that day. So the
+     * chargeback of June and whatever the second subscription does take
+     * different subscriptions' locks, and only the flag's lock orders them.
+     */
+    const onTwoSubscriptions = async () => {
+      const found = await carried();
+      at('2027-05-28T09:00:00.000Z');
+      await cancel();
+      at('2027-07-03T09:00:00.000Z');
+      return found;
+    };
+    /**
+     * Holds the audit trail, which each writer reaches just after reading the
+     * flag, while `first`, then `second`, are seen waiting; then lets them go.
+     * `second` waits at the flag's lock, or, were the lock not taken, at the
+     * audit trail too, having read the flag blind to `first`.
+     */
+    const forced = async <A, B>(
+      first: () => Promise<A>,
+      second: () => Promise<B>,
+    ): Promise<[A, B]> => {
+      const holder = await connection();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('LOCK TABLE audit_events IN SHARE MODE');
+        const one = first();
+        one.catch(() => undefined);
+        await waitUntilWaiting(1);
+        const two = second();
+        two.catch(() => undefined);
+        await waitUntilWaiting(2);
+        await holder.query('COMMIT');
+        return [await one, await two];
+      } finally {
+        await holder.end();
+      }
+    };
+
+    describe('a payment at the upgraded price, on the next subscription, and the chargeback: the same either way', () => {
+      it('forced, the payment reads the flag first: the chargeback then finds it paid, and records the upgrade again carried by it', async () => {
+        const { june, taken } = await onTwoSubscriptions();
+        const second = await subscribed(middle);
+        const first = second.openInvoiceId!;
+
+        const [paid, lost] = await forced(
+          () => pay(first),
+          () => lose(june),
+        );
+        expect(paid).toMatchObject({ outcome: 'paid' });
+        expect(lost).toMatchObject({ outcome: 'charged_back' });
+        expect(await flagRowsOf()).toEqual([
+          taken,
+          recordedAgain(taken, june, '2027-07-03T09:00:00.000Z', first),
+        ]);
+        expect(await available()).toBe(true);
+      });
+
+      it('forced, the chargeback reads the flag first: the payment then finds the upgrade recorded again, and carries it', async () => {
+        const { june, taken } = await onTwoSubscriptions();
+        const second = await subscribed(middle);
+        const first = second.openInvoiceId!;
+
+        const [lost, paid] = await forced(
+          () => lose(june),
+          () => pay(first),
+        );
+        expect(lost).toMatchObject({ outcome: 'charged_back' });
+        expect(paid).toMatchObject({ outcome: 'paid' });
+        expect(await flagRowsOf()).toEqual([
+          taken,
+          recordedAgain(taken, june, '2027-07-03T09:00:00.000Z', first),
+        ]);
+        expect(await available()).toBe(true);
+      });
+    });
+
+    describe('an upgrade on the next subscription, and the chargeback', () => {
+      /** Signed in beforehand: signing in writes to the audit trail the forced order holds. */
+      const upgradeAsSignedIn = async (plan: PlanVersionRecord) => {
+        const administrator = await signedIn();
+        return () =>
+          changeSubscription(harness, administrator, agency.organizationId, {
+            nextPlanVersionId: plan.version.id,
+          });
+      };
+
+      it('forced, the upgrade reads the flag first: it is in force at once, and the chargeback, finding the flag set, records nothing more', async () => {
+        const { june, taken } = await onTwoSubscriptions();
+        await subscribedAndPaid(cheap);
+        at('2027-07-04T09:00:00.000Z');
+
+        const upgradeToDear = await upgradeAsSignedIn(dear);
+        const [upgraded] = await forced(upgradeToDear, () => lose(june));
+        expect(upgraded.plan.version.id).toBe(dear.version.id);
+        expect(upgraded.nextPlan).toBeNull();
+        const [first, later, ...none] = await flagRowsOf();
+        expect(first).toEqual(taken);
+        expect(later).toMatchObject({ upgraded_to: dear.version.id, carried_by: null });
+        expect(none).toEqual([]);
+        expect(await recordedAgainIn(june)).toBeNull();
+        expect(await available()).toBe(false);
+      });
+
+      it('forced, the chargeback reads the flag first: the upgrade then finds it set, and waits for its invoice', async () => {
+        const { june, taken } = await onTwoSubscriptions();
+        await subscribedAndPaid(cheap);
+        at('2027-07-04T09:00:00.000Z');
+
+        const upgradeToDear = await upgradeAsSignedIn(dear);
+        const [, waiting] = await forced(() => lose(june), upgradeToDear);
+        expect(waiting.plan.version.id).toBe(cheap.version.id);
+        expect(waiting.nextPlan!.version.id).toBe(dear.version.id);
+        expect(waiting.entitlements).toMatchObject({ planVersionId: cheap.version.id });
+        expect(await flagRowsOf()).toEqual([
+          taken,
+          recordedAgain(taken, june, '2027-07-04T09:00:00.000Z', null),
+        ]);
+        expect(await available()).toBe(false);
+      });
+    });
+
+    /* ------------------------------------------------------------ the database */
+
+    it('the database records an upgrade again only beside the chargeback of the invoice that carried it, exactly as it was taken; lets an invoice carry one; never edits a row recorded again; and refuses at commit a chargeback that gave nothing back while the flag was clear', async () => {
+      const { subscription, june, taken } = await carried();
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      const july = (await invoicesOf(subscription))[2]!.id;
+      await pay(july);
+      at('2027-07-10T09:00:00.000Z');
+      await lose(june);
+      const [, again] = await flagRowsOf();
+      expect(again).toMatchObject({ reinstates: taken.id, carried_by: july });
+      const [found] = await query<Array<{ id: string }>>(
+        `SELECT id FROM subscription_chargebacks WHERE invoice_id = $1`,
+        [june],
+      );
+      const chargeback = found!.id;
+
+      /** `code:constraint` of the first step refused, or 'accepted', in a transaction always rolled back. */
+      const verdict = async (
+        ...steps: ReadonlyArray<readonly [string, unknown[]]>
+      ): Promise<string> => {
+        const runner = harness.dataSource.createQueryRunner();
+        await runner.connect();
+        await runner.startTransaction();
+        try {
+          for (const [sql, parameters] of steps) await runner.query(sql, parameters);
+          return 'accepted';
+        } catch (error) {
+          const refused = (error as Refusal).driverError ?? (error as Refusal);
+          return `${refused.code}:${refused.constraint}`;
+        } finally {
+          await runner.rollbackTransaction();
+          await runner.release();
+        }
+      };
+      /** A row recorded again, written past the use-cases, as `taken` was taken unless overridden. */
+      const againRow = (
+        overrides: Partial<{
+          reinstates: string;
+          chargeback: string;
+          to: string;
+          at: string;
+          carriedBy: string | null;
+        }> = {},
+      ): readonly [string, unknown[]] => [
+        `INSERT INTO subscription_immediate_upgrades (id, organization_id, subscription_id,
+           upgraded_to, taken_at, taken_by, carried_by_invoice_id, carried_at, reinstates_id,
+           reinstated_by_chargeback_id, reinstated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::uuid,
+                 CASE WHEN $7::uuid IS NULL THEN NULL ELSE now() END, $8, $9, now())`,
+        [
+          randomUUID(),
+          agency.organizationId,
+          subscription,
+          overrides.to ?? taken.upgraded_to,
+          overrides.at ?? taken.taken_at,
+          taken.taken_by,
+          overrides.carriedBy ?? null,
+          overrides.reinstates ?? taken.id,
+          overrides.chargeback ?? chargeback,
+        ],
+      ];
+      const byItsChargeback = '23514:subscription_immediate_upgrades_reinstated_by_its_chargeback';
+
+      // Once per carry undone, and once per chargeback.
+      expect(await verdict(againRow())).toBe(
+        '23505:subscription_immediate_upgrades_reinstated_once',
+      );
+      // Exactly as it was taken.
+      expect(await verdict(againRow({ to: dear.version.id }))).toBe(byItsChargeback);
+      expect(await verdict(againRow({ at: '2027-05-11T09:00:00Z' }))).toBe(byItsChargeback);
+      // Only beside the chargeback of the invoice that carried it: July was
+      // never charged back.
+      expect(await verdict(againRow({ reinstates: again!.id }))).toBe(byItsChargeback);
+      // Born carried only by an invoice the carry rule accepts: June was charged back.
+      expect(
+        await verdict(
+          [
+            `ALTER TABLE subscription_immediate_upgrades DROP CONSTRAINT subscription_immediate_upgrades_reinstated_once`,
+            [],
+          ],
+          againRow({ carriedBy: june }),
+        ),
+      ).toBe('23514:subscription_immediate_upgrades_carried_at_its_price');
+      // One invoice carries one upgrade.
+      const fresh = randomUUID();
+      expect(
+        await verdict(
+          [
+            `INSERT INTO subscription_immediate_upgrades (id, organization_id, subscription_id,
+               upgraded_to, taken_at, taken_by)
+             VALUES ($1, $2, $3, $4, '2027-05-11T09:00:00Z', $5)`,
+            [fresh, agency.organizationId, subscription, middle.version.id, taken.taken_by],
+          ],
+          [
+            `UPDATE subscription_immediate_upgrades SET carried_by_invoice_id = $2, carried_at = now()
+              WHERE id = $1`,
+            [fresh, july],
+          ],
+        ),
+      ).toBe('23505:subscription_immediate_upgrades_one_per_invoice');
+      // A row recorded again is never edited or deleted.
+      for (const step of [
+        `UPDATE subscription_immediate_upgrades SET reinstated_at = now() WHERE id = $1`,
+        `UPDATE subscription_immediate_upgrades SET reinstated_by_chargeback_id = NULL, reinstates_id = NULL, reinstated_at = NULL WHERE id = $1`,
+        `DELETE FROM subscription_immediate_upgrades WHERE id = $1`,
+      ]) {
+        expect(await verdict([step, [again!.id]])).toBe(
+          '23514:subscription_immediate_upgrades_immutable',
+        );
+      }
+
+      // With the use-case's recording switched off, the database still
+      // refuses, at commit, the chargeback of July, which carried the row
+      // recorded again, while the flag is clear.
+      const payments = use(ApplySubscriptionPaymentUseCase) as unknown as {
+        recordUpgradeAgain: () => Promise<string | null>;
+      };
+      const silenced = vi.spyOn(payments, 'recordUpgradeAgain').mockResolvedValue(null);
+      try {
+        at('2027-07-12T09:00:00.000Z');
+        expect(await refusal(lose(july))).toBe('23514:subscription_chargebacks_upgrade_reinstated');
+      } finally {
+        silenced.mockRestore();
+      }
+      expect(await chargebackOf(july)).toBeNull();
+      // Switched back on, it is given back, and carried by nothing yet.
+      await lose(july);
+      const rows = await flagRowsOf();
+      expect(rows).toHaveLength(3);
+      expect(rows[2]).toEqual(recordedAgain(again!, july, '2027-07-12T09:00:00.000Z', null));
+      expect(await available()).toBe(false);
+    });
+
+    it('the migration records again every carry a chargeback undid before it, exactly as the application does now; and will not revert while one is recorded, and says why', async () => {
+      const other = await subscriberFor(1);
+      // Both upgraded at once, and both Junes paid at the upgraded price.
+      // The agency's July is paid too, so its undone carry is carried by July;
+      // the other organization's goes back to being its flag.
+      const subscriptions = [
+        (await subscribedAndPaid(cheap)).subscription.id,
+        (await subscribedAndPaid(cheap, other)).subscription.id,
+      ];
+      at('2027-05-10T09:00:00.000Z');
+      await upgrade(middle);
+      await upgrade(middle, other);
+      at('2027-05-27T09:00:00.000Z');
+      await runJob();
+      const junes: string[] = [];
+      for (const subscription of subscriptions) {
+        junes.push((await invoicesOf(subscription))[1]!.id);
+        await pay(junes.at(-1)!);
+      }
+      at('2027-06-26T09:00:00.000Z');
+      await runJob();
+      await pay((await invoicesOf(subscriptions[0]!))[2]!.id);
+      at('2027-07-10T09:00:00.000Z');
+      for (const june of junes) await lose(june);
+      const withoutCarriedAt = async () => [...(await flagRowsOf()), ...(await flagRowsOf(other))];
+      const written = await withoutCarriedAt();
+      expect(written.filter((row) => row.reinstates !== null)).toHaveLength(2);
+
+      const migration = new SubscriptionUpgradeChargebacks1797600000000();
+      expect(await revertRefusal(migration)).toContain(
+        '2 upgrade(s) recorded again after a chargeback',
+      );
+
+      // The two rows the application wrote, taken away in a transaction
+      // always rolled back; then the migration, reverted and applied again,
+      // as on a database the chargebacks reached before it.
+      const runner = harness.dataSource.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        await runner.query(
+          `ALTER TABLE subscription_immediate_upgrades DISABLE TRIGGER subscription_immediate_upgrades_guarded`,
+        );
+        await runner.query(
+          `DELETE FROM subscription_immediate_upgrades WHERE reinstates_id IS NOT NULL`,
+        );
+        await runner.query(
+          `ALTER TABLE subscription_immediate_upgrades ENABLE TRIGGER subscription_immediate_upgrades_guarded`,
+        );
+        await migration.down(runner);
+        await migration.up(runner);
+        const reread = async (who: Subscriber): Promise<FlagRow[]> =>
+          (await runner.query(
+            `SELECT u.id, u.subscription_id, u.upgraded_to,
+                    to_char(u.taken_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS taken_at,
+                    u.taken_by, u.carried_by_invoice_id AS carried_by, u.reinstates_id AS reinstates,
+                    c.invoice_id AS charged_back,
+                    to_char(u.reinstated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reinstated_at
+               FROM subscription_immediate_upgrades u
+               LEFT JOIN subscription_chargebacks c ON c.id = u.reinstated_by_chargeback_id
+              WHERE u.organization_id = $1
+              ORDER BY u.reinstated_at NULLS FIRST, u.taken_at, u.id`,
+            [who.organizationId],
+          )) as FlagRow[];
+        const migrated = [...(await reread(agency)), ...(await reread(other))];
+        const sansId = (row: FlagRow) => ({ ...row, id: undefined });
+        expect(migrated.map(sansId)).toEqual(written.map(sansId));
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+      expect(await withoutCarriedAt()).toEqual(written);
     });
   });
 
