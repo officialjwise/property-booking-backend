@@ -143,3 +143,45 @@ describe('resetting two-step verification (ACC-030)', () => {
     expect(evaluate(stale, 'mfa_reset.read', RESOURCES['mfa_reset.read'], NOW).allowed).toBe(true);
   });
 });
+
+/**
+ * ADM-019, ADM-023: a warning is given and withdrawn under a restriction's
+ * rules, and read by the staff who may give one.
+ */
+describe('warnings (ADM-019, ADM-023)', () => {
+  type WarningAction = 'user.warn' | 'warning.withdraw' | 'warning.read';
+  const account = { type: 'managed_account', id: PERSON, platformRoles: [] } as const;
+  const resources: { [A in WarningAction]: ResourceFor<A> } = {
+    'user.warn': account,
+    'warning.withdraw': account,
+    'warning.read': { type: 'platform_setting' },
+  };
+  //                                  plain orgAdmin moderator support administrator impersonating
+  const matrix: { [K in WarningAction]: readonly boolean[] } = {
+    'user.warn': [R, R, R, A, A, R],
+    'warning.withdraw': [R, R, R, A, A, R],
+    'warning.read': [R, R, R, A, A, A],
+  };
+  const names = Object.keys(CALLERS) as (keyof typeof CALLERS)[];
+  const cells = (Object.keys(matrix) as WarningAction[]).flatMap((action) =>
+    matrix[action].map((expected, index) => [action, names[index]!, expected] as const),
+  );
+
+  it.each(cells)('%s by %s: %s', (action, who, expected) => {
+    expect(evaluate(CALLERS[who], action, resources[action] as never, NOW).allowed).toBe(expected);
+  });
+
+  it('leaves a staff account to administrators, and one’s own warnings to nobody', () => {
+    const staff = {
+      type: 'managed_account',
+      id: PERSON,
+      platformRoles: [PlatformRole.SupportAgent],
+    } as const;
+    const own = { type: 'managed_account', id: CALLER, platformRoles: [] } as const;
+    for (const action of ['user.warn', 'warning.withdraw'] as const) {
+      expect(evaluate(CALLERS.support, action, staff, NOW).allowed).toBe(false);
+      expect(evaluate(CALLERS.administrator, action, staff, NOW).allowed).toBe(true);
+      expect(evaluate(CALLERS.administrator, action, own, NOW).allowed).toBe(false);
+    }
+  });
+});

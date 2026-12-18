@@ -1,3 +1,4 @@
+import type { ReportReason } from '@officialjwise/property-booking-contracts';
 import { type EmailContent, renderEmailHtml, renderEmailText } from './email-html';
 import type { SecurityNotice } from './identity-events';
 
@@ -92,8 +93,26 @@ export function accountClosedEmail(): RenderedEmail {
 interface NoticeText {
   readonly subject: string;
   readonly body: string;
+  /** A paragraph built from the notice's details, after the body. */
+  readonly detail?: (details: Readonly<Record<string, string>>) => string;
   /** What to do if it was not expected. Defaults to securing the account. */
   readonly footer?: string;
+}
+
+/** A warning's reason code, as its owner reads it (ADM-022). */
+const WARNING_REASONS: Readonly<Record<ReportReason, string>> = {
+  fraud: 'fraud or an attempt to deceive',
+  illegal_content: 'illegal content',
+  personal_data: "sharing someone's personal details",
+  misleading: 'misleading information',
+  offensive: 'offensive content or behaviour',
+  spam: 'spam',
+  other: 'breaking our rules',
+};
+
+function warningReason(details: Readonly<Record<string, string>>): string {
+  const code = details['reasonCode'] as ReportReason | undefined;
+  return `The reason: ${(code && WARNING_REASONS[code]) ?? WARNING_REASONS.other}. You can read the warning in your account.`;
 }
 
 const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
@@ -186,6 +205,23 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
       'If you did not ask for this, contact support now: someone may have impersonated you. Nobody from our team ' +
       'will ever ask you for your password or a sign-in code.',
   },
+  account_warned: {
+    subject: 'A warning on your account',
+    body:
+      'Our team has given your account a warning. Nothing on your account is restricted, but a warning stays in ' +
+      'its record, and we take it into account if we see the same thing again.',
+    detail: warningReason,
+    footer:
+      'If you think this is wrong, you can appeal: open a support case about this warning from your account, ' +
+      'choosing "appeal", and a member of our team will look at it again.',
+  },
+  warning_withdrawn: {
+    subject: 'A warning on your account was withdrawn',
+    body:
+      'A warning on your account has been withdrawn, and no longer stands. Your account shows it as withdrawn, ' +
+      'with the reason.',
+    footer: ASK_SUPPORT,
+  },
   mfa_reset_refused: {
     subject: 'Two-step verification on your account was not turned off',
     body:
@@ -195,9 +231,13 @@ const SECURITY_NOTICES: Readonly<Record<SecurityNotice, NoticeText>> = {
   },
 };
 
-export function securityNoticeEmail(notice: SecurityNotice): RenderedEmail {
-  const { subject, body, footer = NOT_YOU } = SECURITY_NOTICES[notice];
-  return render(`security_notice.${notice}`, { subject, paragraphs: [body, footer] });
+export function securityNoticeEmail(
+  notice: SecurityNotice,
+  details: Readonly<Record<string, string>> = {},
+): RenderedEmail {
+  const { subject, body, detail, footer = NOT_YOU } = SECURITY_NOTICES[notice];
+  const paragraphs = detail ? [body, detail(details), footer] : [body, footer];
+  return render(`security_notice.${notice}`, { subject, paragraphs });
 }
 
 /** The dormant guest-payment path (ADR-0010): a payment after the hold ended. */

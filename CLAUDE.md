@@ -796,6 +796,22 @@ MSG-029, SEA-005).
   take-down carries a category (`moderation_decisions_takedown_coded`, `NOT VALID` for the
   history: never `VALIDATE` it).
 
+**Support cases and warnings** (2026-12-18, ADM-019, ADM-022 to ADM-024;
+`docs/requirements/evidence/support-and-warnings.md`).
+
+- **A warning restricts nothing** (ADM-019). It is a record with a reason code, given and
+  withdrawn under a suspension's rules, and withdrawn by its own columns, never deleted
+  (ADM-023). Its owner is told the category and that they appeal by opening a support case
+  about it (`category: appeal`), one open at a time (`support_cases_one_open_appeal`).
+- **A case's history is never edited** (`support_case_entries_append_only`). The requester
+  never sees a note or who on staff did anything: the presenters decide, from whether the
+  reader may write a note. A member of staff with a case of their own is its requester.
+- **The support module reads identity and bookings, and nothing reads it.** Keep it that
+  way: the impersonation slice needs identity to ask support about a case, and must not
+  make the two modules import each other.
+- **Nobody is told when staff answer a case.** A new notification kind is a new enum
+  value the deployed frontend may refuse; add one with the frontend, not before.
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

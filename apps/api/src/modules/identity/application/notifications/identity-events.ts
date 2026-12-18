@@ -1,3 +1,4 @@
+import type { OutboxEventEntity } from '@/modules/outbox/public';
 /**
  * Domain events the identity module publishes through the outbox.
  *
@@ -79,7 +80,24 @@ export const SecurityNotice = {
   MfaReset: 'mfa_reset',
   /** ACC-030: the request was refused or withdrawn, and nothing changed. */
   MfaResetRefused: 'mfa_reset_refused',
+  /** ADM-019, ADM-022: staff warned the account's owner. Details: warningId, reasonCode. */
+  AccountWarned: 'account_warned',
+  /** ADM-023: the warning was withdrawn. Details: warningId. */
+  WarningWithdrawn: 'warning_withdrawn',
 } as const;
 export type SecurityNotice = (typeof SecurityNotice)[keyof typeof SecurityNotice];
 
 export const USER_AGGREGATE = 'user';
+
+/** The strings a notice carries beside its name, such as a warning's reason code. */
+export function noticeDetailsOf(event: OutboxEventEntity): Readonly<Record<string, string>> {
+  const details = event.payload['details'];
+  if (typeof details !== 'object' || details === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(details).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}

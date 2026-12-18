@@ -4,6 +4,7 @@ import { MfaFactorEntity } from './mfa-factor.entity';
 import { MfaRecoveryCodeEntity } from './mfa-recovery-code.entity';
 import { MfaResetRequestEntity } from './mfa-reset-request.entity';
 import { SessionEntity } from './session.entity';
+import { AccountWarningEntity } from './account-warning.entity';
 import { UserCredentialEntity } from './user-credential.entity';
 import { UserPlatformRoleEntity } from './user-platform-role.entity';
 import { UserEntity } from './user.entity';
@@ -22,5 +23,6 @@ export const IDENTITY_ENTITIES = [
   MfaFactorEntity,
   MfaRecoveryCodeEntity,
   MfaResetRequestEntity,
+  AccountWarningEntity,
   UserPhotoEntity,
 ] as const;

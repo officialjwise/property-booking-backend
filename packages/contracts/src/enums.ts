@@ -632,6 +632,12 @@ export const AuditAction = {
   AuthMfaResetRefused: 'auth.mfa.reset_refused',
   UserSuspended: 'user.suspended',
   UserReinstated: 'user.reinstated',
+  /** ADM-019: staff warned the account's owner, with a reason code. Nothing is restricted. */
+  UserWarned: 'user.warned',
+  /** ADM-023: a warning was withdrawn. It stays in the record. */
+  UserWarningWithdrawn: 'user.warning_withdrawn',
+  /** ADM-024: staff moved a support case, or gave it to someone. */
+  SupportCaseUpdated: 'support_case.updated',
   UserPlatformRoleGranted: 'user.platform_role_granted',
   UserPlatformRoleRevoked: 'user.platform_role_revoked',
   UserProfileUpdated: 'user.profile_updated',

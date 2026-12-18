@@ -33,6 +33,24 @@ export const Action = {
   MfaResetRefuse: 'mfa_reset.refuse',
   /** ACC-030: read the reset requests. Administrators and support agents. */
   MfaResetRead: 'mfa_reset.read',
+  /** ADM-019: warn an account's owner, with a reason code. Administrators and support agents. */
+  UserWarn: 'user.warn',
+  /** ADM-023: withdraw a warning, which stays in the record. Administrators and support agents. */
+  WarningWithdraw: 'warning.withdraw',
+  /** ADM-019: read the warnings given. Administrators and support agents. */
+  WarningRead: 'warning.read',
+  /** ADM-024: open a support case about something of one's own. */
+  SupportCaseOpen: 'support_case.open',
+  /** ADM-024: read a case and its history. Its requester, or support staff, who alone see notes. */
+  SupportCaseRead: 'support_case.read',
+  /** ADM-024: write a message on a case. Its requester, or support staff. */
+  SupportCaseReply: 'support_case.reply',
+  /** ADM-024: write a note the requester never sees. Support staff, on someone else's case. */
+  SupportCaseNote: 'support_case.note',
+  /** ADM-024: move a case or give it to someone. Support staff, on someone else's case. */
+  SupportCaseManage: 'support_case.manage',
+  /** ADM-024: the queue of every case. Support staff. */
+  SupportCaseQueueRead: 'support_case_queue.read',
   /** ADM-008, ADM-033: how much of everything there is, and the work waiting. Any staff role. */
   PlatformOverviewRead: 'platform_overview.read',
   /** Find any account. Administrators and support agents. */
