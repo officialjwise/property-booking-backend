@@ -84,6 +84,12 @@ export const SecurityNotice = {
   AccountWarned: 'account_warned',
   /** ADM-023: the warning was withdrawn. Details: warningId. */
   WarningWithdrawn: 'warning_withdrawn',
+  /**
+   * ADM-027: a member of support began viewing the site as the account's
+   * owner, under their consent on a support case. Details: caseId,
+   * impersonationId, expiresAt.
+   */
+  ImpersonationStarted: 'impersonation_started',
 } as const;
 export type SecurityNotice = (typeof SecurityNotice)[keyof typeof SecurityNotice];
 

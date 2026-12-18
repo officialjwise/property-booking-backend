@@ -812,6 +812,24 @@ MSG-029, SEA-005).
 - **Nobody is told when staff answer a case.** A new notification kind is a new enum
   value the deployed frontend may refuse; add one with the frontend, not before.
 
+**Viewing the site as a user** (2026-12-18, ADM-025 to ADM-027;
+`docs/requirements/evidence/impersonation.md`).
+
+- **The token only reads.** `AccessTokenGuard` refuses every method but `GET` and `HEAD`
+  (`IMPERSONATION_READ_ONLY`) after auditing it, on every route, public ones included. A new
+  `GET` must not write: a read that writes is a hole in this, and the ad delivery was one
+  (`AdDelivery.servesTo` serves no campaign to an impersonated request).
+- **Every request decides it again,** from the database: the impersonation, its consent and
+  case through `ImpersonationGrounds` (support registers the resolver, so identity never
+  reads support's tables), then both people's standing. Never cache any of it.
+- **Its token is typed `impersonation`, never `access`.** `AccessTokenService.verify` and
+  `LiveSessions` take access tokens alone; only the guard reads the other kind, through
+  `verifyBearer`. Keep a new reader of bearer tokens on `verify`.
+- **Its requests are support's in the audit trail** (`actor_type` `support`, the member of
+  staff as actor), and every response carries `X-Impersonation-Id`.
+- **Consent is asked for always,** and ADM-027's fraud exception is not built: the person
+  is always told.
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

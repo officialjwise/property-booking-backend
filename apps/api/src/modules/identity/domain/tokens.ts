@@ -81,6 +81,107 @@ export function readAccessTokenClaims(payload: unknown): VerifiedAccessToken | n
   };
 }
 
+/* ---------------------------------------------------- impersonation token */
+
+/**
+ * A token for viewing the site as a user (ADM-025). Signed like an access
+ * token, under its own `typ`, so `readAccessTokenClaims` refuses it: the live
+ * channel, the refresh and anything else that reads access tokens never
+ * accepts one. `sid` is the impersonation, `sub` the user, `act.sub` the
+ * member of staff. Everything else (that it is still live, that the case and
+ * the consent still stand, that the people are still who they were) is read
+ * from the database on every request.
+ */
+export interface ImpersonationTokenClaims {
+  readonly iss: string;
+  readonly aud: string;
+  readonly typ: 'impersonation';
+  readonly sub: string;
+  readonly sid: string;
+  readonly act: { readonly sub: string };
+  readonly iat: number;
+  readonly exp: number;
+}
+
+export interface ImpersonationTokenInput {
+  readonly impersonationId: string;
+  readonly userId: string;
+  readonly staffUserId: string;
+  readonly issuedAt: Date;
+  readonly expiresAt: Date;
+}
+
+export function buildImpersonationTokenClaims(
+  input: ImpersonationTokenInput,
+): ImpersonationTokenClaims {
+  return {
+    iss: ACCESS_TOKEN_ISSUER,
+    aud: ACCESS_TOKEN_AUDIENCE,
+    typ: 'impersonation',
+    sub: input.userId,
+    sid: input.impersonationId,
+    act: { sub: input.staffUserId },
+    iat: Math.floor(input.issuedAt.getTime() / 1_000),
+    exp: Math.floor(input.expiresAt.getTime() / 1_000),
+  };
+}
+
+export interface VerifiedImpersonationToken {
+  readonly impersonationId: string;
+  readonly userId: string;
+  readonly staffUserId: string;
+}
+
+/** Shape-checks a payload whose signature has already been verified. */
+export function readImpersonationTokenClaims(payload: unknown): VerifiedImpersonationToken | null {
+  if (typeof payload !== 'object' || payload === null) {
+    return null;
+  }
+  const claims = payload as Partial<Record<keyof ImpersonationTokenClaims, unknown>>;
+  const act = claims.act as { sub?: unknown } | null | undefined;
+  if (
+    claims.typ !== 'impersonation' ||
+    typeof claims.sub !== 'string' ||
+    !UUID.test(claims.sub) ||
+    typeof claims.sid !== 'string' ||
+    !UUID.test(claims.sid) ||
+    typeof act !== 'object' ||
+    act === null ||
+    typeof act.sub !== 'string' ||
+    !UUID.test(act.sub) ||
+    act.sub === claims.sub ||
+    typeof claims.iat !== 'number' ||
+    typeof claims.exp !== 'number' ||
+    claims.exp <= claims.iat
+  ) {
+    return null;
+  }
+  return { impersonationId: claims.sid, userId: claims.sub, staffUserId: act.sub };
+}
+
+/**
+ * The `typ` a token claims, read without verifying it, to decide whether it is
+ * worth verifying. Never trust anything else read this way.
+ */
+export function peekTokenType(token: string): unknown {
+  const body = token.split('.')[1];
+  if (!body) {
+    return undefined;
+  }
+  try {
+    return tokenTypeOf(JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as unknown);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The `typ` of a verified payload, to send it to the right reader. */
+export function tokenTypeOf(payload: unknown): unknown {
+  return typeof payload === 'object' && payload !== null
+    ? (payload as { typ?: unknown }).typ
+    : undefined;
+}
+
 /* ----------------------------------------------------------- refresh token */
 
 /**

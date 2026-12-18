@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
+import { runWithContext } from '../../src/common/correlation/request-context';
 import {
   AdCampaignState,
   AdDeliveryStop,
@@ -717,6 +718,20 @@ describe('advertising (ADS-008 to ADS-018)', () => {
         spent: 250,
         charges: 1,
       });
+    });
+
+    it('serves and charges nothing to a request made while support views the site as someone (ADM-026)', async () => {
+      const record = await startCampaign(harness, world, { objective: AdObjective.Traffic });
+      const impersonated = await runWithContext(
+        { correlationId: 'impersonated', impersonatorId: '99999999-9999-4999-8999-999999999999' },
+        () => promotedNow(viewer(3)),
+      );
+      expect(impersonated).toEqual([]);
+      expect((await ledgerOfSpend(harness, record.campaign.id)).deliveries).toBe(0);
+
+      // The same viewer, signed in as themselves, is served and counted.
+      expect(await promotedNow(viewer(3))).toHaveLength(1);
+      expect((await ledgerOfSpend(harness, record.campaign.id)).deliveries).toBe(1);
     });
 
     it('counts a viewer once however many of their requests arrive at once, and shows each the one impression', async () => {

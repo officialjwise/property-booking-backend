@@ -4,8 +4,9 @@ import {
   PlatformRole,
   UserStatus,
 } from '@officialjwise/property-booking-contracts';
+import { DenialReason } from '../decision';
 import { evaluate } from '../evaluate';
-import type { SupportCaseResource } from '../resources';
+import type { ImpersonationResource, SupportCaseResource } from '../resources';
 import { userSubject, type UserSubject } from '../subject';
 
 /**
@@ -112,5 +113,79 @@ describe('support cases (ADM-024)', () => {
     const decision = evaluate(CALLERS.stranger, 'support_case.read', CASE, NOW);
     expect(decision.allowed).toBe(false);
     expect(!decision.allowed && decision.concealExistence).toBe(true);
+  });
+});
+
+/**
+ * ADM-025, ADM-026: viewing the site as a requester. The consent is theirs,
+ * in person. Starting is support's, on someone else's case, in person, with a
+ * fresh step-up. Ending is the starter's or an administrator's, in person.
+ */
+describe('viewing the site as a requester (ADM-025, ADM-026)', () => {
+  const STARTED_BY_SUPPORT: ImpersonationResource = {
+    type: 'impersonation',
+    startedBy: SUPPORT_AGENT,
+  };
+  const SECOND_AGENT = '66666666-6666-4666-8666-666666666666';
+  const allowed = (who: UserSubject, action: string, resource: unknown, at: Date = NOW) =>
+    evaluate(who, action as never, resource as never, at).allowed;
+
+  it('takes consent from the requester alone, in person', () => {
+    for (const action of ['impersonation_consent.grant', 'impersonation_consent.withdraw']) {
+      expect(allowed(CALLERS.requester, action, CASE)).toBe(true);
+      for (const who of [
+        CALLERS.stranger,
+        CALLERS.moderator,
+        CALLERS.support,
+        CALLERS.administrator,
+        CALLERS.impersonatedRequester,
+      ]) {
+        expect(allowed(who, action, CASE)).toBe(false);
+      }
+    }
+  });
+
+  it('lets support staff start it on someone else’s case, in person, with a fresh step-up', () => {
+    expect(allowed(CALLERS.support, 'impersonation.start', CASE)).toBe(true);
+    expect(allowed(CALLERS.administrator, 'impersonation.start', CASE)).toBe(true);
+    for (const who of [
+      CALLERS.stranger,
+      CALLERS.requester,
+      CALLERS.moderator,
+      CALLERS.impersonatedRequester,
+    ]) {
+      expect(allowed(who, 'impersonation.start', CASE)).toBe(false);
+    }
+    // Their own case, never.
+    const own: SupportCaseResource = { type: 'support_case', requesterId: SUPPORT_AGENT };
+    expect(allowed(CALLERS.support, 'impersonation.start', own)).toBe(false);
+    // From inside another impersonation, never: a member of staff viewed as.
+    expect(
+      allowed(
+        caller(SUPPORT_AGENT, [PlatformRole.SupportAgent], STAFF),
+        'impersonation.start',
+        CASE,
+      ),
+    ).toBe(false);
+    // Five minutes after the last re-authentication, never.
+    const later = new Date(NOW.getTime() + 6 * 60_000);
+    const stale = evaluate(CALLERS.support, 'impersonation.start', CASE, later);
+    expect(stale.allowed).toBe(false);
+    expect(!stale.allowed && stale.reason).toBe(DenialReason.StepUpRequired);
+  });
+
+  it('is ended by whoever started it, or by an administrator, in person', () => {
+    expect(allowed(CALLERS.support, 'impersonation.end', STARTED_BY_SUPPORT)).toBe(true);
+    expect(allowed(CALLERS.administrator, 'impersonation.end', STARTED_BY_SUPPORT)).toBe(true);
+    for (const who of [
+      caller(SECOND_AGENT, [PlatformRole.SupportAgent]),
+      CALLERS.moderator,
+      CALLERS.requester,
+      CALLERS.stranger,
+      CALLERS.impersonatedRequester,
+      caller(SUPPORT_AGENT, [PlatformRole.SupportAgent], STAFF),
+    ]) {
+      expect(allowed(who, 'impersonation.end', STARTED_BY_SUPPORT)).toBe(false);
+    }
   });
 });

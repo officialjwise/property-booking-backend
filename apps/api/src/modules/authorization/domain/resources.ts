@@ -59,6 +59,12 @@ export interface SupportCaseResource {
   readonly requesterId: string;
 }
 
+/** One member of staff viewing the site as one user (ADM-025). */
+export interface ImpersonationResource {
+  readonly type: 'impersonation';
+  readonly startedBy: string;
+}
+
 /** A platform role, held or to be held by a person. */
 export interface PlatformRoleAssignmentResource {
   readonly type: 'platform_role_assignment';
@@ -275,6 +281,7 @@ export type Resource =
   | ManagedAccountResource
   | MfaResetRequestResource
   | SupportCaseResource
+  | ImpersonationResource
   | PlatformRoleAssignmentResource
   | OrganizationResource
   | MembershipResource
@@ -319,6 +326,10 @@ export const ACTION_RESOURCE_TYPES = {
   'support_case.note': 'support_case',
   'support_case.manage': 'support_case',
   'support_case_queue.read': 'platform_setting',
+  'impersonation_consent.grant': 'support_case',
+  'impersonation_consent.withdraw': 'support_case',
+  'impersonation.start': 'support_case',
+  'impersonation.end': 'impersonation',
   'platform_overview.read': 'platform_setting',
   'person_directory.read': 'platform_setting',
   'organization_directory.read': 'platform_setting',

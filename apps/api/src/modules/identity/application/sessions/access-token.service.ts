@@ -8,8 +8,12 @@ import {
   ACCESS_TOKEN_AUDIENCE,
   ACCESS_TOKEN_ISSUER,
   readAccessTokenClaims,
+  readImpersonationTokenClaims,
+  tokenTypeOf,
   type AccessTokenClaims,
+  type ImpersonationTokenClaims,
   type VerifiedAccessToken,
+  type VerifiedImpersonationToken,
 } from '../../domain/tokens';
 
 /**
@@ -27,7 +31,7 @@ export class AccessTokenService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  sign(claims: AccessTokenClaims): string {
+  sign(claims: AccessTokenClaims | ImpersonationTokenClaims): string {
     // The claims already carry iat and exp from the clock; jsonwebtoken uses
     // them as given rather than reading Date.now().
     return this.jwt.sign(
@@ -38,6 +42,38 @@ export class AccessTokenService {
 
   /** Throws `TOKEN_EXPIRED` for an expired token and `UNAUTHENTICATED` for anything else wrong. */
   verify(token: string): VerifiedAccessToken {
+    const verified = readAccessTokenClaims(this.verifiedPayload(token));
+    if (!verified) {
+      throw new AppError(ErrorCode.UNAUTHENTICATED);
+    }
+    return verified;
+  }
+
+  /**
+   * One of the two kinds of bearer token the API issues. An impersonation
+   * token comes back as such and nowhere else: `verify` refuses it.
+   */
+  verifyBearer(
+    token: string,
+  ):
+    | { readonly kind: 'access'; readonly token: VerifiedAccessToken }
+    | { readonly kind: 'impersonation'; readonly token: VerifiedImpersonationToken } {
+    const payload = this.verifiedPayload(token);
+    if (tokenTypeOf(payload) === 'impersonation') {
+      const impersonation = readImpersonationTokenClaims(payload);
+      if (impersonation) {
+        return { kind: 'impersonation', token: impersonation };
+      }
+    } else {
+      const access = readAccessTokenClaims(payload);
+      if (access) {
+        return { kind: 'access', token: access };
+      }
+    }
+    throw new AppError(ErrorCode.UNAUTHENTICATED);
+  }
+
+  private verifiedPayload(token: string): unknown {
     let payload: unknown;
     try {
       payload = this.jwt.verify<object>(token, {
@@ -53,10 +89,6 @@ export class AccessTokenService {
       }
       throw new AppError(ErrorCode.UNAUTHENTICATED);
     }
-    const verified = readAccessTokenClaims(payload);
-    if (!verified) {
-      throw new AppError(ErrorCode.UNAUTHENTICATED);
-    }
-    return verified;
+    return payload;
   }
 }

@@ -21,7 +21,8 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * approving a payout joins with payouts. Listing fees add setting a fee
  * (FEE-001): it decides what every organization is invoiced. A staff reset
  * of someone's two-step verification (ACC-030) is a way into their account,
- * so asking for one and completing one both need it.
+ * so asking for one and completing one both need it. So does viewing the
+ * site as a user (ADM-025).
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -35,6 +36,7 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'platform_role.revoke',
   'mfa_reset.request',
   'mfa_reset.approve',
+  'impersonation.start',
   'account.close',
   'ledger.adjust',
   'payout_beneficiary.set',

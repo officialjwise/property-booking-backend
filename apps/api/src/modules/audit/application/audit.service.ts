@@ -39,8 +39,12 @@ export class AuditService {
     // is a cast at the one place that should stay honest.
     const event = repository.create({
       action: input.action,
-      actorType: input.actorType ?? (context?.userId ? 'user' : 'system'),
-      actorId: input.actorId ?? context?.userId ?? null,
+      // ADM-025: whatever is done while viewing the site as someone is
+      // support's doing, never the user's.
+      actorType:
+        input.actorType ??
+        (context?.impersonatorId ? 'support' : context?.userId ? 'user' : 'system'),
+      actorId: input.actorId ?? context?.impersonatorId ?? context?.userId ?? null,
       actorRole: input.actorRole ?? null,
       organizationId: input.organizationId ?? context?.organizationId ?? null,
       impersonatorId: context?.impersonatorId ?? null,

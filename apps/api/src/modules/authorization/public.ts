@@ -39,6 +39,7 @@ export {
   type ResourceType,
   type SessionResource,
   type SupportCaseResource,
+  type ImpersonationResource,
   type UserResource,
   type VerificationCaseResource,
   type WorkQueueResource,

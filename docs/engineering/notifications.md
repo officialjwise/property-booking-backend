@@ -49,7 +49,9 @@ The front desk is every active member who is an administrator or an agent.
    of `SecurityNotice` in `identity-events.ts`. `account_warned` also carries `warningId`
    and `reasonCode`, a value of `ReportReason`; `warning_withdrawn` carries `warningId`.
    The person reads the warning at `GET /me/warnings`, and appeals it by opening a support
-   case about it.
+   case about it. `impersonation_started` carries `caseId`, `impersonationId` and
+   `expiresAt`: support began viewing the site as the person, on that case, with their
+   consent.
 5. A value of `OrganizationNoticeKind`. What it says is at
    `GET /organizations/{organizationId}/notices`.
 

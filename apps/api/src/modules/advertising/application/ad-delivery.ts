@@ -9,6 +9,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, In, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
+import { getContext } from '@/common/correlation/request-context';
 import { AppError } from '@/common/errors/app-error';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { OrganizationScope } from '@/modules/authorization/public';
@@ -96,9 +97,17 @@ export class AdDelivery {
     this.clickKey = derivedKey(config.auth.refreshSecret, 'ad-click-token');
   }
 
-  /** ADS-015: whether a request may be served a campaign and counted. */
+  /**
+   * ADS-015: whether a request may be served a campaign and counted. Never a
+   * request made while support views the site as someone (ADM-026): an
+   * impression is charged to the campaign, and nobody it was meant for saw it.
+   */
   servesTo(viewer: Viewer | null): viewer is Viewer {
-    return viewer !== null && !isAutomatedClient(viewer.userAgent);
+    return (
+      viewer !== null &&
+      !isAutomatedClient(viewer.userAgent) &&
+      getContext()?.impersonatorId === undefined
+    );
   }
 
   /**

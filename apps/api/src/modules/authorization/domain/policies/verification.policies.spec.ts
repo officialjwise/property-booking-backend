@@ -6,6 +6,7 @@ import {
   UserStatus,
 } from '@officialjwise/property-booking-contracts';
 import type { Action } from '../actions';
+import { DenialReason } from '../decision';
 import { evaluate } from '../evaluate';
 import type { ResourceFor } from '../resources';
 import { userSubject, type UserSubject } from '../subject';
@@ -18,6 +19,7 @@ import { type VERIFICATION_POLICIES } from './verification.policies';
  */
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const STAFF_VIEWER = '33333333-3333-4333-8333-333333333333';
 
 function caller(role: OrganizationRole | null, platformRoles: PlatformRole[] = []): UserSubject {
   return userSubject({
@@ -95,6 +97,16 @@ describe('verification policies (TRU-001 to TRU-016, INV-D7)', () => {
         ? 'conceal'
         : 'refuse';
     expect(outcome).toBe(expected);
+  });
+
+  it('never lists an organization’s documents through someone else’s session (ADM-026)', () => {
+    const administrator = caller(OrganizationRole.Administrator);
+    const impersonated = userSubject({ ...administrator, impersonatorId: STAFF_VIEWER });
+    expect(evaluate(administrator, 'verification_evidence.list', CASE, NOW).allowed).toBe(true);
+    expect(evaluate(impersonated, 'verification_evidence.list', CASE, NOW)).toMatchObject({
+      allowed: false,
+      reason: DenialReason.ImpersonationForbidden,
+    });
   });
 
   it('refuses a moderator every action on verification (SRS 3.1)', () => {

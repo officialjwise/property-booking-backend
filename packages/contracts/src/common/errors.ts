@@ -52,6 +52,13 @@ export const ErrorCode = {
   /** A platform staff role is held but cannot be used until multi-factor is in force. */
   MFA_ENROLMENT_REQUIRED: 'MFA_ENROLMENT_REQUIRED',
   STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
+  /**
+   * A request made while viewing the site as someone else (ADM-025, ADM-026)
+   * that is not a read. Viewing as a user only looks: it never changes
+   * anything, moves money, grants consent, or touches credentials or two-step
+   * verification. Nothing was done.
+   */
+  IMPERSONATION_READ_ONLY: 'IMPERSONATION_READ_ONLY',
   /** An emailed link token that is unknown, expired, superseded or already used. One code for all four. */
   VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
   /** The account cannot be closed yet. `unmetConditions` lists every reason, as `AccountClosureBlocker` values. */

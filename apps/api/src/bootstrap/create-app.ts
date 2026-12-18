@@ -60,6 +60,9 @@ export function configureApp(app: NestExpressApplication): AppConfig {
       Header.RateLimitLimit,
       Header.RateLimitRemaining,
       Header.RateLimitReset,
+      // ADM-025: the frontend shows that the session is impersonated.
+      Header.ImpersonationId,
+      Header.ImpersonationExpiresAt,
     ],
     maxAge: 600,
   });

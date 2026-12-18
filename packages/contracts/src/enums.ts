@@ -638,6 +638,21 @@ export const AuditAction = {
   UserWarningWithdrawn: 'user.warning_withdrawn',
   /** ADM-024: staff moved a support case, or gave it to someone. */
   SupportCaseUpdated: 'support_case.updated',
+  /** ADM-025: a requester agreed that support may view the site as them, for one case. */
+  ImpersonationConsentGranted: 'impersonation.consent_granted',
+  /** ADM-025: the requester withdrew that consent; any impersonation under it stops. */
+  ImpersonationConsentWithdrawn: 'impersonation.consent_withdrawn',
+  /** ADM-025: a member of support began viewing the site as a user, with a reason. */
+  ImpersonationStarted: 'impersonation.started',
+  /** ADM-025: an impersonation was ended before its time ran out. */
+  ImpersonationEnded: 'impersonation.ended',
+  /**
+   * ADM-025: one request made while impersonating, recorded as support's and
+   * never as the user's: `actorType` is `support`, `actorId` and
+   * `impersonatorId` the member of staff, the target the user. Its metadata is
+   * the method and the route, never a query string or a body.
+   */
+  ImpersonationRequest: 'impersonation.request',
   UserPlatformRoleGranted: 'user.platform_role_granted',
   UserPlatformRoleRevoked: 'user.platform_role_revoked',
   UserProfileUpdated: 'user.profile_updated',

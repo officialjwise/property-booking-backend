@@ -4,15 +4,20 @@ import {
   ACCESS_TOKEN_ISSUER,
   ONE_TIME_TOKEN_TTL_SECONDS,
   buildAccessTokenClaims,
+  buildImpersonationTokenClaims,
   decodeRefreshToken,
   deriveOneTimeToken,
   digestOneTimeToken,
   encodeRefreshToken,
+  peekTokenType,
   readAccessTokenClaims,
+  readImpersonationTokenClaims,
 } from './tokens';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SESSION = '44444444-4444-4444-8444-444444444444';
+const STAFF = '22222222-2222-4222-8222-222222222222';
+const IMPERSONATION = '55555555-5555-4555-8555-555555555555';
 
 describe('access token claims (ACC-018)', () => {
   it('carries exactly the identifying claims, with expiry from the injected clock', () => {
@@ -94,6 +99,76 @@ describe('access token claims (ACC-018)', () => {
     ])('rejects %s', (_label, payload) => {
       expect(readAccessTokenClaims(payload)).toBeNull();
     });
+  });
+});
+
+describe('impersonation token claims (ADM-025)', () => {
+  const issuedAt = new Date('2026-06-01T12:00:00.000Z');
+  const claims = buildImpersonationTokenClaims({
+    impersonationId: IMPERSONATION,
+    userId: USER,
+    staffUserId: STAFF,
+    issuedAt,
+    expiresAt: new Date(issuedAt.getTime() + 15 * 60_000),
+  });
+
+  it('names the person viewed as its subject and the member of staff as its actor, and is typed apart', () => {
+    expect(claims).toEqual({
+      iss: ACCESS_TOKEN_ISSUER,
+      aud: ACCESS_TOKEN_AUDIENCE,
+      typ: 'impersonation',
+      sub: USER,
+      sid: IMPERSONATION,
+      act: { sub: STAFF },
+      iat: 1_780_315_200,
+      exp: 1_780_315_200 + 900,
+    });
+    expect(readImpersonationTokenClaims(claims)).toEqual({
+      impersonationId: IMPERSONATION,
+      userId: USER,
+      staffUserId: STAFF,
+    });
+  });
+
+  it('is never read as an access token, and an access token is never read as one', () => {
+    expect(readAccessTokenClaims(claims)).toBeNull();
+    expect(readAccessTokenClaims({ ...claims, act: undefined })).toBeNull();
+    expect(
+      readImpersonationTokenClaims({
+        typ: 'access',
+        sub: USER,
+        sid: SESSION,
+        iat: 100,
+        exp: 1_000,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['an actor who is the subject', { ...claims, act: { sub: USER } }],
+    ['no actor', { ...claims, act: undefined }],
+    ['an actor without a subject', { ...claims, act: {} }],
+    ['a non-UUID actor', { ...claims, act: { sub: 'support' } }],
+    ['a non-UUID impersonation', { ...claims, sid: 'latest' }],
+    ['an expiry before issue', { ...claims, exp: claims.iat }],
+    ['a refresh type', { ...claims, typ: 'refresh' }],
+  ])('rejects %s', (_label, payload) => {
+    expect(readImpersonationTokenClaims(payload)).toBeNull();
+  });
+
+  it('peeks at the type of a token without trusting anything else in it', () => {
+    const encode = (payload: unknown) =>
+      `e30.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`;
+    expect(peekTokenType(encode(claims))).toBe('impersonation');
+    expect(peekTokenType(encode({ typ: 'access' }))).toBe('access');
+    for (const malformed of [
+      '',
+      'one-part',
+      'a.%%%.c',
+      `a.${Buffer.from('[1]').toString('base64url')}.c`,
+    ]) {
+      expect(peekTokenType(malformed)).toBeUndefined();
+    }
   });
 });
 
