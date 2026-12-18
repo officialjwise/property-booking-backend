@@ -36,8 +36,10 @@ review is not evidence.
   is not finished; do not report it as finished.
 - **Never merge red.** If checks fail and you cannot fix the cause, leave the
   pull request open, write what failed in a comment, and stop.
-- **Never push a tag.** A tag publishes an immutable package version and cannot
-  be withdrawn. A human cuts releases.
+- **Push a tag only when the product owner asks for a release by version.** A
+  tag publishes an immutable package version and cannot be withdrawn. After
+  every tag, download the published assets and report what is in them as
+  numbers: `CLAUDE.md` lists the checks. Never tag unasked.
 - **Never weaken a test, a constraint, or an invariant's evidence to make a
   phase pass.** Not by loosening an assertion, not by deleting a case, not by
   marking a row verified on the strength of a test that no longer proves it.

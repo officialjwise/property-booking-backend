@@ -190,10 +190,13 @@ What does not change when nobody is watching:
 - **Never merge red.** If the checks fail and you cannot fix the cause, leave the pull
   request open, write what failed and what you tried in a comment, and stop. Do not merge
   with a note promising a follow-up.
-- **Never push a tag.** A tag publishes an immutable version to GitHub Packages and
-  attaches assets to a release, and neither can be withdrawn: `v0.1.0` shipped a package
-  containing no types and is still installable. A human cuts releases, having looked at
-  the artifact.
+- **Push a tag only when the product owner asks for a release by version** (the product
+  owner, 2026-12-18). A tag publishes an immutable version to GitHub Packages and attaches
+  assets to a release, and neither can be withdrawn: `v0.1.0` shipped a package
+  containing no types and is still installable. What protects against that was never who
+  typed the command, because the artifact does not exist until the tag is pushed. It is
+  the check afterwards, below, and it is not optional. Never tag unasked, never tag to
+  tidy up, and never tag because work looks finished.
 - **Never weaken a test, a constraint, or an invariant's evidence to make a phase pass.**
   Not by loosening an assertion, not by deleting a case, not by marking a row `verified`
   on the strength of a test that no longer proves it. A phase left unfinished with an
@@ -216,10 +219,22 @@ will be read. A comment in a session transcript is lost.
 **Green is necessary, not sufficient.** CI has passed on a release tarball containing no
 types at all, on a test harness that could not start without a complete `.env`, and on a
 version hardcoded in two places so that `/health/info` misreported what was deployed.
-Each was found by inspecting the published artifact, not the status badge. So after every
-tag, download the release assets and check them: the contracts tarball carries
-`dist/index.d.ts` and is tens of kilobytes rather than one, and `openapi.json` reports the
-version you just tagged.
+Each was found by inspecting the published artifact, not the status badge.
+
+**After every tag, check the artifact.** Wait for the release workflow, download the
+published assets, and report as numbers, never as an assurance:
+
+- the contracts tarball's size in bytes, and that it is tens of kilobytes rather than one;
+- that it carries `dist/index.d.ts`, and how many `.d.ts` files it carries;
+- that no `.tsbuildinfo` leaked into it;
+- the version in the tarball's `package.json`;
+- the version `openapi.json` reports, with its count of paths and of schemas;
+- that each field the release is specifically about is present in the published types.
+
+If any of those is wrong, say so plainly and do not call the release done. A tag cannot be
+withdrawn, so the only honest answer to a bad artifact is to say what is wrong in it and
+cut another version. The release note in `docs/releases/` goes on the release page, as the
+file says: the workflow does not read it.
 
 - Tags are `v<major>.<minor>.<patch>`. Pushing a tag runs the release workflow, which
   publishes `@officialjwise/property-booking-contracts` to GitHub Packages and attaches
@@ -708,7 +723,8 @@ PRT-021, and most of ANL-013 to ANL-025.
       other.
   - **The v0.8.0 release note is `docs/releases/v0.8.0.md`,** covering #55 to #59. The
     release workflow does not read it: whoever cuts the release puts it on the release
-    page, as the file says. Only a human pushes the tag.
+    page, as the file says. A tag is pushed only when the product owner asks for the
+    release by version.
 - Evidence and close-out: `docs/requirements/evidence/phase-08-distribution-and-analytics.md`,
   with the follow-ups of later on 2026-12-15 and the per-organization rule of 2026-12-16
   at its end.

@@ -123,8 +123,9 @@ for its own CI to pass on that result before merging. A branch that was green be
 other merge proves nothing about the tree after it. Do not merge two pull requests inside
 one CI window.
 
-**Nothing changes about the rest.** Never merge red, never push a tag, never weaken a test
-or an evidence row, and `main` stays releasable.
+**Nothing changes about the rest.** Never merge red, never push a tag the product owner
+did not ask for by version, never weaken a test or an evidence row, and `main` stays
+releasable.
 
 ## If a prompt is wrong
 
