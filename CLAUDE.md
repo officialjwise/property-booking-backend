@@ -236,6 +236,10 @@ withdrawn, so the only honest answer to a bad artifact is to say what is wrong i
 cut another version. The release note in `docs/releases/` goes on the release page, as the
 file says: the workflow does not read it.
 
+- **v0.9.0 is retired.** It was tagged at `ec6250a` and never published: the release run was
+  cancelled in Verify at the job's 30-minute limit, so nothing was packed or published.
+  Its changes shipped in v0.10.0. Never reuse the number, and never read the gap as a
+  withdrawal.
 - Tags are `v<major>.<minor>.<patch>`. Pushing a tag runs the release workflow, which
   publishes `@officialjwise/property-booking-contracts` to GitHub Packages and attaches
   `openapi.json`, the Postman collection and the contracts tarball to the GitHub release.
