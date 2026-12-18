@@ -125,6 +125,9 @@ decision, not an engineering one.
   waiting for her answer. That one expires after the response window
   (`RESERVATION_RESPONSE_HOURS`), and the next run makes a new request. From the second
   day, every state the frontend renders is there, `expired` included.
+- **A stay whose nights are taken moves a week later,** up to twelve weeks, and the run
+  fails only past that. On a shared server people book the cottage too, and the host may
+  accept the request the seed left, which takes its nights for good.
 
 Everything is built through the API, by the account a person would use, in a copy of the
 application the seed runs in its own process. So every gate, guard and rule applies, and

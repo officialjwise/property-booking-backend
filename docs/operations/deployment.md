@@ -817,6 +817,10 @@ cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps
 - **The image carries the photographs,** beside the seed's own code. Nothing is fetched.
 - **Run it again after the requested reservation expires,** a day after the last run, to
   have a request waiting again. A run makes nothing twice.
+- **If someone accepts the seed's waiting request,** the next run asks for the first free
+  week after those nights. Before 2026-12-17 it asked for the same nights and failed with
+  `409 UNIT_UNAVAILABLE`, which is how staging's first run after `951399e` stopped at the
+  reservations step.
 - Every seeded address is a Resend test recipient (`delivered+pmtp-…@resend.dev`). Resend
   accepts and drops the mail. The sends count against the account's quota: a run sends a
   handful.

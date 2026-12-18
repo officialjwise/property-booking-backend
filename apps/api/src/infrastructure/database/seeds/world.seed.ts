@@ -1,4 +1,5 @@
 import {
+  ErrorCode,
   BookingStatus,
   EvidenceKind,
   ListingIntent,
@@ -99,12 +100,19 @@ const LICENCE_EXPIRES_ON = '2030-12-31';
 /** How far ahead each short stay's calendar is kept open, from the day the seed runs. */
 const OPEN_DAYS = 180;
 
-/** Where each reservation of the cottage falls, in days from the day the seed runs, and how many nights. */
+/**
+ * Where each reservation of the cottage falls, in days from the day the seed runs, and how
+ * many nights. On a shared server people book the cottage too, and a host may accept the
+ * request the seed left: a stay whose nights are taken moves on a week at a time.
+ */
 const STAYS = {
   confirmed: { from: 21, nights: 3 },
   declined: { from: 35, nights: 2 },
   requested: { from: 49, nights: 4 },
 } as const;
+
+/** How many weeks later a stay may move, looking for nights nobody has taken. */
+const LATER_WEEKS = 12;
 
 /** One of the two Osu apartments is taken for these nights, so a search of them shows the last one. */
 const LAST_ONE = { from: 14, nights: 7 } as const;
@@ -755,18 +763,33 @@ class WorldBuilder {
     }
   }
 
-  /** Quote, hold and request, as the guest does from the listing page. */
+  /**
+   * Quote, hold and request, as the guest does from the listing page: on the
+   * stay's own nights, or the first week after them that nobody has taken.
+   */
   private async request(
     guest: SeedSession,
     listingId: string,
     stay: { readonly from: number; readonly nights: number },
   ): Promise<BookingView> {
-    const quote = await this.client.post<QuoteView>('/stay-quotes', guest, {
-      listingId,
-      arrival: this.today(stay.from),
-      departure: this.today(stay.from + stay.nights),
-      guests: 2,
-    });
+    let quote: QuoteView | null = null;
+    for (let week = 0; quote === null; week += 1) {
+      const from = stay.from + week * 7;
+      try {
+        quote = await this.client.post<QuoteView>('/stay-quotes', guest, {
+          listingId,
+          arrival: this.today(from),
+          departure: this.today(from + stay.nights),
+          guests: 2,
+        });
+      } catch (error) {
+        const taken =
+          error instanceof SeedRequestError && error.code === ErrorCode.UNIT_UNAVAILABLE;
+        if (!taken || week === LATER_WEEKS) {
+          throw error;
+        }
+      }
+    }
     const hold = await this.client.post<HoldView>(
       '/stay-holds',
       guest,
