@@ -2818,7 +2818,11 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
         );
       const [carriedByJune, givenBack] = await rows();
       expect(carriedByJune).toEqual({ id: taken!.id, carried_by: june!.id, reinstates: null });
-      expect(givenBack).toEqual({ id: expect.any(String), carried_by: null, reinstates: taken!.id });
+      expect(givenBack).toEqual({
+        id: expect.any(String),
+        carried_by: null,
+        reinstates: taken!.id,
+      });
       expect(await verdict(carry(givenBack!.id, june!.id))).toBe(atPrice);
       expect(
         await verdict(
@@ -3028,10 +3032,7 @@ describe('upgrades in force at once, chargebacks, and dunning paused while colle
       // subscription lapses, as for any chargeback.
       expect(await stateOf(subscription)).toEqual({ state: 'lapsed', end_reason: 'lapsed' });
       const rows = await flagRowsOf();
-      expect(rows).toEqual([
-        taken,
-        recordedAgain(taken, june, '2027-06-10T09:00:00.000Z', null),
-      ]);
+      expect(rows).toEqual([taken, recordedAgain(taken, june, '2027-06-10T09:00:00.000Z', null)]);
       expect(await recordedAgainIn(june)).toBe(rows[1]!.id);
 
       // The organization subscribes again; its next upgrade waits for its invoice.

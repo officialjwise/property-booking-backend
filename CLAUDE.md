@@ -748,7 +748,8 @@ MSG-029, SEA-005).
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 
 - **Staging is behind `main`** (2026-12-18). It runs `89c26b7`, because the deployed
-  frontend refuses the fields dated search (#72) adds, until it ships Part 0 of its brief.
+  frontend refuses the fields dated search (#72) adds, until it ships Part 0 of its brief,
+  and since #77 also until it refreshes from the cookie and sends no `marketingSmsConsent`.
   A healthy staging box is no evidence that `main` deploys. "What staging runs" in the
   deployment doc says which commit and why; update it with every staging deploy.
 

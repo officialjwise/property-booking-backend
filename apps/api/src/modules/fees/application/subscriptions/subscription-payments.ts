@@ -321,12 +321,7 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
       invoice.status === SubscriptionInvoiceStatus.Paid
         ? await this.reverse(manager, invoice.id)
         : null;
-    const upgradeRecordedAgain = await this.recordUpgradeAgain(
-      manager,
-      invoice,
-      chargebackId,
-      now,
-    );
+    const upgradeRecordedAgain = await this.recordUpgradeAgain(manager, invoice, chargebackId, now);
     await this.audit.record(
       {
         action: AuditAction.SubscriptionInvoiceChargedBack,
@@ -341,7 +336,9 @@ export class ApplySubscriptionPaymentUseCase implements OnModuleInit {
           periodEnd: invoice.periodEnd,
           endsOn,
           reversalPostingId,
-          ...(upgradeRecordedAgain === null ? {} : { immediateUpgradeRecordedAgain: upgradeRecordedAgain }),
+          ...(upgradeRecordedAgain === null
+            ? {}
+            : { immediateUpgradeRecordedAgain: upgradeRecordedAgain }),
         },
       },
       manager,

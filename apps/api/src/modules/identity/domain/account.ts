@@ -32,14 +32,13 @@ export function canTransition(from: UserStatus, to: UserStatus): boolean {
  * duty to inform; marketing and location sharing are consent and nothing
  * else, which is what makes them withdrawable on their own.
  */
-export const LAWFUL_BASIS_BY_PURPOSE: Readonly<Record<RecordedConsentPurpose, LawfulBasisValue>> =
-  {
-    [ConsentPurpose.TermsOfService]: LawfulBasis.Contract,
-    [ConsentPurpose.PrivacyNotice]: LawfulBasis.LegalObligation,
-    [ConsentPurpose.MarketingEmail]: LawfulBasis.Consent,
-    [ConsentPurpose.LocationSharing]: LawfulBasis.Consent,
-    [RetiredConsentPurpose.MarketingSms]: LawfulBasis.Consent,
-  };
+export const LAWFUL_BASIS_BY_PURPOSE: Readonly<Record<RecordedConsentPurpose, LawfulBasisValue>> = {
+  [ConsentPurpose.TermsOfService]: LawfulBasis.Contract,
+  [ConsentPurpose.PrivacyNotice]: LawfulBasis.LegalObligation,
+  [ConsentPurpose.MarketingEmail]: LawfulBasis.Consent,
+  [ConsentPurpose.LocationSharing]: LawfulBasis.Consent,
+  [RetiredConsentPurpose.MarketingSms]: LawfulBasis.Consent,
+};
 
 export const DEFAULT_LOCALE = 'en-GH';
 

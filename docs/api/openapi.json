@@ -26379,10 +26379,6 @@
           "marketingEmailConsent": {
             "type": "boolean",
             "description": "Opt-in to marketing email. Absent or false records nothing."
-          },
-          "marketingSmsConsent": {
-            "type": "boolean",
-            "description": "Opt-in to marketing SMS. Absent or false records nothing."
           }
         },
         "required": [
@@ -27060,16 +27056,12 @@
           },
           "marketingEmail": {
             "$ref": "#/components/schemas/ConsentStateDto"
-          },
-          "marketingSms": {
-            "$ref": "#/components/schemas/ConsentStateDto"
           }
         },
         "required": [
           "termsOfService",
           "privacyNotice",
-          "marketingEmail",
-          "marketingSms"
+          "marketingEmail"
         ]
       },
       "ConsentRecordViewDto": {
@@ -27085,9 +27077,10 @@
               "terms_of_service",
               "privacy_notice",
               "marketing_email",
-              "marketing_sms",
-              "location_sharing"
-            ]
+              "location_sharing",
+              "marketing_sms"
+            ],
+            "description": "`marketing_sms` is retired: SMS was withdrawn (CR-002). It appears only in a decision made before then. Show it as history; never offer it."
           },
           "decision": {
             "type": "string",
@@ -27157,8 +27150,7 @@
             "enum": [
               "terms_of_service",
               "privacy_notice",
-              "marketing_email",
-              "marketing_sms"
+              "marketing_email"
             ]
           },
           "decision": {
