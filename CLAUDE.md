@@ -706,6 +706,11 @@ MSG-029, SEA-005).
   `stay-search.spec.ts` holds them to each other.
 - **`unitsLeft` is null for a single unit and above 5,** on purpose: phase 4's evidence, at
   its end, has the reason.
+- **NFR-002 and SEA-012 are `in-progress`** (2026-12-18). A dated map over a city holding
+  all 62,500 short stays takes 1.1 s on CI, not 600 ms, and a country with nothing left
+  1.7 s. Both are held to ceilings (1,600 and 2,500 ms) that catch a regression and meet
+  nothing. Never call them budgets met, and never mark either row `verified` until a
+  candidate is cheaper: phase 4's evidence, at its end.
 - **A unit's "slots" are its `capacity`.** It has been in the API since phase 3.
 
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind

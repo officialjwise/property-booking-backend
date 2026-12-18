@@ -354,12 +354,56 @@ percentile of five runs, on the development machine:
 | **a country with nothing left**                      |  3.2 s | missed |
 | **the map of a city holding all 62,500 short stays** |  2.3 s | missed |
 
-The last two are measured on every run and not held to a budget, because they miss it. The
-calendar is read once per candidate, about 25 to 50 microseconds each, so a search that must
-ask about tens of thousands of short stays is slow. Neither can happen at the present size
-of the catalogue. Before it can, keep the unit and its time zone on `search_documents`, so
-that each candidate costs one lookup and not five. Grouping the whole calendar first was
-tried and was slower.
+The calendar is read once per candidate, about 25 to 50 microseconds each, so a search that
+must ask about tens of thousands of short stays is slow. The last two were at first measured
+and printed, but held to no budget; that changed on 2026-12-18, below.
+
+### Budgets for the two that miss, and what the rows say (2026-12-18)
+
+The product owner's ruling: a dated map search is a map viewport search, and "nothing in
+this city on these dates" is what someone searching a small city for a busy weekend gets.
+Neither is a pathological query, so both are held to a number, and a row that claims the
+targets for every search must not stay `verified` while these miss them.
+
+CI's runner, which is the measure, on the two runs that printed them:
+
+| Search                                           | 2026-12-17 | 2026-12-18 |   Budget | Target          |
+| ------------------------------------------------ | ---------: | ---------: | -------: | --------------- |
+| a country with nothing left (26 nights)          | 1,721.8 ms | 1,748.9 ms | 2,500 ms | 400 ms, NFR-001 |
+| the map of a city holding all 62,500 short stays | 1,132.4 ms | 1,142.4 ms | 1,600 ms | 600 ms, NFR-002 |
+
+**Why these numbers.** Both ask about every one of the 62,500 short stays, one calendar at a
+time, so each costs that many lookups: about 28 microseconds a candidate for a 26-night stay
+and 18 for 3 nights, on CI. The budgets allow 40 and 25.6 microseconds a candidate, 1.4
+times what CI measures. So the suite fails if a candidate's lookup grows 40% dearer, or if a
+change makes the search ask about more candidates than its place or viewport holds, which is
+the regression that would matter. They are ceilings on today's cost, not targets: no
+argument from what a person will tolerate gets either to its NFR number, and none is
+offered. A machine slower than CI's runner misses them; the development machine measured
+3.2 s and 2.3 s.
+
+**What the rows say now.**
+
+- **NFR-002 is `in-progress`,** from `verified`. A map viewport searched with dates over a
+  city holding every short stay returns in 1.1 s on CI, not 600 ms. Undated viewports and
+  every other dated case meet it (p95 51 to 63 ms, and 84 ms for a dated neighbourhood).
+- **SEA-012 is `in-progress`,** from `verified`, for the same reason: it requires geospatial
+  queries to meet the NFR family's targets, and that one does not.
+- **NFR-001 stays `implemented`,** with a second gap beside the unmeasured 99th percentile: a
+  dated search that asks about every short stay in the country and finds none takes 1.7 s.
+  It is in the tail, and the tail's own bound is 900 ms at the 99th percentile, which it
+  misses as well.
+- **SEA-005 stays `verified`.** It asks what a dated search returns and shows, and its tests
+  prove every clause; its latency is NFR-001's and NFR-002's.
+
+**How to meet them.** Make a candidate cheaper. Today `pmtp_stay_offers` walks from the
+listing to its unit, property and plan before it reads a night: five lookups. Keeping the
+unit and its time zone on `search_documents` would make it one, plus the nights. Grouping the
+whole calendar first, for every search, was tried on 2026-12-17 and was slower for the
+searches people make most, which ask about few candidates; a plan that groups only when the
+candidates are many would need the two forms held to each other by `stay-search.spec.ts`.
+Neither is built. The dense city cannot happen at the present size of the catalogue, but the
+row says what the code does, not what the catalogue holds.
 
 **PostgreSQL's JIT is off for this API's connections** (`session-options.ts`). It compiled
 a dated search for 1.2 seconds to save milliseconds.

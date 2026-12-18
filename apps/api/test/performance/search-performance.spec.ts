@@ -17,6 +17,18 @@ import { SUPPLY_NIGHTS, seedSearchDocuments, seedStaySupply } from '../support/s
 const CATALOGUE = 250_000;
 const SEARCH_BUDGET_MS = 400;
 const MAP_BUDGET_MS = 600;
+/**
+ * Ceilings, not the targets above, for the two dated searches that ask about
+ * every short stay: 62,500 of them here. Each candidate's calendar is read on
+ * its own, so their cost is that many lookups, about 28 microseconds each for
+ * a 26-night stay and 18 for 3 nights on CI's runner (1,722 to 1,749 ms and
+ * 1,132 to 1,142 ms, 2026-12-17 and 18). These allow 40 and 25.6, so the suite
+ * fails if a candidate grows 40% dearer or the search asks about more of them.
+ * They miss NFR-001 and NFR-002, which are `implemented` and `in-progress` for
+ * it: phase 4's evidence, at its end, has the reason and the way to meet them.
+ */
+const EMPTY_COUNTRY_BUDGET_MS = 2_500;
+const DENSE_CITY_MAP_BUDGET_MS = 1_600;
 const RUNS = 5;
 /** Unmeasured passes first: a p95 in service is over warm caches, not a cold start. */
 const WARMUP = 1;
@@ -178,12 +190,11 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
    * narrows them, which is how stays are searched for. Each of those is held
    * to its budget by itself.
    *
-   * Two are measured and not held to it, because they miss it: a stay
-   * nobody can have anywhere, which asks about every short stay in the
-   * country, and a whole city counted on the map when all 62,500 of them
-   * are in that city. They are printed, so the limit is on the record.
+   * Two miss it, and are held to the ceilings above instead: a stay nobody
+   * can have anywhere, which asks about every short stay in the country, and
+   * a whole city counted on the map when all 62,500 of them are in that city.
    */
-  it(`answers a dated search within ${SEARCH_BUDGET_MS} ms and its map within ${MAP_BUDGET_MS} ms (SEA-005)`, async () => {
+  it(`answers a dated search within ${SEARCH_BUDGET_MS} ms and its map within ${MAP_BUDGET_MS} ms, but for two ceilings (SEA-005)`, async () => {
     const search = harness.moduleRef.get(SearchListingsUseCase);
     const map = harness.moduleRef.get(ListingMapUseCase);
     const dated = (nights: number, input: Partial<RawSearchInput> = {}) =>
@@ -196,7 +207,7 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
     const list = (nights: number, input: Partial<RawSearchInput> = {}) =>
       search.execute(dated(nights, input), { limit: 20 });
     const everyNight = SUPPLY_NIGHTS - 4;
-    const cases: Array<[string, number | null, () => Promise<unknown>]> = [
+    const cases: Array<[string, number, () => Promise<unknown>]> = [
       ['3 nights anywhere', SEARCH_BUDGET_MS, () => list(3)],
       [
         '7 nights for 4 in a misspelt place, newest',
@@ -213,10 +224,10 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
         MAP_BUDGET_MS,
         () => map.execute(dated(3, { bbox: '5.5800,-0.2200,5.6200,-0.1800' }), 14),
       ],
-      ['a country with nothing left', null, () => list(everyNight)],
+      ['a country with nothing left', EMPTY_COUNTRY_BUDGET_MS, () => list(everyNight)],
       [
         'the map of a city holding every short stay, 3 nights',
-        null,
+        DENSE_CITY_MAP_BUDGET_MS,
         () => map.execute(dated(3, { bbox: '5.5200,-0.2800,5.6800,-0.1200' }), 11),
       ],
     ];
@@ -230,10 +241,8 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
         }
       }
       const observed = p95(samples);
-      report(
-        `  ${observed.toFixed(1).padStart(7)} ms  dated: ${label}${budget === null ? ' (recorded, no budget)' : ''}`,
-      );
-      if (budget !== null && observed > budget) {
+      report(`  ${observed.toFixed(1).padStart(7)} ms  dated: ${label} (budget ${budget} ms)`);
+      if (observed > budget) {
         slow.push(`${label}: ${observed.toFixed(1)} ms, budget ${budget} ms`);
       }
     }
