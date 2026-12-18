@@ -8,6 +8,7 @@ import {
   ModerationDecisionsController,
   ModerationFlagsController,
   ModerationQueueController,
+  ModerationTakedownsController,
   OrganizationModerationDecisionsController,
 } from './api/moderation.controller';
 import {
@@ -27,6 +28,7 @@ import {
   ReleaseModerationClaimUseCase,
 } from './application/queue.use-cases';
 import { ReportContentUseCase } from './application/report.use-case';
+import { TakeDownContentUseCase } from './application/takedown.use-case';
 
 /**
  * Moderation: reports, the moderators' queue, decisions, take-downs and
@@ -42,6 +44,7 @@ import { ReportContentUseCase } from './application/report.use-case';
     ModerationQueueController,
     ModerationFlagsController,
     ModerationDecisionsController,
+    ModerationTakedownsController,
     ModerationAppealsController,
     OrganizationModerationDecisionsController,
   ],
@@ -55,6 +58,7 @@ import { ReportContentUseCase } from './application/report.use-case';
     ClaimModerationFlagUseCase,
     ReleaseModerationClaimUseCase,
     DecideModerationFlagUseCase,
+    TakeDownContentUseCase,
     ListOrganizationModerationDecisionsUseCase,
     AppealModerationDecisionUseCase,
     ModerationAppealQueueUseCase,

@@ -19,7 +19,9 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * Phase 7 adds a person's own entry in the ledger, a reversal or a
  * conversion (PAY-026, PAY-029), and changing where payouts go (PAY-049);
  * approving a payout joins with payouts. Listing fees add setting a fee
- * (FEE-001): it decides what every organization is invoiced.
+ * (FEE-001): it decides what every organization is invoiced. A staff reset
+ * of someone's two-step verification (ACC-030) is a way into their account,
+ * so asking for one and completing one both need it.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -31,6 +33,8 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'mfa.recovery_codes.regenerate',
   'platform_role.grant',
   'platform_role.revoke',
+  'mfa_reset.request',
+  'mfa_reset.approve',
   'account.close',
   'ledger.adjust',
   'payout_beneficiary.set',

@@ -47,6 +47,7 @@ import { UserNotifications1797570000000 } from './1797570000000-UserNotification
 import { StayOffers1797580000000 } from './1797580000000-StayOffers';
 import { RetireSmsConsent1797590000000 } from './1797590000000-RetireSmsConsent';
 import { SubscriptionUpgradeChargebacks1797600000000 } from './1797600000000-SubscriptionUpgradeChargebacks';
+import { StaffMfaResetsAndTakedownCodes1797610000000 } from './1797610000000-StaffMfaResetsAndTakedownCodes';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -104,4 +105,5 @@ export const MIGRATIONS = [
   StayOffers1797580000000,
   RetireSmsConsent1797590000000,
   SubscriptionUpgradeChargebacks1797600000000,
+  StaffMfaResetsAndTakedownCodes1797610000000,
 ];

@@ -56,7 +56,11 @@ export class ModerationBridge implements OnModuleInit {
         kind: OrganizationNoticeKind.ContentTakenDown,
         reason: payload.reason,
         reference: { type: 'moderation_decision', id: payload.decisionId },
-        details: { contentType: payload.contentType, contentId: payload.contentId },
+        details: {
+          contentType: payload.contentType,
+          contentId: payload.contentId,
+          ...(payload.reasonCode ? { reasonCode: payload.reasonCode } : {}),
+        },
         sourceEventId: event.id,
       }),
     );

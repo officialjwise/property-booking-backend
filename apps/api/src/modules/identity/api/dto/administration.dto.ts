@@ -1,8 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  MfaResetStatus,
   PlatformRole,
   UserStatus,
   type AccountStatusChangeRequest,
+  type MfaResetApproval,
+  type MfaResetRefusal,
+  type MfaResetRequest,
+  type MfaResetsQuery,
+  type MfaResetView,
   type AccountStatusChangeResponse,
   type CursorPage,
   type IsoDateTime,
@@ -13,7 +19,7 @@ import {
   type PlatformRoleGrantRequest,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
-import { IsIn, IsOptional } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
 import { IsSearchText } from '@/common/validation/search-text';
 import { IsStaffReason } from './validators';
@@ -138,6 +144,114 @@ export class PersonDetailViewDto extends PersonViewDto implements PersonDetailVi
 export class PersonPageDto implements CursorPage<PersonView> {
   @ApiProperty({ type: [PersonViewDto] })
   items!: PersonViewDto[];
+
+  @ApiProperty({ type: CursorPageInfoDto })
+  pageInfo!: CursorPageInfoDto;
+}
+
+/* ----------------------------------------------- resetting two-step verification */
+
+export class MfaResetRequestDto implements MfaResetRequest {
+  @ApiProperty({
+    example: 'Lost phone and recovery codes. Support case opened by phone, 18 December.',
+    minLength: 3,
+    maxLength: 500,
+    description: 'Recorded in the audit trail. Never shown to the person.',
+  })
+  @IsStaffReason()
+  reason!: string;
+}
+
+export class MfaResetApprovalDto implements MfaResetApproval {
+  @ApiProperty({
+    example: 'Video call 18 December 14:10 UTC; passport matched the account name and photograph.',
+    minLength: 3,
+    maxLength: 500,
+    description:
+      'How you checked who the person is, by a route other than this account, and when. Recorded in the ' +
+      'audit trail. Never shown to the person.',
+  })
+  @IsStaffReason()
+  identityCheck!: string;
+}
+
+export class MfaResetRefusalDto implements MfaResetRefusal {
+  @ApiProperty({
+    example: 'Could not confirm the caller’s identity.',
+    minLength: 3,
+    maxLength: 500,
+    description: 'Recorded in the audit trail. Never shown to the person.',
+  })
+  @IsStaffReason()
+  reason!: string;
+}
+
+export class MfaResetsQueryDto extends CursorPageQueryDto implements MfaResetsQuery {
+  @ApiPropertyOptional({
+    enum: Object.values(MfaResetStatus),
+    description: '`pending` is the second administrator’s queue.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(MfaResetStatus))
+  status?: MfaResetStatus;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'One person’s requests.' })
+  @IsOptional()
+  @IsUUID()
+  userId?: Uuid;
+}
+
+export class MfaResetViewDto implements MfaResetView {
+  @ApiProperty({ format: 'uuid' })
+  id!: Uuid;
+
+  @ApiProperty({ format: 'uuid', description: 'Whose two-step verification.' })
+  userId!: Uuid;
+
+  @ApiProperty({ enum: Object.values(MfaResetStatus) })
+  status!: MfaResetStatus;
+
+  @ApiProperty()
+  reason!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  requestedBy!: Uuid;
+
+  @ApiProperty({ format: 'date-time' })
+  requestedAt!: IsoDateTime;
+
+  @ApiProperty({ format: 'date-time', description: 'A pending request lapses at this instant.' })
+  expiresAt!: IsoDateTime;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'Who completed or refused it. Null while pending, and for a request that lapsed.',
+  })
+  decidedBy!: Uuid | null;
+
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  decidedAt!: IsoDateTime | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'How the second administrator checked the person. Set when completed.',
+  })
+  identityCheck!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Why it was refused. Set when refused.',
+  })
+  refusalReason!: string | null;
+}
+
+export class MfaResetPageDto implements CursorPage<MfaResetView> {
+  @ApiProperty({ type: [MfaResetViewDto] })
+  items!: MfaResetViewDto[];
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;

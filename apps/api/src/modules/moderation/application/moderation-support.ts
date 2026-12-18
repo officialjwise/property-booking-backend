@@ -3,6 +3,7 @@ import {
   PlatformRole,
   type AppealStatus,
   type ModeratedContentType,
+  type ReportReason,
 } from '@officialjwise/property-booking-contracts';
 import type { EntityManager } from 'typeorm';
 import { OrganizationScope, type UserSubject } from '@/modules/authorization/public';
@@ -28,6 +29,11 @@ export interface ContentTakenDownPayload {
   readonly contentType: ModeratedContentType;
   readonly contentId: string;
   readonly reason: string;
+  /**
+   * The category the organization is told (ADM-022). Absent from events
+   * written before 2026-12-18.
+   */
+  readonly reasonCode?: ReportReason;
   readonly takenDownAt: string;
 }
 

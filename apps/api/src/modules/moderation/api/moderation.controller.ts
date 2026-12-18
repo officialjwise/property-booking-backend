@@ -44,12 +44,14 @@ import {
   ReleaseModerationClaimUseCase,
 } from '../application/queue.use-cases';
 import { ReportContentUseCase } from '../application/report.use-case';
+import { TakeDownContentUseCase } from '../application/takedown.use-case';
 import {
   AppealDecisionRequestDto,
   AppealRequestDto,
   AppealViewDto,
   ContentReportReceiptDto,
   ContentReportRequestDto,
+  DirectTakedownRequestDto,
   ModerationDecisionPageDto,
   ModerationDecisionRequestDto,
   ModerationDecisionViewDto,
@@ -217,6 +219,50 @@ export class ModerationFlagsController {
   ): Promise<ModerationDecisionView> {
     const decision = await this.decideFlag.execute(subject, flagId, {
       action: body.action,
+      reason: body.reason,
+    });
+    return presentDecision({ decision, appeal: null });
+  }
+}
+
+/** Taking content down without a report. ADM-019. */
+@ApiTags('Moderation')
+@ApiSession()
+@Controller('moderation-takedowns')
+export class ModerationTakedownsController {
+  constructor(private readonly takeDown: TakeDownContentUseCase) {}
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(PlatformRole.Moderator, PlatformRole.Administrator)
+  @ApiOperation({
+    summary: 'Take content down at once',
+    description:
+      'ADM-019: a moderator or a platform administrator withdraws published content, a listing for one, ' +
+      'without waiting for a report, with a category and a reason. It is unavailable to every public surface ' +
+      'the moment this answers, a listing is withdrawn, and the organization is told the category and the ' +
+      'reason (ADM-022). Its administrators may appeal once, at `POST /moderation-decisions/{decisionId}/appeals`, ' +
+      'to a moderator other than whoever took it down; overturned, it is restored (ADM-023). An open report of ' +
+      'the same content is decided by this.',
+  })
+  @ApiCreatedResponse({ type: ModerationDecisionViewDto })
+  @ApiErrors(
+    [
+      403,
+      'FORBIDDEN unless a moderator or a platform administrator, or while impersonating; MFA_ENROLMENT_REQUIRED when the role is held in a password-only session',
+    ],
+    [404, 'No such content, or nobody outside its organization can see it'],
+    [409, 'Already taken down'],
+    [422, 'VALIDATION_FAILED'],
+  )
+  async create(
+    @CurrentUser() subject: UserSubject,
+    @Body() body: DirectTakedownRequestDto,
+  ): Promise<ModerationDecisionView> {
+    const decision = await this.takeDown.execute(subject, {
+      contentType: body.contentType,
+      contentId: body.contentId,
+      reasonCode: body.reasonCode,
       reason: body.reason,
     });
     return presentDecision({ decision, appeal: null });

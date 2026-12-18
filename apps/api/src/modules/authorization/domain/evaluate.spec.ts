@@ -113,6 +113,20 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
       userId: OWNER,
       role: PlatformRole.Moderator,
     },
+    'mfa_reset.request': { type: 'managed_account', id: OWNER, platformRoles: [] },
+    'mfa_reset.approve': {
+      type: 'mfa_reset_request',
+      userId: OWNER,
+      requestedBy: COLLEAGUE,
+      platformRoles: [],
+    },
+    'mfa_reset.refuse': {
+      type: 'mfa_reset_request',
+      userId: OWNER,
+      requestedBy: COLLEAGUE,
+      platformRoles: [],
+    },
+    'mfa_reset.read': { type: 'platform_setting' },
     'platform_overview.read': { type: 'platform_setting' },
     'person_directory.read': { type: 'platform_setting' },
     'organization_directory.read': { type: 'platform_setting' },
@@ -207,6 +221,7 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'moderation_flag.read': { type: 'moderation_flag', organizationId: ORG_A },
     'moderation_flag.claim': { type: 'moderation_flag', organizationId: ORG_A },
     'moderation_flag.decide': { type: 'moderation_flag', organizationId: ORG_A },
+    'moderation.take_down': { type: 'moderated_content', organizationId: ORG_A },
     'moderation_decision.list': { type: 'organization', id: ORG_A },
     'moderation_appeal.create': { type: 'moderation_decision', organizationId: ORG_A },
     'moderation_appeal.decide': {
@@ -474,6 +489,9 @@ const ADMINISTRATION_ACTIONS: readonly Action[] = [
   Action.UserReinstate,
   Action.PlatformRoleGrant,
   Action.PlatformRoleRevoke,
+  Action.MfaResetRequest,
+  Action.MfaResetApprove,
+  Action.MfaResetRefuse,
 ];
 /**
  * A person's own account. Taken from the account area's policy table, so an
@@ -487,6 +505,10 @@ const MAY_ACT: Readonly<Record<string, readonly PlatformRole[]>> = {
   [Action.UserReinstate]: [PlatformRole.Administrator, PlatformRole.SupportAgent],
   [Action.PlatformRoleGrant]: [PlatformRole.Administrator],
   [Action.PlatformRoleRevoke]: [PlatformRole.Administrator],
+  // ACC-030: asked for or refused by an enforcer, completed by an administrator.
+  [Action.MfaResetRequest]: [PlatformRole.Administrator, PlatformRole.SupportAgent],
+  [Action.MfaResetApprove]: [PlatformRole.Administrator],
+  [Action.MfaResetRefuse]: [PlatformRole.Administrator, PlatformRole.SupportAgent],
 };
 
 /** A staff member in a multi-factor session, freshly authenticated. */
@@ -849,7 +871,7 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee, publishing a subscription plan and managing a partner', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee, publishing a subscription plan, managing a partner, and asking for or completing a staff reset of two-step verification', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
         Action.AccountClose,
@@ -868,6 +890,9 @@ describe('step-up freshness (ACC-029)', () => {
         // PRT-006: partner credentials, scopes and revocation.
         Action.PartnerManage,
         Action.SessionRevoke,
+        // ACC-030: a staff reset of someone's two-step verification.
+        Action.MfaResetRequest,
+        Action.MfaResetApprove,
       ].sort(),
     );
   });

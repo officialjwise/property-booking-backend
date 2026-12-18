@@ -1,5 +1,5 @@
 import { ModerationSeverity, ReportReason } from '@officialjwise/property-booking-contracts';
-import { SEVERITY_OF, queueKey, severityOf } from './moderation';
+import { SEVERITY_OF, queueKey, severityOf, worstReason } from './moderation';
 
 /** TRU-027, ADM-006: severity and the queue's order, as pure functions. */
 describe('moderation severity and queue order (TRU-027, ADM-006)', () => {
@@ -47,5 +47,18 @@ describe('moderation severity and queue order (TRU-027, ADM-006)', () => {
     );
     const ancientLow = queueKey(new Date('2001-01-01T00:00:00.000Z'), ModerationSeverity.Low);
     expect(recentCritical.getTime()).toBeLessThan(ancientLow.getTime());
+  });
+});
+
+describe('worstReason (ADM-019, ADM-022)', () => {
+  it('is the first of the most severe reasons, the one the severity comes from', () => {
+    expect(worstReason([ReportReason.Spam])).toBe(ReportReason.Spam);
+    expect(worstReason([ReportReason.Spam, ReportReason.Misleading, ReportReason.Offensive])).toBe(
+      ReportReason.Misleading,
+    );
+    expect(worstReason([ReportReason.Spam, ReportReason.IllegalContent, ReportReason.Fraud])).toBe(
+      ReportReason.IllegalContent,
+    );
+    expect(worstReason([])).toBe(ReportReason.Other);
   });
 });

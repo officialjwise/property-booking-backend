@@ -779,8 +779,8 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
     );
     await database.query(
       `INSERT INTO moderation_decisions (id, flag_id, organization_id, content_type, content_id,
-         action, reason, decided_by, decided_at)
-       VALUES ($1, $2, $3, 'profile', $3, 'take_down', 'Fixture take-down', $4, now())`,
+         action, reason, reason_code, decided_by, decided_at)
+       VALUES ($1, $2, $3, 'profile', $3, 'take_down', 'Fixture take-down', 'spam', $4, now())`,
       [victimDecisionId, victimFlagId, victim.id, victimAdminRow!.id],
     );
     await database.query(

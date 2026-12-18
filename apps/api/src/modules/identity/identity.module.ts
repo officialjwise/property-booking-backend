@@ -5,6 +5,7 @@ import { AuditModule } from '@/modules/audit/public';
 import { AuthorizationModule } from '@/modules/authorization/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { AccessTokenGuard } from './api/access-token.guard';
+import { AdminMfaResetsController } from './api/admin-mfa-resets.controller';
 import { AdminUsersController } from './api/admin-users.controller';
 import { AuthController } from './api/auth.controller';
 import { LegalNoticesController } from './api/legal-notices.controller';
@@ -62,6 +63,7 @@ import { ProfileImageFiles } from './infrastructure/profile-image-files';
     MeMfaController,
     MeConsentsController,
     AdminUsersController,
+    AdminMfaResetsController,
   ],
   providers: [
     ProfileImageFiles,

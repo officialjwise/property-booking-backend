@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { AuditAction } from '@officialjwise/property-booking-contracts';
+import type { AuditAction, PlatformRole } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { AuditService } from '@/modules/audit/public';
 import type { UserSubject } from '@/modules/authorization/public';
@@ -22,6 +22,10 @@ export interface StaffActionRecord {
   readonly notice: SecurityNotice;
   readonly origin: RequestOrigin;
   readonly metadata: Record<string, unknown>;
+  /** Why, in the audit trail's own column, where staff read it. */
+  readonly reason?: string;
+  /** The staff role the action needs, when only one does. */
+  readonly actorRole?: PlatformRole;
 }
 
 /**
@@ -58,6 +62,8 @@ export class StaffActions {
         action: record.action,
         actorType: 'user',
         actorId: record.actor.userId,
+        actorRole: record.actorRole,
+        reason: record.reason,
         targetType: 'user',
         targetId: record.targetUserId,
         sourceIp: record.origin.sourceAddress,

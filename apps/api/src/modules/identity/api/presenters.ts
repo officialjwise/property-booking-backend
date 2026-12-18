@@ -7,6 +7,7 @@ import {
   type ConsentStateResponse,
   type CurrentUserResponse,
   type MfaFactorView,
+  type MfaResetView,
   type PersonDetailView,
   type PersonView,
   type PlatformRoleAssignmentView,
@@ -14,6 +15,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import type { AccountView } from '../application/account/account-view';
 import type { AccountStatusChange } from '../application/administration/account-status-changer';
+import type { MfaResetRecord } from '../application/administration/mfa-resets';
 import type {
   PersonDetailRecord,
   PersonRecord,
@@ -167,4 +169,21 @@ function required<T>(value: T | null, field: string): T {
     throw new Error(`An active account is missing ${field}`);
   }
   return value;
+}
+
+/** A reset request, field by field: never a factor, a secret or a code. */
+export function presentMfaReset({ request, status }: MfaResetRecord): MfaResetView {
+  return {
+    id: asUuid(request.id),
+    userId: asUuid(request.userId),
+    status,
+    reason: request.reason,
+    requestedBy: asUuid(request.requestedBy),
+    requestedAt: asIsoDateTime(request.requestedAt),
+    expiresAt: asIsoDateTime(request.expiresAt),
+    decidedBy: request.decidedBy ? asUuid(request.decidedBy) : null,
+    decidedAt: request.decidedAt ? asIsoDateTime(request.decidedAt) : null,
+    identityCheck: request.identityCheck,
+    refusalReason: request.refusalReason,
+  };
 }

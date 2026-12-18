@@ -16,6 +16,7 @@ type ModerationAction =
   | 'moderation_flag.read'
   | 'moderation_flag.claim'
   | 'moderation_flag.decide'
+  | 'moderation.take_down'
   | 'moderation_decision.list'
   | 'moderation_appeal.create'
   | 'moderation_appeal.decide';
@@ -51,6 +52,13 @@ export const MODERATION_POLICIES: AreaPolicies<ModerationAction> = {
   'moderation_flag.decide': (subject) =>
     firstDenial(
       () => holdsRole(subject, MODERATORS),
+      () => isNotImpersonated(subject),
+    ),
+  // ADM-019: taken down at once, without a report, by a moderator or a
+  // platform administrator; appealable like any decision.
+  'moderation.take_down': (subject) =>
+    firstDenial(
+      () => holdsRole(subject, [...MODERATORS, PlatformRole.Administrator]),
       () => isNotImpersonated(subject),
     ),
   // TRU-029: the organization sees what was decided about its content, and why.
