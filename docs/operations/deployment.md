@@ -667,9 +667,31 @@ anyone can create a project whose preview URL fits a pattern** such as
 owns (`*.preview.bytebeaconenterprise.com`) has no such gap, and is preferred
 where the Vercel plan allows it.
 
-**No pattern is set on staging yet.** The exact form of this project's preview
-URLs comes from the frontend engineer, not from a guess. Until it does, preview
-deployments are refused by the browser, as before.
+**Staging trusts `https://*.preview.bytebeaconenterprise.com`, since 2026-12-18.** The
+product owner chose a preview domain he owns over a `vercel.app` pattern, because nobody
+else can create a name under it. The line is now:
+
+```
+CORS_ORIGINS=https://bytebeaconenterprise.com,https://abode-kappa.vercel.app,http://localhost:5173,https://*.preview.bytebeaconenterprise.com
+```
+
+| Origin, preflight from outside after the change                | `Access-Control-Allow-Origin` |
+| -------------------------------------------------------------- | ----------------------------- |
+| `https://abode-git-main-acme.preview.bytebeaconenterprise.com` | echoed                        |
+| `https://bytebeaconenterprise.com`                             | echoed                        |
+| an invented `*.vercel.app` preview                             | absent                        |
+| `https://x.preview.bytebeaconenterprise.com.evil.example`      | absent                        |
+
+- **It matches one label** before `.preview.bytebeaconenterprise.com`, never two, never the
+  domain itself. `cors-origins.spec.ts` pins exactly this entry.
+- **No `vercel.app` pattern is set,** on purpose.
+- **Not yet confirmed:** that the frontend's previews are served under this domain. That
+  needs a preview deployment suffix set in Vercel, which is the frontend engineer's and the
+  product owner's to set up. Until then no preview matches, and the browser refuses
+  previews, as before. When it is live, he confirms the exact host shape; one label before
+  the suffix needs no change here.
+- **Previews under this domain are same-site with the API,** so the refresh cookie works
+  there too. A `vercel.app` preview would be cross-site and could not refresh.
 
 #### Mail through Resend
 

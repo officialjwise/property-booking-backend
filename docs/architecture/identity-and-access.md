@@ -53,12 +53,12 @@ audited.
 ### Sign-in, refresh, sign-out
 
 ```
-POST   /auth/sessions          { email, password }    → 201 { accessToken, refreshToken, … }
+POST   /auth/sessions          { email, password }    → 201 { accessToken, … } + the pmtp_refresh cookie
                                                          202 { challengeToken, … } when a second factor is on
 POST   /auth/mfa-verifications { challengeToken,
                                  code | recoveryCode } → 201 a multi-factor (aal2) session
-POST   /auth/tokens            { refreshToken }       → 201 a new pair; the old refresh token is spent
-DELETE /me/sessions/current                           → 204
+POST   /auth/tokens            (the pmtp_refresh cookie) → 201 a new access token and cookie; the old one is spent
+DELETE /me/sessions/current                           → 204, and the cookie cleared
 GET    /me/sessions                                   → 200 live sessions, newest first
 DELETE /me/sessions/{id}                              → 204 end another of your sessions
 ```
@@ -250,11 +250,30 @@ Emailed tokens are stored as SHA-256 digests; the email itself is sent by an out
 handler after commit, which rebuilds the token from the row id under a server key, so
 neither the token table nor the outbox ever holds a token.
 
-**Client guidance.** Send `Authorization: Bearer <accessToken>`. On `401 TOKEN_EXPIRED`,
-refresh. Never send two refreshes at once: the second is indistinguishable from a replay
-and ends the session. On `401 TOKEN_REUSE_DETECTED`, sign in again. Keep the refresh token
-out of `localStorage`: in memory with rotation, a platform keystore on mobile, or behind a
-backend-for-frontend. All token responses carry `Cache-Control: no-store`.
+**The refresh token is a cookie, never a field** (2026-12-18, the product owner). Sign-in,
+`POST /auth/mfa-verifications` and `POST /auth/tokens` set `pmtp_refresh`; no body carries
+the token, and `POST /auth/tokens` takes no body. The cookie is:
+
+- `HttpOnly`, so no script on the page, its own or an injected one, can read it;
+- `Secure`; browsers count `http://localhost` as secure, so development works;
+- `SameSite=Strict`. The frontend (`bytebeaconenterprise.com`) and the API
+  (`api.bytebeaconenterprise.com`) are one site, so its own requests carry it and nothing
+  another site starts does. `SameSite=None` is not needed and not used;
+- host-only, with no `Domain`, so it is sent to the API alone, never to the frontend's host
+  or any other name under the site, previews included;
+- `Path=/api/v1/auth`, so no other request carries it, the WebSocket included.
+
+A page on another site, `abode-kappa.vercel.app` or `localhost` calling staging included, is
+cross-site: the browser never sends it the cookie, so its session lasts one access token,
+about 15 minutes. Develop against a local API, or a preview on the site's own domain.
+
+**Client guidance.** Send `Authorization: Bearer <accessToken>`, and keep the access token
+in memory. Make sign-in, the second factor, refresh and sign-out with
+`credentials: 'include'`, or the browser neither stores nor sends the cookie. On
+`401 TOKEN_EXPIRED`, refresh. Never send two refreshes at once: the second is
+indistinguishable from a replay and ends the session. On `401 TOKEN_REUSE_DETECTED`,
+`UNAUTHENTICATED` or `REFRESH_COOKIE_MISSING` from a refresh, sign in again. All token
+responses carry `Cache-Control: no-store`.
 
 ## Sign-in throttling and lockout
 

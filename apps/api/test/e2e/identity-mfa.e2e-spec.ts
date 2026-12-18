@@ -15,6 +15,7 @@ import {
   challengeOverHttp,
   codeAt,
   enableTotpOverHttp,
+  refreshCookieFrom,
   registerOverHttp,
   signInOverHttp,
   type HttpHarness,
@@ -92,12 +93,15 @@ describe('two-step verification (e2e)', () => {
       code: wrongCodeFor(secret),
     }).expect(401);
     expect(wrong.body.error.code).toBe(ErrorCode.MFA_INVALID);
-    const second = (
-      await verify({ challengeToken: challenge.challengeToken, code: codeAt(secret, 1) }).expect(
-        201,
-      )
-    ).body as AuthTokensResponse;
+    const verified = await verify({
+      challengeToken: challenge.challengeToken,
+      code: codeAt(secret, 1),
+    }).expect(201);
+    const second = verified.body as AuthTokensResponse;
     expect(second.assuranceLevel).toBe(AssuranceLevel.MultiFactor);
+    // The second factor's session refreshes from its cookie, like a password's.
+    expect(second).not.toHaveProperty('refreshToken');
+    await http().post(api('/auth/tokens')).set('Cookie', refreshCookieFrom(verified)).expect(201);
 
     // Step-up with a recovery code; the code is then spent.
     await http()

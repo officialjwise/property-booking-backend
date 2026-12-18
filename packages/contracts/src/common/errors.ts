@@ -35,6 +35,11 @@ export const ErrorCode = {
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
   TOKEN_EXPIRED: 'TOKEN_EXPIRED',
   TOKEN_REUSE_DETECTED: 'TOKEN_REUSE_DETECTED',
+  /**
+   * `POST /auth/tokens` received no `pmtp_refresh` cookie: the request was not
+   * made with `credentials: 'include'`, or the browser has none. Sign in again.
+   */
+  REFRESH_COOKIE_MISSING: 'REFRESH_COOKIE_MISSING',
   MFA_REQUIRED: 'MFA_REQUIRED',
   MFA_INVALID: 'MFA_INVALID',
   /** A platform staff role is held but cannot be used until multi-factor is in force. */

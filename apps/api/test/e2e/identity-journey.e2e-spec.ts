@@ -14,7 +14,9 @@ import {
   bearer,
   bootHttp,
   legalNotices,
+  refreshCookieFrom,
   registerOverHttp,
+  setCookies,
   signInOverHttp,
   type HttpHarness,
 } from '../support/http-harness';
@@ -80,14 +82,36 @@ describe('identity journey (e2e)', () => {
       assuranceLevel: 'aal1',
     });
 
-    // Refresh: a new pair; the old refresh token is spent.
-    const refreshed = await http()
-      .post(api('/auth/tokens'))
-      .send({ refreshToken: first.refreshToken })
-      .expect(201);
+    // The refresh token is a cookie no script can read, and never a field.
+    expect(first).not.toHaveProperty('refreshToken');
+    const [cookie, ...attributes] = setCookies(signIn)
+      .find((line) => line.startsWith('pmtp_refresh='))!
+      .split('; ');
+    const firstCookie = cookie!;
+    expect(firstCookie).toMatch(/^pmtp_refresh=[A-Za-z0-9_-]{40,}$/);
+    expect(attributes).toEqual([
+      'Path=/api/v1/auth',
+      `Expires=${new Date(first.refreshTokenExpiresAt).toUTCString()}`,
+      'HttpOnly',
+      'Secure',
+      'SameSite=Strict',
+    ]);
+
+    // Refresh from the cookie alone: a new pair; the old refresh token is spent.
+    const refreshed = await http().post(api('/auth/tokens')).set('Cookie', firstCookie).expect(201);
+    expect(refreshed.headers['cache-control']).toBe('no-store');
     const second = refreshed.body as AuthTokensResponse;
+    expect(second).not.toHaveProperty('refreshToken');
     expect(second.sessionId).toBe(first.sessionId);
-    expect(second.refreshToken).not.toBe(first.refreshToken);
+    const secondCookie = refreshCookieFrom(refreshed);
+    expect(secondCookie).not.toBe(firstCookie);
+
+    // Without the cookie there is nothing to refresh, whatever the body says.
+    const bare = await http()
+      .post(api('/auth/tokens'))
+      .send({ refreshToken: secondCookie.slice('pmtp_refresh='.length) })
+      .expect(401);
+    expect(bare.body.error.code).toBe(ErrorCode.REFRESH_COOKIE_MISSING);
 
     // A protected route, with the refreshed access token.
     const me = await http().get(api('/me')).set('Authorization', bearer(second)).expect(200);
@@ -133,30 +157,33 @@ describe('identity journey (e2e)', () => {
     });
     expect(page.pageInfo).toEqual({ nextCursor: null, hasNextPage: false, limit: 20 });
 
-    // Sign out: both tokens stop working at once.
-    await http()
+    // Sign out: both tokens stop working at once, and the browser forgets the cookie.
+    const signOut = await http()
       .delete(api('/me/sessions/current'))
       .set('Authorization', bearer(second))
       .expect(204);
+    expect(setCookies(signOut)).toEqual([
+      'pmtp_refresh=; Path=/api/v1/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict',
+    ]);
     await http().get(api('/me')).set('Authorization', bearer(second)).expect(401);
-    await http().post(api('/auth/tokens')).send({ refreshToken: second.refreshToken }).expect(401);
+    await http().post(api('/auth/tokens')).set('Cookie', secondCookie).expect(401);
   });
 
   it('kills the session family when a used refresh token is presented again (ACC-020)', async () => {
     await registerOverHttp(harness, 'replay@example.test');
     const first = await signInOverHttp(harness, 'replay@example.test');
-    const second = (
-      await harness
-        .http()
-        .post(api('/auth/tokens'))
-        .send({ refreshToken: first.refreshToken })
-        .expect(201)
-    ).body as AuthTokensResponse;
+    const rotated = await harness
+      .http()
+      .post(api('/auth/tokens'))
+      .set('Cookie', first.refreshCookie)
+      .expect(201);
+    const second = rotated.body as AuthTokensResponse;
+    const secondCookie = refreshCookieFrom(rotated);
 
     const replay = await harness
       .http()
       .post(api('/auth/tokens'))
-      .send({ refreshToken: first.refreshToken })
+      .set('Cookie', first.refreshCookie)
       .expect(401);
     expect(replay.body.error.code).toBe(ErrorCode.TOKEN_REUSE_DETECTED);
 
@@ -164,7 +191,7 @@ describe('identity journey (e2e)', () => {
     const successor = await harness
       .http()
       .post(api('/auth/tokens'))
-      .send({ refreshToken: second.refreshToken })
+      .set('Cookie', secondCookie)
       .expect(401);
     expect(successor.body.error.code).toBe(ErrorCode.TOKEN_REUSE_DETECTED);
   });

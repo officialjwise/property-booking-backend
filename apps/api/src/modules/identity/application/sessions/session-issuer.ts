@@ -39,6 +39,15 @@ const USER_AGENT_MAX = 512;
  * never be fixed in advance by an attacker. A session's lifetime is absolute:
  * refreshing rotates the token but never extends `expires_at`.
  */
+/**
+ * A session's tokens inside the API. The refresh token never leaves in a
+ * response body: the controller sends it as an HttpOnly cookie, so no script
+ * on the page can read it (`refresh-cookie.ts`).
+ */
+export interface IssuedTokens extends AuthTokensResponse {
+  readonly refreshToken: string;
+}
+
 @Injectable()
 export class SessionIssuer {
   constructor(
@@ -48,7 +57,7 @@ export class SessionIssuer {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  async open(manager: EntityManager, input: OpenSessionInput): Promise<AuthTokensResponse> {
+  async open(manager: EntityManager, input: OpenSessionInput): Promise<IssuedTokens> {
     const now = this.clock.now();
     const session: SessionTokenSubject = {
       id: randomUUID(),
@@ -79,7 +88,7 @@ export class SessionIssuer {
   }
 
   /** The access token and the refresh token for one generation of a session. */
-  tokensFor(session: SessionTokenSubject, generation: number): AuthTokensResponse {
+  tokensFor(session: SessionTokenSubject, generation: number): IssuedTokens {
     const claims = buildAccessTokenClaims({
       userId: session.userId,
       sessionId: session.id,

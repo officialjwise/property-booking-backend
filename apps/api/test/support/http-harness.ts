@@ -128,17 +128,38 @@ export async function registerOverHttp(
     .expect(204);
 }
 
+/** A token response, and the refresh cookie it set. */
+export interface SignedInOverHttp extends AuthTokensResponse {
+  /** `pmtp_refresh=…`, as a `Cookie` header sends it. */
+  readonly refreshCookie: string;
+}
+
 export async function signInOverHttp(
   harness: HttpHarness,
   email: string,
   password = PASSWORD,
-): Promise<AuthTokensResponse> {
+): Promise<SignedInOverHttp> {
   const response = await harness
     .http()
     .post(api('/auth/sessions'))
     .send({ email, password })
     .expect(201);
-  return response.body as AuthTokensResponse;
+  return { ...(response.body as AuthTokensResponse), refreshCookie: refreshCookieFrom(response) };
+}
+
+/** Every `Set-Cookie` line of a response. */
+export function setCookies(response: { headers: Record<string, unknown> }): string[] {
+  const header = response.headers['set-cookie'];
+  return Array.isArray(header) ? header.map(String) : typeof header === 'string' ? [header] : [];
+}
+
+/** The `pmtp_refresh` cookie a token response set, as a `Cookie` header sends it. */
+export function refreshCookieFrom(response: { headers: Record<string, unknown> }): string {
+  const line = setCookies(response).find((cookie) => cookie.startsWith('pmtp_refresh='));
+  if (line === undefined) {
+    throw new Error('The response set no pmtp_refresh cookie');
+  }
+  return line.split(';')[0]!;
 }
 
 export const bearer = (tokens: Pick<AuthTokensResponse, 'accessToken'>): string =>

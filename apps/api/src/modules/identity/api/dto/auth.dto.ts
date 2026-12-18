@@ -12,7 +12,6 @@ import {
   type PasswordResetConfirmationRequest,
   type PasswordResetRequest,
   type RegistrationRequest,
-  type TokenRefreshRequest,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import { IsBoolean, IsOptional } from 'class-validator';
@@ -110,12 +109,6 @@ export class LoginRequestDto implements LoginRequest {
   password!: string;
 }
 
-export class TokenRefreshRequestDto implements TokenRefreshRequest {
-  @ApiProperty({ description: 'The refresh token from the last token response. Single use.' })
-  @IsTokenInput()
-  refreshToken!: string;
-}
-
 export class AuthTokensResponseDto implements AuthTokensResponse {
   @ApiProperty({ enum: ['authenticated'] })
   outcome!: 'authenticated';
@@ -130,12 +123,10 @@ export class AuthTokensResponseDto implements AuthTokensResponse {
   accessTokenExpiresInSeconds!: number;
 
   @ApiProperty({
+    example: '2027-01-01T09:41:00.000Z',
     description:
-      'Single use. Exchange at POST /auth/tokens and discard. Presenting a used one again revokes the session.',
+      'When the session ends at the latest. The refresh token is the HttpOnly pmtp_refresh cookie, never a field.',
   })
-  refreshToken!: string;
-
-  @ApiProperty({ example: '2027-01-01T09:41:00.000Z' })
   refreshTokenExpiresAt!: IsoDateTime;
 
   @ApiProperty({ format: 'uuid' })

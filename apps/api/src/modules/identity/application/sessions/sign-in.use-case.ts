@@ -7,8 +7,6 @@ import {
   ErrorCode,
   UserStatus,
   asIsoDateTime,
-  type AuthTokensResponse,
-  type LoginResponse,
   type MfaChallengeResponse,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -26,7 +24,7 @@ import { SecondFactorVerifier } from '../mfa/second-factor-verifier';
 import { lockAccountForSignIn } from '../shared/account-locks';
 import { OneTimeTokenService } from '../shared/one-time-token.service';
 import type { RequestOrigin } from '../shared/request-origin';
-import { SessionIssuer } from './session-issuer';
+import { SessionIssuer, type IssuedTokens } from './session-issuer';
 
 export interface SignInCommand {
   readonly email: string;
@@ -41,7 +39,7 @@ interface Account {
 }
 
 type Outcome =
-  | { readonly kind: 'signed_in'; readonly tokens: AuthTokensResponse }
+  | { readonly kind: 'signed_in'; readonly tokens: IssuedTokens }
   | { readonly kind: 'challenged'; readonly challenge: MfaChallengeResponse }
   | { readonly kind: 'credential_changed' }
   | { readonly kind: 'suspended' };
@@ -82,7 +80,7 @@ export class SignInUseCase {
     private readonly audit: AuditService,
   ) {}
 
-  async execute(command: SignInCommand): Promise<LoginResponse> {
+  async execute(command: SignInCommand): Promise<IssuedTokens | MfaChallengeResponse> {
     const emailNormalized = normaliseEmail(command.email);
     // Before any password work, and before learning whether the account exists.
     const attempt = await this.throttle.begin(

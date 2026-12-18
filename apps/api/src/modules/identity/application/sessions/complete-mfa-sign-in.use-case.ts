@@ -6,7 +6,6 @@ import {
   AuthenticationMethod,
   ErrorCode,
   UserStatus,
-  type AuthTokensResponse,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource } from 'typeorm';
 import { AppError } from '@/common/errors/app-error';
@@ -21,7 +20,7 @@ import { SecondFactorVerifier, type SecondFactorProof } from '../mfa/second-fact
 import { lockAccountForSignIn } from '../shared/account-locks';
 import { OneTimeTokenService } from '../shared/one-time-token.service';
 import type { RequestOrigin } from '../shared/request-origin';
-import { SessionIssuer } from './session-issuer';
+import { SessionIssuer, type IssuedTokens } from './session-issuer';
 
 export interface CompleteMfaSignInCommand extends SecondFactorProof {
   readonly challengeToken: string;
@@ -29,7 +28,7 @@ export interface CompleteMfaSignInCommand extends SecondFactorProof {
 }
 
 type Outcome =
-  | { readonly kind: 'signed_in'; readonly tokens: AuthTokensResponse }
+  | { readonly kind: 'signed_in'; readonly tokens: IssuedTokens }
   | { readonly kind: 'wrong_code'; readonly replayed: boolean }
   | { readonly kind: 'challenge_gone' }
   | { readonly kind: 'suspended' };
@@ -60,7 +59,7 @@ export class CompleteMfaSignInUseCase {
     private readonly audit: AuditService,
   ) {}
 
-  async execute(command: CompleteMfaSignInCommand): Promise<AuthTokensResponse> {
+  async execute(command: CompleteMfaSignInCommand): Promise<IssuedTokens> {
     requireExactlyOne(command, ['code', 'recoveryCode']);
     const challenge = await this.tokens.findLive(
       this.dataSource.manager,

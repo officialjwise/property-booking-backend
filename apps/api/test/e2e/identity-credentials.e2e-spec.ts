@@ -59,11 +59,7 @@ describe('password reset, password change and step-up (e2e)', () => {
       .expect(204);
 
     await harness.http().get(api('/me')).set('Authorization', bearer(before)).expect(401);
-    await harness
-      .http()
-      .post(api('/auth/tokens'))
-      .send({ refreshToken: before.refreshToken })
-      .expect(401);
+    await harness.http().post(api('/auth/tokens')).set('Cookie', before.refreshCookie).expect(401);
     await harness
       .http()
       .post(api('/auth/sessions'))

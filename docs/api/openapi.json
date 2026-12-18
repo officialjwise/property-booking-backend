@@ -589,7 +589,7 @@
     },
     "/api/v1/auth/sessions": {
       "post": {
-        "description": "Creates a session and returns an access token and a single-use refresh token (201). When the account has two-step verification on, a correct password creates no session: the answer is 202 with a challenge, completed at POST /auth/mfa-verifications within five minutes. Switch on `outcome`. An unknown address, a wrong password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. Repeated failures slow the identifier and the address down (429 with Retry-After) and then lock the identifier (423).",
+        "description": "Creates a session and returns an access token (201), with the single-use refresh token in an HttpOnly cookie, never in the body. When the account has two-step verification on, a correct password creates no session: the answer is 202 with a challenge, completed at POST /auth/mfa-verifications within five minutes. Switch on `outcome`. An unknown address, a wrong password and an unverified account all answer the same 401 INVALID_CREDENTIALS, in the same time. Repeated failures slow the identifier and the address down (429 with Retry-After) and then lock the identifier (423).",
         "operationId": "Auth_createSession",
         "parameters": [],
         "requestBody": {
@@ -605,6 +605,14 @@
         "responses": {
           "201": {
             "description": "Signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "`pmtp_refresh`: the single-use refresh token, HttpOnly, Secure, SameSite=Strict, for the authentication routes only, expiring with the session. The browser keeps it and sends it to POST /auth/tokens; no script can read it. Make these requests with `credentials: \"include\"`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -697,6 +705,14 @@
         },
         "responses": {
           "201": {
+            "headers": {
+              "Set-Cookie": {
+                "description": "`pmtp_refresh`: the single-use refresh token, HttpOnly, Secure, SameSite=Strict, for the authentication routes only, expiring with the session. The browser keeps it and sends it to POST /auth/tokens; no script can read it. Make these requests with `credentials: \"include\"`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "description": "",
             "content": {
               "application/json": {
@@ -765,21 +781,19 @@
     },
     "/api/v1/auth/tokens": {
       "post": {
-        "description": "Exchanges a refresh token for a new access token and a new refresh token. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first.",
+        "description": "Exchanges the refresh token in the `pmtp_refresh` cookie for a new access token, and sets the cookie to a new refresh token. Takes no body; send it with `credentials: \"include\"`. Each refresh token works once. Presenting one that was already used revokes the whole session, signing out everyone holding it, and answers 401 TOKEN_REUSE_DETECTED. Never send two refreshes concurrently. A session ends 30 days after sign-in, or after 14 days without a refresh, whichever comes first.",
         "operationId": "Auth_rotateTokens",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TokenRefreshRequestDto"
-              }
-            }
-          }
-        },
         "responses": {
           "201": {
+            "headers": {
+              "Set-Cookie": {
+                "description": "`pmtp_refresh`: the single-use refresh token, HttpOnly, Secure, SameSite=Strict, for the authentication routes only, expiring with the session. The browser keeps it and sends it to POST /auth/tokens; no script can read it. Make these requests with `credentials: \"include\"`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "description": "",
             "content": {
               "application/json": {
@@ -790,17 +804,7 @@
             }
           },
           "401": {
-            "description": "UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Malformed request",
+            "description": "REFRESH_COOKIE_MISSING without the cookie; UNAUTHENTICATED for an unknown, expired, idle or revoked session; TOKEN_REUSE_DETECTED for a used token",
             "content": {
               "application/json": {
                 "schema": {
@@ -810,6 +814,11 @@
             }
           }
         },
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
         "summary": "Rotate the refresh token",
         "tags": [
           "Authentication"
@@ -1302,7 +1311,7 @@
     },
     "/api/v1/me/sessions/current": {
       "delete": {
-        "description": "Ends the session this request was made with. Its refresh token stops working at once.",
+        "description": "Ends the session this request was made with. Its refresh token stops working at once, and the `pmtp_refresh` cookie is cleared, for a request made with `credentials: \"include\"`.",
         "operationId": "MeSessions_signOutCurrent",
         "parameters": [],
         "responses": {
@@ -25875,6 +25884,12 @@
         "type": "http",
         "description": "Access token"
       },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "pmtp_refresh",
+        "description": "The refresh token, HttpOnly. Set by sign-in and rotation; the browser sends it to POST /auth/tokens."
+      },
       "idempotencyKey": {
         "type": "apiKey",
         "in": "header",
@@ -25937,6 +25952,7 @@
               "ACCOUNT_SUSPENDED",
               "TOKEN_EXPIRED",
               "TOKEN_REUSE_DETECTED",
+              "REFRESH_COOKIE_MISSING",
               "MFA_REQUIRED",
               "MFA_INVALID",
               "MFA_ENROLMENT_REQUIRED",
@@ -26417,13 +26433,10 @@
             "type": "number",
             "example": 900
           },
-          "refreshToken": {
-            "type": "string",
-            "description": "Single use. Exchange at POST /auth/tokens and discard. Presenting a used one again revokes the session."
-          },
           "refreshTokenExpiresAt": {
             "type": "string",
-            "example": "2027-01-01T09:41:00.000Z"
+            "example": "2027-01-01T09:41:00.000Z",
+            "description": "When the session ends at the latest. The refresh token is the HttpOnly pmtp_refresh cookie, never a field."
           },
           "sessionId": {
             "type": "string",
@@ -26442,7 +26455,6 @@
           "tokenType",
           "accessToken",
           "accessTokenExpiresInSeconds",
-          "refreshToken",
           "refreshTokenExpiresAt",
           "sessionId",
           "assuranceLevel"
@@ -26504,18 +26516,6 @@
         },
         "required": [
           "challengeToken"
-        ]
-      },
-      "TokenRefreshRequestDto": {
-        "type": "object",
-        "properties": {
-          "refreshToken": {
-            "type": "string",
-            "description": "The refresh token from the last token response. Single use."
-          }
-        },
-        "required": [
-          "refreshToken"
         ]
       },
       "PasswordResetRequestDto": {
@@ -31319,7 +31319,12 @@
               }
             ],
             "discriminator": {
-              "propertyName": "precision"
+              "propertyName": "precision",
+              "mapping": {
+                "full_address": "#/components/schemas/FullAddressLocationDto",
+                "street_only": "#/components/schemas/StreetOnlyLocationDto",
+                "approximate_area": "#/components/schemas/ApproximateAreaLocationDto"
+              }
             },
             "description": "Only full_address carries coordinates; the others have no field for one."
           },
@@ -40332,7 +40337,12 @@
               }
             ],
             "discriminator": {
-              "propertyName": "precision"
+              "propertyName": "precision",
+              "mapping": {
+                "full_address": "#/components/schemas/FullAddressLocationDto",
+                "street_only": "#/components/schemas/StreetOnlyLocationDto",
+                "approximate_area": "#/components/schemas/ApproximateAreaLocationDto"
+              }
             },
             "description": "At the precision the listing’s address policy allows; only full_address has coordinates."
           },

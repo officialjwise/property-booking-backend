@@ -37,6 +37,17 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Access token' },
       'bearer',
     )
+    .addCookieAuth(
+      'pmtp_refresh',
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'pmtp_refresh',
+        description:
+          'The refresh token, HttpOnly. Set by sign-in and rotation; the browser sends it to POST /auth/tokens.',
+      },
+      'refreshCookie',
+    )
     .addApiKey({ type: 'apiKey', name: Header.IdempotencyKey, in: 'header' }, 'idempotencyKey')
     .addApiKey({ type: 'apiKey', name: Header.PartnerKey, in: 'header' }, 'partnerKey')
     .addTag('Health', 'Liveness, readiness and build information')

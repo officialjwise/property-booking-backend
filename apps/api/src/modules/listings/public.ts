@@ -30,6 +30,7 @@ export {
   ApproximateAreaDto,
   ApproximateAreaLocationDto,
   FullAddressLocationDto,
+  PUBLIC_LOCATION_SCHEMA,
   PublicCoordinatesDto,
   PublicFloorAreaDto,
   PublicLandDto,

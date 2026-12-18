@@ -303,14 +303,13 @@ const collection = {
       script: {
         type: 'text/javascript',
         exec: [
-          '// Capture tokens from any response that issues them.',
+          '// Capture the access token from any response that issues one. The refresh',
+          "// token is the HttpOnly pmtp_refresh cookie: Postman's cookie jar keeps it",
+          '// and sends it to POST /auth/tokens, and no script needs to see it.',
           'try {',
           '    const body = pm.response.json();',
           '    if (body && body.accessToken) {',
           "        pm.environment.set('accessToken', body.accessToken);",
-          '    }',
-          '    if (body && body.refreshToken) {',
-          "        pm.environment.set('refreshToken', body.refreshToken);",
           '    }',
           '} catch (error) {',
           '    // not a JSON response, nothing to capture',
@@ -359,7 +358,6 @@ for (const environment of environments) {
           // Secret type so Postman masks it and never writes it to the file
           // on export. Nothing in this repository ever holds a real token.
           { key: 'accessToken', value: '', type: 'secret', enabled: true },
-          { key: 'refreshToken', value: '', type: 'secret', enabled: true },
         ],
         _postman_variable_scope: 'environment',
       },

@@ -1,15 +1,28 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Query } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiErrors, ApiSession } from '@/common/http/openapi';
 import { CursorPageQueryDto } from '@/common/pagination/cursor';
 import { uuidParam } from '@/common/validation/uuid.pipe';
 import type { CursorPage, SessionView } from '@officialjwise/property-booking-contracts';
+import type { Response } from 'express';
+import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { CurrentUser, RequireStepUp, type UserSubject } from '@/modules/authorization/public';
 import { ListSessionsUseCase } from '../application/sessions/list-sessions.use-case';
 import { RevokeSessionUseCase } from '../application/sessions/revoke-session.use-case';
 import { SignOutUseCase } from '../application/sessions/sign-out.use-case';
 import { SessionPageDto } from './dto/account.dto';
 import { presentSession } from './presenters';
+import { REFRESH_COOKIE, clearRefreshCookie, refreshCookiePath } from './refresh-cookie';
 
 @ApiTags('Accounts')
 @ApiSession()
@@ -19,7 +32,12 @@ export class MeSessionsController {
     private readonly listSessions: ListSessionsUseCase,
     private readonly signOut: SignOutUseCase,
     private readonly revokeSession: RevokeSessionUseCase,
-  ) {}
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    this.cookiePath = refreshCookiePath(config.http.globalPrefix);
+  }
+
+  private readonly cookiePath: string;
 
   @Get()
   @ApiOperation({
@@ -46,11 +64,16 @@ export class MeSessionsController {
   @ApiOperation({
     summary: 'Sign out',
     description:
-      'Ends the session this request was made with. Its refresh token stops working at once.',
+      'Ends the session this request was made with. Its refresh token stops working at once, and the ' +
+      `\`${REFRESH_COOKIE}\` cookie is cleared, for a request made with \`credentials: "include"\`.`,
   })
   @ApiNoContentResponse()
-  async signOutCurrent(@CurrentUser() subject: UserSubject): Promise<void> {
+  async signOutCurrent(
+    @CurrentUser() subject: UserSubject,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
     await this.signOut.execute(subject);
+    clearRefreshCookie(response, this.cookiePath);
   }
 
   @Delete(':sessionId')
