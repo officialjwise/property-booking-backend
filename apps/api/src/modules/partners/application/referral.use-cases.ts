@@ -30,6 +30,7 @@ import {
   type UserSubject,
 } from '@/modules/authorization/public';
 import { ListingDirectory } from '@/modules/listings/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import {
   arrivalExclusion,
   hashToken,
@@ -52,8 +53,9 @@ function partnerInForce(partner: PartnerEntity, at: Date): boolean {
   return partnerStandingRefusal(partner, at) === null;
 }
 
-function ensureReferralsOn(config: AppConfig): void {
-  if (!config.features.referralTracking) {
+/** On in the environment, and not switched off (ADM-030). */
+async function ensureReferralsOn(settings: PlatformSettings): Promise<void> {
+  if (!(await settings.featureOn('referralTracking'))) {
     throw featureDisabled('Referral tracking');
   }
 }
@@ -96,7 +98,7 @@ export class ApproveReferralTermsUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
   ) {}
@@ -107,7 +109,7 @@ export class ApproveReferralTermsUseCase {
     input: ApproveReferralTermsRequest,
   ): Promise<ReferralTermsView> {
     this.authorization.ensure(subject, Action.PartnerManage, PLATFORM_SETTING);
-    ensureReferralsOn(this.config);
+    await ensureReferralsOn(this.settings);
     return this.dataSource.transaction(async (manager) => {
       const partner = await manager
         .getRepository(PartnerEntity)
@@ -158,6 +160,7 @@ export class IssueReferralLinkUseCase {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
   ) {}
@@ -168,7 +171,7 @@ export class IssueReferralLinkUseCase {
     input: IssueReferralLinkRequest,
   ): Promise<ReferralLinkView> {
     this.authorization.ensure(subject, Action.PartnerManage, PLATFORM_SETTING);
-    ensureReferralsOn(this.config);
+    await ensureReferralsOn(this.settings);
     if (!targetValid(input.targetKind, input.target)) {
       throw validationFailed([
         {
@@ -245,6 +248,7 @@ export class RecordReferralArrivalUseCase {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
     private readonly listings: ListingDirectory,
   ) {}
 
@@ -253,7 +257,7 @@ export class RecordReferralArrivalUseCase {
     input: RecordReferralArrivalRequest,
     userAgent: string | undefined,
   ): Promise<ReferralArrivalView> {
-    ensureReferralsOn(this.config);
+    await ensureReferralsOn(this.settings);
     const parts: ReferralLinkParts = {
       partnerId: input.partnerId,
       targetKind: input.targetKind,
@@ -338,12 +342,12 @@ export class ClaimReferralArrivalUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
     private readonly listings: ListingDirectory,
   ) {}
 
   async execute(subject: UserSubject, attributionToken: string): Promise<ReferralClaimView> {
-    ensureReferralsOn(this.config);
+    await ensureReferralsOn(this.settings);
     const refused = new AppError(
       ErrorCode.REFERRAL_TOKEN_INVALID,
       'This attribution token cannot be claimed.',

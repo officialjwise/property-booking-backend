@@ -11,9 +11,9 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { getCorrelationId, setContextIdentity } from '@/common/correlation/request-context';
 import { AppError } from '@/common/errors/app-error';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { REDIS_CLIENT } from '@/infrastructure/redis/redis.module';
 import type { PartnerSubject } from '@/modules/authorization/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import {
   credentialAuthenticates,
   parsePartnerKey,
@@ -87,8 +87,8 @@ export class PartnerAccess {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async serve<T>(
@@ -136,7 +136,7 @@ export class PartnerAccess {
   ): Promise<T> {
     const holder = await this.authenticateKey(request);
     const { partner, credential } = holder;
-    if (!this.config.features.referralTracking) {
+    if (!(await this.settings.featureOn('referralTracking'))) {
       await this.logRefusal(request, partner.id, credential.id, 403, ErrorCode.FEATURE_DISABLED);
       throw new AppError(ErrorCode.FEATURE_DISABLED, 'Referral tracking is not enabled.');
     }
@@ -239,10 +239,11 @@ export class PartnerAccess {
     const holder = await this.authenticateKey(request);
     const { partner, credential } = holder;
     const scope = scopeFacts(await currentScope(this.dataSource.manager, partner.id));
+    // On in the environment and not switched off, at this request (ADM-030).
     const refusal = partnerAccessRefusal(
       partner,
       scope,
-      this.config.features.partnerFeed,
+      await this.settings.featureOn('partnerFeed'),
       this.clock.now(),
     );
     if (refusal === PartnerAccessRefusal.FeedOff) {

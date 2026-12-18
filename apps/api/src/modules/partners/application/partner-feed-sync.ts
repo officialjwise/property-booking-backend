@@ -10,6 +10,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock';
 import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { ListingDirectory } from '@/modules/listings/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { partnerAccessRefusal, type ScopeFacts } from '../domain/partner-rules';
 import { PartnerEntity, PartnerFeedItemEntity } from '../infrastructure/partner.entities';
 import { PartnerChangeRows } from './partner-change-rows';
@@ -56,6 +57,7 @@ export class PartnerFeedSyncJob {
     private readonly listings: ListingDirectory,
     private readonly offer: PartnerOffer,
     private readonly changes: PartnerChangeRows,
+    private readonly settings: PlatformSettings,
   ) {}
 
   @Interval('partner-feed-sync', SYNC_TICK_MS)
@@ -166,10 +168,8 @@ export class PartnerFeedSyncJob {
       if (partner === null) return null;
       const scope = scopeFacts(await currentScope(manager, partnerId));
       const now = this.clock.now();
-      if (
-        scope === null ||
-        partnerAccessRefusal(partner, scope, this.config.features.partnerFeed, now) !== null
-      ) {
+      const feedOn = await this.settings.featureOn('partnerFeed', manager);
+      if (scope === null || partnerAccessRefusal(partner, scope, feedOn, now) !== null) {
         return null;
       }
       return work(manager, scope, now);

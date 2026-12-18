@@ -292,6 +292,10 @@ export const ErrorCode = {
   /* ------------------------------------------------------------- partner */
   PARTNER_SCOPE_DENIED: 'PARTNER_SCOPE_DENIED',
   PARTNER_CONTRACT_INACTIVE: 'PARTNER_CONTRACT_INACTIVE',
+
+  /* ------------------------------------------------------------ settings */
+  /** ADM-032: the setting already waits for a second administrator's decision. */
+  SETTING_CHANGE_PENDING: 'SETTING_CHANGE_PENDING',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

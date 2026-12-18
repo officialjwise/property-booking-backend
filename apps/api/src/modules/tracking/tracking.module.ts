@@ -6,6 +6,7 @@ import { IdentityModule } from '@/modules/identity/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { PropertiesModule } from '@/modules/properties/public';
 import { ViewingsModule } from '@/modules/viewings/public';
+import { SettingsModule } from '@/modules/settings/public';
 import { TrackingController } from './api/tracking.controller';
 import { LiveLocations } from './application/live-location';
 import { TrackingExpirySweepJob, TrackingSamplePurgeJob } from './application/tracking-jobs';
@@ -40,6 +41,7 @@ import { TrackingAccessLog, TrackingSamples } from './infrastructure/tracking-st
     OrganizationsModule,
     PropertiesModule,
     ViewingsModule,
+    SettingsModule,
   ],
   controllers: [TrackingController],
   providers: [

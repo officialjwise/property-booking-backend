@@ -14,6 +14,7 @@ import { AppError, notFound } from '@/common/errors/app-error';
 import { APP_CONFIG, guestPaymentsEnabled, type AppConfig } from '@/config/app-config';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import {
   StayCheck,
   StayPricer,
@@ -170,13 +171,13 @@ export class CreateHoldUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
     private readonly listings: ListingDirectory,
     private readonly units: StayUnits,
     private readonly check: StayCheck,
     private readonly allocations: Allocations,
     private readonly claims: LapsedClaims,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async execute(subject: UserSubject, quoteId: string): Promise<StayHoldEntity> {
@@ -204,15 +205,15 @@ export class CreateHoldUseCase {
             'This quote has already been held. Ask for a new quote to hold the dates again.',
           );
         }
-        if (
-          (await liveHoldCount(manager, quote.guestUserId, now)) >=
-          this.config.domain.holdLimitPerGuest
-        ) {
+        // BOOK-014: the limit and the hold's life in force now (ADM-028).
+        const holdLimit = await this.settings.wholeNumber('bookings.hold_limit_per_guest', manager);
+        if ((await liveHoldCount(manager, quote.guestUserId, now)) >= holdLimit) {
           throw new AppError(
             ErrorCode.HOLD_LIMIT_REACHED,
-            `At most ${this.config.domain.holdLimitPerGuest} holds at once. Release one, or let it lapse.`,
+            `At most ${holdLimit} holds at once. Release one, or let it lapse.`,
           );
         }
+        const holdSeconds = await this.settings.wholeNumber('bookings.hold_ttl_seconds', manager);
         if (!(await bookableListing(manager, this.listings, quote.listingId))) {
           throw unitUnavailable();
         }
@@ -235,7 +236,7 @@ export class CreateHoldUseCase {
           departureDate: stay.departure,
           status: HoldStatus.Active,
           createdAt: now,
-          expiresAt: new Date(now.getTime() + this.config.domain.holdTtlSeconds * 1000),
+          expiresAt: new Date(now.getTime() + holdSeconds * 1000),
           endedAt: null,
         };
         await holds.insert(hold);

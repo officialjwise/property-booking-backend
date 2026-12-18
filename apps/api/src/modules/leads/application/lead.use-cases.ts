@@ -14,7 +14,6 @@ import {
   type LeadStatisticsView,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, notFound, validationFailed } from '@/common/errors/app-error';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
@@ -28,6 +27,7 @@ import {
   type UserSubject,
 } from '@/modules/authorization/public';
 import { lockOrganization, scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { canMoveLead, isOpenLead } from '../domain/lead-rules';
 import type {
   EnquiryEntity,
@@ -453,8 +453,8 @@ function settingsOf(
 export class GetLeadSettingsUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async execute(subject: UserSubject, organizationId: string): Promise<LeadSettings> {
@@ -469,7 +469,11 @@ export class GetLeadSettingsUseCase {
         scopeOf(subject, STAFF_READERS).narrowTo(organizationId),
         {},
       );
-      return settingsOf(organizationId, row, this.config.leads.firstResponseMinutes);
+      return settingsOf(
+        organizationId,
+        row,
+        await this.settings.wholeNumber('leads.first_response_minutes', manager),
+      );
     });
   }
 }
@@ -480,9 +484,9 @@ export class UpdateLeadSettingsUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
     private readonly audit: AuditService,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async execute(
@@ -536,7 +540,11 @@ export class UpdateLeadSettingsUseCase {
         manager,
       );
       const row = await LeadTables.settings.findOne(manager, narrowed, {});
-      return settingsOf(organizationId, row, this.config.leads.firstResponseMinutes);
+      return settingsOf(
+        organizationId,
+        row,
+        await this.settings.wholeNumber('leads.first_response_minutes', manager),
+      );
     });
   }
 }

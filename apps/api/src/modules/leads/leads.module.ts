@@ -8,6 +8,7 @@ import { ListingsModule } from '@/modules/listings/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { PropertiesModule } from '@/modules/properties/public';
+import { SettingsModule } from '@/modules/settings/public';
 import {
   AcceptanceNoticeController,
   ConversationsController,
@@ -79,6 +80,7 @@ import {
     PropertiesModule,
     ListingsModule,
     BookingsModule,
+    SettingsModule,
   ],
   controllers: [
     EnquiriesController,

@@ -23,6 +23,7 @@ import { SuspendAccountUseCase } from '../../src/modules/identity/application/ad
 import { CloseAccountUseCase } from '../../src/modules/identity/application/closure/close-account.use-case';
 import { RemoveMembershipUseCase } from '../../src/modules/organizations/application/memberships/membership.use-cases';
 import { SuspendOrganizationUseCase } from '../../src/modules/organizations/application/organizations/organization-status-changer';
+import { PlatformSettings } from '../../src/modules/settings/application/platform-settings';
 import {
   TrackingExpirySweepJob,
   TrackingSamplePurgeJob,
@@ -949,6 +950,7 @@ describe('live tracking (TRK-016 to TRK-042, INV-C1 to INV-C10)', () => {
         use(JobRuns),
         use(TrackingSamples),
         use(AuditService),
+        use(PlatformSettings),
       );
 
       harness.clock.advanceMs(21 * 60_000);

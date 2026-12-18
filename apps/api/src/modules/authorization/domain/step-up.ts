@@ -22,7 +22,8 @@ export const STEP_UP_WINDOW_SECONDS = 300;
  * (FEE-001): it decides what every organization is invoiced. A staff reset
  * of someone's two-step verification (ACC-030) is a way into their account,
  * so asking for one and completing one both need it. So does viewing the
- * site as a user (ADM-025).
+ * site as a user (ADM-025). Changing a platform setting, and applying someone
+ * else's change (ADM-028, ADM-032), move a rule every customer lives under.
  */
 export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'credential.change',
@@ -37,6 +38,8 @@ export const STEP_UP_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'mfa_reset.request',
   'mfa_reset.approve',
   'impersonation.start',
+  'setting.change',
+  'setting_change.approve',
   'account.close',
   'ledger.adjust',
   'payout_beneficiary.set',

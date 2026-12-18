@@ -16,6 +16,7 @@ const RESOURCE_NAMES: Readonly<Record<ResourceType, string>> = {
   mfa_reset_request: 'Reset request',
   support_case: 'Support case',
   impersonation: 'Impersonation',
+  setting_change: 'Setting change',
   platform_role_assignment: 'Role assignment',
   organization: 'Organization',
   organization_membership: 'Membership',

@@ -11,10 +11,10 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, validationFailed } from '@/common/errors/app-error';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { Ledger } from '@/modules/ledger/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { PLACEMENTS, type PlacementDefinition } from '../domain/advertising-rules';
 import { AdPlacementRateEntity } from '../infrastructure/advertising.entities';
 
@@ -59,7 +59,7 @@ export class GetAdPlacementCatalogueUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async execute(): Promise<AdPlacementCatalogueRecord> {
@@ -73,12 +73,12 @@ export class GetAdPlacementCatalogueUseCase {
       .addOrderBy('rate.currency')
       .addOrderBy('rate.effective_from', 'DESC')
       .getMany();
+    // SEA-022: search's cap in force now, which campaigns share (ADM-028).
+    const searchCap = await this.settings.wholeNumber('search.promoted_max_percent');
     return {
       placements: PLACEMENTS.map((definition) => ({
         ...definition,
-        maximumSharePercent: definition.sharesSearchCap
-          ? this.config.search.promotedMaxPercent
-          : null,
+        maximumSharePercent: definition.sharesSearchCap ? searchCap : null,
       })),
       rates,
     };

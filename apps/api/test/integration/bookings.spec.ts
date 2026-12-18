@@ -61,6 +61,7 @@ import { UpdateAvailabilityUseCase } from '../../src/modules/rates/application/a
 import { AddCancellationPolicyVersionUseCase } from '../../src/modules/rates/application/cancellation-policy.use-cases';
 import { UpdateRatePlanUseCase } from '../../src/modules/rates/application/rate-plan.use-cases';
 import { StayUnits } from '../../src/modules/rates/application/rate-support';
+import { PlatformSettings } from '../../src/modules/settings/application/platform-settings';
 import { StayCheck } from '../../src/modules/rates/application/stay-pricer';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
@@ -296,16 +297,17 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         ...harness.config,
         features: { ...harness.config.features, payments: false },
       };
+      // A hold reads no switch: only the booking is built with payments off.
       const holds = new CreateHoldUseCase(
         harness.dataSource,
         harness.clock,
-        off,
         use(AuthorizationService),
         use(ListingDirectory),
         use(StayUnits),
         use(StayCheck),
         use(Allocations),
         use(LapsedClaims),
+        use(PlatformSettings),
       );
       const bookings = new CreateBookingUseCase(
         harness.dataSource,
@@ -319,6 +321,7 @@ describe('bookings (BOOK-001 to BOOK-042, RATE-030, RATE-033, PROP-037, LEAD-001
         use(Allocations),
         use(ReservationNotices),
         use(BookingRecords),
+        use(PlatformSettings),
       );
       const quote = await quoteStay(harness, guest, world.listingId, day(10), day(13));
       const hold = await holds.execute(guest, quote.id);

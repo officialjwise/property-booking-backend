@@ -41,6 +41,7 @@ import { AnalyticsModule } from './modules/analytics/public';
 import { BackOfficeModule } from './modules/backoffice/public';
 import { DashboardsModule } from './modules/dashboards/public';
 import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
+import { SettingsModule } from './modules/settings/public';
 import { SupportModule } from './modules/support/public';
 
 /**
@@ -120,6 +121,7 @@ import { SupportModule } from './modules/support/public';
     BackOfficeModule,
     DashboardsModule,
     SupportModule,
+    SettingsModule,
     HealthModule,
   ],
   providers: [

@@ -157,6 +157,9 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   /* partner */
   PARTNER_SCOPE_DENIED: 403,
   PARTNER_CONTRACT_INACTIVE: 403,
+
+  /* settings */
+  SETTING_CHANGE_PENDING: 409,
 };
 
 export interface AppErrorOptions {

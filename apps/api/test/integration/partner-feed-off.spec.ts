@@ -77,7 +77,7 @@ describe('the partner feed switched off, and channel sync switched on (PRT-005, 
 
   it('reports the channel adapter unconfigured with the switch on: nothing is built behind it (PRT-023, PRT-024, INV-E4)', async () => {
     const admin = await (await feeAdministrator(harness)).subject();
-    const page = harness.moduleRef.get(ListChannelAdaptersUseCase).execute(admin, {});
+    const page = await harness.moduleRef.get(ListChannelAdaptersUseCase).execute(admin, {});
     expect(page.items).toEqual([
       {
         code: 'outbound-channel',
