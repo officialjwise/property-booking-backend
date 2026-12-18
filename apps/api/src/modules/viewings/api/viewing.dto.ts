@@ -24,6 +24,7 @@ import {
   type ViewingSettingsView,
   type ViewingSlotView,
   type ViewingView,
+  type MyViewingsQuery,
 } from '@officialjwise/property-booking-contracts';
 import {
   IsBoolean,
@@ -40,6 +41,7 @@ import {
   Min,
 } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { ListFilter } from '@/common/validation/list-filter';
 import { SLOT_DURATION_MINUTES } from '../domain/viewing-slot';
 
 const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -213,14 +215,25 @@ export class ViewingClockQueryDto {
   timeZone?: string;
 }
 
-export class MyViewingsQueryDto extends CursorPageQueryDto {
+class ViewingPageQueryDto extends CursorPageQueryDto {
   @ApiPropertyOptional({ example: 'Europe/London' })
   @IsOptional()
   @IsTimeZone()
   timeZone?: string;
 }
 
-export class ListViewingsQueryDto extends MyViewingsQueryDto {
+/** `GET /me/viewings`. */
+export class MyViewingsQueryDto extends ViewingPageQueryDto implements MyViewingsQuery {
+  @ListFilter(Object.values(ViewingStatus), { example: 'proposed,confirmed' })
+  status?: ViewingStatus[];
+}
+
+/**
+ * `GET /organizations/{organizationId}/viewings`. Its `status` stays one
+ * value, as it was before lists took several, so its generated type is
+ * unchanged.
+ */
+export class ListViewingsQueryDto extends ViewingPageQueryDto {
   @ApiPropertyOptional({ enum: Object.values(ViewingStatus) })
   @IsOptional()
   @IsIn(Object.values(ViewingStatus))

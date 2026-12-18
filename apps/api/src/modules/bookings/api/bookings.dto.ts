@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BookingActor,
   BookingEventType,
+  BookingListSort,
   BookingStatus,
   HoldStatus,
   PaymentCollection,
@@ -12,6 +13,7 @@ import {
   StayProgress,
   type BookingCancellationView,
   type BookingEventView,
+  type BookingListQuery,
   type BookingPaymentView,
   type BookingReceiptView,
   type BookingReservationView,
@@ -50,7 +52,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CursorPageInfoDto } from '@/common/pagination/cursor';
+import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { IsCalendarDate } from '@/common/validation/calendar-date';
+import { ListFilter, ListSort } from '@/common/validation/list-filter';
+import { IsSearchText } from '@/common/validation/search-text';
 import {
   CancellationTierViewDto,
   IsLocalDate,
@@ -67,6 +72,57 @@ const SANDBOX_OUTCOMES = ['processing', 'succeeded', 'failed', 'timeout'] as con
 const RECEIPT_OUTCOMES = ['confirmed', 'recorded', 'reconciliation', 'ignored', 'pending'] as const;
 
 /* ---------------------------------------------------------------- requests */
+
+/**
+ * `GET /me/bookings` and `GET /organizations/{organizationId}/bookings`.
+ * Dates are the property's calendar dates: a `From` bound is inclusive, an
+ * `Until` bound exclusive.
+ */
+export class BookingListQueryDto extends CursorPageQueryDto implements BookingListQuery {
+  @ListFilter(Object.values(BookingStatus), { example: 'requested,confirmed' })
+  status?: BookingStatus[];
+
+  @ApiPropertyOptional({ example: '2027-01-04', description: 'Arriving on or after this date.' })
+  @IsOptional()
+  @IsCalendarDate()
+  arrivalFrom?: IsoDate;
+
+  @ApiPropertyOptional({ example: '2027-01-11', description: 'Arriving before this date.' })
+  @IsOptional()
+  @IsCalendarDate()
+  arrivalUntil?: IsoDate;
+
+  @ApiPropertyOptional({ example: '2027-01-04', description: 'Leaving on or after this date.' })
+  @IsOptional()
+  @IsCalendarDate()
+  departureFrom?: IsoDate;
+
+  @ApiPropertyOptional({ example: '2027-01-11', description: 'Leaving before this date.' })
+  @IsOptional()
+  @IsCalendarDate()
+  departureUntil?: IsoDate;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Stays at this listing.' })
+  @IsOptional()
+  @IsUUID()
+  listingId?: Uuid;
+
+  @ApiPropertyOptional({
+    example: 'K7QM',
+    minLength: 2,
+    maxLength: 100,
+    description: 'The start of a reference, such as `K7QM-2XRA`, or a whole booking id.',
+  })
+  @IsOptional()
+  @IsSearchText()
+  query?: string;
+
+  @ListSort(
+    Object.values(BookingListSort),
+    '`newest` reservation first; `arrival_asc`, the soonest arrival first; `arrival_desc`, the latest first.',
+  )
+  sort?: BookingListSort;
+}
 
 export class CreateQuoteRequestDto implements CreateQuoteRequest {
   @ApiProperty({ format: 'uuid', description: 'A published short-stay listing.' })

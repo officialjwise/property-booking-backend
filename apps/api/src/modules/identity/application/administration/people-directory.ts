@@ -8,10 +8,12 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, In, type EntityManager } from 'typeorm';
 import { countByValue } from '@/common/database/figures';
+import { notFound } from '@/common/errors/app-error';
 import { containing } from '@/common/database/text-match';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { MfaFactorEntity } from '../../infrastructure/entities/mfa-factor.entity';
+import { SessionEntity } from '../../infrastructure/entities/session.entity';
 import { UserPlatformRoleEntity } from '../../infrastructure/entities/user-platform-role.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
 
@@ -19,6 +21,11 @@ export interface PersonRecord {
   readonly user: UserEntity;
   readonly platformRoles: readonly PlatformRole[];
   readonly hasTwoStepVerification: boolean;
+}
+
+export interface PersonDetailRecord extends PersonRecord {
+  readonly lastSignedInAt: Date | null;
+  readonly openSessions: number;
 }
 
 /**
@@ -77,6 +84,41 @@ export class PeopleDirectory {
         hasTwoStepVerification: factors.some((factor) => factor.userId === user.id),
       }),
     );
+  }
+
+  /**
+   * `GET /admin/users/{userId}`: one account, to the same staff as the list.
+   * An unknown id is 404: the caller may list every account, so saying none
+   * exists reveals nothing. A session is open while it is active and unexpired.
+   */
+  async findOne(subject: UserSubject, userId: string): Promise<PersonDetailRecord> {
+    this.authorization.ensure(subject, Action.PersonDirectoryRead, { type: 'platform_setting' });
+    const manager = this.dataSource.manager;
+    const user = await manager.getRepository(UserEntity).findOne({ where: { id: userId } });
+    if (!user) {
+      throw notFound('Account');
+    }
+    const [held, factor, sessions] = await Promise.all([
+      manager.getRepository(UserPlatformRoleEntity).find({ where: { userId } }),
+      manager.getRepository(MfaFactorEntity).exists({ where: { userId, status: 'active' } }),
+      manager
+        .getRepository(SessionEntity)
+        .createQueryBuilder('session')
+        .select('max(session.authenticatedAt)', 'lastSignedInAt')
+        .addSelect(
+          "count(*) FILTER (WHERE session.status = 'active' AND session.expiresAt > now())::int",
+          'openSessions',
+        )
+        .where('session.userId = :userId', { userId })
+        .getRawOne<{ lastSignedInAt: Date | null; openSessions: number }>(),
+    ]);
+    return {
+      user,
+      platformRoles: held.map((role) => role.role).sort(),
+      hasTwoStepVerification: factor,
+      lastSignedInAt: sessions?.lastSignedInAt ?? null,
+      openSessions: sessions?.openSessions ?? 0,
+    };
   }
 
   /** How many accounts are in each status. The overview authorizes its caller. */

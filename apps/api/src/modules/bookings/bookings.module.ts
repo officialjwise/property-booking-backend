@@ -10,6 +10,7 @@ import { RatesModule } from '@/modules/rates/public';
 import { IdentityModule } from '@/modules/identity/public';
 import { AdminBookingsController } from './api/admin-bookings.controller';
 import { ReservationNotifications } from './application/reservation-notifications';
+import { ReservationCounts } from './application/reservation-counts';
 import { StaffBookings } from './application/staff-bookings';
 import { BookingsController } from './api/bookings.controller';
 import { PaymentsController } from './api/payments.controller';
@@ -91,6 +92,7 @@ import { OutboxModule } from '@/modules/outbox/public';
   ],
   controllers: [AdminBookingsController, BookingsController, PaymentsController],
   providers: [
+    ReservationCounts,
     StaffBookings,
     BookingTransitions,
     Allocations,
@@ -129,6 +131,6 @@ import { OutboxModule } from '@/modules/outbox/public';
     CompleteSandboxPaymentUseCase,
     ListReconciliationItemsUseCase,
   ],
-  exports: [BookingDirectory, ChannelInventoryEntry, StaffBookings],
+  exports: [BookingDirectory, ChannelInventoryEntry, ReservationCounts, StaffBookings],
 })
 export class BookingsModule {}

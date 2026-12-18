@@ -6,7 +6,7 @@ import {
   OrganizationRole,
   OrganizationStatus,
   type CursorPage,
-  type CursorPageQuery,
+  type MembershipsQuery,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
@@ -45,7 +45,7 @@ export class ListMembershipsUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: MembershipsQuery,
   ): Promise<CursorPage<MembershipRecord>> {
     this.authorization.ensure(subject, Action.MembershipList, {
       type: 'organization',
@@ -53,14 +53,13 @@ export class ListMembershipsUseCase {
     });
     const manager = this.dataSource.manager;
     const scope = scopeOf(subject, ORGANIZATION_READER_ROLES).narrowTo(organizationId);
-    const rows = await keysetPage(
-      OrganizationTables.memberships
-        .createQueryBuilder(manager, scope, 'membership')
-        .andWhere('membership.status = :status', { status: 'active' }),
-      'membership',
-      'joinedAt',
-      query,
-    ).getMany();
+    const builder = OrganizationTables.memberships
+      .createQueryBuilder(manager, scope, 'membership')
+      .andWhere('membership.status = :status', { status: 'active' });
+    if (query.role !== undefined) {
+      builder.andWhere('membership.role IN (:...roles)', { roles: query.role });
+    }
+    const rows = await keysetPage(builder, 'membership', 'joinedAt', query).getMany();
     const page = toCursorPage(
       rows,
       pageLimit(query),

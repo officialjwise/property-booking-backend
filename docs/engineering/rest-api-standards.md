@@ -131,10 +131,20 @@ GET /listings?cursor=eyJpZCI6...&limit=20
 ## Filtering and sorting
 
 - Filters are query parameters named for the field: `?intent=short_stay&bedrooms=3`.
-- Ranges use explicit suffixes: `?priceMin=...&priceMax=...`.
-- Sorting: `?sort=price&order=asc`, with an allowlist of sortable fields.
-- An unknown parameter is a `422`, never silently ignored. A client with a typo should
-  find out immediately.
+- Several values of one filter go comma-separated, `?status=requested,confirmed`, and mean
+  any of them. The parameter repeated means the same, and an empty one is no filter.
+  Different filters all apply.
+- Ranges use explicit suffixes: `?priceMin=...&priceMax=...`, and for dates
+  `arrivalFrom` (inclusive) and `arrivalUntil` (exclusive).
+- Sorting is one `sort` value naming the order and its direction, from an allowlist:
+  `?sort=arrival_asc`, as search's `price_asc`. There is no separate `order` parameter.
+  Without `sort` a list keeps its default order and the cursor it always issued.
+- A cursor belongs to the sort it was issued under. Under another sort, it is a `422`.
+- An unknown parameter or value is a `422`, never silently ignored. A client with a typo
+  should find out immediately.
+- A filter on a field computed when it is read, such as an offer's `lapsed` or a
+  conversation's unread count, applies the same rule in SQL, so a row is never listed
+  under a tab its own field contradicts.
 
 ## Request and response bodies
 

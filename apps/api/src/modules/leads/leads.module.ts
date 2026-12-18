@@ -30,6 +30,7 @@ import { DiscloseContactUseCase } from './application/disclosure.use-cases';
 import { CreateEnquiryUseCase, ListMyEnquiriesUseCase } from './application/enquiry.use-cases';
 import { LiveConversations } from './application/live-conversations';
 import { ConversationNotifications } from './application/conversation-notifications';
+import { LeadCounts } from './application/lead-counts';
 import { LeadDirectory } from './application/lead-directory';
 import {
   LeadEscalationNoticeHandler,
@@ -88,6 +89,7 @@ import {
   ],
   providers: [
     ContactPolicies,
+    LeadCounts,
     LeadWorkers,
     LeadDirectory,
     LeadNames,
@@ -127,6 +129,6 @@ import {
     LeadEscalationNoticeHandler,
     LeadMemberRemovalHandler,
   ],
-  exports: [LeadDirectory, LeadWorkers],
+  exports: [LeadCounts, LeadDirectory, LeadWorkers],
 })
 export class LeadsModule {}

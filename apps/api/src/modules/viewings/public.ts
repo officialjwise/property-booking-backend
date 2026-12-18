@@ -4,6 +4,8 @@
  * change through the hooks, in the transaction that made it.
  */
 export { ViewingsModule } from './viewings.module';
+// Viewings waiting on an answer, for a dashboard's badges.
+export { ViewingCounts } from './application/viewing-counts';
 export {
   ViewingDirectory,
   ViewingTaskHooks,

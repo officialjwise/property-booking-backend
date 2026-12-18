@@ -7749,6 +7749,134 @@
           ]
         },
         {
+          "name": "One person",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "One account, with when it last signed in and how many sessions it has open, for a page that survives a reload. The same staff as the list. Its organizations are `GET /admin/organizations?memberId=`, its reservations `GET /admin/bookings?guestUserId=`, and what it did `GET /admin/audit-events?actorId=`.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\",\n  \"displayName\": \"Ama Mensah\",\n  \"email\": \"\",\n  \"status\": \"pending_verification\",\n  \"emailVerifiedAt\": \"2026-12-02T09:41:00.000Z\",\n  \"platformRoles\": [\n    \"platform_administrator\"\n  ],\n  \"hasTwoStepVerification\": false,\n  \"createdAt\": \"2026-12-02T09:41:00.000Z\",\n  \"suspendedAt\": null,\n  \"closedAt\": null,\n  \"lastSignedInAt\": \"2026-12-17T08:12:00.000Z\",\n  \"openSessions\": 2\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "403 FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "status": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such account",
+              "status": "No such account",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 userId is not a UUID",
+              "status": "userId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Suspend an account",
           "request": {
             "method": "POST",
@@ -10243,6 +10371,12 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "",
+                  "description": "The state the advertiser set. Whether it delivers now is `delivery` on each campaign. Comma-separated, any of: active, paused, ended.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -10253,7 +10387,7 @@
                 }
               ]
             },
-            "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed. Filter by state, several at once.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -10296,8 +10430,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 A malformed cursor or limit",
-              "status": "A malformed cursor or limit",
+              "name": "422 An unknown state, or a malformed cursor or limit",
+              "status": "An unknown state, or a malformed cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -12134,6 +12268,54 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Comma-separated, any of: pending_payment, requested, confirmed, in_stay, completed, cancelled_by_guest, cancelled_by_host, cancelled_by_platform, no_show, disputed, declined, expired.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrivalFrom",
+                  "value": "",
+                  "description": "Arriving on or after this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrivalUntil",
+                  "value": "",
+                  "description": "Arriving before this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "departureFrom",
+                  "value": "",
+                  "description": "Leaving on or after this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "departureUntil",
+                  "value": "",
+                  "description": "Leaving before this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Stays at this listing.",
+                  "disabled": true
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "description": "The start of a reference, such as `K7QM-2XRA`, or a whole booking id.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "`newest` reservation first; `arrival_asc`, the soonest arrival first; `arrival_desc`, the latest first.",
+                  "disabled": true
                 }
               ]
             },
@@ -12242,6 +12424,54 @@
                   "key": "limit",
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Comma-separated, any of: pending_payment, requested, confirmed, in_stay, completed, cancelled_by_guest, cancelled_by_host, cancelled_by_platform, no_show, disputed, declined, expired.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrivalFrom",
+                  "value": "",
+                  "description": "Arriving on or after this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "arrivalUntil",
+                  "value": "",
+                  "description": "Arriving before this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "departureFrom",
+                  "value": "",
+                  "description": "Leaving on or after this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "departureUntil",
+                  "value": "",
+                  "description": "Leaving before this date.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Stays at this listing.",
+                  "disabled": true
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "description": "The start of a reference, such as `K7QM-2XRA`, or a whole booking id.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "`newest` reservation first; `arrival_asc`, the soonest arrival first; `arrival_desc`, the latest first.",
                   "disabled": true
                 }
               ],
@@ -13789,10 +14019,28 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "unread",
+                  "value": "",
+                  "description": "`true`: only conversations with a message from the other side the caller has not read. `false`: only those with none.",
+                  "disabled": true
+                },
+                {
+                  "key": "context",
+                  "value": "",
+                  "description": "What opened it: an enquiry or a booking.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Conversations about this listing.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. A conversation nobody has written in yet is not listed.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. A conversation nobody has written in yet is not listed. Filter by unread, by what opened it, or by listing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -13822,8 +14070,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 An invalid cursor or limit",
-              "status": "An invalid cursor or limit",
+              "name": "422 An unknown filter value, or an invalid cursor or limit",
+              "status": "An unknown filter value, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -13898,6 +14146,24 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "unread",
+                  "value": "",
+                  "description": "`true`: only conversations with a message from the other side the caller has not read. `false`: only those with none.",
+                  "disabled": true
+                },
+                {
+                  "key": "context",
+                  "value": "",
+                  "description": "What opened it: an enquiry or a booking.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Conversations about this listing.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -13908,7 +14174,7 @@
                 }
               ]
             },
-            "description": "For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor paginated. Unread counts are the caller’s own.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor paginated. Unread counts, and the `unread` filter, are the caller’s own.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -13951,8 +14217,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 organizationId is not a UUID, or an invalid cursor or limit",
-              "status": "organizationId is not a UUID, or an invalid cursor or limit",
+              "name": "422 organizationId is not a UUID, an unknown filter value, or an invalid cursor or limit",
+              "status": "organizationId is not a UUID, an unknown filter value, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -14643,6 +14909,208 @@
       ]
     },
     {
+      "name": "Dashboards",
+      "description": "",
+      "item": [
+        {
+          "name": "An organization’s tab and badge counts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/:organizationId/work-counts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                ":organizationId",
+                "work-counts"
+              ],
+              "variable": [
+                {
+                  "key": "organizationId",
+                  "value": "",
+                  "description": "Required"
+                }
+              ]
+            },
+            "description": "Reservations and listings by status, unread conversations, new leads, viewings to confirm and offers to answer, from one snapshot. Members and staff who may read the organization; a count is null when the caller may not list what it counts. Ask again after a change: nothing pushes these.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"reservationsByStatus\": {\n    \"pending_payment\": 0,\n    \"requested\": 0,\n    \"confirmed\": 0,\n    \"in_stay\": 0,\n    \"completed\": 0,\n    \"cancelled_by_guest\": 0,\n    \"cancelled_by_host\": 0,\n    \"cancelled_by_platform\": 0,\n    \"no_show\": 0,\n    \"disputed\": 0,\n    \"declined\": 0,\n    \"expired\": 0\n  },\n  \"listingsByStatus\": {\n    \"draft\": 0,\n    \"submitted\": 0,\n    \"in_review\": 0,\n    \"published\": 0,\n    \"paused\": 0,\n    \"expired\": 0,\n    \"withdrawn\": 0,\n    \"let_or_sold\": 0,\n    \"archived\": 0\n  },\n  \"unreadConversations\": 0,\n  \"newLeads\": 0,\n  \"viewingsToConfirm\": 0,\n  \"offersToAnswer\": 0\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "404 No such organization, or you are not a member of it",
+              "status": "No such organization, or you are not a member of it",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            },
+            {
+              "name": "422 organizationId is not a UUID",
+              "status": "organizationId is not a UUID",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Your tab and badge counts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{$guid}}",
+                "description": "Quote this value when reporting a problem."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/work-counts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "work-counts"
+              ]
+            },
+            "description": "Your reservations by status, unread conversations, offers and viewing times waiting for your answer, and unread notifications. Ask again after a change: nothing pushes these.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+          },
+          "response": [
+            {
+              "name": "200",
+              "status": "",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"bookingsByStatus\": {\n    \"pending_payment\": 0,\n    \"requested\": 0,\n    \"confirmed\": 0,\n    \"in_stay\": 0,\n    \"completed\": 0,\n    \"cancelled_by_guest\": 0,\n    \"cancelled_by_host\": 0,\n    \"cancelled_by_platform\": 0,\n    \"no_show\": 0,\n    \"disputed\": 0,\n    \"declined\": 0,\n    \"expired\": 0\n  },\n  \"unreadConversations\": 0,\n  \"offersToAnswer\": 0,\n  \"viewingsToAnswer\": 0,\n  \"unreadNotifications\": 0\n}"
+            },
+            {
+              "name": "401 UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "status": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is documented\", function () {",
+                  "    pm.expect([]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"carries a correlation id\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"x-correlation-id\")).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"error uses the standard envelope\", function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.nested.property(\"error.code\");",
+                  "        pm.expect(body).to.have.nested.property(\"error.correlationId\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Enquiries",
       "description": "",
       "item": [
@@ -14816,6 +15284,12 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "The enquiry about this listing.",
+                  "disabled": true
                 }
               ]
             },
@@ -14849,8 +15323,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 An invalid cursor or limit",
-              "status": "An invalid cursor or limit",
+              "name": "422 listingId is not a UUID, or an invalid cursor or limit",
+              "status": "listingId is not a UUID, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -18200,6 +18674,36 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Comma-separated, any of: draft, submitted, in_review, published, paused, expired, withdrawn, let_or_sold, archived.",
+                  "disabled": true
+                },
+                {
+                  "key": "intent",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "propertyId",
+                  "value": "",
+                  "description": "The listings of one property.",
+                  "disabled": true
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "description": "Part of the title, or a whole listing id.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "`newest` listing first; `updated`, the most recently changed first; `title`, A to Z.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -18210,7 +18714,7 @@
                 }
               ]
             },
-            "description": "Every status. Newest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Every status, newest first unless sorted otherwise. Filter by status, intent or property, and search by title. A cursor belongs to its sort.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -18253,8 +18757,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 organizationId is not a UUID, or an invalid cursor or limit",
-              "status": "organizationId is not a UUID, or an invalid cursor or limit",
+              "name": "422 organizationId is not a UUID, an unknown filter value or sort, or a cursor from another sort",
+              "status": "organizationId is not a UUID, an unknown filter value or sort, or a cursor from another sort",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -25135,10 +25639,22 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "The status each offer shows: an open offer past its expiry is `lapsed`, whether or not the sweep has recorded it yet. Comma-separated, any of: submitted, under_consideration, countered, accepted, declined, withdrawn, lapsed.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Offers on this listing.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Newest first. Cursor paginated.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Newest first. Cursor paginated. Filter by status or listing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -25168,8 +25684,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 An invalid cursor or limit",
-              "status": "An invalid cursor or limit",
+              "name": "422 An unknown status, listingId not a UUID, or an invalid cursor or limit",
+              "status": "An unknown status, listingId not a UUID, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -25244,6 +25760,18 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "The status each offer shows: an open offer past its expiry is `lapsed`, whether or not the sweep has recorded it yet. Comma-separated, any of: submitted, under_consideration, countered, accepted, declined, withdrawn, lapsed.",
+                  "disabled": true
+                },
+                {
+                  "key": "listingId",
+                  "value": "",
+                  "description": "Offers on this listing.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -25254,7 +25782,7 @@
                 }
               ]
             },
-            "description": "On listings it handles and on property it owns. Newest first. Cursor paginated.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "On listings it handles and on property it owns. Newest first. Cursor paginated. Filter by status or listing.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -25297,8 +25825,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 An invalid cursor or limit",
-              "status": "An invalid cursor or limit",
+              "name": "422 An unknown status, listingId not a UUID, or an invalid cursor or limit",
+              "status": "An unknown status, listingId not a UUID, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -26171,6 +26699,12 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Comma-separated, any of: org_administrator, org_agent, org_finance, org_read_only.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -26181,7 +26715,7 @@
                 }
               ]
             },
-            "description": "Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated. Filter by role, several at once.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -26224,8 +26758,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 organizationId is not a UUID, or an invalid cursor or limit",
-              "status": "organizationId is not a UUID, or an invalid cursor or limit",
+              "name": "422 organizationId is not a UUID, an unknown role, or an invalid cursor or limit",
+              "status": "organizationId is not a UUID, an unknown role, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -28242,6 +28776,12 @@
                   "value": "20",
                   "description": "Values above the maximum are rejected, not clamped.",
                   "disabled": true
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "description": "Part of the address as it reads: house number, street, locality, postal code or national address code. Or a whole property id.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -28252,7 +28792,7 @@
                 }
               ]
             },
-            "description": "Not archived. Newest first.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "Not archived. Newest first. Search by any part of the address.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -28295,8 +28835,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 organizationId is not a UUID, or an invalid cursor or limit",
-              "status": "organizationId is not a UUID, or an invalid cursor or limit",
+              "name": "422 organizationId is not a UUID, a query under two characters, or an invalid cursor or limit",
+              "status": "organizationId is not a UUID, a query under two characters, or an invalid cursor or limit",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [
@@ -38614,10 +39154,16 @@
                   "value": "",
                   "description": "",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Comma-separated, any of: requested, proposed, confirmed, agent_en_route, arrived, in_progress, completed, cancelled, no_show.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "In the order they happen. Cursor paginated.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
+            "description": "In the order they happen. Cursor paginated. Filter by status, several at once.\n\nRequires a bearer access token. The collection sends `{{accessToken}}` automatically."
           },
           "response": [
             {
@@ -38647,8 +39193,8 @@
               "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"\",\n    \"details\": [\n      {\n        \"field\": null,\n        \"rule\": null,\n        \"message\": null\n      }\n    ],\n    \"correlationId\": \"9f0c1f4a-2b7e-4c1d-8a3f-1b2c3d4e5f60\",\n    \"timestamp\": \"2026-12-02T09:41:00.000Z\",\n    \"unmetConditions\": [\n      \"\"\n    ],\n    \"retryAfterSeconds\": 30\n  }\n}"
             },
             {
-              "name": "422 An invalid cursor, limit or time zone",
-              "status": "An invalid cursor, limit or time zone",
+              "name": "422 An unknown status, or an invalid cursor, limit or time zone",
+              "status": "An unknown status, or an invalid cursor, limit or time zone",
               "code": 422,
               "_postman_previewlanguage": "json",
               "header": [

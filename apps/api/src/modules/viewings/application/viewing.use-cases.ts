@@ -10,6 +10,7 @@ import {
   ViewingStatus,
   type CursorPage,
   type CursorPageQuery,
+  type MyViewingsQuery,
   type ViewingCancellationReason,
   type ViewingOutcome,
 } from '@officialjwise/property-booking-contracts';
@@ -48,7 +49,7 @@ import {
 } from './viewing-support';
 import { ViewingSettingsReader } from './viewing-settings.use-cases';
 
-const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
+export const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
 
 /** A viewing as one reader sees it. */
 export interface ViewingRecord {
@@ -498,12 +499,15 @@ export class ListViewingsUseCase {
     });
   }
 
-  async mine(subject: UserSubject, query: CursorPageQuery): Promise<CursorPage<ViewingRecord>> {
+  async mine(subject: UserSubject, query: MyViewingsQuery): Promise<CursorPage<ViewingRecord>> {
     this.authorization.ensure(subject, Action.ViewingListOwn, { type: 'user', id: subject.userId });
     return this.dataSource.transaction(async (manager) => {
       const builder = ViewingTables.viewings
         .createQueryBuilder(manager, participantScope(), 'viewing')
         .andWhere('viewing.seekerUserId = :seeker', { seeker: subject.userId });
+      if (query.status !== undefined) {
+        builder.andWhere('viewing.status IN (:...statuses)', { statuses: query.status });
+      }
       return this.page(manager, builder, query, subject);
     });
   }

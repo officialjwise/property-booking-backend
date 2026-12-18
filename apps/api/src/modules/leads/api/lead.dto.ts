@@ -19,6 +19,7 @@ import {
   type ConversationMessagesQuery,
   type ConversationPreview,
   type ConversationView,
+  type ConversationsQuery,
   type CounterOfferRequest,
   type CreateContactDisclosureRequest,
   type CreateEnquiryRequest,
@@ -34,9 +35,11 @@ import {
   type LeadStatisticsView,
   type LeadView,
   type Money,
+  type MyEnquiriesQuery,
   type MyEnquiryView,
   type OfferAcceptanceNoticeView,
   type OfferView,
+  type OffersQuery,
   type ReadMarkerRequest,
   type RespondToOfferRequest,
   type SendMessageRequest,
@@ -47,6 +50,7 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
@@ -60,6 +64,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { ListFilter } from '@/common/validation/list-filter';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -534,4 +539,60 @@ export class ContactDisclosureViewDto implements ContactDisclosureView {
   @ApiProperty({ format: 'uuid' }) listingId!: Uuid;
   @ApiProperty({ format: 'date-time' }) disclosedAt!: IsoDateTime;
   @ApiProperty({ type: DisclosedContactDto }) contact!: DisclosedContactDto;
+}
+
+/* ------------------------------------------------------------ list filters */
+
+const queryBoolean = ({ value }: { value: unknown }): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
+/** `GET /me/offers` and `GET /organizations/{organizationId}/offers`. */
+export class OffersQueryDto extends CursorPageQueryDto implements OffersQuery {
+  @ListFilter(Object.values(OfferStatus), {
+    example: 'submitted,under_consideration',
+    description:
+      'The status each offer shows: an open offer past its expiry is `lapsed`, whether or not the sweep has ' +
+      'recorded it yet.',
+  })
+  status?: OfferStatus[];
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Offers on this listing.' })
+  @IsOptional()
+  @IsUUID()
+  listingId?: Uuid;
+}
+
+/** `GET /me/enquiries`. */
+export class MyEnquiriesQueryDto extends CursorPageQueryDto implements MyEnquiriesQuery {
+  @ApiPropertyOptional({ format: 'uuid', description: 'The enquiry about this listing.' })
+  @IsOptional()
+  @IsUUID()
+  listingId?: Uuid;
+}
+
+/** `GET /me/conversations` and `GET /organizations/{organizationId}/conversations`. */
+export class ConversationsQueryDto extends CursorPageQueryDto implements ConversationsQuery {
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '`true`: only conversations with a message from the other side the caller has not read. `false`: only ' +
+      'those with none.',
+  })
+  @IsOptional()
+  @Transform(queryBoolean)
+  @IsBoolean()
+  unread?: boolean;
+
+  @ApiPropertyOptional({
+    enum: Object.values(ConversationContext),
+    description: 'What opened it: an enquiry or a booking.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(ConversationContext))
+  context?: ConversationContext;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Conversations about this listing.' })
+  @IsOptional()
+  @IsUUID()
+  listingId?: Uuid;
 }

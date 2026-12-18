@@ -5,6 +5,7 @@ import {
   AuditAction,
   BookingActor,
   BookingEventType,
+  BookingListSort,
   BookingStatus,
   ErrorCode,
   HoldStatus,
@@ -12,15 +13,25 @@ import {
   PaymentIntentStatus,
   PaymentState,
   PlatformRole,
+  isUuid,
+  type BookingListQuery,
   type CreateBookingRequest,
   type CursorPage,
   type CursorPageQuery,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { runSerializableWithRetry } from '@/common/database/transaction';
 import { AppError, notFound } from '@/common/errors/app-error';
-import { invalidCursor, keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
+import { startingWith } from '@/common/database/text-match';
+import { invalidCursor, pageLimit } from '@/common/pagination/cursor';
+import {
+  chooseOrder,
+  newestFirst,
+  orderedPage,
+  toOrderedPage,
+  type ListOrder,
+} from '@/common/pagination/ordered-page';
 import { APP_CONFIG, guestPaymentsEnabled, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import {
@@ -49,7 +60,7 @@ import { ReservationNotices } from './reservation-support';
 
 export type { BookingRecord };
 
-const STAFF_READERS = [
+export const STAFF_READERS = [
   PlatformRole.Administrator,
   PlatformRole.SupportAgent,
   PlatformRole.FinanceOperator,
@@ -347,7 +358,7 @@ export class GetBookingUseCase {
   }
 }
 
-/** `GET /me/bookings`: the guest's own, newest first. */
+/** `GET /me/bookings`: the guest's own, newest first unless sorted otherwise. */
 @Injectable()
 export class ListMyBookingsUseCase {
   constructor(
@@ -356,18 +367,13 @@ export class ListMyBookingsUseCase {
     private readonly records: BookingRecords,
   ) {}
 
-  async execute(subject: UserSubject, query: CursorPageQuery): Promise<CursorPage<BookingRecord>> {
+  async execute(subject: UserSubject, query: BookingListQuery): Promise<CursorPage<BookingRecord>> {
     this.authorization.ensure(subject, Action.BookingListOwn, { type: 'user', id: subject.userId });
     return this.dataSource.transaction(async (manager) => {
       const builder = BookingTables.bookings
         .createQueryBuilder(manager, stayInventoryScope(), 'booking')
         .andWhere('booking.guestUserId = :guestUserId', { guestUserId: subject.userId });
-      return page(
-        this.records,
-        manager,
-        await keysetPage(builder, 'booking', 'createdAt', query).getMany(),
-        query,
-      );
+      return page(this.records, manager, builder, query);
     });
   }
 }
@@ -387,7 +393,7 @@ export class ListOrganizationBookingsUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: BookingListQuery,
   ): Promise<CursorPage<BookingRecord>> {
     return this.dataSource.transaction(async (manager) => {
       const actor = await withCurrentMemberships(manager, subject);
@@ -400,28 +406,81 @@ export class ListOrganizationBookingsUseCase {
         scopeOf(actor, STAFF_READERS).narrowTo(organizationId),
         'booking',
       );
-      return page(
-        this.records,
-        manager,
-        await keysetPage(builder, 'booking', 'createdAt', query).getMany(),
-        query,
-      );
+      return page(this.records, manager, builder, query);
     });
   }
+}
+
+/** The orders a reservation list offers; the first is the default. */
+const BOOKING_ORDERS: readonly ListOrder<BookingEntity>[] = [
+  newestFirst<BookingEntity>(),
+  {
+    name: BookingListSort.ArrivalAscending,
+    property: 'arrivalDate',
+    direction: 'ASC',
+    type: 'date',
+    valueOf: (row) => row.arrivalDate,
+  },
+  {
+    name: BookingListSort.ArrivalDescending,
+    property: 'arrivalDate',
+    direction: 'DESC',
+    type: 'date',
+    valueOf: (row) => row.arrivalDate,
+  },
+];
+
+/**
+ * A reservation list's filters, on a builder already scoped to whose they
+ * are. Several statuses mean any of them; different filters all apply.
+ */
+function filterBookings(
+  builder: SelectQueryBuilder<BookingEntity>,
+  query: BookingListQuery,
+): SelectQueryBuilder<BookingEntity> {
+  if (query.status !== undefined) {
+    builder.andWhere('booking.status IN (:...statuses)', { statuses: query.status });
+  }
+  if (query.arrivalFrom !== undefined) {
+    builder.andWhere('booking.arrivalDate >= :arrivalFrom', { arrivalFrom: query.arrivalFrom });
+  }
+  if (query.arrivalUntil !== undefined) {
+    builder.andWhere('booking.arrivalDate < :arrivalUntil', { arrivalUntil: query.arrivalUntil });
+  }
+  if (query.departureFrom !== undefined) {
+    builder.andWhere('booking.departureDate >= :departureFrom', {
+      departureFrom: query.departureFrom,
+    });
+  }
+  if (query.departureUntil !== undefined) {
+    builder.andWhere('booking.departureDate < :departureUntil', {
+      departureUntil: query.departureUntil,
+    });
+  }
+  if (query.listingId !== undefined) {
+    builder.andWhere('booking.listingId = :listingId', { listingId: query.listingId });
+  }
+  if (query.query !== undefined) {
+    if (isUuid(query.query)) {
+      builder.andWhere('booking.id = :bookingId', { bookingId: query.query });
+    } else {
+      builder.andWhere('booking.reference ILIKE :reference', {
+        reference: startingWith(query.query),
+      });
+    }
+  }
+  return builder;
 }
 
 async function page(
   records: BookingRecords,
   manager: EntityManager,
-  rows: BookingEntity[],
-  query: CursorPageQuery,
+  builder: SelectQueryBuilder<BookingEntity>,
+  query: BookingListQuery,
 ): Promise<CursorPage<BookingRecord>> {
-  const bookings = toCursorPage(
-    rows,
-    pageLimit(query),
-    (row) => ({ at: row.createdAt, id: row.id }),
-    (row) => row,
-  );
+  const order = chooseOrder(query.sort, BOOKING_ORDERS);
+  const rows = await orderedPage(filterBookings(builder, query), 'booking', order, query).getMany();
+  const bookings = toOrderedPage(rows, query, order, (row) => row);
   return { items: await records.ofEach(manager, bookings.items), pageInfo: bookings.pageInfo };
 }
 

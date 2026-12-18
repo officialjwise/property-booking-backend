@@ -4,17 +4,20 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   AuditAction,
   ErrorCode,
+  ListingListSort,
   ListingReviewStatus,
   ListingStatus,
   ListingWithdrawalCause,
   OrganizationStatus,
   PropertyType,
+  isUuid,
   type ApiErrorDetail,
   type CompleteListingRequest,
   type CreateListingRequest,
   type ListingPrice,
   type CursorPage,
   type CursorPageQuery,
+  type OrganizationListingsQuery,
   type UpdateListingRequest,
   type WithdrawListingRequest,
 } from '@officialjwise/property-booking-contracts';
@@ -22,7 +25,15 @@ import { DataSource, In, type EntityManager } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, conflict, notFound, validationFailed } from '@/common/errors/app-error';
+import { containing } from '@/common/database/text-match';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
+import {
+  chooseOrder,
+  newestFirst,
+  orderedPage,
+  toOrderedPage,
+  type ListOrder,
+} from '@/common/pagination/ordered-page';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import {
@@ -753,7 +764,7 @@ export class ListListingsUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: OrganizationListingsQuery,
   ): Promise<CursorPage<ListingRecord>> {
     this.authorization.ensure(subject, Action.ListingList, {
       type: 'organization',
@@ -761,12 +772,25 @@ export class ListListingsUseCase {
     });
     const manager = this.dataSource.manager;
     const scope = scopeOf(subject, LISTING_STAFF_READERS).narrowTo(organizationId);
-    const rows = await keysetPage(
-      ListingTables.listings.createQueryBuilder(manager, scope, 'listing'),
-      'listing',
-      'createdAt',
-      query,
-    ).getMany();
+    const builder = ListingTables.listings.createQueryBuilder(manager, scope, 'listing');
+    if (query.status !== undefined) {
+      builder.andWhere('listing.status IN (:...statuses)', { statuses: query.status });
+    }
+    if (query.intent !== undefined) {
+      builder.andWhere('listing.intent = :intent', { intent: query.intent });
+    }
+    if (query.propertyId !== undefined) {
+      builder.andWhere('listing.propertyId = :propertyId', { propertyId: query.propertyId });
+    }
+    if (query.query !== undefined) {
+      if (isUuid(query.query)) {
+        builder.andWhere('listing.id = :listingId', { listingId: query.query });
+      } else {
+        builder.andWhere('listing.title ILIKE :title', { title: containing(query.query) });
+      }
+    }
+    const order = chooseOrder(query.sort, LISTING_ORDERS);
+    const rows = await orderedPage(builder, 'listing', order, query).getMany();
     const limit = pageLimit(query);
     const shown = rows.slice(0, limit);
     const types = new Map<string, PropertyType | null>();
@@ -779,18 +803,36 @@ export class ListListingsUseCase {
           order: { requestedAt: 'DESC', id: 'DESC' },
         })
       : [];
-    return toCursorPage(
-      rows,
-      limit,
-      (row) => ({ at: row.createdAt, id: row.id }),
-      (row) => ({
-        listing: row,
-        propertyType: types.get(row.propertyId) ?? null,
-        review: reviews.find((review) => review.listingId === row.id) ?? null,
-      }),
-    );
+    return toOrderedPage(rows, query, order, (row) => ({
+      listing: row,
+      propertyType: types.get(row.propertyId) ?? null,
+      review: reviews.find((review) => review.listingId === row.id) ?? null,
+    }));
   }
 }
+
+/**
+ * The orders an organization's listing list offers; the first is the
+ * default. `updatedAt` is written from the application clock, in whole
+ * milliseconds, as a cursor carries it.
+ */
+const LISTING_ORDERS: readonly ListOrder<ListingEntity>[] = [
+  newestFirst<ListingEntity>(),
+  {
+    name: ListingListSort.RecentlyChanged,
+    property: 'updatedAt',
+    direction: 'DESC',
+    type: 'timestamptz',
+    valueOf: (row) => row.updatedAt.toISOString(),
+  },
+  {
+    name: ListingListSort.Title,
+    property: 'title',
+    direction: 'ASC',
+    type: 'text',
+    valueOf: (row) => row.title,
+  },
+];
 
 /** `GET /listings/{listingId}/revisions`. Oldest first. PROP-014. */
 @Injectable()

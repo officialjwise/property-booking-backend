@@ -504,6 +504,16 @@ describe('cross-organization denial on every phase 2 identifier route (NFR-026, 
             .set('Authorization', as),
       ],
     },
+    'GET /api/v1/organizations/{organizationId}/work-counts': {
+      status: 404,
+      requests: [
+        (w, as) =>
+          harness
+            .http()
+            .get(api(`/organizations/${w.victim.id}/work-counts`))
+            .set('Authorization', as),
+      ],
+    },
     'PUT /api/v1/organizations/{organizationId}/payout-beneficiary': {
       status: 404,
       requests: [

@@ -7,13 +7,17 @@ import {
   type ConsentStateResponse,
   type CurrentUserResponse,
   type MfaFactorView,
+  type PersonDetailView,
   type PersonView,
   type PlatformRoleAssignmentView,
   type SessionView,
 } from '@officialjwise/property-booking-contracts';
 import type { AccountView } from '../application/account/account-view';
 import type { AccountStatusChange } from '../application/administration/account-status-changer';
-import type { PersonRecord } from '../application/administration/people-directory';
+import type {
+  PersonDetailRecord,
+  PersonRecord,
+} from '../application/administration/people-directory';
 import type { PurposeState } from '../application/consent/get-consent-state.use-case';
 import { LAWFUL_BASIS_BY_PURPOSE, isWithdrawable } from '../domain/account';
 import type { ConsentRecordEntity } from '../infrastructure/entities/consent-record.entity';
@@ -62,6 +66,14 @@ export function presentPerson({
     createdAt: asIsoDateTime(user.createdAt),
     suspendedAt: instant(user.suspendedAt),
     closedAt: instant(user.closedAt),
+  };
+}
+
+export function presentPersonDetail(record: PersonDetailRecord): PersonDetailView {
+  return {
+    ...presentPerson(record),
+    lastSignedInAt: record.lastSignedInAt ? asIsoDateTime(record.lastSignedInAt) : null,
+    openSessions: record.openSessions,
   };
 }
 

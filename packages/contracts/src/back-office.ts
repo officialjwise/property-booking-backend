@@ -121,6 +121,17 @@ export interface PersonView {
 }
 
 /**
+ * `GET /admin/users/{userId}`: one account as staff see it, for a page that
+ * must survive a reload. The same roles as `GET /admin/users`.
+ */
+export interface PersonDetailView extends PersonView {
+  /** The last time it signed in, by password or the second factor. Null if never. */
+  readonly lastSignedInAt: IsoDateTime | null;
+  /** Sessions open now. */
+  readonly openSessions: number;
+}
+
+/**
  * `GET /admin/organizations`. Platform administrators, support agents and
  * verification officers. Newest first.
  */

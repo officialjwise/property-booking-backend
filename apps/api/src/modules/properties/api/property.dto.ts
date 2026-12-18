@@ -21,6 +21,7 @@ import {
   type UpdatePropertyRequest,
   type UpdateUnitRequest,
   type Uuid,
+  type OrganizationPropertiesQuery,
 } from '@officialjwise/property-booking-contracts';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -36,6 +37,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { CursorPageQueryDto } from '@/common/pagination/cursor';
+import { IsSearchText } from '@/common/validation/search-text';
 import { CursorPageInfoDto } from '@/common/pagination/cursor';
 
 /* -------------------------------------------------------------- validators */
@@ -494,4 +497,22 @@ export class UnitPageDto implements CursorPage<UnitView> {
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+/** `GET /organizations/{organizationId}/properties`. A property has no name: it is found by its address. */
+export class OrganizationPropertiesQueryDto
+  extends CursorPageQueryDto
+  implements OrganizationPropertiesQuery
+{
+  @ApiPropertyOptional({
+    example: 'Oxford Street',
+    minLength: 2,
+    maxLength: 100,
+    description:
+      'Part of the address as it reads: house number, street, locality, postal code or national address ' +
+      'code. Or a whole property id.',
+  })
+  @IsOptional()
+  @IsSearchText()
+  query?: string;
 }

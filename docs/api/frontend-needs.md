@@ -2,9 +2,13 @@
 
 Recorded on 2026-12-18, when the frontend's redesign brief asked for search, filters, sort
 and breadcrumbs on every list and inner page, and full control for a super administrator.
-**Nothing here is built.** Each item names the page that needs it and, where one exists,
-the requirement it belongs to. An item no requirement asks for is a contract addition for
-the product owner to confirm first (CHG-001).
+Each item names the page that needs it and, where one exists, the requirement it belongs
+to. An item no requirement asks for is a contract addition for the product owner to
+confirm first (CHG-001).
+
+**Built since, later on 2026-12-18** (after v0.9.0): most of sections 1 to 3. What each list
+takes now, and what is still missing, is in
+`docs/requirements/evidence/lists-and-counts.md`; the tables below mark each row.
 
 The frontend has been told to build no control the API cannot serve, and to keep its own
 list of anything further in its repository (`docs/api-needs.md`). When an item here
@@ -16,6 +20,13 @@ Of the 72 collection endpoints, 21 take anything beyond `cursor` and `limit`, an
 `GET /published-listings`, takes a `sort`. A cursor page is not the whole list, so the
 frontend cannot filter one in the browser without hiding rows that exist on later pages.
 Each row below is a tab or a control left off its page until the parameter exists.
+
+**Built:** reservations (both), the organization's listings and properties, offers (both),
+the guest's enquiries (`listingId`: an enquiry has no status of its own) and viewings,
+inboxes (`unread`, `context`, `listingId`), members (`role`) and campaigns (`state`).
+**Still missing:** a reservation's guest name and an inbox's names and titles as `query`,
+`query` on members, every queue's `claimedBy` and age filter, the staff lists' `query`,
+and `sort` beyond reservations and listings.
 
 | Endpoint                                                                  | Page                                                                                                            | Needs                                                                                                                                                          |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,6 +60,10 @@ waiting need numbers. Staff have `GET /admin/overview`, and everyone has
 Each figure may be capped (shown as "99+") to stay cheap, and must answer only for what
 the caller may see.
 
+**Built**, uncapped and exact, with reservations and listings by status for the tabs. A
+count the caller may not list is `null`. "Listings that cannot publish" is not a count:
+the publish gate's reasons are per listing.
+
 ## 3. Breadcrumbs and detail pages
 
 A breadcrumb names each level, and a reload or a shared link must rebuild it. Every level
@@ -61,6 +76,8 @@ has a detail read that names it (`organizations/{id}`, `properties/{id}`, `units
   person again with `admin/users?query=`. Needed: one account as staff see it, with its
   status, staff roles, whether two-step verification is on, its organizations, and when
   it was created and last signed in. The same roles as `GET /admin/users`.
+  **Built:** `GET /admin/users/{userId}`, with `lastSignedInAt` and `openSessions`. Its
+  organizations are `GET /admin/organizations?memberId=`.
 
 ## 4. The super administrator's full control
 

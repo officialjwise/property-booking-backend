@@ -767,6 +767,19 @@ MSG-029, SEA-005).
   candidate is cheaper: phase 4's evidence, at its end.
 - **A unit's "slots" are its `capacity`.** It has been in the API since phase 3.
 
+**Lists, counts and one person for staff** (2026-12-18, after v0.9.0;
+`docs/requirements/evidence/lists-and-counts.md`).
+
+- **A list's filters apply the rule its rows show.** An offer's status filter reads an
+  expired open offer as `lapsed` (`whereOfferStatusIn`, after `offerStatusAt`); the unread
+  filter is `unreadCounts`'s rule (`UNREAD_BY_READER`). Change one and you change both.
+- **A cursor belongs to its sort** (`ordered-page.ts`). `newest` keeps the old cursor, so a
+  client that never sorts sees no change. A timestamp a list sorts by must be written
+  from the application clock: a cursor carries milliseconds.
+- **Each count is its list's**, counted by the module owning the rows, in the list's scope
+  and under its permission (`ReservationCounts`, `ListingCounts`, `LeadCounts`,
+  `ViewingCounts`). The `dashboards` module owns no table. Never cache a count.
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

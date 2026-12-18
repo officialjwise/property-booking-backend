@@ -9,7 +9,7 @@ import {
   LeadStatus,
   type ContactTextCheck,
   type CursorPage,
-  type CursorPageQuery,
+  type MyEnquiriesQuery,
   type EnquiryChannel,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -343,18 +343,17 @@ export class ListMyEnquiriesUseCase {
 
   execute(
     subject: UserSubject,
-    query: CursorPageQuery,
+    query: MyEnquiriesQuery,
   ): Promise<CursorPage<{ lead: LeadEntity; conversationId: string; listingTitle: string }>> {
     this.authorization.ensure(subject, Action.EnquiryListOwn, { type: 'user', id: subject.userId });
     return this.dataSource.transaction(async (manager) => {
-      const rows = await keysetPage(
-        LeadTables.leads
-          .createQueryBuilder(manager, participantScope(), 'lead')
-          .andWhere('lead.seekerUserId = :seeker', { seeker: subject.userId }),
-        'lead',
-        'lastEnquiredAt',
-        query,
-      ).getMany();
+      const builder = LeadTables.leads
+        .createQueryBuilder(manager, participantScope(), 'lead')
+        .andWhere('lead.seekerUserId = :seeker', { seeker: subject.userId });
+      if (query.listingId !== undefined) {
+        builder.andWhere('lead.listingId = :listingId', { listingId: query.listingId });
+      }
+      const rows = await keysetPage(builder, 'lead', 'lastEnquiredAt', query).getMany();
       const page = toCursorPage(
         rows,
         pageLimit(query),

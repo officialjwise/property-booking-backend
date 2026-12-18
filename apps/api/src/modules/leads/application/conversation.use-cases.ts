@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  ConversationContext,
   NotificationKind,
   ContactTextPolicy,
   ConversationSide,
   type ContactTextCheck,
   type ConversationMessagesQuery,
   type CursorPage,
-  type CursorPageQuery,
+  type ConversationsQuery,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
@@ -224,13 +225,27 @@ export class OpenBookingConversationUseCase {
   }
 }
 
+/**
+ * A conversation `conversation` holding a message from the other side that
+ * `:unreadReader` has not read: `unreadCounts`'s rule, as a condition, so the
+ * `unread` filter and the count a row shows always agree.
+ */
+export const UNREAD_BY_READER = `EXISTS (
+  SELECT 1 FROM conversation_messages unread_message
+   WHERE unread_message.conversation_id = conversation.id
+     AND unread_message.side <> CASE WHEN conversation.seeker_user_id = :unreadReader
+                                     THEN 'seeker' ELSE 'organization' END
+     AND unread_message.sequence > coalesce((
+           SELECT marker.last_read_sequence FROM conversation_read_markers marker
+            WHERE marker.conversation_id = conversation.id AND marker.user_id = :unreadReader), 0))`;
+
 /** One page of an inbox: conversations somebody has written in, latest message first. */
 async function inboxPage(
   manager: EntityManager,
   reader: ConversationReader,
   scope: OrganizationScope,
   readerId: string,
-  query: CursorPageQuery,
+  query: ConversationsQuery,
   seekerUserId: string | null,
 ): Promise<CursorPage<ConversationRecord>> {
   const builder = LeadTables.conversations
@@ -238,6 +253,21 @@ async function inboxPage(
     .andWhere('conversation.lastMessageAt IS NOT NULL');
   if (seekerUserId !== null) {
     builder.andWhere('conversation.seekerUserId = :seeker', { seeker: seekerUserId });
+  }
+  if (query.unread !== undefined) {
+    builder.andWhere(`${query.unread ? '' : 'NOT '}${UNREAD_BY_READER}`, {
+      unreadReader: readerId,
+    });
+  }
+  if (query.context !== undefined) {
+    builder.andWhere(
+      query.context === ConversationContext.Booking
+        ? 'conversation.bookingId IS NOT NULL'
+        : 'conversation.leadId IS NOT NULL',
+    );
+  }
+  if (query.listingId !== undefined) {
+    builder.andWhere('conversation.listingId = :listingId', { listingId: query.listingId });
   }
   const rows = await keysetPage(builder, 'conversation', 'lastMessageAt', query).getMany();
   const page = toCursorPage(
@@ -263,7 +293,7 @@ export class ListMyConversationsUseCase {
 
   async execute(
     subject: UserSubject,
-    query: CursorPageQuery,
+    query: ConversationsQuery,
   ): Promise<CursorPage<ConversationRecord>> {
     this.authorization.ensure(subject, Action.ConversationListOwn, {
       type: 'user',
@@ -291,7 +321,7 @@ export class ListOrganizationConversationsUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: ConversationsQuery,
   ): Promise<CursorPage<ConversationRecord>> {
     return this.dataSource.transaction(async (manager) => {
       const actor = await withCurrentMemberships(manager, subject);

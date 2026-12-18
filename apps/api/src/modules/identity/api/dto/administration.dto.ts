@@ -7,6 +7,7 @@ import {
   type CursorPage,
   type IsoDateTime,
   type PeopleQuery,
+  type PersonDetailView,
   type PersonView,
   type PlatformRoleAssignmentView,
   type PlatformRoleGrantRequest,
@@ -119,6 +120,19 @@ export class PersonViewDto implements PersonView {
 
   @ApiProperty({ nullable: true, type: String, example: null })
   closedAt!: IsoDateTime | null;
+}
+
+export class PersonDetailViewDto extends PersonViewDto implements PersonDetailView {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2026-12-17T08:12:00.000Z',
+    description: 'The last time the account signed in. Null if it never has.',
+  })
+  lastSignedInAt!: IsoDateTime | null;
+
+  @ApiProperty({ example: 2, description: 'Sessions open now: active and unexpired.' })
+  openSessions!: number;
 }
 
 export class PersonPageDto implements CursorPage<PersonView> {
