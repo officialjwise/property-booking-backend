@@ -8,6 +8,7 @@ import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { PaymentsModule } from '@/modules/payments/public';
 import { PropertiesModule } from '@/modules/properties/public';
+import { SettingsModule } from '@/modules/settings/public';
 import {
   ListingFeeFinanceController,
   ListingFeeInvoicesController,
@@ -100,6 +101,7 @@ import {
     OutboxModule,
     PaymentsModule,
     PropertiesModule,
+    SettingsModule,
   ],
   controllers: [
     ListingFeesController,

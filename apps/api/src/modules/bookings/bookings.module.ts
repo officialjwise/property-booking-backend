@@ -62,6 +62,7 @@ import { DecideReservationUseCase } from './application/reservation.use-cases';
 import { Refunds } from './application/refunds';
 import { StayPostings } from './application/stay-postings';
 import { PaymentsModule } from '@/modules/payments/public';
+import { SettingsModule } from '@/modules/settings/public';
 import { OutboxModule } from '@/modules/outbox/public';
 
 /**
@@ -89,6 +90,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     JobsModule,
     PaymentsModule,
     OutboxModule,
+    SettingsModule,
   ],
   controllers: [AdminBookingsController, BookingsController, PaymentsController],
   providers: [

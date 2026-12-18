@@ -20,6 +20,7 @@ import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor'
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { mintPartnerKey, normalisedScope, partnerAccessRefusal } from '../domain/partner-rules';
 import {
   PartnerAccessLogEntity,
@@ -41,7 +42,7 @@ export interface PartnerRecord {
 export class PartnerRecords {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async of(manager: EntityManager, partner: PartnerEntity): Promise<PartnerRecord> {
@@ -52,7 +53,7 @@ export class PartnerRecords {
       accessRefusal: partnerAccessRefusal(
         partner,
         scopeFacts(scope),
-        this.config.features.partnerFeed,
+        await this.settings.featureOn('partnerFeed', manager),
         this.clock.now(),
       ),
     };

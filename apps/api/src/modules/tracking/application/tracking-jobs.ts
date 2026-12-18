@@ -8,6 +8,7 @@ import { JobRuns, type JobRunRecord } from '@/common/jobs/job-runs';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AuditService } from '@/modules/audit/public';
 import { OrganizationScope } from '@/modules/authorization/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { OPEN_SESSION_STATUSES } from '../domain/tracking-rules';
 import { TrackingSamples } from '../infrastructure/tracking-store';
 import { TrackingTables } from '../infrastructure/tracking-tables';
@@ -115,6 +116,7 @@ export class TrackingSamplePurgeJob extends ThrottledJob {
     private readonly runs: JobRuns,
     private readonly samples: TrackingSamples,
     private readonly audit: AuditService,
+    private readonly settings: PlatformSettings,
   ) {
     super(clock, config);
   }
@@ -127,9 +129,9 @@ export class TrackingSamplePurgeJob extends ThrottledJob {
   run(): Promise<JobRunRecord> {
     return this.runs.record('tracking-sample-purge', async () => {
       const now = this.clock.now();
-      const cutoff = new Date(
-        now.getTime() - this.config.domain.trackingRawRetentionHours * 3_600_000,
-      );
+      // TRK-037: the retention in force at this run (ADM-028), 24 hours at most.
+      const retentionHours = await this.settings.wholeNumber('tracking.raw_retention_hours');
+      const cutoff = new Date(now.getTime() - retentionHours * 3_600_000);
       const scope = OrganizationScope.forSystem('scheduled-sweep');
       const due = await this.dataSource.transaction((manager) =>
         TrackingTables.sessions

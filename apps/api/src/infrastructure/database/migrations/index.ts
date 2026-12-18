@@ -50,6 +50,7 @@ import { SubscriptionUpgradeChargebacks1797600000000 } from './1797600000000-Sub
 import { StaffMfaResetsAndTakedownCodes1797610000000 } from './1797610000000-StaffMfaResetsAndTakedownCodes';
 import { SupportCasesAndWarnings1797620000000 } from './1797620000000-SupportCasesAndWarnings';
 import { SupportImpersonation1797630000000 } from './1797630000000-SupportImpersonation';
+import { PlatformSettings1797640000000 } from './1797640000000-PlatformSettings';
 
 /**
  * Migrations run in the order listed. Each filename is prefixed with its
@@ -110,4 +111,5 @@ export const MIGRATIONS = [
   StaffMfaResetsAndTakedownCodes1797610000000,
   SupportCasesAndWarnings1797620000000,
   SupportImpersonation1797630000000,
+  PlatformSettings1797640000000,
 ];

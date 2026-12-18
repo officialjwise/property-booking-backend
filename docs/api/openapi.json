@@ -16425,6 +16425,784 @@
         ]
       }
     },
+    "/api/v1/admin/settings": {
+      "get": {
+        "description": "ADM-028. Every setting the platform reads at runtime, with the environment’s value, the value in force, its version, who changed it last, and any change waiting for a second administrator.",
+        "operationId": "AdminSettings_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A bad cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Settings",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/{key}": {
+      "get": {
+        "description": "ADM-028. One setting, as it stands.",
+        "operationId": "AdminSettings_get",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "reservations.response_hours",
+                "bookings.hold_ttl_seconds",
+                "bookings.hold_limit_per_guest",
+                "leads.first_response_minutes",
+                "search.promoted_max_percent",
+                "subscriptions.baseline_staff_seats",
+                "tracking.raw_retention_hours",
+                "features.referral_tracking",
+                "features.partner_feed",
+                "features.channel_sync"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A setting",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/{key}/changes": {
+      "get": {
+        "description": "ADM-029. Every change to it, newest first: applied, waiting or refused.",
+        "operationId": "AdminSettings_history",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "reservations.response_hours",
+                "bookings.hold_ttl_seconds",
+                "bookings.hold_limit_per_guest",
+                "leads.first_response_minutes",
+                "search.promoted_max_percent",
+                "subscriptions.baseline_staff_seats",
+                "tracking.raw_retention_hours",
+                "features.referral_tracking",
+                "features.partner_feed",
+                "features.channel_sync"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "applied",
+                "refused"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingChangePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An unknown state, or a bad cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A setting’s history",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "post": {
+        "description": "ADM-028, ADM-029, ADM-032. Exactly one of `value`, `followEnvironment: true` or `restoresChangeId`, with a reason. An `operations` setting changes at once, as its next version. A `money`, `retention` or `legal_compliance` setting waits, `pending`, for a second administrator. A feature switch takes `value: false` alone: it turns its feature off and never on; only the environment turns one on. Read at every use, so a change is in force on every node from the next request.",
+        "operationId": "AdminSettings_change",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "reservations.response_hours",
+                "bookings.hold_ttl_seconds",
+                "bookings.hold_limit_per_guest",
+                "leads.first_response_minutes",
+                "search.promoted_max_percent",
+                "subscriptions.baseline_staff_seats",
+                "tracking.raw_retention_hours",
+                "features.referral_tracking",
+                "features.partner_feed",
+                "features.channel_sync"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingChangeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingChangeViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; STEP_UP_REQUIRED without a fresh step-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such setting, or no such change of it to restore",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SETTING_CHANGE_PENDING while a change to it waits for a decision; CONFLICT to restore a change that was never applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not exactly one of value, followEnvironment and restoresChangeId; a value outside the setting’s range; a switch given anything but false; a missing reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a setting",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/setting-changes": {
+      "get": {
+        "description": "ADM-029. Newest first. `state=pending` is the second administrator’s queue. Administrators.",
+        "operationId": "AdminSettingChanges_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "applied",
+                "refused"
+              ]
+            }
+          },
+          {
+            "name": "key",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reservations.response_hours",
+                "bookings.hold_ttl_seconds",
+                "bookings.hold_limit_per_guest",
+                "leads.first_response_minutes",
+                "search.promoted_max_percent",
+                "subscriptions.baseline_staff_seats",
+                "tracking.raw_retention_hours",
+                "features.referral_tracking",
+                "features.partner_feed",
+                "features.channel_sync"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingChangePageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An unknown state or key, or a bad cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Setting changes",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/setting-changes/{changeId}/approvals": {
+      "post": {
+        "description": "ADM-032, the second person: an administrator who did not ask for it, with a fresh step-up. It becomes the setting’s next version, in force from now.",
+        "operationId": "AdminSettingChanges_approve",
+        "parameters": [
+          {
+            "name": "changeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingChangeDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingChangeViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor; FORBIDDEN for the administrator who asked; STEP_UP_REQUIRED without a fresh step-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already applied or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "changeId is not a UUID, or the reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Apply a change someone else asked for",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/setting-changes/{changeId}/refusals": {
+      "post": {
+        "description": "ADM-032. Any administrator, the one who asked included, which is withdrawing it. It never took effect, and stays in the record.",
+        "operationId": "AdminSettingChanges_refuse",
+        "parameters": [
+          {
+            "name": "changeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingChangeDecisionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingChangeViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already applied or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "changeId is not a UUID, or the reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refuse or withdraw a change",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/feature-flags": {
+      "get": {
+        "description": "ADM-030, ADM-031. Each flag, its gate, whether production refuses to start with it on, whether this deployment’s environment turns it on, and whether a switch has turned it off, by whom and when. A flag is on only while both say so: a switch never turns on what the environment has off.",
+        "operationId": "AdminFeatureFlags_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque. Pass back exactly the `pageInfo.nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Values above the maximum are rejected, not clamped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureFlagPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the administrator role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A bad cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Feature flags",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/cancellation-policies": {
       "post": {
         "description": "By an organization administrator. Its words and refund tiers are version 1. A change is a new version, and every booking keeps the version it was sold under (BOOK-007, BOOK-008).",
@@ -28596,7 +29374,8 @@
               "TRACKING_NOT_PARTICIPANT",
               "TRACKING_TASK_NOT_LIVE",
               "PARTNER_SCOPE_DENIED",
-              "PARTNER_CONTRACT_INACTIVE"
+              "PARTNER_CONTRACT_INACTIVE",
+              "SETTING_CHANGE_PENDING"
             ],
             "example": "VALIDATION_FAILED"
           },
@@ -38309,6 +39088,431 @@
         "required": [
           "outcome",
           "duplicate"
+        ]
+      },
+      "SettingChangeViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "reservations.response_hours",
+              "bookings.hold_ttl_seconds",
+              "bookings.hold_limit_per_guest",
+              "leads.first_response_minutes",
+              "search.promoted_max_percent",
+              "subscriptions.baseline_staff_seats",
+              "tracking.raw_retention_hours",
+              "features.referral_tracking",
+              "features.partner_feed",
+              "features.channel_sync"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true,
+            "description": "The value asked for; null with `followsEnvironment`."
+          },
+          "followsEnvironment": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "secondPersonRequired": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applied",
+              "refused"
+            ]
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "nullable": true,
+            "description": "The version it became, once applied."
+          },
+          "restoresChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "value",
+          "followsEnvironment",
+          "reason",
+          "requestedBy",
+          "requestedAt",
+          "secondPersonRequired",
+          "state",
+          "decidedBy",
+          "decidedAt",
+          "decisionReason",
+          "version",
+          "restoresChangeId"
+        ]
+      },
+      "SettingViewDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "reservations.response_hours",
+              "bookings.hold_ttl_seconds",
+              "bookings.hold_limit_per_guest",
+              "leads.first_response_minutes",
+              "search.promoted_max_percent",
+              "subscriptions.baseline_staff_seats",
+              "tracking.raw_retention_hours",
+              "features.referral_tracking",
+              "features.partner_feed",
+              "features.channel_sync"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "number",
+              "feature_switch"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "operations",
+              "money",
+              "retention",
+              "legal_compliance"
+            ],
+            "description": "A change to `money`, `retention` or `legal_compliance` needs a second administrator."
+          },
+          "description": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "minimum": {
+            "type": "number",
+            "nullable": true
+          },
+          "maximum": {
+            "type": "number",
+            "nullable": true
+          },
+          "nullable": {
+            "type": "boolean"
+          },
+          "environmentValue": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true,
+            "description": "The value from the environment."
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true,
+            "description": "The value in force. A switch reads `false` while it holds its feature off."
+          },
+          "followsEnvironment": {
+            "type": "boolean"
+          },
+          "effective": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true,
+            "description": "For a switch, whether its feature is on now: on in the environment and not switched off."
+          },
+          "version": {
+            "type": "number",
+            "description": "The applied change in force; 0 when none."
+          },
+          "changedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "secondPersonRequired": {
+            "type": "boolean"
+          },
+          "pendingChange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SettingChangeViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "category",
+          "description",
+          "unit",
+          "minimum",
+          "maximum",
+          "nullable",
+          "environmentValue",
+          "value",
+          "followsEnvironment",
+          "effective",
+          "version",
+          "changedBy",
+          "changedAt",
+          "secondPersonRequired",
+          "pendingChange"
+        ]
+      },
+      "SettingPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "SettingChangePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingChangeViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ]
+      },
+      "SettingChangeRequestDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true,
+            "description": "A whole number in the setting’s range; `null` where the setting takes no limit; `false` to turn a switch’s feature off. A switch takes nothing else."
+          },
+          "followEnvironment": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Back to the environment’s value, or for a switch, to what the environment says."
+          },
+          "restoresChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An earlier applied change of this setting, whose value this restores."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Why. Kept with the change and in the audit trail."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "SettingChangeDecisionRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "FeatureFlagViewDto": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "live_tracking",
+              "payments",
+              "guest_payments",
+              "partner_feed",
+              "channel_sync",
+              "referral_tracking",
+              "third_party_ad_tracking"
+            ]
+          },
+          "variable": {
+            "type": "string",
+            "example": "FEATURE_PARTNER_FEED"
+          },
+          "description": {
+            "type": "string"
+          },
+          "gate": {
+            "type": "string",
+            "nullable": true,
+            "example": "GATE-PARTNER"
+          },
+          "refusedInProduction": {
+            "type": "boolean",
+            "description": "Production refuses to start with it on."
+          },
+          "environmentEnabled": {
+            "type": "boolean",
+            "description": "On in this deployment’s environment."
+          },
+          "switchKey": {
+            "type": "string",
+            "enum": [
+              "reservations.response_hours",
+              "bookings.hold_ttl_seconds",
+              "bookings.hold_limit_per_guest",
+              "leads.first_response_minutes",
+              "search.promoted_max_percent",
+              "subscriptions.baseline_staff_seats",
+              "tracking.raw_retention_hours",
+              "features.referral_tracking",
+              "features.partner_feed",
+              "features.channel_sync"
+            ],
+            "nullable": true,
+            "description": "The setting that switches it off at runtime; null when only a deployment does."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "On now: on in the environment and not switched off."
+          },
+          "switchedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "switchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "flag",
+          "variable",
+          "description",
+          "gate",
+          "refusedInProduction",
+          "environmentEnabled",
+          "switchKey",
+          "enabled",
+          "switchedBy",
+          "switchedAt"
+        ]
+      },
+      "FeatureFlagPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureFlagViewDto"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/CursorPageInfoDto"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
         ]
       },
       "CancellationTierDto": {

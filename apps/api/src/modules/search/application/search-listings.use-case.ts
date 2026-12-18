@@ -19,6 +19,7 @@ import { AdDelivery, type Viewer } from '@/modules/advertising/public';
 import { OrganizationScope } from '@/modules/authorization/public';
 import { ListingDirectory, approximateArea } from '@/modules/listings/public';
 import { StaySearch, type StayOffer } from '@/modules/rates/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { haversineMetres, type GeoPoint } from '../domain/geo';
 import type { SearchCriteria } from '../domain/search-criteria';
 import { cursorKey, decodeSearchCursor, encodeSearchCursor } from '../domain/search-cursor';
@@ -149,6 +150,7 @@ export class SearchListingsUseCase {
     private readonly listings: ListingDirectory,
     private readonly advertising: AdDelivery,
     private readonly stays: StaySearch,
+    private readonly settings: PlatformSettings,
   ) {
     this.cursorKey = cursorKey(config.auth.refreshSecret);
   }
@@ -284,7 +286,9 @@ export class SearchListingsUseCase {
     limit: number,
     viewer: Viewer | null,
   ): Promise<Row[]> {
-    const slots = Math.floor((limit * this.config.search.promotedMaxPercent) / 100);
+    // SEA-022: the cap in force now (ADM-028).
+    const cap = await this.settings.wholeNumber('search.promoted_max_percent', manager);
+    const slots = Math.floor((limit * cap) / 100);
     if (slots === 0) {
       return [];
     }

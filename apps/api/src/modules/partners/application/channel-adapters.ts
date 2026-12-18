@@ -9,8 +9,8 @@ import {
 } from '@officialjwise/property-booking-contracts';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { decodeCursor, pageLimit } from '@/common/pagination/cursor';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { PLATFORM_SETTING } from './partner-support';
 
 /**
@@ -41,11 +41,14 @@ const SLOTS: readonly { readonly code: string; readonly reason: string }[] = [
 export class ListChannelAdaptersUseCase {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly authorization: AuthorizationService,
+    private readonly settings: PlatformSettings,
   ) {}
 
-  execute(subject: UserSubject, query: CursorPageQuery): CursorPage<ChannelAdapterView> {
+  async execute(
+    subject: UserSubject,
+    query: CursorPageQuery,
+  ): Promise<CursorPage<ChannelAdapterView>> {
     this.authorization.ensure(subject, Action.PartnerRead, PLATFORM_SETTING);
     const limit = pageLimit(query);
     if (query.cursor !== undefined) {
@@ -54,12 +57,14 @@ export class ListChannelAdaptersUseCase {
       return emptyPage(limit);
     }
     const checkedAt = asIsoDateTime(this.clock.now());
+    // On in the environment and not switched off (ADM-030).
+    const featureEnabled = await this.settings.featureOn('channelSync');
     return {
       items: SLOTS.slice(0, limit).map((slot) => ({
         code: slot.code,
         status: ChannelAdapterStatus.Unconfigured,
         reason: slot.reason,
-        featureEnabled: this.config.features.channelSync,
+        featureEnabled,
         checkedAt,
       })),
       pageInfo: { nextCursor: null, hasNextPage: false, limit },

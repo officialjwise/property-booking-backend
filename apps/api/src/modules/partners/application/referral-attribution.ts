@@ -4,10 +4,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { ReferralConversionKind } from '@officialjwise/property-booking-contracts';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AccountDirectory } from '@/modules/identity/public';
 import { activeMembersAmong } from '@/modules/organizations/public';
 import { OutboxHandlerRegistry, type OutboxEventEntity } from '@/modules/outbox/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { conversionRefusal, lastTouch, termsInForce } from '../domain/referral-rules';
 import { PartnerEntity } from '../infrastructure/partner.entities';
 
@@ -79,9 +79,9 @@ export class ReferralAttribution implements OnModuleInit {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly registry: OutboxHandlerRegistry,
     private readonly accounts: AccountDirectory,
+    private readonly settings: PlatformSettings,
   ) {}
 
   onModuleInit(): void {
@@ -93,7 +93,8 @@ export class ReferralAttribution implements OnModuleInit {
   }
 
   async attribute(conversion: Conversion): Promise<void> {
-    if (!this.config.features.referralTracking) {
+    // On in the environment and not switched off, at the conversion (ADM-030).
+    if (!(await this.settings.featureOn('referralTracking'))) {
       return;
     }
     try {

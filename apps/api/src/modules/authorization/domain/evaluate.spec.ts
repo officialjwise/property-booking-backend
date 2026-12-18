@@ -140,6 +140,10 @@ function ownersResource<A extends Action>(action: A): ResourceFor<A> {
     'impersonation_consent.withdraw': { type: 'support_case', requesterId: OWNER },
     'impersonation.start': { type: 'support_case', requesterId: OWNER },
     'impersonation.end': { type: 'impersonation', startedBy: OWNER },
+    'setting.read': { type: 'platform_setting' },
+    'setting.change': { type: 'platform_setting' },
+    'setting_change.approve': { type: 'setting_change', requestedBy: COLLEAGUE },
+    'setting_change.refuse': { type: 'setting_change', requestedBy: COLLEAGUE },
     'platform_overview.read': { type: 'platform_setting' },
     'person_directory.read': { type: 'platform_setting' },
     'organization_directory.read': { type: 'platform_setting' },
@@ -884,7 +888,7 @@ describe('step-up freshness (ACC-029)', () => {
     expect(isStepUpFresh(signedIn(30, null) as UserSubject, NOW)).toBe(false);
   });
 
-  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee, publishing a subscription plan, managing a partner, and asking for or completing a staff reset of two-step verification', () => {
+  it('is required for exactly the operations ACC-029 and ASVS 3.3.4 name, staff role changes, closure, a person’s own ledger entry, setting a listing fee, publishing a subscription plan, managing a partner, asking for or completing a staff reset of two-step verification, and changing a platform setting or applying someone else’s change', () => {
     expect([...STEP_UP_ACTIONS].sort()).toEqual(
       [
         Action.AccountClose,
@@ -908,6 +912,9 @@ describe('step-up freshness (ACC-029)', () => {
         Action.MfaResetApprove,
         // ADM-025: viewing the site as a user.
         Action.ImpersonationStart,
+        // ADM-028, ADM-032: a platform setting, and a second person's approval of one.
+        Action.SettingChange,
+        Action.SettingChangeApprove,
       ].sort(),
     );
   });
@@ -926,7 +933,9 @@ describe('step-up freshness (ACC-029)', () => {
           action !== Action.PartnerManage &&
           // A support-staff operation on a case, refused openly as noting or
           // assigning one is: the refusal names no case.
-          action !== Action.ImpersonationStart,
+          action !== Action.ImpersonationStart &&
+          action !== Action.SettingChange &&
+          action !== Action.SettingChangeApprove,
       });
     }
   });

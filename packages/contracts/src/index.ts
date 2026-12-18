@@ -44,5 +44,6 @@ export * from './referrals';
 export * from './analytics';
 export * from './back-office';
 export * from './support';
+export * from './settings';
 export * from './notifications';
 export * from './lists';

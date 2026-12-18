@@ -6,6 +6,7 @@ import { FeesModule } from '@/modules/fees/public';
 import { IdentityModule } from '@/modules/identity/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { OutboxModule } from '@/modules/outbox/public';
+import { SettingsModule } from '@/modules/settings/public';
 import { PartnerFeedController } from './api/partner-feed.controller';
 import { PartnerSurfaceGuard } from './api/partner-surface.guard';
 import { PartnersAdminController } from './api/partners-admin.controller';
@@ -62,6 +63,7 @@ import {
     JobsModule,
     ListingsModule,
     OutboxModule,
+    SettingsModule,
   ],
   controllers: [
     PartnerFeedController,

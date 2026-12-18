@@ -59,6 +59,14 @@ export const Action = {
   ImpersonationStart: 'impersonation.start',
   /** ADM-025: end an impersonation early. Whoever started it, or an administrator. */
   ImpersonationEnd: 'impersonation.end',
+  /** ADM-028, ADM-030: read the settings, their history and the feature flags. Administrators. */
+  SettingRead: 'setting.read',
+  /** ADM-028, ADM-029: change a setting, or ask for a change a second person decides. Administrators. */
+  SettingChange: 'setting.change',
+  /** ADM-032: apply a change someone else asked for. An administrator who did not ask. */
+  SettingChangeApprove: 'setting_change.approve',
+  /** ADM-032: refuse a pending change, or withdraw one's own. Administrators. */
+  SettingChangeRefuse: 'setting_change.refuse',
   /** ADM-008, ADM-033: how much of everything there is, and the work waiting. Any staff role. */
   PlatformOverviewRead: 'platform_overview.read',
   /** Find any account. Administrators and support agents. */

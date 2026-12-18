@@ -53,6 +53,15 @@ export interface MfaResetRequestResource {
   readonly platformRoles: readonly PlatformRole[];
 }
 
+/**
+ * A change to a setting waiting for its decision (ADM-032). It carries who
+ * asked, because whoever applies it must be someone else.
+ */
+export interface SettingChangeResource {
+  readonly type: 'setting_change';
+  readonly requestedBy: string;
+}
+
 /** A support case (ADM-024). It carries its requester, who reads it as their own. */
 export interface SupportCaseResource {
   readonly type: 'support_case';
@@ -282,6 +291,7 @@ export type Resource =
   | MfaResetRequestResource
   | SupportCaseResource
   | ImpersonationResource
+  | SettingChangeResource
   | PlatformRoleAssignmentResource
   | OrganizationResource
   | MembershipResource
@@ -330,6 +340,10 @@ export const ACTION_RESOURCE_TYPES = {
   'impersonation_consent.withdraw': 'support_case',
   'impersonation.start': 'support_case',
   'impersonation.end': 'impersonation',
+  'setting.read': 'platform_setting',
+  'setting.change': 'platform_setting',
+  'setting_change.approve': 'setting_change',
+  'setting_change.refuse': 'setting_change',
   'platform_overview.read': 'platform_setting',
   'person_directory.read': 'platform_setting',
   'organization_directory.read': 'platform_setting',

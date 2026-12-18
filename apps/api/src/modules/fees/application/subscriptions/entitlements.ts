@@ -11,8 +11,8 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError } from '@/common/errors/app-error';
-import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { StaffSeats } from '@/modules/organizations/public';
+import { PlatformSettings } from '@/modules/settings/public';
 
 /** What an organization holds at an instant, and where it comes from. */
 export interface HeldEntitlements {
@@ -63,8 +63,8 @@ export class OrganizationEntitlements implements OnModuleInit {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly seats: StaffSeats,
+    private readonly settings: PlatformSettings,
   ) {}
 
   onModuleInit(): void {
@@ -77,14 +77,16 @@ export class OrganizationEntitlements implements OnModuleInit {
   /**
    * With no subscription in force: what every organization had before
    * subscriptions, and none of what they sell. Staff seats are the
-   * operator's `SUBSCRIPTION_BASELINE_STAFF_SEATS`, unlimited when unset.
+   * platform's `subscriptions.baseline_staff_seats` in force now (ADM-028),
+   * from `SUBSCRIPTION_BASELINE_STAFF_SEATS` until it is changed, unlimited
+   * when null.
    */
-  baseline(): Entitlements {
+  baseline(staffSeats: number | null): Entitlements {
     return {
       promotedPlacements: [],
       analyticsDepth: AnalyticsDepth.Basic,
       feedAccess: false,
-      staffSeats: this.config.fees.baselineStaffSeats,
+      staffSeats,
     };
   }
 
@@ -111,11 +113,11 @@ export class OrganizationEntitlements implements OnModuleInit {
         standing: SubscriptionStanding.None,
         coveredUntil: null,
         entitledUntil: null,
-        entitlements: this.baseline(),
+        entitlements: this.baseline(await this.settings.baselineStaffSeats(runner)),
       };
     }
     // A subscription never holds fewer seats than having none would.
-    const baselineSeats = this.config.fees.baselineStaffSeats;
+    const baselineSeats = await this.settings.baselineStaffSeats(runner);
     const staffSeats =
       row.staff_seats === null || baselineSeats === null
         ? null

@@ -6,6 +6,7 @@ import { FeesModule } from '@/modules/fees/public';
 import { LedgerModule } from '@/modules/ledger/public';
 import { ListingsModule } from '@/modules/listings/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
+import { SettingsModule } from '@/modules/settings/public';
 import {
   AdCampaignsController,
   AdPlacementRatesController,
@@ -42,6 +43,7 @@ import {
     LedgerModule,
     ListingsModule,
     OrganizationsModule,
+    SettingsModule,
   ],
   controllers: [AdvertisingPublicController, AdPlacementRatesController, AdCampaignsController],
   providers: [

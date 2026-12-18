@@ -45,6 +45,7 @@ import { ListingDirectory } from '@/modules/listings/public';
 import { scopeOf, withCurrentMemberships } from '@/modules/organizations/public';
 import { StayUnits, bookingReference } from '@/modules/rates/public';
 import { PAYMENT_GATEWAY, type PaymentGateway } from '@/modules/payments/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { BookingTables } from '../infrastructure/booking-tables';
 import {
   BookingEventEntity,
@@ -113,6 +114,7 @@ export class CreateBookingUseCase {
     private readonly allocations: Allocations,
     private readonly notices: ReservationNotices,
     private readonly records: BookingRecords,
+    private readonly settings: PlatformSettings,
   ) {}
 
   async execute(subject: UserSubject, input: CreateBookingRequest): Promise<BookingRecord> {
@@ -200,6 +202,10 @@ export class CreateBookingUseCase {
     if (!listing) {
       throw notFound('Listing');
     }
+    // BOOK-045: the response time in force when the request is made (ADM-028).
+    const responseHours = guestPays
+      ? null
+      : await this.settings.wholeNumber('reservations.response_hours', manager);
     const booking: BookingEntity = {
       id: randomUUID(),
       reference: await this.unusedReference(manager),
@@ -234,9 +240,8 @@ export class CreateBookingUseCase {
       updatedAt: now,
       version: 1,
       collection: guestPays ? PaymentCollection.Platform : PaymentCollection.OffPlatform,
-      respondBy: guestPays
-        ? null
-        : new Date(now.getTime() + this.config.domain.reservationResponseSeconds * 1000),
+      respondBy:
+        responseHours === null ? null : new Date(now.getTime() + responseHours * 3_600_000),
       decidedAt: null,
       decidedByUserId: null,
       decisionReason: null,

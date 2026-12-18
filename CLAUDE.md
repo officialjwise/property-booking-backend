@@ -830,6 +830,35 @@ MSG-029, SEA-005).
 - **Consent is asked for always,** and ADM-027's fraud exception is not built: the person
   is always told.
 
+**Settings and feature switches** (2026-12-18, ADM-028 to ADM-032;
+`docs/requirements/evidence/settings-and-switches.md`).
+
+- **A setting is read at every use, never cached,** through `PlatformSettings` in the
+  settings module's `public.ts`. Its value is its latest applied change, or the
+  environment's while it has none. A new runtime setting goes in `catalogue.ts`, the
+  contract's `SettingKey` and `pmtp_setting_value_valid` together; `catalogue.spec.ts`
+  holds them to each other and to the environment schema.
+- **A feature switch only ever turns a feature off.** A feature is on while its
+  `FEATURE_*` is on and no switch has turned it off. `featureOn` answers `false` for a
+  feature the environment has off before it reads anything, and the database accepts no
+  switch value but `false`. So nothing production refuses at boot can be turned on at
+  runtime: never add a value that turns one on. A flag's variable and reader live in
+  `src/config/feature-flags.ts`, so a flag nothing may act on (ADS-019) is named only in
+  configuration.
+- **Money, retention and legal compliance take two administrators** (ADM-032): the asker
+  never approves (`setting_changes_two_people`), both step up, and the switches count as
+  legal compliance. Whether turning a feature off should take one person is the product
+  owner's question, in the evidence file.
+- **A change is never edited or removed.** Each applied change is its setting's next
+  version, taken under the setting's advisory lock and then the change's row lock, and
+  `pmtp_setting_changes_guard` refuses one out of order. Going back is a new version
+  (`restoresChangeId`, `followEnvironment`).
+- **The settings module imports only audit and authorization,** so every module can read
+  a setting. Keep it that way.
+- Not runtime settings: rate limits, identity's lockout thresholds, the other retention
+  periods. The fee schedule, plans, advertising rates and tax rules keep their own
+  tables, changed by one administrator: also the product owner's question.
+
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 

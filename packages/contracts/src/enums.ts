@@ -653,6 +653,9 @@ export const AuditAction = {
    * the method and the route, never a query string or a body.
    */
   ImpersonationRequest: 'impersonation.request',
+  SettingChangeRequested: 'setting.change_requested',
+  SettingChanged: 'setting.changed',
+  SettingChangeRefused: 'setting.change_refused',
   UserPlatformRoleGranted: 'user.platform_role_granted',
   UserPlatformRoleRevoked: 'user.platform_role_revoked',
   UserProfileUpdated: 'user.profile_updated',

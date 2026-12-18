@@ -27,6 +27,7 @@ import { AccountDirectory } from '@/modules/identity/public';
 import { ListingDirectory, type ListingFacts } from '@/modules/listings/public';
 import { OrganizationQueries } from '@/modules/organizations/public';
 import { OutboxService } from '@/modules/outbox/public';
+import { PlatformSettings } from '@/modules/settings/public';
 import { ENQUIRY_INTENTS, isOpenLead } from '../domain/lead-rules';
 import type {
   EnquiryEntity,
@@ -98,6 +99,7 @@ export class CreateEnquiryUseCase {
     private readonly contact: ContactPolicies,
     private readonly workers: LeadWorkers,
     private readonly outbox: OutboxService,
+    private readonly settings: PlatformSettings,
   ) {}
 
   execute(subject: UserSubject, input: CreateEnquiryInput): Promise<EnquiryRecord> {
@@ -239,8 +241,10 @@ export class CreateEnquiryUseCase {
       { lock: 'pessimistic_write' },
     );
     const assignee = await this.route(manager, scope, listing, settings, now);
+    // LEAD-012: the organization's own time, or the platform's in force now (ADM-028).
     const firstResponseMinutes =
-      settings?.firstResponseMinutes ?? this.config.leads.firstResponseMinutes;
+      settings?.firstResponseMinutes ??
+      (await this.settings.wholeNumber('leads.first_response_minutes', manager));
     const lead = await LeadTables.leads.insert(manager, scope, {
       id: randomUUID(),
       organizationId: listing.organizationId,

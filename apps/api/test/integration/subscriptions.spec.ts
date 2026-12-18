@@ -1741,13 +1741,16 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
         `SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
           WHERE n.nspname = 'public' AND p.prosrc ~* '(subscription|entitlement)' ORDER BY 1`,
       );
-      // Each is a subscription's own: none is called by a supply table's
-      // trigger, which the next query proves.
+      // Each is a subscription's own, but for the settings' validator, which
+      // names the baseline staff seats setting's key and is called by
+      // setting_changes alone (ADM-028). None is called by a supply table's
+      // trigger or constraint, which the next two queries prove.
       expect(functions.map((row) => row.name)).toEqual([
         'pmtp_organization_entitlements',
         'pmtp_organization_subscription_live_covered',
         'pmtp_organization_subscription_upgrade_recorded',
         'pmtp_organization_subscriptions_guard',
+        'pmtp_setting_value_valid',
         'pmtp_subscription_chargeback_reversed',
         'pmtp_subscription_chargeback_upgrade_reinstated',
         'pmtp_subscription_chargebacks_guard',
@@ -1777,6 +1780,23 @@ describe('subscriptions and entitlements (ADS-020 to ADS-026)', () => {
           [[...SUPPLY_TABLES]],
         ),
       ).toEqual([]);
+      expect(
+        await query(
+          `SELECT c.conrelid::regclass::text AS on_table, c.conname
+             FROM pg_constraint c
+            WHERE c.conrelid::regclass::text = ANY ($1)
+              AND pg_get_constraintdef(c.oid) ~* '(subscription|entitlement|pmtp_setting_value_valid)'`,
+          [[...SUPPLY_TABLES]],
+        ),
+      ).toEqual([]);
+      // The validator's one caller.
+      expect(
+        await query(
+          `SELECT c.conrelid::regclass::text AS on_table
+             FROM pg_constraint c
+            WHERE pg_get_constraintdef(c.oid) ~ 'pmtp_setting_value_valid'`,
+        ),
+      ).toEqual([{ on_table: 'setting_changes' }]);
     });
   });
 

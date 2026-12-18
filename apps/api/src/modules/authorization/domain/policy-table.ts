@@ -12,6 +12,7 @@ import { ORGANIZATION_POLICIES } from './policies/organization.policies';
 import { PARTNER_POLICIES } from './policies/partner.policies';
 import { PAYOUT_POLICIES } from './policies/payout.policies';
 import { SEARCH_POLICIES } from './policies/search.policies';
+import { SETTING_POLICIES } from './policies/setting.policies';
 import { STAY_POLICIES } from './policies/stay.policies';
 import { STOREFRONT_POLICIES } from './policies/storefront.policies';
 import { SUBSCRIPTION_POLICIES } from './policies/subscription.policies';
@@ -27,6 +28,7 @@ export const POLICIES: PolicyTable = {
   ...ACCOUNT_POLICIES,
   ...ADMINISTRATION_POLICIES,
   ...SUPPORT_POLICIES,
+  ...SETTING_POLICIES,
   ...ORGANIZATION_POLICIES,
   ...STOREFRONT_POLICIES,
   ...ADVERTISING_POLICIES,

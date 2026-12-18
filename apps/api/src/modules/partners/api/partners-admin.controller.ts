@@ -275,7 +275,7 @@ export class PartnersAdminController {
   channelAdapters(
     @CurrentUser() subject: UserSubject,
     @Query() query: CursorPageQueryDto,
-  ): CursorPage<ChannelAdapterView> {
+  ): Promise<CursorPage<ChannelAdapterView>> {
     return this.listChannelAdapters.execute(subject, query);
   }
 }
