@@ -7,7 +7,10 @@
  *
  * It merges only when every check has passed and GitHub calls the pull
  * request MERGEABLE, and only the head commit those checks ran on
- * (`--match-head-commit`). The commit is `<title> (#<number>)`, with the
+ * (`--match-head-commit`). Every job in `.github/workflows/ci.yml` must be
+ * among those checks, by name: the repository has no branch protection and
+ * so no required checks, and a job whose check had not registered yet would
+ * otherwise not be waited for. The commit is `<title> (#<number>)`, with the
  * body from `--body-file`, or else the bodies of the pull request's commits.
  *
  * **It never deletes a branch itself.** `gh pr merge --delete-branch` does,
@@ -24,14 +27,54 @@
  * runs it against a stub `gh`.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** How long to wait for GitHub to work out whether the pull request merges. */
 const MERGEABLE_ATTEMPTS = 10;
 const MERGEABLE_WAIT_MS = 3_000;
 const PASSED = new Set(['pass', 'skipping']);
+const CI_WORKFLOW = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '.github',
+  'workflows',
+  'ci.yml',
+);
+
+/**
+ * The name each job in the CI workflow reports its check under: its `name:`,
+ * or its key when it has none. Read from the file, so the list cannot drift.
+ */
+export function requiredChecks(workflow) {
+  const names = [];
+  let inJobs = false;
+  let job = null;
+  const flush = () => {
+    if (job) names.push(job.name ?? job.key);
+  };
+  for (const line of workflow.split('\n')) {
+    if (/^\S/.test(line)) {
+      flush();
+      job = null;
+      inJobs = /^jobs:\s*$/.test(line);
+      continue;
+    }
+    if (!inJobs) continue;
+    const key = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (key) {
+      flush();
+      job = { key: key[1], name: null };
+      continue;
+    }
+    const name = /^ {4}name:\s*(.+?)\s*$/.exec(line);
+    if (job && name && job.name === null) job.name = name[1].replace(/^(['"])(.*)\1$/, '$2');
+  }
+  flush();
+  return names;
+}
 
 function stop(message) {
   process.stderr.write(`merge-pr: ${message}\nNothing was merged and no branch was deleted.\n`);
@@ -128,6 +171,16 @@ function main() {
     const list = unfinished.map((check) => `${check.name}: ${check.bucket}`).join(', ');
     stop(`#${number} is not green (${list}). Never merge red.`);
   }
+  const required = requiredChecks(readFileSync(CI_WORKFLOW, 'utf8'));
+  if (required.length === 0) {
+    stop(`no jobs found in ${CI_WORKFLOW}. Never merge before the checks are green.`);
+  }
+  const missing = required.filter((name) => !checks.some((check) => check.name === name));
+  if (missing.length > 0) {
+    stop(
+      `#${number} has no check for ${missing.join(', ')} yet. Never merge before the checks are green.`,
+    );
+  }
 
   const directory = mkdtempSync(join(tmpdir(), 'merge-pr-'));
   let failure = null;
@@ -170,8 +223,14 @@ function main() {
   process.stdout.write(`#${number} merged as ${after.mergeCommit.oid}\n`);
 }
 
-try {
-  main();
-} catch (error) {
-  stop(error.message);
+// Run when executed, not when a test imports `requiredChecks`.
+if (
+  process.argv[1] &&
+  realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+) {
+  try {
+    main();
+  } catch (error) {
+    stop(error.message);
+  }
 }
