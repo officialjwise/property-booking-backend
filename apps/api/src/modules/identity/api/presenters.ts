@@ -143,7 +143,6 @@ export function presentConsentState(states: readonly PurposeState[]): ConsentSta
     termsOfService: present('terms_of_service'),
     privacyNotice: present('privacy_notice'),
     marketingEmail: present('marketing_email'),
-    marketingSms: present('marketing_sms'),
   };
 }
 

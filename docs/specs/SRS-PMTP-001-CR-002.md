@@ -143,6 +143,12 @@ recorded is about SMS, and push needs no SMS provider. MSG-029 therefore keeps p
 push is withdrawn too, a further change request removes it from MSG-029, and MSG-017's
 preferences then choose between in-app and email only.
 
+**Answered on 2026-12-18: push is not withdrawn.** The product owner: SMS was removed
+because it costs money per message and needs a provider, and push is neither. Push is
+not built because no mobile app exists to receive it. That is "not built", not
+"withdrawn". MSG-029 keeps push, MSG-017's preferences keep it, and no further change
+request follows. The question is closed; do not reopen it.
+
 ### Work this creates
 
 Neither item is done by this request.
@@ -151,6 +157,20 @@ Neither item is done by this request.
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stop offering marketing by SMS. `marketing_sms` is a consent purpose in the contracts package (`ConsentPurpose.MarketingSms`), on registration (`auth.dto.ts`), in `GET /me/consents` and in `POST /me/consent-records`. Existing consent records stay as they are: a consent history is evidence and is never edited | A person can today consent to marketing on a channel that will never exist. Removing it from the API is a contract change, announced to the frontend engineer with a version |
 | Remove the `SMS_DRIVER` setting                                                                                                                                                                                                                                                                                       | Nothing reads it to send anything; it only suggests a channel that does not exist                                                                                            |
+
+**Since this request** (recorded beside it, not changing it):
+
+- `SMS_DRIVER` is gone from the configuration schema and `.env.example`.
+- Marketing by SMS is retired (2026-12-18, the product owner): `ConsentPurpose` no longer
+  has it; registration's `marketingSmsConsent` and `GET /me/consents`' `marketingSms` are
+  removed; `POST /me/consent-records` refuses it. Migration `1797590000000-RetireSmsConsent`
+  adds `consent_records_sms_retired`, which refuses a new grant and leaves every earlier
+  record as it was: `GET /me/consent-records` still shows one, as
+  `RetiredConsentPurpose.MarketingSms`, and closing the account still withdraws a grant
+  left standing. A contract change, in the `v0.9.0` release note.
+- The `phone` field stays. It is a contact detail, not an SMS channel, and the leads
+  module's contact detection is built around phone numbers. Removing it would delete a
+  live field because a different feature was cancelled.
 
 ## Revision history
 

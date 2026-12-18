@@ -497,9 +497,13 @@ the baseline to 1.2. This record's findings stand as written; these rows have mo
 
 - **MSG-012 leaves the "provider or gate" list above.** It was there for SMS and push.
   Its successor, MSG-029, waits on the email provider adapter and on push.
-- **One question is left for the product owner:** whether "email is the channel for
+- **One question was left for the product owner:** whether "email is the channel for
   everything" withdraws push as well. CR-002 keeps push in MSG-029, because the decision
   recorded is about SMS.
+  - **Answered on 2026-12-18: push is not withdrawn.** SMS went because it costs money per
+    message and needs a provider; push is neither. Push is not built because no mobile
+    app exists to receive it, which is "not built", not "withdrawn". MSG-029 stays
+    `in-progress` on that account, and the question is closed.
 
 ## Family by family
 

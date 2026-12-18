@@ -3,7 +3,7 @@ import {
   AuditAction,
   ConsentDecision,
   type ConsentCaptureMechanism,
-  type ConsentPurpose,
+  type RecordedConsentPurpose,
 } from '@officialjwise/property-booking-contracts';
 import type { EntityManager } from 'typeorm';
 import { CLOCK, type Clock } from '@/common/clock/clock';
@@ -14,7 +14,8 @@ import { ConsentRecordEntity } from '../../infrastructure/entities/consent-recor
 
 export interface ConsentEntry {
   readonly userId: string;
-  readonly purpose: ConsentPurpose;
+  /** A retired purpose only ever as a withdrawal; the database refuses a grant. */
+  readonly purpose: RecordedConsentPurpose;
   readonly decision: ConsentDecision;
   readonly noticeVersion: string;
   readonly captureMechanism: ConsentCaptureMechanism;

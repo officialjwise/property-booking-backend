@@ -259,7 +259,14 @@ extracted from it and is lossy, so check the PDF before relying on a statement. 
 baseline is 1.2: the PDF plus CR-001 and CR-002. **CR-002 (2026-12-16) withdraws SMS
 entirely:** MSG-012 and ACC-005 are withdrawn, MSG-029 restates the channels as in-app,
 email and push, and email, through a provider adapter, carries everything SMS would have.
-Never build an SMS sender. Whether push goes too is the product owner's open question. On
+Never build an SMS sender. **Push is not withdrawn** (the product owner, 2026-12-18). CR-002
+removed SMS because it costs money per message and needs a provider; push is neither. It
+is not built because no mobile app exists to receive it: that is "not built", never
+"withdrawn", so do not reopen it. **Marketing by SMS is retired** with it: nobody is asked,
+the API refuses it, and the database refuses a new grant (`consent_records_sms_retired`),
+while a grant from before stays as history and closure still ends it. **The `phone` field
+stays:** it is a contact detail, and the leads module's contact detection is built around
+phone numbers. On
 2026-12-14 every matrix row was set against its real statement, and none carries
 reconstructed text any more. A row is `verified` only if its tests prove every clause.
 The record, with every finding:

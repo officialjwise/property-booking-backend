@@ -90,11 +90,6 @@ export class EmailVerificationRequestDto implements EmailVerificationRequest {
   @IsOptional()
   @IsBoolean()
   marketingEmailConsent?: boolean;
-
-  @ApiPropertyOptional({ description: 'Opt-in to marketing SMS. Absent or false records nothing.' })
-  @IsOptional()
-  @IsBoolean()
-  marketingSmsConsent?: boolean;
 }
 
 /* ---------------------------------------------------------------- sessions */

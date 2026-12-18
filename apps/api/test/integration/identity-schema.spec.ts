@@ -285,18 +285,37 @@ describe('identity schema constraints', () => {
       ).rejects.toThrow(/append-only/);
     });
 
+    const record = (purpose: string, decision: string, lawfulBasis: string) =>
+      dataSource.query(
+        `INSERT INTO consent_records (user_id, purpose, decision, lawful_basis, notice_version,
+                                      capture_mechanism, recorded_at, correlation_id)
+         VALUES ($1, $2, $3, $4, '2026-12-01', 'account_settings', now(), 'c')`,
+        [USER, purpose, decision, lawfulBasis],
+      );
+
     it('rests marketing on consent, never on another basis', async () => {
       await insertActiveUser();
 
-      await expect(
-        dataSource.query(
-          `INSERT INTO consent_records (user_id, purpose, decision, lawful_basis, notice_version,
-                                        capture_mechanism, recorded_at, correlation_id)
-           VALUES ($1, 'marketing_sms', 'granted', 'legitimate_interests', '2026-12-01',
-                   'account_settings', now(), 'c')`,
-          [USER],
-        ),
-      ).rejects.toThrow(/consent_records_marketing_is_consent/);
+      // A retired purpose too: its withdrawal is still written, at closure.
+      for (const [purpose, decision] of [
+        ['marketing_email', 'granted'],
+        ['marketing_email', 'withdrawn'],
+        ['marketing_sms', 'withdrawn'],
+      ] as const) {
+        await expect(record(purpose, decision, 'legitimate_interests')).rejects.toThrow(
+          /consent_records_marketing_is_consent/,
+        );
+      }
+    });
+
+    it('refuses a new grant of marketing by SMS, which CR-002 withdrew, and still takes a withdrawal', async () => {
+      await insertActiveUser();
+
+      await expect(record('marketing_sms', 'granted', 'consent')).rejects.toThrow(
+        /consent_records_sms_retired/,
+      );
+      await expect(record('marketing_sms', 'withdrawn', 'consent')).resolves.toBeDefined();
+      await expect(record('marketing_email', 'granted', 'consent')).resolves.toBeDefined();
     });
   });
 

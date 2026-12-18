@@ -14,7 +14,11 @@ import { AppError } from '@/common/errors/app-error';
 import { AuditService } from '@/modules/audit/public';
 import { Action, AuthorizationService, type UserSubject } from '@/modules/authorization/public';
 import { OutboxService } from '@/modules/outbox/public';
-import { isAccountConsentPurpose, isWithdrawable } from '../../domain/account';
+import {
+  isAccountConsentPurpose,
+  isRetiredConsentPurpose,
+  isWithdrawable,
+} from '../../domain/account';
 import { UserCredentialEntity } from '../../infrastructure/entities/user-credential.entity';
 import { UserEntity } from '../../infrastructure/entities/user.entity';
 import { UserPhotoEntity } from '../../infrastructure/entities/user-photo.entity';
@@ -120,12 +124,16 @@ export class CloseAccountUseCase {
     return photo.storageKey;
   }
 
-  /** Whatever rests on consent and is still granted ends, as a new record (ACC-034). */
+  /**
+   * Whatever rests on consent and is still granted ends, as a new record
+   * (ACC-034). That includes a grant of a retired purpose made before it was
+   * retired: nobody can grant one now, but one left standing still ends here.
+   */
   private async withdrawConsent(manager: EntityManager, userId: string): Promise<string[]> {
     const withdrawn: string[] = [];
     for (const [purpose, latest] of await latestDecisions(manager, userId)) {
       if (
-        isAccountConsentPurpose(purpose) &&
+        (isAccountConsentPurpose(purpose) || isRetiredConsentPurpose(purpose)) &&
         isWithdrawable(purpose) &&
         latest.decision === ConsentDecision.Granted
       ) {

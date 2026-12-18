@@ -1,8 +1,8 @@
 import type {
   ConsentCaptureMechanism,
   ConsentDecision,
-  ConsentPurpose,
   LawfulBasis,
+  RecordedConsentPurpose,
 } from '@officialjwise/property-booking-contracts';
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
@@ -19,7 +19,7 @@ export class ConsentRecordEntity {
   userId!: string;
 
   @Column({ type: 'text' })
-  purpose!: ConsentPurpose;
+  purpose!: RecordedConsentPurpose;
 
   @Column({ type: 'text' })
   decision!: ConsentDecision;

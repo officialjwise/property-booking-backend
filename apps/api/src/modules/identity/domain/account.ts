@@ -1,8 +1,10 @@
 import {
   ConsentPurpose,
   LawfulBasis,
+  RetiredConsentPurpose,
   UserStatus,
   type LawfulBasis as LawfulBasisValue,
+  type RecordedConsentPurpose,
 } from '@officialjwise/property-booking-contracts';
 
 /**
@@ -30,13 +32,14 @@ export function canTransition(from: UserStatus, to: UserStatus): boolean {
  * duty to inform; marketing and location sharing are consent and nothing
  * else, which is what makes them withdrawable on their own.
  */
-export const LAWFUL_BASIS_BY_PURPOSE: Readonly<Record<ConsentPurpose, LawfulBasisValue>> = {
-  [ConsentPurpose.TermsOfService]: LawfulBasis.Contract,
-  [ConsentPurpose.PrivacyNotice]: LawfulBasis.LegalObligation,
-  [ConsentPurpose.MarketingEmail]: LawfulBasis.Consent,
-  [ConsentPurpose.MarketingSms]: LawfulBasis.Consent,
-  [ConsentPurpose.LocationSharing]: LawfulBasis.Consent,
-};
+export const LAWFUL_BASIS_BY_PURPOSE: Readonly<Record<RecordedConsentPurpose, LawfulBasisValue>> =
+  {
+    [ConsentPurpose.TermsOfService]: LawfulBasis.Contract,
+    [ConsentPurpose.PrivacyNotice]: LawfulBasis.LegalObligation,
+    [ConsentPurpose.MarketingEmail]: LawfulBasis.Consent,
+    [ConsentPurpose.LocationSharing]: LawfulBasis.Consent,
+    [RetiredConsentPurpose.MarketingSms]: LawfulBasis.Consent,
+  };
 
 export const DEFAULT_LOCALE = 'en-GH';
 
@@ -48,12 +51,26 @@ export const ACCOUNT_CONSENT_PURPOSES = [
   ConsentPurpose.TermsOfService,
   ConsentPurpose.PrivacyNotice,
   ConsentPurpose.MarketingEmail,
-  ConsentPurpose.MarketingSms,
 ] as const;
 export type AccountConsentPurpose = (typeof ACCOUNT_CONSENT_PURPOSES)[number];
 
-export function isAccountConsentPurpose(purpose: ConsentPurpose): purpose is AccountConsentPurpose {
-  return (ACCOUNT_CONSENT_PURPOSES as readonly ConsentPurpose[]).includes(purpose);
+export function isAccountConsentPurpose(
+  purpose: RecordedConsentPurpose,
+): purpose is AccountConsentPurpose {
+  return (ACCOUNT_CONSENT_PURPOSES as readonly RecordedConsentPurpose[]).includes(purpose);
+}
+
+/**
+ * Marketing by SMS, retired when CR-002 withdrew SMS. Nobody is asked for it,
+ * and the database refuses a new grant (`consent_records_sms_retired`). A grant
+ * made before then is history, and closing the account still ends it.
+ */
+export function isRetiredConsentPurpose(
+  purpose: RecordedConsentPurpose,
+): purpose is RetiredConsentPurpose {
+  return (Object.values(RetiredConsentPurpose) as readonly RecordedConsentPurpose[]).includes(
+    purpose,
+  );
 }
 
 /**
@@ -61,6 +78,6 @@ export function isAccountConsentPurpose(purpose: ConsentPurpose): purpose is Acc
  * are a contract and the privacy notice a duty to inform: both end only with
  * the account, so withdrawing marketing never touches the service.
  */
-export function isWithdrawable(purpose: ConsentPurpose): boolean {
+export function isWithdrawable(purpose: RecordedConsentPurpose): boolean {
   return LAWFUL_BASIS_BY_PURPOSE[purpose] === LawfulBasis.Consent;
 }

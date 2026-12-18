@@ -1,4 +1,4 @@
-import type { ConsentPurpose } from '@officialjwise/property-booking-contracts';
+import type { RecordedConsentPurpose } from '@officialjwise/property-booking-contracts';
 import type { EntityManager } from 'typeorm';
 import { ConsentRecordEntity } from '../../infrastructure/entities/consent-record.entity';
 
@@ -10,7 +10,7 @@ import { ConsentRecordEntity } from '../../infrastructure/entities/consent-recor
 export async function latestDecisions(
   manager: EntityManager,
   userId: string,
-): Promise<ReadonlyMap<ConsentPurpose, ConsentRecordEntity>> {
+): Promise<ReadonlyMap<RecordedConsentPurpose, ConsentRecordEntity>> {
   const rows = await manager
     .getRepository(ConsentRecordEntity)
     .createQueryBuilder('record')

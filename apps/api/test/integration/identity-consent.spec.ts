@@ -5,6 +5,7 @@ import {
   ConsentPurpose,
   ErrorCode,
   LawfulBasis,
+  RetiredConsentPurpose,
   type ConsentDecisionRequest,
 } from '@officialjwise/property-booking-contracts';
 import type { FindOptionsWhere } from 'typeorm';
@@ -18,7 +19,12 @@ import { ConsentRecordEntity } from '../../src/modules/identity/infrastructure/e
 import { UserEntity } from '../../src/modules/identity/infrastructure/entities/user.entity';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
-import { createActiveUser, signIn, subjectOf } from '../support/identity-flows';
+import {
+  createActiveUser,
+  grantSmsMarketingBeforeRetirement,
+  signIn,
+  subjectOf,
+} from '../support/identity-flows';
 
 /** ACC-032 to ACC-035, PLT-002 for consent. */
 describe('consent', () => {
@@ -81,14 +87,8 @@ describe('consent', () => {
       lawfulBasis: LawfulBasis.Consent,
       isWithdrawable: true,
     });
-    expect(state.marketingSms).toEqual({
-      decision: null,
-      noticeVersion: null,
-      decidedAt: null,
-      lawfulBasis: LawfulBasis.Consent,
-      currentNoticeVersion: harness.config.legal.marketingNoticeVersion,
-      isWithdrawable: true,
-    });
+    // Marketing by SMS is retired (CR-002): it is never asked for, so never shown.
+    expect(Object.keys(state)).toEqual(['termsOfService', 'privacyNotice', 'marketingEmail']);
   });
 
   it('withdraws marketing as a new record, leaving the grant and the service untouched (ACC-033, ACC-034)', async () => {
@@ -218,6 +218,27 @@ describe('consent', () => {
     await expect(list.execute(subject, { cursor: 'bm90LWEtY3Vyc29y' })).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,
     });
+  });
+
+  it('keeps a grant of marketing by SMS from before its retirement as history, never as a choice, and takes no new one (CR-002)', async () => {
+    const { userId, subject } = await person('sms@example.test');
+    await grantSmsMarketingBeforeRetirement(harness.dataSource, userId);
+
+    const history = await use(ListConsentRecordsUseCase).execute(subject, { limit: 10 });
+    expect(history.items.map((item) => [item.purpose, item.decision])).toContainEqual([
+      RetiredConsentPurpose.MarketingSms,
+      ConsentDecision.Granted,
+    ]);
+    expect(Object.keys(await stateOf(subject))).not.toContain('marketingSms');
+
+    const before = await count(ConsentRecordEntity, { userId });
+    await expect(
+      decide(subject, {
+        ...marketing(ConsentDecision.Granted),
+        purpose: RetiredConsentPurpose.MarketingSms as unknown as ConsentPurpose,
+      }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(await count(ConsentRecordEntity, { userId })).toBe(before);
   });
 
   it('lets an impersonating support agent look, never decide', async () => {

@@ -2,8 +2,9 @@
 
 What a person is told, and where (MSG-013, MSG-015, MSG-016, MSG-018, MSG-020, MSG-029).
 
-There are two channels: in the app, and email. SMS was withdrawn by CR-002, and push is
-the product owner's open question. Every notification below is transactional. None is
+There are two channels: in the app, and email. SMS was withdrawn by CR-002. Push is not
+withdrawn (the product owner, 2026-12-18), but it is not built, because no mobile app
+exists to receive it. Every notification below is transactional. None is
 marketing, and none can be switched off.
 
 ## In the app

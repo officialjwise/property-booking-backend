@@ -4,12 +4,14 @@ import {
   ConsentDecision,
   ConsentPurpose,
   LawfulBasis,
+  RetiredConsentPurpose,
   type ConsentDecisionRequest,
   type ConsentRecordView,
   type ConsentState,
   type ConsentStateResponse,
   type CursorPage,
   type IsoDateTime,
+  type RecordedConsentPurpose,
   type Uuid,
 } from '@officialjwise/property-booking-contracts';
 import { IsIn } from 'class-validator';
@@ -54,17 +56,19 @@ export class ConsentStateResponseDto implements ConsentStateResponse {
 
   @ApiProperty({ type: ConsentStateDto })
   marketingEmail!: ConsentStateDto;
-
-  @ApiProperty({ type: ConsentStateDto })
-  marketingSms!: ConsentStateDto;
 }
 
 export class ConsentRecordViewDto implements ConsentRecordView {
   @ApiProperty({ format: 'uuid' })
   id!: Uuid;
 
-  @ApiProperty({ enum: Object.values(ConsentPurpose) })
-  purpose!: ConsentPurpose;
+  @ApiProperty({
+    enum: [...Object.values(ConsentPurpose), ...Object.values(RetiredConsentPurpose)],
+    description:
+      '`marketing_sms` is retired: SMS was withdrawn (CR-002). It appears only in a decision ' +
+      'made before then. Show it as history; never offer it.',
+  })
+  purpose!: RecordedConsentPurpose;
 
   @ApiProperty({ enum: Object.values(ConsentDecision) })
   decision!: ConsentDecision;
@@ -96,7 +100,6 @@ export class ConsentDecisionRequestDto implements ConsentDecisionRequest {
       ConsentPurpose.TermsOfService,
       ConsentPurpose.PrivacyNotice,
       ConsentPurpose.MarketingEmail,
-      ConsentPurpose.MarketingSms,
     ],
   })
   @IsIn(Object.values(ConsentPurpose))

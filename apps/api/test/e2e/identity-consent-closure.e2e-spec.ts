@@ -21,6 +21,8 @@ import {
   userIdOf,
   type HttpHarness,
 } from '../support/http-harness';
+import { PASSWORD } from '../support/identity-flows';
+import { latestLinkToken } from '../support/identity-harness';
 
 /** Consent and closure over HTTP, as a client drives them. ACC-032 to ACC-037. */
 describe('consent and closure (e2e)', () => {
@@ -147,13 +149,14 @@ describe('consent and closure (e2e)', () => {
     const auth = bearer(await signInOverHttp(harness, 'strict@example.test'));
     const notices = await legalNotices(harness);
     const valid = {
-      purpose: ConsentPurpose.MarketingSms,
+      purpose: ConsentPurpose.MarketingEmail,
       decision: ConsentDecision.Granted,
       noticeVersion: notices.marketing.version,
     };
 
     for (const body of [
       { ...valid, purpose: 'everything' },
+      { ...valid, purpose: 'marketing_sms' },
       { ...valid, decision: 'maybe' },
       { ...valid, userId: '00000000-0000-4000-8000-000000000001' },
       { purpose: valid.purpose, decision: valid.decision },
@@ -164,6 +167,47 @@ describe('consent and closure (e2e)', () => {
         .send(body)
         .expect(422);
     }
+  });
+
+  it('offers marketing by SMS nowhere, and keeps the phone field (CR-002)', async () => {
+    const email = 'no-sms@example.test';
+    await http().post(api('/auth/registrations')).send({ email }).expect(202);
+    await harness.deliverOutbox();
+    const notices = await legalNotices(harness);
+    const verification = {
+      token: latestLinkToken(harness.mail, email, 'email_verification'),
+      password: PASSWORD,
+      displayName: 'Test Person',
+      phone: '+233201234567',
+      acceptedTermsVersion: notices.termsOfService.version,
+      acceptedPrivacyVersion: notices.privacyNotice.version,
+    };
+
+    const refused = await http()
+      .post(api('/auth/email-verifications'))
+      .send({ ...verification, marketingSmsConsent: true })
+      .expect(422);
+    expect(refused.body.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+    await http().post(api('/auth/email-verifications')).send(verification).expect(204);
+
+    const auth = bearer(await signInOverHttp(harness, email));
+    const me = await http().get(api('/me')).set('Authorization', auth).expect(200);
+    expect(me.body.phone).toBe('+233201234567');
+    const state = await http().get(api('/me/consents')).set('Authorization', auth).expect(200);
+    expect(Object.keys(state.body as ConsentStateResponse)).toEqual([
+      'termsOfService',
+      'privacyNotice',
+      'marketingEmail',
+    ]);
+    await http()
+      .post(api('/me/consent-records'))
+      .set('Authorization', auth)
+      .send({
+        purpose: 'marketing_sms',
+        decision: ConsentDecision.Granted,
+        noticeVersion: notices.marketing.version,
+      })
+      .expect(422);
   });
 
   it('never shows another person’s consent records', async () => {
