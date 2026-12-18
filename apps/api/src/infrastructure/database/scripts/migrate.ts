@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import '@/config/load-env';
 import { DataSource } from 'typeorm';
+import { useStandaloneLogger } from '@/common/logging/standalone-logger';
 import { buildDataSourceOptions } from '../data-source';
 
 /**
@@ -12,6 +13,7 @@ import { buildDataSourceOptions } from '../data-source';
  * is also cross-platform, where an inline `TS_NODE_PROJECT=` prefix is not.
  */
 async function main(): Promise<void> {
+  useStandaloneLogger();
   const dataSource = new DataSource(buildDataSourceOptions());
   await dataSource.initialize();
 
