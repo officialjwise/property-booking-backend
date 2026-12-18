@@ -10,7 +10,8 @@ import {
   type ApiErrorDetail,
   type CreatePropertyRequest,
   type CursorPage,
-  type CursorPageQuery,
+  isUuid,
+  type OrganizationPropertiesQuery,
   type LandDetailsInput,
   type StructuredAddressInput,
   type UpdatePropertyRequest,
@@ -19,6 +20,7 @@ import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, conflict, notFound, validationFailed } from '@/common/errors/app-error';
+import { containing } from '@/common/database/text-match';
 import { keysetPage, pageLimit, toCursorPage } from '@/common/pagination/cursor';
 import { AuditService } from '@/modules/audit/public';
 import {
@@ -396,21 +398,29 @@ export class ListPropertiesUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: OrganizationPropertiesQuery,
   ): Promise<CursorPage<PropertyEntity>> {
     this.authorization.ensure(subject, Action.PropertyList, {
       type: 'organization',
       id: organizationId,
     });
     const scope = scopeOf(subject, CATALOGUE_STAFF_READERS).narrowTo(organizationId);
-    const rows = await keysetPage(
-      PropertyTables.properties
-        .createQueryBuilder(this.dataSource.manager, scope, 'property')
-        .andWhere('property.archivedAt IS NULL'),
-      'property',
-      'createdAt',
-      query,
-    ).getMany();
+    const builder = PropertyTables.properties
+      .createQueryBuilder(this.dataSource.manager, scope, 'property')
+      .andWhere('property.archivedAt IS NULL');
+    if (query.query !== undefined) {
+      if (isUuid(query.query)) {
+        builder.andWhere('property.id = :propertyId', { propertyId: query.query });
+      } else {
+        // The address as it reads, so "12 Oxford" finds number 12 on Oxford Street.
+        builder.andWhere(
+          "concat_ws(' ', property.houseNumber, property.streetLine, property.streetLine2, " +
+            'property.locality, property.postalCode, property.nationalAddressCode) ILIKE :address',
+          { address: containing(query.query) },
+        );
+      }
+    }
+    const rows = await keysetPage(builder, 'property', 'createdAt', query).getMany();
     return toCursorPage(
       rows,
       pageLimit(query),

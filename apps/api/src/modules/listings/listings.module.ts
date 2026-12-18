@@ -9,6 +9,7 @@ import { OutboxModule } from '@/modules/outbox/public';
 import { PropertiesModule } from '@/modules/properties/public';
 import { ListingReviewsController } from './api/listing-reviews.controller';
 import { AdminListingsController } from './api/admin-listings.controller';
+import { ListingCounts } from './application/listing-counts';
 import { StaffListings } from './application/staff-listings';
 import { ListingsController } from './api/listings.controller';
 import { PublishedListingsController } from './api/published-listings.controller';
@@ -73,6 +74,7 @@ import {
     PublishedListingsController,
   ],
   providers: [
+    ListingCounts,
     StaffListings,
     ListingLifecycle,
     ListingDirectory,
@@ -105,6 +107,7 @@ import {
     ListListingRevisionsUseCase,
   ],
   exports: [
+    ListingCounts,
     StaffListings,
     ListingLifecycle,
     ListingDirectory,

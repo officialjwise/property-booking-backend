@@ -14,6 +14,7 @@ import {
   PlatformRole,
   type AdDeliveryStop,
   type CursorPage,
+  type AdCampaignsQuery,
   type CursorPageQuery,
 } from '@officialjwise/property-booking-contracts';
 import { DataSource, In, type EntityManager } from 'typeorm';
@@ -513,23 +514,22 @@ export class ListAdCampaignsUseCase {
   async execute(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: AdCampaignsQuery,
   ): Promise<CursorPage<AdCampaignRecord>> {
     this.authorization.ensure(subject, Action.AdCampaignRead, {
       type: 'organization',
       id: organizationId,
     });
     const manager = this.dataSource.manager;
-    const rows = await keysetPage(
-      AdvertisingTables.campaigns.createQueryBuilder(
-        manager,
-        scopeOf(subject, ADVERTISING_STAFF).narrowTo(organizationId),
-        'campaign',
-      ),
+    const builder = AdvertisingTables.campaigns.createQueryBuilder(
+      manager,
+      scopeOf(subject, ADVERTISING_STAFF).narrowTo(organizationId),
       'campaign',
-      'createdAt',
-      query,
-    ).getMany();
+    );
+    if (query.state !== undefined) {
+      builder.andWhere('campaign.state IN (:...states)', { states: query.state });
+    }
+    const rows = await keysetPage(builder, 'campaign', 'createdAt', query).getMany();
     const limit = pageLimit(query);
     const records = await recordsOf(
       manager,

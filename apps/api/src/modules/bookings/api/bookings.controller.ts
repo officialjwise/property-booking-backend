@@ -58,6 +58,7 @@ import { ListReconciliationItemsUseCase } from '../application/reconciliation.us
 import { DecideReservationUseCase } from '../application/reservation.use-cases';
 import {
   BookingEventPageDto,
+  BookingListQueryDto,
   BookingPageDto,
   BookingReceiptViewDto,
   BookingViewDto,
@@ -257,7 +258,7 @@ export class BookingsController {
   @ApiErrors(INVALID)
   async listMyBookings(
     @CurrentUser() subject: UserSubject,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: BookingListQueryDto,
   ): Promise<CursorPage<BookingView>> {
     const page = await this.listMine.execute(subject, query);
     return { items: page.items.map(presentBooking), pageInfo: page.pageInfo };
@@ -271,7 +272,7 @@ export class BookingsController {
   async listOrganizationBookings(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: BookingListQueryDto,
   ): Promise<CursorPage<BookingView>> {
     const page = await this.listOrganization.execute(subject, organizationId, query);
     return { items: page.items.map(presentBooking), pageInfo: page.pageInfo };

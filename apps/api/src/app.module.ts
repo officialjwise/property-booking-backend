@@ -39,6 +39,7 @@ import { StorefrontsModule } from './modules/storefronts/public';
 import { AdvertisingModule } from './modules/advertising/public';
 import { AnalyticsModule } from './modules/analytics/public';
 import { BackOfficeModule } from './modules/backoffice/public';
+import { DashboardsModule } from './modules/dashboards/public';
 import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
 
 /**
@@ -116,6 +117,7 @@ import { PartnerSurfaceGuard, PartnersModule } from './modules/partners/public';
     PartnersModule,
     AnalyticsModule,
     BackOfficeModule,
+    DashboardsModule,
     HealthModule,
   ],
   providers: [

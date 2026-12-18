@@ -21,6 +21,7 @@ import {
   PlatformRole,
   type AccountStatusChangeResponse,
   type CursorPage,
+  type PersonDetailView,
   type PersonView,
   type PlatformRoleAssignmentView,
 } from '@officialjwise/property-booking-contracts';
@@ -43,12 +44,18 @@ import {
   AccountStatusChangeRequestDto,
   AccountStatusChangeResponseDto,
   PeopleQueryDto,
+  PersonDetailViewDto,
   PersonPageDto,
   PlatformRoleAssignmentViewDto,
   PlatformRoleGrantRequestDto,
 } from './dto/administration.dto';
 import { Origin } from './origin.decorator';
-import { presentAccountStatusChange, presentPerson, presentRoleAssignment } from './presenters';
+import {
+  presentAccountStatusChange,
+  presentPerson,
+  presentPersonDetail,
+  presentRoleAssignment,
+} from './presenters';
 
 /**
  * The `role` path parameter's type, under a name with no runtime value. Typed
@@ -100,6 +107,25 @@ export class AdminUsersController {
   ): Promise<CursorPage<PersonView>> {
     const page = await this.people.list(subject, query);
     return { items: page.items.map(presentPerson), pageInfo: { ...page.pageInfo } };
+  }
+
+  @Get(':userId')
+  @Roles(PlatformRole.Administrator, PlatformRole.SupportAgent)
+  @ApiOperation({
+    summary: 'One person',
+    description:
+      'One account, with when it last signed in and how many sessions it has open, for a page that survives ' +
+      'a reload. The same staff as the list. Its organizations are `GET /admin/organizations?memberId=`, its ' +
+      'reservations `GET /admin/bookings?guestUserId=`, and what it did `GET /admin/audit-events?actorId=`.',
+  })
+  @ApiParam({ name: 'userId', format: 'uuid' })
+  @ApiOkResponse({ type: PersonDetailViewDto })
+  @ApiErrors(STAFF_REFUSALS, [404, 'No such account'], [422, 'userId is not a UUID'])
+  async findOne(
+    @CurrentUser() subject: UserSubject,
+    @Param('userId', uuidParam('userId')) userId: string,
+  ): Promise<PersonDetailView> {
+    return presentPersonDetail(await this.people.findOne(subject, userId));
   }
 
   @Post(':userId/suspensions')

@@ -38,7 +38,7 @@ import type {
 import { LeadTables } from '../infrastructure/lead-tables';
 import { LeadWorkers, leadResource, participantScope, recordLeadEvent } from './lead-support';
 
-const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
+export const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
 
 export interface LeadRecord {
   readonly lead: LeadEntity;

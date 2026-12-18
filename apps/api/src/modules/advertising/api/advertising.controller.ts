@@ -41,6 +41,7 @@ import {
 import {
   AdCampaignBillPageDto,
   AdCampaignPageDto,
+  AdCampaignsQueryDto,
   AdCampaignViewDto,
   AdClickRequestDto,
   AdClickResultDto,
@@ -219,17 +220,18 @@ export class AdCampaignsController {
     summary: 'The organization’s campaigns, newest first',
     description:
       'Members, and platform administrators, finance and support. Each with whether it is delivering now and ' +
-      'every reason it is not, and what it has delivered, spent and been billed.',
+      'every reason it is not, and what it has delivered, spent and been billed. Filter by state, several at ' +
+      'once.',
   })
   @ApiOkResponse({ type: AdCampaignPageDto })
   @ApiErrors(
     [404, 'No such organization, or not one you may see'],
-    [422, 'A malformed cursor or limit'],
+    [422, 'An unknown state, or a malformed cursor or limit'],
   )
   async index(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: AdCampaignsQueryDto,
   ): Promise<CursorPage<AdCampaignView>> {
     const page = await this.list.execute(subject, organizationId, query);
     return { items: page.items.map(presentCampaign), pageInfo: page.pageInfo };

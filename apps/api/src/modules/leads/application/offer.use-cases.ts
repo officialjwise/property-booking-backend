@@ -10,10 +10,10 @@ import {
   PlatformRole,
   isCurrencyCode,
   type CursorPage,
-  type CursorPageQuery,
+  type OffersQuery,
   type Money,
 } from '@officialjwise/property-booking-contracts';
-import { DataSource, In, type EntityManager } from 'typeorm';
+import { Brackets, DataSource, In, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { CLOCK, type Clock } from '@/common/clock/clock';
 import { AppError, conflict, notFound, validationFailed } from '@/common/errors/app-error';
@@ -42,7 +42,7 @@ import { publicListing } from './enquiry.use-cases';
 import { LeadDirectory } from './lead-directory';
 import { participantScope } from './lead-support';
 
-const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
+export const STAFF_READERS = [PlatformRole.Administrator, PlatformRole.SupportAgent];
 
 /** An offer, with what answered it and the notice it was accepted under. */
 export interface OfferRecord {
@@ -511,7 +511,7 @@ export class ListOffersUseCase {
   async forOrganization(
     subject: UserSubject,
     organizationId: string,
-    query: CursorPageQuery,
+    query: OffersQuery,
   ): Promise<CursorPage<OfferRecord>> {
     this.authorization.ensure(subject, Action.OfferList, {
       type: 'organization',
@@ -525,20 +525,27 @@ export class ListOffersUseCase {
     return this.page(scope, query, null);
   }
 
-  async mine(subject: UserSubject, query: CursorPageQuery): Promise<CursorPage<OfferRecord>> {
+  async mine(subject: UserSubject, query: OffersQuery): Promise<CursorPage<OfferRecord>> {
     this.authorization.ensure(subject, Action.OfferListOwn, { type: 'user', id: subject.userId });
     return this.page(participantScope(), query, subject.userId);
   }
 
   private page(
     scope: OrganizationScope,
-    query: CursorPageQuery,
+    query: OffersQuery,
     offerorUserId: string | null,
   ): Promise<CursorPage<OfferRecord>> {
     return this.dataSource.transaction(async (manager) => {
+      const now = this.clock.now();
       const builder = LeadTables.offers.createQueryBuilder(manager, scope, 'offer');
       if (offerorUserId) {
         builder.andWhere('offer.offerorUserId = :offeror', { offeror: offerorUserId });
+      }
+      if (query.status !== undefined) {
+        whereOfferStatusIn(builder, 'offer', query.status, now);
+      }
+      if (query.listingId !== undefined) {
+        builder.andWhere('offer.listingId = :listingId', { listingId: query.listingId });
       }
       const rows = await keysetPage(builder, 'offer', 'createdAt', query).getMany();
       const page = toCursorPage(
@@ -547,7 +554,6 @@ export class ListOffersUseCase {
         (row) => ({ at: row.createdAt, id: row.id }),
         (row) => row,
       );
-      const now = this.clock.now();
       const items: OfferRecord[] = [];
       for (const offer of page.items) {
         items.push(await recordOf(manager, offer, now));
@@ -555,6 +561,49 @@ export class ListOffersUseCase {
       return { items, pageInfo: page.pageInfo };
     });
   }
+}
+
+/**
+ * Offers whose status at `now` is one of `statuses`: `offerStatusAt` in SQL,
+ * so a filter and the status it shows always agree. An open offer past its
+ * expiry is `lapsed` before the sweep records it, and is then no longer
+ * `submitted` or `under_consideration`.
+ */
+export function whereOfferStatusIn(
+  builder: SelectQueryBuilder<OfferEntity>,
+  alias: string,
+  statuses: readonly OfferStatus[],
+  now: Date,
+): SelectQueryBuilder<OfferEntity> {
+  const open = statuses.filter((status) => OPEN_OFFER_STATUSES.includes(status));
+  const settled = statuses.filter(
+    (status) => !OPEN_OFFER_STATUSES.includes(status) && status !== OfferStatus.Lapsed,
+  );
+  return builder.andWhere(
+    new Brackets((any) => {
+      any.where('false');
+      if (settled.length > 0) {
+        any.orWhere(`${alias}.status IN (:...offerSettled)`, { offerSettled: settled });
+      }
+      if (open.length > 0) {
+        any.orWhere(`(${alias}.status IN (:...offerOpen) AND ${alias}.expiresAt > :offerNow)`, {
+          offerOpen: open,
+          offerNow: now,
+        });
+      }
+      if (statuses.includes(OfferStatus.Lapsed)) {
+        any.orWhere(
+          `(${alias}.status = :offerLapsed OR ` +
+            `(${alias}.status IN (:...offerOpenAll) AND ${alias}.expiresAt <= :offerNow))`,
+          {
+            offerLapsed: OfferStatus.Lapsed,
+            offerOpenAll: [...OPEN_OFFER_STATUSES],
+            offerNow: now,
+          },
+        );
+      }
+    }),
+  );
 }
 
 /**

@@ -2048,6 +2048,84 @@
         ]
       }
     },
+    "/api/v1/admin/users/{userId}": {
+      "get": {
+        "description": "One account, with when it last signed in and how many sessions it has open, for a page that survives a reload. The same staff as the list. Its organizations are `GET /admin/organizations?memberId=`, its reservations `GET /admin/bookings?guestUserId=`, and what it did `GET /admin/audit-events?actorId=`.",
+        "operationId": "AdminUsers_findOne",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetailViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without the role; MFA_ENROLMENT_REQUIRED when the role is held but this session is not multi-factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "userId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One person",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/admin/users/{userId}/suspensions": {
       "post": {
         "description": "Ends every session on the account at once and refuses sign-in until reinstated. Support agents may suspend ordinary accounts; a staff account needs an administrator. The person is told by email; the reason goes to the audit trail only.",
@@ -3431,7 +3509,7 @@
     },
     "/api/v1/organizations/{organizationId}/memberships": {
       "get": {
-        "description": "Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated.",
+        "description": "Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated. Filter by role, several at once.",
         "operationId": "OrganizationMembers_members",
         "parameters": [
           {
@@ -3461,6 +3539,25 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated, any of: org_administrator, org_agent, org_finance, org_read_only.",
+            "schema": {
+              "example": "org_agent,org_administrator",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "org_administrator",
+                  "org_agent",
+                  "org_finance",
+                  "org_read_only"
+                ]
+              }
             }
           }
         ],
@@ -3496,7 +3593,7 @@
             }
           },
           "422": {
-            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "description": "organizationId is not a UUID, an unknown role, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -6531,7 +6628,7 @@
         ]
       },
       "get": {
-        "description": "Not archived. Newest first.",
+        "description": "Not archived. Newest first. Search by any part of the address.",
         "operationId": "Properties_list",
         "parameters": [
           {
@@ -6561,6 +6658,18 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Part of the address as it reads: house number, street, locality, postal code or national address code. Or a whole property id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "Oxford Street",
+              "type": "string"
             }
           }
         ],
@@ -6596,7 +6705,7 @@
             }
           },
           "422": {
-            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "description": "organizationId is not a UUID, a query under two characters, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -8876,7 +8985,7 @@
         ]
       },
       "get": {
-        "description": "Every status. Newest first.",
+        "description": "Every status, newest first unless sorted otherwise. Filter by status, intent or property, and search by title. A cursor belongs to its sort.",
         "operationId": "Listings_list",
         "parameters": [
           {
@@ -8906,6 +9015,81 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated, any of: draft, submitted, in_review, published, paused, expired, withdrawn, let_or_sold, archived.",
+            "schema": {
+              "example": "draft,in_review",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "submitted",
+                  "in_review",
+                  "published",
+                  "paused",
+                  "expired",
+                  "withdrawn",
+                  "let_or_sold",
+                  "archived"
+                ]
+              }
+            }
+          },
+          {
+            "name": "intent",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "long_term_rent",
+                "commercial_lease",
+                "short_stay"
+              ]
+            }
+          },
+          {
+            "name": "propertyId",
+            "required": false,
+            "in": "query",
+            "description": "The listings of one property.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Part of the title, or a whole listing id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "Airport",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "`newest` listing first; `updated`, the most recently changed first; `title`, A to Z.",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "updated",
+                "title"
+              ]
             }
           }
         ],
@@ -8941,7 +9125,7 @@
             }
           },
           "422": {
-            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "description": "organizationId is not a UUID, an unknown filter value or sort, or a cursor from another sort",
             "content": {
               "application/json": {
                 "schema": {
@@ -12077,7 +12261,7 @@
         ]
       },
       "get": {
-        "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed.",
+        "description": "Members, and platform administrators, finance and support. Each with whether it is delivering now and every reason it is not, and what it has delivered, spent and been billed. Filter by state, several at once.",
         "operationId": "AdCampaigns_index",
         "parameters": [
           {
@@ -12107,6 +12291,24 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "The state the advertiser set. Whether it delivers now is `delivery` on each campaign. Comma-separated, any of: active, paused, ended.",
+            "schema": {
+              "example": "active,paused",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "paused",
+                  "ended"
+                ]
+              }
             }
           }
         ],
@@ -12142,7 +12344,7 @@
             }
           },
           "422": {
-            "description": "A malformed cursor or limit",
+            "description": "An unknown state, or a malformed cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -16681,6 +16883,16 @@
               "default": 20,
               "type": "number"
             }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "The enquiry about this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16705,7 +16917,7 @@
             }
           },
           "422": {
-            "description": "An invalid cursor or limit",
+            "description": "listingId is not a UUID, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -17602,7 +17814,7 @@
     },
     "/api/v1/me/conversations": {
       "get": {
-        "description": "The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. A conversation nobody has written in yet is not listed.",
+        "description": "The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. A conversation nobody has written in yet is not listed. Filter by unread, by what opened it, or by listing.",
         "operationId": "Conversations_mine",
         "parameters": [
           {
@@ -17624,6 +17836,38 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only conversations with a message from the other side the caller has not read. `false`: only those with none.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "context",
+            "required": false,
+            "in": "query",
+            "description": "What opened it: an enquiry or a booking.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "enquiry",
+                "booking"
+              ]
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Conversations about this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -17649,7 +17893,7 @@
             }
           },
           "422": {
-            "description": "An invalid cursor or limit",
+            "description": "An unknown filter value, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -17672,7 +17916,7 @@
     },
     "/api/v1/organizations/{organizationId}/conversations": {
       "get": {
-        "description": "For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor paginated. Unread counts are the caller’s own.",
+        "description": "For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor paginated. Unread counts, and the `unread` filter, are the caller’s own.",
         "operationId": "Conversations_organizationInbox",
         "parameters": [
           {
@@ -17702,6 +17946,38 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only conversations with a message from the other side the caller has not read. `false`: only those with none.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "context",
+            "required": false,
+            "in": "query",
+            "description": "What opened it: an enquiry or a booking.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "enquiry",
+                "booking"
+              ]
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Conversations about this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -17737,7 +18013,7 @@
             }
           },
           "422": {
-            "description": "organizationId is not a UUID, or an invalid cursor or limit",
+            "description": "organizationId is not a UUID, an unknown filter value, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -18266,7 +18542,7 @@
     },
     "/api/v1/me/offers": {
       "get": {
-        "description": "Newest first. Cursor paginated.",
+        "description": "Newest first. Cursor paginated. Filter by status or listing.",
         "operationId": "Offers_mine",
         "parameters": [
           {
@@ -18288,6 +18564,38 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "The status each offer shows: an open offer past its expiry is `lapsed`, whether or not the sweep has recorded it yet. Comma-separated, any of: submitted, under_consideration, countered, accepted, declined, withdrawn, lapsed.",
+            "schema": {
+              "example": "submitted,under_consideration",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "submitted",
+                  "under_consideration",
+                  "countered",
+                  "accepted",
+                  "declined",
+                  "withdrawn",
+                  "lapsed"
+                ]
+              }
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Offers on this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -18313,7 +18621,7 @@
             }
           },
           "422": {
-            "description": "An invalid cursor or limit",
+            "description": "An unknown status, listingId not a UUID, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -18336,7 +18644,7 @@
     },
     "/api/v1/organizations/{organizationId}/offers": {
       "get": {
-        "description": "On listings it handles and on property it owns. Newest first. Cursor paginated.",
+        "description": "On listings it handles and on property it owns. Newest first. Cursor paginated. Filter by status or listing.",
         "operationId": "Offers_forOrganization",
         "parameters": [
           {
@@ -18366,6 +18674,38 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "The status each offer shows: an open offer past its expiry is `lapsed`, whether or not the sweep has recorded it yet. Comma-separated, any of: submitted, under_consideration, countered, accepted, declined, withdrawn, lapsed.",
+            "schema": {
+              "example": "submitted,under_consideration",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "submitted",
+                  "under_consideration",
+                  "countered",
+                  "accepted",
+                  "declined",
+                  "withdrawn",
+                  "lapsed"
+                ]
+              }
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Offers on this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -18401,7 +18741,7 @@
             }
           },
           "422": {
-            "description": "An invalid cursor or limit",
+            "description": "An unknown status, listingId not a UUID, or an invalid cursor or limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -19617,6 +19957,110 @@
               "default": 20,
               "type": "number"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated, any of: pending_payment, requested, confirmed, in_stay, completed, cancelled_by_guest, cancelled_by_host, cancelled_by_platform, no_show, disputed, declined, expired.",
+            "schema": {
+              "example": "requested,confirmed",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "requested",
+                  "confirmed",
+                  "in_stay",
+                  "completed",
+                  "cancelled_by_guest",
+                  "cancelled_by_host",
+                  "cancelled_by_platform",
+                  "no_show",
+                  "disputed",
+                  "declined",
+                  "expired"
+                ]
+              }
+            }
+          },
+          {
+            "name": "arrivalFrom",
+            "required": false,
+            "in": "query",
+            "description": "Arriving on or after this date.",
+            "schema": {
+              "example": "2027-01-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "arrivalUntil",
+            "required": false,
+            "in": "query",
+            "description": "Arriving before this date.",
+            "schema": {
+              "example": "2027-01-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departureFrom",
+            "required": false,
+            "in": "query",
+            "description": "Leaving on or after this date.",
+            "schema": {
+              "example": "2027-01-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departureUntil",
+            "required": false,
+            "in": "query",
+            "description": "Leaving before this date.",
+            "schema": {
+              "example": "2027-01-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Stays at this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "The start of a reference, such as `K7QM-2XRA`, or a whole booking id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "K7QM",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "`newest` reservation first; `arrival_asc`, the soonest arrival first; `arrival_desc`, the latest first.",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "arrival_asc",
+                "arrival_desc"
+              ]
+            }
           }
         ],
         "responses": {
@@ -19693,6 +20137,110 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated, any of: pending_payment, requested, confirmed, in_stay, completed, cancelled_by_guest, cancelled_by_host, cancelled_by_platform, no_show, disputed, declined, expired.",
+            "schema": {
+              "example": "requested,confirmed",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "requested",
+                  "confirmed",
+                  "in_stay",
+                  "completed",
+                  "cancelled_by_guest",
+                  "cancelled_by_host",
+                  "cancelled_by_platform",
+                  "no_show",
+                  "disputed",
+                  "declined",
+                  "expired"
+                ]
+              }
+            }
+          },
+          {
+            "name": "arrivalFrom",
+            "required": false,
+            "in": "query",
+            "description": "Arriving on or after this date.",
+            "schema": {
+              "example": "2027-01-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "arrivalUntil",
+            "required": false,
+            "in": "query",
+            "description": "Arriving before this date.",
+            "schema": {
+              "example": "2027-01-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departureFrom",
+            "required": false,
+            "in": "query",
+            "description": "Leaving on or after this date.",
+            "schema": {
+              "example": "2027-01-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "departureUntil",
+            "required": false,
+            "in": "query",
+            "description": "Leaving before this date.",
+            "schema": {
+              "example": "2027-01-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "listingId",
+            "required": false,
+            "in": "query",
+            "description": "Stays at this listing.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "The start of a reference, such as `K7QM-2XRA`, or a whole booking id.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "K7QM",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "`newest` reservation first; `arrival_asc`, the soonest arrival first; `arrival_desc`, the latest first.",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "arrival_asc",
+                "arrival_desc"
+              ]
             }
           }
         ],
@@ -20758,7 +21306,7 @@
     },
     "/api/v1/me/viewings": {
       "get": {
-        "description": "In the order they happen. Cursor paginated.",
+        "description": "In the order they happen. Cursor paginated. Filter by status, several at once.",
         "operationId": "Viewings_mine",
         "parameters": [
           {
@@ -20790,6 +21338,30 @@
               "example": "Europe/London",
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated, any of: requested, proposed, confirmed, agent_en_route, arrived, in_progress, completed, cancelled, no_show.",
+            "schema": {
+              "example": "proposed,confirmed",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "proposed",
+                  "confirmed",
+                  "agent_en_route",
+                  "arrived",
+                  "in_progress",
+                  "completed",
+                  "cancelled",
+                  "no_show"
+                ]
+              }
+            }
           }
         ],
         "responses": {
@@ -20814,7 +21386,7 @@
             }
           },
           "422": {
-            "description": "An invalid cursor, limit or time zone",
+            "description": "An unknown status, or an invalid cursor, limit or time zone",
             "content": {
               "application/json": {
                 "schema": {
@@ -25748,6 +26320,111 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/work-counts": {
+      "get": {
+        "description": "Reservations and listings by status, unread conversations, new leads, viewings to confirm and offers to answer, from one snapshot. Members and staff who may read the organization; a count is null when the caller may not list what it counts. Ask again after a change: nothing pushes these.",
+        "operationId": "WorkCounts_organization",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationWorkCountsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization, or you are not a member of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "organizationId is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s tab and badge counts",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/api/v1/me/work-counts": {
+      "get": {
+        "description": "Your reservations by status, unread conversations, offers and viewing times waiting for your answer, and unread notifications. Ask again after a change: nothing pushes these.",
+        "operationId": "WorkCounts_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyWorkCountsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED without a valid session; TOKEN_EXPIRED when the access token has expired and should be refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your tab and badge counts",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "description": "Returns 200 while the process is running. Checks no dependency, so an orchestrator will not restart the pod because the database is slow.",
@@ -27277,6 +27954,96 @@
         "required": [
           "items",
           "pageInfo"
+        ]
+      },
+      "PersonDetailViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ama Mensah",
+            "description": "Null until the address is verified, and once the account is closed."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once the account is closed."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_verification",
+              "active",
+              "suspended",
+              "closed"
+            ]
+          },
+          "emailVerifiedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "platformRoles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "platform_administrator",
+                "verification_officer",
+                "moderator",
+                "finance_operator",
+                "support_agent",
+                "analyst"
+              ]
+            }
+          },
+          "hasTwoStepVerification": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-02T09:41:00.000Z"
+          },
+          "suspendedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "closedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "lastSignedInAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-17T08:12:00.000Z",
+            "description": "The last time the account signed in. Null if it never has."
+          },
+          "openSessions": {
+            "type": "number",
+            "example": 2,
+            "description": "Sessions open now: active and unexpired."
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "email",
+          "status",
+          "emailVerifiedAt",
+          "platformRoles",
+          "hasTwoStepVerification",
+          "createdAt",
+          "suspendedAt",
+          "closedAt",
+          "lastSignedInAt",
+          "openSessions"
         ]
       },
       "AccountStatusChangeRequestDto": {
@@ -42199,6 +42966,243 @@
         "required": [
           "items",
           "pageInfo"
+        ]
+      },
+      "ReservationStatusCountsDto": {
+        "type": "object",
+        "properties": {
+          "pending_payment": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "requested": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "confirmed": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "in_stay": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "completed": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "cancelled_by_guest": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "cancelled_by_host": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "cancelled_by_platform": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "no_show": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "disputed": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "declined": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "expired": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          }
+        },
+        "required": [
+          "pending_payment",
+          "requested",
+          "confirmed",
+          "in_stay",
+          "completed",
+          "cancelled_by_guest",
+          "cancelled_by_host",
+          "cancelled_by_platform",
+          "no_show",
+          "disputed",
+          "declined",
+          "expired"
+        ]
+      },
+      "ListingStatusCountsDto": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "submitted": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "in_review": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "published": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "paused": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "expired": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "withdrawn": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "let_or_sold": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          },
+          "archived": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          }
+        },
+        "required": [
+          "draft",
+          "submitted",
+          "in_review",
+          "published",
+          "paused",
+          "expired",
+          "withdrawn",
+          "let_or_sold",
+          "archived"
+        ]
+      },
+      "OrganizationWorkCountsDto": {
+        "type": "object",
+        "properties": {
+          "reservationsByStatus": {
+            "nullable": true,
+            "description": "What `GET /organizations/{organizationId}/bookings` lists, by status: the tabs. `requested` is the number to answer. Null when the caller may not list them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationStatusCountsDto"
+              }
+            ]
+          },
+          "listingsByStatus": {
+            "nullable": true,
+            "description": "What `GET /organizations/{organizationId}/listings` lists, by status. Null when the caller may not list them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatusCountsDto"
+              }
+            ]
+          },
+          "unreadConversations": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Conversations in its inbox with a message from the other side the caller has not read: the badge. Null when the caller may not read the inbox."
+          },
+          "newLeads": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Leads still `new`, waiting to be taken up. Null when the caller may not list leads."
+          },
+          "viewingsToConfirm": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Viewings a person asked for, waiting for the organization to confirm. Null when the caller may not list viewings."
+          },
+          "offersToAnswer": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Open offers a person made, waiting for the organization’s answer; one past its expiry has lapsed and is not counted. Null when the caller may not list offers."
+          }
+        },
+        "required": [
+          "reservationsByStatus",
+          "listingsByStatus",
+          "unreadConversations",
+          "newLeads",
+          "viewingsToConfirm",
+          "offersToAnswer"
+        ]
+      },
+      "MyWorkCountsDto": {
+        "type": "object",
+        "properties": {
+          "bookingsByStatus": {
+            "description": "What `GET /me/bookings` lists, by status: the trips tabs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationStatusCountsDto"
+              }
+            ]
+          },
+          "unreadConversations": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The caller’s own conversations with a message they have not read."
+          },
+          "offersToAnswer": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Open offers the organization made or countered, waiting for the caller’s answer."
+          },
+          "viewingsToAnswer": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Viewing times the organization proposed, waiting for the caller’s answer."
+          },
+          "unreadNotifications": {
+            "type": "number",
+            "minimum": 0,
+            "description": "As `GET /me/notifications/unread-count`."
+          }
+        },
+        "required": [
+          "bookingsByStatus",
+          "unreadConversations",
+          "offersToAnswer",
+          "viewingsToAnswer",
+          "unreadNotifications"
         ]
       },
       "LivenessResponseDto": {

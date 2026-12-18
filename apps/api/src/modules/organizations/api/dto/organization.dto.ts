@@ -34,6 +34,7 @@ import {
   type PublicOrganizationProfile,
   type TrustSignal,
   type Uuid,
+  type MembershipsQuery,
 } from '@officialjwise/property-booking-contracts';
 import { Transform } from 'class-transformer';
 import {
@@ -48,6 +49,7 @@ import {
   ValidateBy,
 } from 'class-validator';
 import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { ListFilter } from '@/common/validation/list-filter';
 import { IsSearchText } from '@/common/validation/search-text';
 
 /* -------------------------------------------------------------- validators */
@@ -512,4 +514,10 @@ export class OrganizationListPageDto implements CursorPage<OrganizationListItem>
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+/** `GET /organizations/{organizationId}/memberships`. */
+export class MembershipsQueryDto extends CursorPageQueryDto implements MembershipsQuery {
+  @ListFilter(ROLES, { example: 'org_agent,org_administrator' })
+  role?: OrganizationRole[];
 }

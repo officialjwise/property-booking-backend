@@ -7,6 +7,7 @@ import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
 import { PropertiesModule } from '@/modules/properties/public';
 import { ViewingsController } from './api/viewings.controller';
+import { ViewingCounts } from './application/viewing-counts';
 import {
   ListTravelStatusesUseCase,
   RecordTravelStatusUseCase,
@@ -58,6 +59,7 @@ import { ViewingNotifications } from './application/viewing-notifications';
   ],
   controllers: [ViewingsController],
   providers: [
+    ViewingCounts,
     ViewingSlots,
     ViewingTaskHooks,
     ViewingNotifications,
@@ -83,6 +85,6 @@ import { ViewingNotifications } from './application/viewing-notifications';
     UpdateViewingSettingsUseCase,
     ViewingMemberRemovalHandler,
   ],
-  exports: [ViewingTaskHooks, ViewingDirectory],
+  exports: [ViewingCounts, ViewingTaskHooks, ViewingDirectory],
 })
 export class ViewingsModule {}

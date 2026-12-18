@@ -8,5 +8,6 @@ import { MyNotifications } from './application/my-notifications';
   imports: [AuthorizationModule],
   controllers: [NotificationsController],
   providers: [MyNotifications],
+  exports: [MyNotifications],
 })
 export class NotificationsModule {}

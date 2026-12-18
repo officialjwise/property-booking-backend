@@ -97,6 +97,9 @@ import {
   SentMessageViewDto,
   UpdateLeadRequestDto,
   UpdateLeadSettingsRequestDto,
+  ConversationsQueryDto,
+  MyEnquiriesQueryDto,
+  OffersQueryDto,
 } from './lead.dto';
 import {
   presentConversation,
@@ -176,10 +179,10 @@ export class EnquiriesController {
     description: 'One entry per listing asked about, most recent first. Cursor paginated.',
   })
   @ApiOkResponse({ type: MyEnquiryPageDto })
-  @ApiErrors([422, 'An invalid cursor or limit'])
+  @ApiErrors([422, 'listingId is not a UUID, or an invalid cursor or limit'])
   async mine(
     @CurrentUser() subject: UserSubject,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: MyEnquiriesQueryDto,
   ): Promise<CursorPage<MyEnquiryView>> {
     const page = await this.listMine.execute(subject, query);
     return { items: page.items.map(presentMyEnquiry), pageInfo: { ...page.pageInfo } };
@@ -420,13 +423,14 @@ export class ConversationsController {
     summary: 'My conversations',
     description:
       'The caller’s own side: what they enquired about or booked. Latest message first. Cursor paginated. ' +
-      'A conversation nobody has written in yet is not listed.',
+      'A conversation nobody has written in yet is not listed. Filter by unread, by what opened it, or by ' +
+      'listing.',
   })
   @ApiOkResponse({ type: ConversationPageDto })
-  @ApiErrors([422, 'An invalid cursor or limit'])
+  @ApiErrors([422, 'An unknown filter value, or an invalid cursor or limit'])
   async mine(
     @CurrentUser() subject: UserSubject,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: ConversationsQueryDto,
   ): Promise<CursorPage<ConversationView>> {
     const page = await this.listMine.execute(subject, query);
     return { items: page.items.map(presentConversation), pageInfo: { ...page.pageInfo } };
@@ -437,17 +441,17 @@ export class ConversationsController {
     summary: 'An organization’s conversations',
     description:
       'For its members; nobody on the platform’s staff reads a conversation. Latest message first. Cursor ' +
-      'paginated. Unread counts are the caller’s own.',
+      'paginated. Unread counts, and the `unread` filter, are the caller’s own.',
   })
   @ApiOkResponse({ type: ConversationPageDto })
   @ApiErrors(
     [404, 'No such organization, or one the caller does not belong to'],
-    [422, 'organizationId is not a UUID, or an invalid cursor or limit'],
+    [422, 'organizationId is not a UUID, an unknown filter value, or an invalid cursor or limit'],
   )
   async organizationInbox(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: ConversationsQueryDto,
   ): Promise<CursorPage<ConversationView>> {
     const page = await this.listOrganization.execute(subject, organizationId, query);
     return { items: page.items.map(presentConversation), pageInfo: { ...page.pageInfo } };
@@ -609,12 +613,15 @@ export class OffersController {
   }
 
   @Get('me/offers')
-  @ApiOperation({ summary: 'My offers', description: 'Newest first. Cursor paginated.' })
+  @ApiOperation({
+    summary: 'My offers',
+    description: 'Newest first. Cursor paginated. Filter by status or listing.',
+  })
   @ApiOkResponse({ type: OfferPageDto })
-  @ApiErrors([422, 'An invalid cursor or limit'])
+  @ApiErrors([422, 'An unknown status, listingId not a UUID, or an invalid cursor or limit'])
   async mine(
     @CurrentUser() subject: UserSubject,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: OffersQueryDto,
   ): Promise<CursorPage<OfferView>> {
     const page = await this.listOffers.mine(subject, query);
     return { items: page.items.map(presentOffer), pageInfo: { ...page.pageInfo } };
@@ -623,14 +630,19 @@ export class OffersController {
   @Get('organizations/:organizationId/offers')
   @ApiOperation({
     summary: 'Offers an organization handles or owns',
-    description: 'On listings it handles and on property it owns. Newest first. Cursor paginated.',
+    description:
+      'On listings it handles and on property it owns. Newest first. Cursor paginated. Filter by status or ' +
+      'listing.',
   })
   @ApiOkResponse({ type: OfferPageDto })
-  @ApiErrors([404, 'Not a member of that organization'], [422, 'An invalid cursor or limit'])
+  @ApiErrors(
+    [404, 'Not a member of that organization'],
+    [422, 'An unknown status, listingId not a UUID, or an invalid cursor or limit'],
+  )
   async forOrganization(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: OffersQueryDto,
   ): Promise<CursorPage<OfferView>> {
     const page = await this.listOffers.forOrganization(subject, organizationId, query);
     return { items: page.items.map(presentOffer), pageInfo: { ...page.pageInfo } };

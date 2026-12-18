@@ -55,6 +55,7 @@ import {
   InvitationPageDto,
   InvitationViewDto,
   MembershipPageDto,
+  MembershipsQueryDto,
   MembershipViewDto,
 } from './dto/organization.dto';
 import {
@@ -92,14 +93,18 @@ export class OrganizationMembersController {
   @ApiOperation({
     summary: 'The members',
     description:
-      'Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated.',
+      'Active members, newest first, with each agent’s licence and its status as of now. Cursor paginated. ' +
+      'Filter by role, several at once.',
   })
   @ApiOkResponse({ type: MembershipPageDto })
-  @ApiErrors(CONCEALED, [422, 'organizationId is not a UUID, or an invalid cursor or limit'])
+  @ApiErrors(CONCEALED, [
+    422,
+    'organizationId is not a UUID, an unknown role, or an invalid cursor or limit',
+  ])
   async members(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: MembershipsQueryDto,
   ): Promise<CursorPage<MembershipView>> {
     const page = await this.listMemberships.execute(subject, organizationId, query);
     return { items: page.items.map(presentMembership), pageInfo: { ...page.pageInfo } };

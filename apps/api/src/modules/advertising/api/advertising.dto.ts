@@ -26,6 +26,7 @@ import {
   type IsoDateTime,
   type Money,
   type Uuid,
+  type AdCampaignsQuery,
 } from '@officialjwise/property-booking-contracts';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -45,7 +46,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CursorPageInfoDto } from '@/common/pagination/cursor';
+import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { ListFilter } from '@/common/validation/list-filter';
 import { MoneyDto } from '@/modules/rates/public';
 import { MAX_TARGET_LOCALITIES, TARGETING_FIELDS } from '../domain/advertising-rules';
 
@@ -339,4 +341,14 @@ export class AdClickResultDto implements AdClickResult {
       'False for a repeat click on the same impression, an automated client, or a campaign that cannot pay.',
   })
   counted!: boolean;
+}
+
+/** `GET /organizations/{organizationId}/ad-campaigns`. */
+export class AdCampaignsQueryDto extends CursorPageQueryDto implements AdCampaignsQuery {
+  @ListFilter(Object.values(AdCampaignState), {
+    example: 'active,paused',
+    description:
+      'The state the advertiser set. Whether it delivers now is `delivery` on each campaign.',
+  })
+  state?: AdCampaignState[];
 }

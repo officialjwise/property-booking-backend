@@ -45,6 +45,7 @@ import {
   UnitViewDto,
   UpdatePropertyRequestDto,
   UpdateUnitRequestDto,
+  OrganizationPropertiesQueryDto,
 } from './property.dto';
 import { presentProperty, presentUnit } from './presenters';
 
@@ -96,13 +97,19 @@ export class PropertiesController {
   }
 
   @Get('organizations/:organizationId/properties')
-  @ApiOperation({ summary: 'The properties', description: 'Not archived. Newest first.' })
+  @ApiOperation({
+    summary: 'The properties',
+    description: 'Not archived. Newest first. Search by any part of the address.',
+  })
   @ApiOkResponse({ type: PropertyPageDto })
-  @ApiErrors(NO_ORGANIZATION, [422, 'organizationId is not a UUID, or an invalid cursor or limit'])
+  @ApiErrors(NO_ORGANIZATION, [
+    422,
+    'organizationId is not a UUID, a query under two characters, or an invalid cursor or limit',
+  ])
   async list(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: OrganizationPropertiesQueryDto,
   ): Promise<CursorPage<PropertyView>> {
     const page = await this.listProperties.execute(subject, organizationId, query);
     return { items: page.items.map(presentProperty), pageInfo: { ...page.pageInfo } };

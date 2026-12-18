@@ -167,10 +167,10 @@ export class ViewingsController {
   @Get('me/viewings')
   @ApiOperation({
     summary: 'My viewings',
-    description: 'In the order they happen. Cursor paginated.',
+    description: 'In the order they happen. Cursor paginated. Filter by status, several at once.',
   })
   @ApiOkResponse({ type: ViewingPageDto })
-  @ApiErrors([422, 'An invalid cursor, limit or time zone'])
+  @ApiErrors([422, 'An unknown status, or an invalid cursor, limit or time zone'])
   async mine(
     @CurrentUser() subject: UserSubject,
     @Query() query: MyViewingsQueryDto,

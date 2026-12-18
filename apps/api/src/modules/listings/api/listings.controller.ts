@@ -43,6 +43,7 @@ import {
   CompleteListingRequestDto,
   CreateListingRequestDto,
   ListingPageDto,
+  OrganizationListingsQueryDto,
   ListingRevisionPageDto,
   ListingViewDto,
   UpdateListingRequestDto,
@@ -137,13 +138,21 @@ export class ListingsController {
   }
 
   @Get('organizations/:organizationId/listings')
-  @ApiOperation({ summary: 'The listings', description: 'Every status. Newest first.' })
+  @ApiOperation({
+    summary: 'The listings',
+    description:
+      'Every status, newest first unless sorted otherwise. Filter by status, intent or property, and search ' +
+      'by title. A cursor belongs to its sort.',
+  })
   @ApiOkResponse({ type: ListingPageDto })
-  @ApiErrors(NO_ORGANIZATION, [422, 'organizationId is not a UUID, or an invalid cursor or limit'])
+  @ApiErrors(NO_ORGANIZATION, [
+    422,
+    'organizationId is not a UUID, an unknown filter value or sort, or a cursor from another sort',
+  ])
   async list(
     @CurrentUser() subject: UserSubject,
     @Param('organizationId', uuidParam('organizationId')) organizationId: string,
-    @Query() query: CursorPageQueryDto,
+    @Query() query: OrganizationListingsQueryDto,
   ): Promise<CursorPage<ListingView>> {
     const page = await this.listListings.execute(subject, organizationId, query);
     return { items: page.items.map(presentListing), pageInfo: { ...page.pageInfo } };

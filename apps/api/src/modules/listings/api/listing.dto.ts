@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AddressDisplayPolicy,
   ListingIntent,
+  ListingListSort,
   ListingOutcome,
   ListingReviewStatus,
   ListingStatus,
@@ -20,6 +21,7 @@ import {
   type ListingView,
   type ListingWithdrawal,
   type Money,
+  type OrganizationListingsQuery,
   type UpdateListingRequest,
   type Uuid,
   type WithdrawListingRequest,
@@ -38,7 +40,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CursorPageInfoDto } from '@/common/pagination/cursor';
+import { CursorPageInfoDto, CursorPageQueryDto } from '@/common/pagination/cursor';
+import { ListFilter, ListSort } from '@/common/validation/list-filter';
+import { IsSearchText } from '@/common/validation/search-text';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -309,4 +313,39 @@ export class ListingRevisionPageDto implements CursorPage<ListingRevisionView> {
 
   @ApiProperty({ type: CursorPageInfoDto })
   pageInfo!: CursorPageInfoDto;
+}
+
+/** `GET /organizations/{organizationId}/listings`. */
+export class OrganizationListingsQueryDto
+  extends CursorPageQueryDto
+  implements OrganizationListingsQuery
+{
+  @ListFilter(Object.values(ListingStatus), { example: 'draft,in_review' })
+  status?: ListingStatus[];
+
+  @ApiPropertyOptional({ enum: Object.values(ListingIntent) })
+  @IsOptional()
+  @IsIn(Object.values(ListingIntent))
+  intent?: ListingIntent;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'The listings of one property.' })
+  @IsOptional()
+  @IsUUID()
+  propertyId?: Uuid;
+
+  @ApiPropertyOptional({
+    example: 'Airport',
+    minLength: 2,
+    maxLength: 100,
+    description: 'Part of the title, or a whole listing id.',
+  })
+  @IsOptional()
+  @IsSearchText()
+  query?: string;
+
+  @ListSort(
+    Object.values(ListingListSort),
+    '`newest` listing first; `updated`, the most recently changed first; `title`, A to Z.',
+  )
+  sort?: ListingListSort;
 }
