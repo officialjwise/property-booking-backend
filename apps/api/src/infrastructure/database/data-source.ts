@@ -5,7 +5,7 @@ import { DataSource, type DataSourceOptions } from 'typeorm';
 import { buildAppConfig } from '@/config/app-config';
 import { parseEnv } from '@/config/env.schema';
 import { ENTITIES } from './entities';
-import { QueryLogger } from './query-logger';
+import { QueryLogger, statementsAllowedIn } from './query-logger';
 import { MIGRATIONS } from './migrations';
 import { SESSION_OPTIONS } from './session-options';
 
@@ -53,13 +53,14 @@ export function buildDataSourceOptions(
     dropSchema: false,
     // Tests deliberately provoke constraint violations; logging each one
     // buries the actual test output in expected noise.
-    logger: new QueryLogger(
-      config.database.logging
+    logger: new QueryLogger({
+      levels: config.database.logging
         ? ['query', 'error', 'warn']
         : config.isTest
           ? false
           : ['error', 'warn'],
-    ),
+      statements: statementsAllowedIn(config.env),
+    }),
     logging: config.database.logging
       ? ['query', 'error', 'warn']
       : config.isTest

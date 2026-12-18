@@ -174,6 +174,9 @@ in every environment. The brief limited this change to the two classes, so that 
 changed here. It is recorded for a decision. A statement built with literals inlined,
 rather than bound, would put those values in the log.
 
+_Closed later on 2026-12-18, in `database-logging.md`: the logger now writes through the
+redacted pino logger, and never prints a statement in production, for any error class._
+
 ## Tests
 
 **Forced losses.** Each test makes one request lose every attempt it has, to a real

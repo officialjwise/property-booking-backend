@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import '@/config/load-env';
 import { DataSource } from 'typeorm';
+import { useStandaloneLogger } from '@/common/logging/standalone-logger';
 import { buildDataSourceOptions } from '../data-source';
 
 /**
@@ -11,6 +12,7 @@ import { buildDataSourceOptions } from '../data-source';
  * which is the worst possible time.
  */
 async function main(): Promise<void> {
+  useStandaloneLogger();
   if (process.env.NODE_ENV === 'production') {
     process.stderr.write(
       'Refusing to revert with NODE_ENV=production. Roll back by deploying a forward migration.\n',

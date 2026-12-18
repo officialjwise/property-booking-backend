@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import '@/config/load-env';
 import { DataSource } from 'typeorm';
+import { useStandaloneLogger } from '@/common/logging/standalone-logger';
 import { buildDataSourceOptions } from '../data-source';
 
 /**
@@ -14,6 +15,7 @@ import { buildDataSourceOptions } from '../data-source';
  * is the time it matters.
  */
 async function main(): Promise<void> {
+  useStandaloneLogger();
   if (process.env.NODE_ENV === 'production') {
     process.stderr.write('db:fresh refuses to run with NODE_ENV=production\n');
     process.exit(1);

@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { APP_CONFIG, type AppConfig } from '@/config/app-config';
 import { AppConfigModule } from '@/config/config.module';
 import { ENTITIES } from './entities';
-import { QueryLogger } from './query-logger';
+import { QueryLogger, statementsAllowedIn } from './query-logger';
 import { MIGRATIONS } from './migrations';
 import { SESSION_OPTIONS } from './session-options';
 import { GeoCapability } from './geo/geo-capability';
@@ -25,7 +25,10 @@ import { GeoCapability } from './geo/geo-capability';
         // Never true. The migrations are the schema. See CLAUDE.md.
         synchronize: false,
         migrationsRun: false,
-        logger: new QueryLogger(config.database.logging ? ['query', 'error', 'warn'] : ['error']),
+        logger: new QueryLogger({
+          levels: config.database.logging ? ['query', 'error', 'warn'] : ['error'],
+          statements: statementsAllowedIn(config.env),
+        }),
         logging: config.database.logging
           ? (['query', 'error', 'warn'] as const)
           : ['error' as const],
