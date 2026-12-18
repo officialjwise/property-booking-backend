@@ -156,7 +156,10 @@ node scripts/merge-pr.mjs <number> [--body-file <path>]
 ```
 
 The script merges only when every check has passed and GitHub calls the pull request
-`MERGEABLE`, and only the head commit those checks ran on. **It never deletes a branch
+`MERGEABLE`, and only the head commit those checks ran on. Every job in
+`.github/workflows/ci.yml` must have reported a check by name, Tests included: with no
+branch protection there are no required checks, so nothing else waits for a job whose
+check has not registered yet. Use the script, never GitHub's auto-merge. **It never deletes a branch
 itself:** `gh pr merge --squash --delete-branch` does, and only after GitHub has merged.
 Never chain a `git push --delete` after a merge command. On 2026-12-17 one ran after
 GitHub refused a merge as `CONFLICTING`, because the merge was piped through `tail` and

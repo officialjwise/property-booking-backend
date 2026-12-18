@@ -42,9 +42,16 @@ interface Scenario {
   readonly after?: 'MERGED' | 'OPEN';
 }
 
+const CI_JOBS = [
+  'Format, lint and types',
+  'Tests',
+  'Search latency at catalogue scale',
+  'API contract is current',
+  'Security checks',
+];
+
 const GREEN = [
-  { name: 'Tests', bucket: 'pass' },
-  { name: 'Format, lint and types', bucket: 'pass' },
+  ...CI_JOBS.map((name) => ({ name, bucket: 'pass' })),
   { name: 'Preview', bucket: 'skipping' },
 ];
 
@@ -149,6 +156,12 @@ describe('scripts/merge-pr.mjs: merges green and mergeable, and never deletes a 
     ['a pending check', [...GREEN, { name: 'Tests (2)', bucket: 'pending' }], 8],
     ['a cancelled check', [{ name: 'Tests', bucket: 'cancel' }], 1],
     ['no checks at all', [], 0],
+    ['green, but no check yet for the tests', GREEN.filter((check) => check.name !== 'Tests'), 0],
+    [
+      'green, but no check yet for the contract',
+      GREEN.filter((check) => check.name !== 'API contract is current'),
+      0,
+    ],
   ])('stops on %s', (_label, checks, checksExit) => {
     const result = run({ checks, checksExit });
 
@@ -156,6 +169,27 @@ describe('scripts/merge-pr.mjs: merges green and mergeable, and never deletes a 
     expect(result.stderr).toContain('no branch was deleted');
     expect(result.merges).toEqual([]);
     expect(result.gitCalls).toEqual([]);
+  });
+
+  it('requires a check for every job in the CI workflow, by the name it reports', async () => {
+    const { requiredChecks } = (await import(SCRIPT)) as {
+      requiredChecks: (workflow: string) => string[];
+    };
+    const workflow = readFileSync(
+      resolve(__dirname, '../../../../.github/workflows/ci.yml'),
+      'utf8',
+    );
+
+    expect(requiredChecks(workflow)).toEqual(CI_JOBS);
+    expect(
+      requiredChecks('on: push\njobs:\n  build:\n    runs-on: x\n  lint:\n    name: "Lint"\n'),
+    ).toEqual(['build', 'Lint']);
+  });
+
+  it('names the missing check when it stops', () => {
+    const result = run({ checks: GREEN.filter((check) => check.name !== 'Tests') });
+
+    expect(result.stderr).toContain('has no check for Tests yet');
   });
 
   it('says nothing was merged when GitHub refuses the merge, and deletes nothing', () => {
