@@ -27,6 +27,7 @@ import {
   unitResource,
   type SellableUnit,
 } from './rate-support';
+import { unitsLeftShown } from '../domain/units-left';
 
 /** The most dates one request reads or changes. */
 const MAX_RANGE_DAYS = 366;
@@ -46,7 +47,12 @@ export interface UnitAvailability {
 export interface PublicAvailability {
   readonly listingId: string;
   readonly timeZone: string;
-  readonly days: ReadonlyArray<{ readonly date: LocalDate; readonly available: boolean }>;
+  readonly days: ReadonlyArray<{
+    readonly date: LocalDate;
+    readonly available: boolean;
+    /** Of a pool with few left that night; otherwise null, blocked or sold alike. */
+    readonly unitsLeft: number | null;
+  }>;
 }
 
 function dayOf(row: AvailabilityDayEntity): CalendarDay {
@@ -301,7 +307,7 @@ export class GetUnitAvailabilityUseCase {
 /**
  * `GET /listings/{listingId}/availability?from&until`: what anyone may see.
  * Available or not, and never why: a host's block and a sold night read the
- * same (RATE-018). A date before today, past the horizon or never opened
+ * same (RATE-018). Where a pool has few left, how many. A date before today, past the horizon or never opened
  * is not available (RATE-024).
  */
 @Injectable()
@@ -347,16 +353,20 @@ export class GetPublicAvailabilityUseCase {
       return {
         listingId,
         timeZone: sellable.timeZone,
-        days: calendar.days.map((day) => ({
-          date: day.date,
-          available:
+        days: calendar.days.map((day) => {
+          const available =
             !unit.archived &&
             day.maintained &&
             !day.closed &&
             day.availableCount > 0 &&
             day.date >= today &&
-            day.date <= horizonEnd,
-        })),
+            day.date <= horizonEnd;
+          return {
+            date: day.date,
+            available,
+            unitsLeft: available ? unitsLeftShown(unit.capacity, day.availableCount) : null,
+          };
+        }),
       };
     });
   }

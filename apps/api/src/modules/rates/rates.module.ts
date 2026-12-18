@@ -29,6 +29,7 @@ import {
 import { StayUnits } from './application/rate-support';
 import { ShortStayBookability } from './application/short-stay-bookability';
 import { StayCheck, StayPricer } from './application/stay-pricer';
+import { StaySearch } from './application/stay-search';
 import {
   CreateTaxRuleUseCase,
   ListTaxRulesUseCase,
@@ -60,6 +61,7 @@ import {
     StayCalendar,
     StayPricer,
     StayCheck,
+    StaySearch,
     ShortStayBookability,
     CreateCancellationPolicyUseCase,
     AddCancellationPolicyVersionUseCase,
@@ -77,6 +79,6 @@ import {
     GetUnitAvailabilityUseCase,
     GetPublicAvailabilityUseCase,
   ],
-  exports: [StayUnits, StayPricer, StayCheck, StayCalendar],
+  exports: [StayUnits, StayPricer, StayCheck, StayCalendar, StaySearch],
 })
 export class RatesModule {}

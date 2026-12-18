@@ -6,6 +6,7 @@ import type {
   PropertyType,
 } from './enums';
 import type { ApproximateArea, ListingPrice, PublicLand } from './listings';
+import type { Money } from './common/money';
 import type { Coordinates, FloorArea } from './properties';
 
 /**
@@ -88,9 +89,9 @@ export interface ListingSearchQuery {
   readonly guests?: number;
   /**
    * Short stay only, both or neither: local calendar dates in the
-   * property's zone. Until dated inventory exists (phase 6) they are
-   * validated but do not yet filter by availability, and no total is
-   * resolved: see `ListingSearchResult.stayTotal`. SEA-005.
+   * property's zone. Only listings a guest could have for every night,
+   * under the host's own restrictions, are returned, each with the whole
+   * price of the stay in `ListingSearchResult.stayTotal`. SEA-005.
    */
   readonly arrival?: string;
   readonly departure?: string;
@@ -150,11 +151,19 @@ export interface ListingSearchResult {
    */
   readonly distanceKm: number | null;
   /**
-   * The resolved total for the requested stay. Always null until dated
-   * inventory exists (phase 6): a short-stay result shows its nightly price
-   * and no total, and dates do not yet filter by availability. SEA-005.
+   * The whole price of the stay searched for, charges and taxes included,
+   * for `guests` or else one: what a quote would say now. Null unless the
+   * search named dates. SEA-005.
    */
-  readonly stayTotal: null;
+  readonly stayTotal: Money | null;
+  /**
+   * How many are left for every night searched, of a unit that has several:
+   * "only 1 left". Null when more than `UNITS_LEFT_SHOWN_MAX` are, when there
+   * is only ever one, and when the search named no dates.
+   */
+  readonly unitsLeft: number | null;
+  /** The first approved photograph, relative to the API's origin; null without one. */
+  readonly coverPhotoUrl: string | null;
   readonly publishedAt: IsoDateTime;
   /**
    * A promoted result delivered for an advertising campaign carries the

@@ -19,6 +19,7 @@ export {
   type PricedQuote,
   type StayRequest,
 } from './application/stay-pricer';
+export { StaySearch, type StayCondition, type StayOffer } from './application/stay-search';
 export { StayCalendar } from './application/availability.use-cases';
 export {
   ROUNDING_RULE,

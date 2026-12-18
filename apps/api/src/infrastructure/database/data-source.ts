@@ -7,6 +7,7 @@ import { parseEnv } from '@/config/env.schema';
 import { ENTITIES } from './entities';
 import { QueryLogger } from './query-logger';
 import { MIGRATIONS } from './migrations';
+import { SESSION_OPTIONS } from './session-options';
 
 /** PostgreSQL's `date`. */
 const DATE_OID = 1082;
@@ -71,6 +72,7 @@ export function buildDataSourceOptions(
       statement_timeout: 60_000,
       idle_in_transaction_session_timeout: 30_000,
       application_name: `pmtp-${config.role}`,
+      options: SESSION_OPTIONS,
       types: { getTypeParser: typeParser },
     },
     ...overrides,

@@ -18,6 +18,7 @@ import {
   type ListingSearchResult,
   type MapCluster,
   type MapPoint,
+  type Money,
   type PromotedListingsPage,
   type SavedListingView,
   type SavedListingsQuery,
@@ -214,8 +215,8 @@ export class ListingFiltersDto implements RawSearchInput {
   @ApiPropertyOptional({
     example: '2027-01-10',
     description:
-      'Short stay only, with departure. Validated; until dated inventory exists (phase 6) it does not yet ' +
-      'filter by availability, and no stay total is resolved.',
+      'Short stay only, with departure, on the property’s own calendar. Only listings a guest could have ' +
+      'for every night are returned, each with the stay’s total.',
   })
   @IsOptional()
   @IsString()
@@ -438,10 +439,27 @@ export class ListingSearchResultDto implements ListingSearchResult {
     type: ListingMoneyViewDto,
     nullable: true,
     description:
-      'The resolved total for the requested stay. Always null until dated inventory exists (phase 6): ' +
-      'a short-stay result shows its nightly price and no total.',
+      'The whole price of the stay searched for, charges and taxes included, for guests or else one: what ' +
+      'a quote would say now. Null unless the search named arrival and departure.',
   })
-  stayTotal!: null;
+  stayTotal!: Money | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many are left for every night searched, of a unit that has several. Null when more than 5 are, ' +
+      'when there is only ever one, and when the search named no dates.',
+  })
+  unitsLeft!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '/api/v1/media/0b0f2c3e-5a52-4a0e-9d0b-3a4c5d6e7f80/variants/display',
+    description: 'The first approved photograph, relative to this API’s origin. Null without one.',
+  })
+  coverPhotoUrl!: string | null;
 
   @ApiProperty()
   publishedAt!: IsoDateTime;

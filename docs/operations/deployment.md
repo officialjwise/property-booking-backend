@@ -825,6 +825,20 @@ cd /srv/pmtp && sudo -u deploy docker compose -p pmtp-staging run --rm --no-deps
   accepts and drops the mail. The sends count against the account's quota: a run sends a
   handful.
 
+### Fields the deployed frontend does not know yet, 2026-12-17
+
+The frontend checks each response against its own copy of the contract and refuses any
+field that copy does not name. A field added to a response it already reads breaks that
+screen, although adding a field is not a breaking change.
+
+**Do not deploy a `main` that carries the dated search (#72) until the frontend accepts
+unknown fields** (Part 0 of the frontend brief). It adds `guestName` and
+`organizationName` to bookings, `stayTotal`, `unitsLeft` and `coverPhotoUrl` to search
+results, and `unitsLeft` to the public calendar. Until then, staging runs the commit
+before it. To check the deployed bundle, fetch the chunk named `contractCheck-*.js` (the
+index page names it) and look for `additionalProperties:()=>!1`. While that is there, it
+is still strict. It was on 2026-12-17.
+
 ### pgAdmin, 2026-12-17
 
 The product owner can look through staging's database in a browser.

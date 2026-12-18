@@ -34,6 +34,7 @@ import {
   ListMyBookingsUseCase,
   ListOrganizationBookingsUseCase,
 } from './application/booking.use-cases';
+import { BookingRecords } from './application/booking-records';
 import { BookingDirectory } from './application/booking-directory';
 import { ChannelInventoryEntry } from './application/channel-inventory';
 import { HoldExpiryJob } from './application/hold-expiry.job';
@@ -101,6 +102,7 @@ import { OutboxModule } from '@/modules/outbox/public';
     LapsedClaims,
     BookingAddressRelease,
     BookingDirectory,
+    BookingRecords,
     ChannelInventoryEntry,
     HoldExpiryJob,
     ReservationExpiryJob,

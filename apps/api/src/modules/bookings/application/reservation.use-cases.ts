@@ -19,7 +19,7 @@ import { withCurrentMemberships } from '@/modules/organizations/public';
 import { StayCheck, StayUnits } from '@/modules/rates/public';
 import type { BookingEntity } from '../infrastructure/booking.entities';
 import { Allocations, BookingTransitions, bookingResource } from './booking-support';
-import { withIntent, type BookingRecord } from './booking.use-cases';
+import { BookingRecords, type BookingRecord } from './booking-records';
 import { STAY_RETRY_ATTEMPTS } from './quote-hold.use-cases';
 import { ReservationEndings, ReservationNotices } from './reservation-support';
 
@@ -52,6 +52,7 @@ export class DecideReservationUseCase {
     private readonly check: StayCheck,
     private readonly endings: ReservationEndings,
     private readonly notices: ReservationNotices,
+    private readonly records: BookingRecords,
   ) {}
 
   async execute(
@@ -137,7 +138,7 @@ export class DecideReservationUseCase {
       manager,
     );
     await this.notices.decided(manager, decided);
-    return { kind: 'decided', record: await withIntent(manager, decided) };
+    return { kind: 'decided', record: await this.records.of(manager, decided) };
   }
 
   private async accept(

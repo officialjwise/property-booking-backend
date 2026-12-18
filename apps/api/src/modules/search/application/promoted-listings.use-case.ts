@@ -92,6 +92,10 @@ export class PromotedListingsUseCase {
       viewer,
       limit,
     );
+    const covers = await this.listings.coverPhotosOf(
+      manager,
+      served.map((promotion) => promotion.listingId),
+    );
     return page(
       served.map((promotion) =>
         presentSearchResult(
@@ -99,6 +103,7 @@ export class PromotedListingsUseCase {
           SearchPlacement.Promoted,
           null,
           promotion.clickToken,
+          { coverPhotoUrl: covers.get(promotion.listingId) ?? null },
         ),
       ),
     );

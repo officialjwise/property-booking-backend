@@ -51,7 +51,8 @@ export class SearchController {
       'listing’s quality score, then newest, then listing id. Promoted results, labelled placement=promoted, ' +
       'may open the first page, at most the configured share of it; organic order is never changed by payment. ' +
       'A promoted result an advertiser paid for carries a clickToken for POST /ad-clicks; no parameter removes ' +
-      'the label. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.',
+      'the label. With arrival and departure, only short stays that can be had for every night are returned, each ' +
+      'with the stay’s whole price, and how many are left when few are. At most 50 per page and 1000 in all for one query. An unknown or malformed parameter is a 422.',
   })
   @ApiOkResponse({ type: ListingSearchPageDto })
   @ApiErrors(

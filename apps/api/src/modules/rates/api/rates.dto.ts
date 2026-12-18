@@ -510,6 +510,14 @@ export class UnitAvailabilityViewDto implements UnitAvailabilityView {
 export class PublicAvailabilityDayDto {
   @ApiProperty({ format: 'date' }) date!: IsoDate;
   @ApiProperty() available!: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many of a unit with several are left that night, when 5 or fewer are. Null otherwise: a unit ' +
+      'of which there is one, plenty left, or a date that is not available.',
+  })
+  unitsLeft!: number | null;
 }
 
 export class PublicAvailabilityViewDto implements PublicAvailabilityView {

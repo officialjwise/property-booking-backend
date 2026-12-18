@@ -49,6 +49,7 @@ describe('search: geo strategy parity (SEA-013)', () => {
       ),
       criteria,
       strategy,
+      null,
     );
     const rows = await orderBy(builder, sortKeys(criteria, strategy)).getMany();
     return rows.map((row) => row.listingId);

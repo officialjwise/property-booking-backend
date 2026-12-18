@@ -129,3 +129,66 @@ export async function seedSearchDocuments(
   );
   return rows.map((row) => row.listing_id);
 }
+
+/** How many nights, from its first, each unit behind a short-stay document has a calendar for. */
+export const SUPPLY_NIGHTS = 30;
+
+/**
+ * The inventory behind every short-stay document: a property, a unit, a
+ * listing, one rate plan and `SUPPLY_NIGHTS` nights, so a dated search has a
+ * calendar to read at volume (SEA-005). About one night in seven is sold, in
+ * runs, so most short stays can be had and no stay of the whole calendar can.
+ * A unit's nights are written together, as a host opening a range writes them.
+ *
+ * Written past the triggers and foreign keys that guard real inventory,
+ * because none of the accounts, mandates or policies they ask for is read by
+ * what is measured. Only a throwaway database may hold it.
+ */
+export async function seedStaySupply(dataSource: DataSource, firstNight: string): Promise<void> {
+  await dataSource.transaction(async (manager) => {
+    await manager.query(`SET LOCAL session_replication_role = 'replica'`);
+    const id = (kind: string) => `md5('${kind}-' || d.listing_id)::uuid`;
+    const supply = `search_documents d WHERE d.intent = 'short_stay'`;
+    await manager.query(`
+      INSERT INTO properties (id, organization_id, created_by, created_at, type, street_line,
+                              locality, administrative_area, country, latitude, longitude, time_zone)
+      SELECT ${id('property')}, d.organization_id, d.organization_id, now(), 'single_dwelling',
+             'A road', d.locality, d.administrative_area, d.country,
+             d.display_latitude, d.display_longitude, 'Africa/Accra'
+        FROM ${supply}`);
+    await manager.query(`
+      INSERT INTO units (id, organization_id, property_id, reference, type, capacity, created_by,
+                         created_at, updated_at)
+      SELECT ${id('unit')}, d.organization_id, ${id('property')}, 'Unit', 'house', 4,
+             d.organization_id, now(), now()
+        FROM ${supply}`);
+    await manager.query(`
+      INSERT INTO listings (id, organization_id, property_id, unit_id, intent, title,
+                            address_display_policy, created_by, created_at, updated_at)
+      SELECT d.listing_id, d.organization_id, ${id('property')}, ${id('unit')}, 'short_stay',
+             d.title, d.display_precision, d.organization_id, now(), now()
+        FROM ${supply}`);
+    await manager.query(
+      `
+      INSERT INTO rate_plans (id, organization_id, unit_id, name, currency, base_amount_minor,
+                              occupancy_basis, cancellation_policy_id, active_from, status, overrides,
+                              charges, version, created_by, created_at, updated_by, updated_at)
+      SELECT ${id('plan')}, d.organization_id, ${id('unit')}, 'Standard', d.price_currency,
+             d.price_amount_minor, 'per_unit', d.organization_id, $1::date, 'active', '[]', '[]', 1,
+             d.organization_id, now(), d.organization_id, now()
+        FROM ${supply}`,
+      [firstNight],
+    );
+    await manager.query(
+      `
+      INSERT INTO availability_days (unit_id, date, organization_id, capacity, available_count,
+                                     closed, closed_to_arrival, closed_to_departure, updated_at)
+      SELECT ${id('unit')}, $1::date + n, d.organization_id, 4,
+             CASE WHEN (n / 2 + abs(hashtext(d.listing_id::text)) % 7) % 7 = 0 THEN 0 ELSE 1 + n % 4 END,
+             false, false, false, now()
+        FROM generate_series(0, $2::int - 1) AS n, ${supply}
+       ORDER BY d.listing_id, n`,
+      [firstNight, SUPPLY_NIGHTS],
+    );
+  });
+}

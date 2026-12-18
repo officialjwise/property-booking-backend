@@ -7,6 +7,7 @@ import { ListingsModule } from '@/modules/listings/public';
 import { ModerationModule } from '@/modules/moderation/public';
 import { OrganizationsModule } from '@/modules/organizations/public';
 import { OutboxModule } from '@/modules/outbox/public';
+import { RatesModule } from '@/modules/rates/public';
 import { SavedListingsController } from './api/saved-listings.controller';
 import { SearchPromotionsController } from './api/search-promotions.controller';
 import { SearchController } from './api/search.controller';
@@ -40,6 +41,7 @@ import {
     OrganizationsModule,
     ModerationModule,
     ListingsModule,
+    RatesModule,
   ],
   controllers: [SearchController, SearchPromotionsController, SavedListingsController],
   providers: [

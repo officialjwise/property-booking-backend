@@ -6,6 +6,7 @@ import { AppConfigModule } from '@/config/config.module';
 import { ENTITIES } from './entities';
 import { QueryLogger } from './query-logger';
 import { MIGRATIONS } from './migrations';
+import { SESSION_OPTIONS } from './session-options';
 import { GeoCapability } from './geo/geo-capability';
 
 @Global()
@@ -32,6 +33,7 @@ import { GeoCapability } from './geo/geo-capability';
         extra: {
           max: config.database.poolMax,
           statement_timeout: 60_000,
+          options: SESSION_OPTIONS,
           idle_in_transaction_session_timeout: 30_000,
           application_name: `pmtp-${config.role}`,
         },

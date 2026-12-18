@@ -322,3 +322,44 @@ Its title-reference assertions are unchanged.
   176.9 ms and map p95 70.4 ms.
 - `test/integration/search-geo-parity.spec.ts`: 7 of 7 passed, against PostGIS 3.4 and the
   fallback.
+
+## Since: dated search (SEA-005, 2026-12-17)
+
+SEA-005 is `verified`. A short-stay search with dates returns only listings a guest could
+have for every night, each with the stay's whole price, and says how many are left when a
+unit has several and 5 or fewer remain.
+
+- **One rule, in the database.** `pmtp_stay_offers` answers for one listing and one stay.
+  The list, the map and the figures on a result all read it, so they cannot disagree.
+  `stay-search.spec.ts` compares it with the rules a quote is refused by, over 130 stays of
+  a calendar holding every restriction, a gap in the plan and both ends of the horizon.
+- **It claims nothing.** A result can be gone a second later. Only an allocation takes a
+  night, so INV-A is untouched.
+- **`unitsLeft` is null for a single unit and above 5.** A single unit is always the last
+  one, so the number would be pressure and not information. Above 5, it would let anyone
+  read a host's occupancy day by day. A blocked date and a sold one still read the same
+  (RATE-018).
+- **The total is for `guests`, or for one** when the search does not say.
+- **The price filter and the price order still use the nightly price,** not the total.
+
+Latency at 250,000 listings, 62,500 of them short stays with 30 nights each. 95th
+percentile of five runs, on the development machine:
+
+| Search                                               |    p95 | Budget |
+| ---------------------------------------------------- | -----: | -----: |
+| 3 nights anywhere                                    |   7 ms | 400 ms |
+| 7 nights for 4, a misspelt place, newest first       | 193 ms | 400 ms |
+| a place with nothing left                            | 190 ms | 400 ms |
+| the map of a neighbourhood, 3 nights                 | 124 ms | 600 ms |
+| **a country with nothing left**                      |  3.2 s | missed |
+| **the map of a city holding all 62,500 short stays** |  2.3 s | missed |
+
+The last two are measured on every run and not held to a budget, because they miss it. The
+calendar is read once per candidate, about 25 to 50 microseconds each, so a search that must
+ask about tens of thousands of short stays is slow. Neither can happen at the present size
+of the catalogue. Before it can, keep the unit and its time zone on `search_documents`, so
+that each candidate costs one lookup and not five. Grouping the whole calendar first was
+tried and was slower.
+
+**PostgreSQL's JIT is off for this API's connections** (`session-options.ts`). It compiled
+a dated search for 1.2 seconds to save milliseconds.

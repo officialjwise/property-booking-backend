@@ -91,12 +91,37 @@ export class ListingConditionProviders {
   publicMedia(manager: EntityManager, listingId: string): Promise<readonly PublicMediaItem[]> {
     return this.publicMediaOf ? this.publicMediaOf(manager, listingId) : Promise.resolve([]);
   }
+
+  private coverPhotosOf: CoverPhotoSource | null = null;
+
+  /** The photograph a page of listings shows each by; the media module answers. */
+  provideCoverPhotos(source: CoverPhotoSource): void {
+    if (this.coverPhotosOf) {
+      throw new Error('Cover photographs are already provided by another module');
+    }
+    this.coverPhotosOf = source;
+  }
+
+  coverPhotos(
+    manager: EntityManager,
+    listingIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.coverPhotosOf && listingIds.length > 0
+      ? this.coverPhotosOf(manager, listingIds)
+      : Promise.resolve(new Map());
+  }
 }
 
 export type PublicMediaSource = (
   manager: EntityManager,
   listingId: string,
 ) => Promise<readonly PublicMediaItem[]>;
+
+/** The path of each listing's first public photograph, by listing id; none, and it is absent. */
+export type CoverPhotoSource = (
+  manager: EntityManager,
+  listingIds: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
 
 /** Why a person may have a listing's precise address, or null if they may not. */
 export type AddressReleaseCheck = (

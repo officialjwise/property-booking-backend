@@ -273,8 +273,8 @@ privacy. Evidence: `docs/requirements/evidence/phase-03-catalogue.md`.
 **Phase 4 complete.** Public search, the map, ranking, paid placement and the search
 index, on PostgreSQL full text and PostGIS with a checked fallback. Evidence, including the
 measured latency at 250,000 listings: `docs/requirements/evidence/phase-04-search.md`.
-SEA-005 waits on phase 6's dated inventory; SEA-011 and SEA-030 to SEA-034 (P1) are not
-built. INV-D4 stays `in-progress` until partner feeds and bookings exist.
+SEA-005 waited on phase 6's dated inventory, and is `verified` since 2026-12-17; SEA-011 and
+SEA-030 to SEA-033 (P1) are not built. INV-D4 stays `in-progress` until partner feeds and bookings exist.
 
 **Phase 5 complete.** Enquiries, leads, conversations, offers, contact disclosure,
 viewings, and consented live tracking over server-sent events (ADR-0009). All ten INV-C
@@ -307,7 +307,6 @@ PROP-037 are closed. Evidence: `docs/requirements/evidence/phase-06-rates-availa
     difference (phase 7);
   - BOOK-039 and BOOK-042 have reconstructed text that phase 7's prompt may contradict;
     phase 7 settles them, and proves BOOK-019 and BOOK-041 again against a provider;
-  - SEA-005: search does not yet use the dated inventory or the server price;
   - INV-D4 waits on partner feeds (phase 8).
 
 **Phase 7 closed, with items left open; redirected by ADR-0010.** The platform does not take payment for
@@ -692,6 +691,22 @@ MSG-001 to MSG-005, LEAD-026, SEA-034, ADR-0011).
   Contact details are not masked once a booking is accepted.
 - **The deployed frontend refuses a response with a field it does not know.** Adding one
   to a response it already reads breaks that screen until its contract checker is fixed.
+
+**The back office, notifications and dated search** (2026-12-17, ADM-001, ADM-008,
+MSG-029, SEA-005).
+
+- **`GET /admin/*` lists people, organizations, listings, bookings, the audit trail and an
+  overview,** each to the staff roles that need it. The roles stay separate (ADM-001): "full
+  access" is one account that holds every staff role.
+- **`/me/notifications` is one person's own list,** written by outbox handlers in the
+  database's own transaction. Nothing pushes it; a client asks for the unread count.
+  `docs/engineering/notifications.md`.
+- **`pmtp_stay_offers` is the one rule for what a dated search returns.** The list, the map,
+  the total and `unitsLeft` read it. Change it together with `stayProblems`;
+  `stay-search.spec.ts` holds them to each other.
+- **`unitsLeft` is null for a single unit and above 5,** on purpose: phase 4's evidence, at
+  its end, has the reason.
+- **A unit's "slots" are its `capacity`.** It has been in the API since phase 3.
 
 **Staging runs on Google Cloud** at `https://api.bytebeaconenterprise.com`, behind
 Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.

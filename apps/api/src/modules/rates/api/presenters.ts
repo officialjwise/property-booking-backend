@@ -128,7 +128,11 @@ export function presentPublicAvailability(
   return {
     listingId: asUuid(availability.listingId),
     timeZone: asTimeZoneId(availability.timeZone),
-    days: availability.days.map((day) => ({ date: asIsoDate(day.date), available: day.available })),
+    days: availability.days.map((day) => ({
+      date: asIsoDate(day.date),
+      available: day.available,
+      unitsLeft: day.unitsLeft,
+    })),
   };
 }
 

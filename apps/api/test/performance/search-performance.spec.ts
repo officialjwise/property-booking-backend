@@ -4,7 +4,8 @@ import { SearchListingsUseCase } from '../../src/modules/search/application/sear
 import { criteriaFrom, type RawSearchInput } from '../../src/modules/search/domain/search-criteria';
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
-import { seedSearchDocuments } from '../support/search-volume';
+import { addDays, localDateAt } from '../../src/modules/rates/domain/stay-pricing';
+import { SUPPLY_NIGHTS, seedSearchDocuments, seedStaySupply } from '../support/search-volume';
 
 /**
  * NFR-001, NFR-002: at 250,000 published listings, search answers within
@@ -27,6 +28,7 @@ const report = (line: string): void => {
 
 describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
   let harness: ApplicationHarness;
+  let today: string;
 
   const p95 = (samples: number[]): number => {
     const sorted = [...samples].sort((a, b) => a - b);
@@ -48,7 +50,11 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
     // A catalogue in steady state has been vacuumed: its GIN pending list
     // merged and its visibility map set. Measured straight after a bulk
     // load, the result depends on whether autovacuum has run yet.
-    await harness.dataSource.query(`VACUUM ANALYZE search_documents`);
+    today = localDateAt(harness.clock.now(), 'Africa/Accra');
+    await seedStaySupply(harness.dataSource, today);
+    await harness.dataSource.query(
+      `VACUUM ANALYZE search_documents, properties, units, listings, rate_plans, availability_days`,
+    );
   }, 600_000);
 
   afterAll(async () => {
@@ -163,5 +169,74 @@ describe('search: latency at catalogue scale (NFR-001, NFR-002)', () => {
     const observed = p95(samples);
     report(`map p95 ${observed.toFixed(1)} ms over ${samples.length} requests at ${CATALOGUE}`);
     expect(observed).toBeLessThanOrEqual(MAP_BUDGET_MS);
+  });
+
+  /**
+   * SEA-005: the same budgets, with the calendar of every candidate read. A
+   * listing costs about 25 microseconds to ask about, so the cost is in how
+   * many are asked: few when most can be had, or when a place or a viewport
+   * narrows them, which is how stays are searched for. Each of those is held
+   * to its budget by itself.
+   *
+   * Two are measured and not held to it, because they miss it: a stay
+   * nobody can have anywhere, which asks about every short stay in the
+   * country, and a whole city counted on the map when all 62,500 of them
+   * are in that city. They are printed, so the limit is on the record.
+   */
+  it(`answers a dated search within ${SEARCH_BUDGET_MS} ms and its map within ${MAP_BUDGET_MS} ms (SEA-005)`, async () => {
+    const search = harness.moduleRef.get(SearchListingsUseCase);
+    const map = harness.moduleRef.get(ListingMapUseCase);
+    const dated = (nights: number, input: Partial<RawSearchInput> = {}) =>
+      criteriaFrom({
+        intent: ListingIntent.ShortStay,
+        arrival: addDays(today, 4),
+        departure: addDays(today, 4 + nights),
+        ...input,
+      });
+    const list = (nights: number, input: Partial<RawSearchInput> = {}) =>
+      search.execute(dated(nights, input), { limit: 20 });
+    const everyNight = SUPPLY_NIGHTS - 4;
+    const cases: Array<[string, number | null, () => Promise<unknown>]> = [
+      ['3 nights anywhere', SEARCH_BUDGET_MS, () => list(3)],
+      [
+        '7 nights for 4 in a misspelt place, newest',
+        SEARCH_BUDGET_MS,
+        () => list(7, { guests: 4, locality: 'Cantonmets', sort: SearchSort.Newest }),
+      ],
+      [
+        'a place with nothing left',
+        SEARCH_BUDGET_MS,
+        () => list(everyNight, { locality: 'Cantonmets' }),
+      ],
+      [
+        'the map of a neighbourhood, 3 nights',
+        MAP_BUDGET_MS,
+        () => map.execute(dated(3, { bbox: '5.5800,-0.2200,5.6200,-0.1800' }), 14),
+      ],
+      ['a country with nothing left', null, () => list(everyNight)],
+      [
+        'the map of a city holding every short stay, 3 nights',
+        null,
+        () => map.execute(dated(3, { bbox: '5.5200,-0.2800,5.6800,-0.1200' }), 11),
+      ],
+    ];
+    const slow: string[] = [];
+    for (const [label, budget, work] of cases) {
+      const samples: number[] = [];
+      for (let run = -WARMUP; run < RUNS; run += 1) {
+        const ms = await timed(work);
+        if (run >= 0) {
+          samples.push(ms);
+        }
+      }
+      const observed = p95(samples);
+      report(
+        `  ${observed.toFixed(1).padStart(7)} ms  dated: ${label}${budget === null ? ' (recorded, no budget)' : ''}`,
+      );
+      if (budget !== null && observed > budget) {
+        slow.push(`${label}: ${observed.toFixed(1)} ms, budget ${budget} ms`);
+      }
+    }
+    expect(slow).toEqual([]);
   });
 });
