@@ -348,6 +348,9 @@ The two forced tests from the first change, the stays and the calendar, still cl
 cycle from the test process with the rival on the default timeout. They are exposed to
 the same tie. They have not failed in CI, and they are not changed here.
 
+_Corrected on 2026-12-19, at the end: only the calendar was exposed. The stays lose to a
+`40001` at the holder's commit, which no deadlock check decides._
+
 ### The eight paths
 
 | Path                                          | Attempts                    | The attempt holds (X)                     | It waits on (Y)                                              |
@@ -437,10 +440,112 @@ Left as they are:
 
 - **The `ATTENDEE_UNAVAILABLE` comment in `packages/contracts`** still says TRK-008. It
   ships in the published types, so it changes with the next change to the contracts.
-- **Other viewing test titles still cite reconstructed IDs,** outside this change:
+- **Other viewing test titles still cite reconstructed IDs,** outside this change
+  (_renamed on 2026-12-19, at the end; there were five, and two more in
+  `viewing-lifecycle.spec.ts`_):
   - "is asked for after an enquiry… (TRK-001 to TRK-003)";
   - "is confirmed only by the side that did not suggest the time (TRK-004 to TRK-006)";
   - "back-to-back viewings do not clash… (TRK-009, TRK-010)". The matrix cites it for
     TRK-003's back-to-back case.
 - **Dated evidence that quotes TRK-008** (phase 5's calendar heading, phase 7's records)
   is a record of what was written then. The reconciliation file explains those IDs.
+
+## 2026-12-19: the calendar's forced test made certain, and the viewing titles
+
+### What was exposed, corrected
+
+The section above says the stays' and the calendar's forced tests were exposed to the
+deadlock tie. **Only the calendar's was.** The stays' tests never make a deadlock. Each
+round, the holder writes the contested row and commits, and the claimant, at
+SERIALIZABLE, was waiting on that row. The engine aborts it with `40001` ("could not
+serialize access due to concurrent update") as it wakes. No deadlock check runs, and
+there is no victim to choose. They are unchanged.
+
+### Could a forced test pass while proving nothing?
+
+No: being the wrong victim fails the test. If the engine aborts the rival instead of the
+request under test, the rival's own statement throws, and the test fails red. It cannot
+go on to a pass.
+
+To show it, the rival was made the victim on purpose, by giving it a `deadlock_timeout`
+of 10 ms, so its check always runs first:
+
+| Run                                                    | Tests | Result  | What failed them                                          |
+| ------------------------------------------------------ | ----- | ------- | --------------------------------------------------------- |
+| `main` at `6f0b9d1`: the calendar's forced test        | 1     | 1 fails | the rival's insert: `deadlock detected`                   |
+| `main` at `6f0b9d1`: `money-lost-races.spec.ts`        | 8     | 8 fail  | the rival's statement: `deadlock detected`                |
+| This change: the calendar's forced test, on the helper | 1     | 1 fails | the same                                                  |
+| This change: `money-lost-races.spec.ts`, on the helper | 8     | 8 fail  | each on the rival's own `deadlock detected`, nothing else |
+
+So the tie this section described could make the calendar test fail when the code was
+right: a false red. It could not make it pass when the code was wrong.
+
+### The calendar's forced test, tightened
+
+The forcing is now one helper, `loseEveryAttempt` in `test/support/lost-races.ts`, used
+by the calendar's test and by all eight in `money-lost-races.spec.ts`.
+
+- **The rival never checks first.** Its `deadlock_timeout` is 20 s. The request under
+  test keeps the default second.
+- **The cycle exists by the time the request checks.** The rival waits, inside the
+  server, for the request to block on it, and then asks for the request's lock in the
+  same round trip. No client latency or pause comes between.
+- **A failure part way leaves nothing running.** The helper waits for the request to
+  settle before it returns, so it never runs on into the next test.
+  - In the first run of the rival-as-victim check above, it did run on. The billing test
+    then failed in its setup with a `QueryFailedError`, from the upgrade test's
+    leftover request.
+  - That run still failed, as it should. The second run, after the fix, failed each test
+    on its own statement.
+
+**What is left to timing.** The request must block on the rival, and the rival must ask
+for the request's lock, within the request's one second. Both happen inside the server
+within milliseconds. If the server stalled for longer than that second between them,
+the request's check would find no cycle, and the rival's, 20 s later, would abort the
+rival. The test would then fail red after 20 s. It would never pass.
+
+### Mutation run, repeated
+
+Each mutation was applied alone, its forced test run on the tightened helper, and the
+source restored:
+
+| #          | Mutation                                       | Before this change                                       | Now      |
+| ---------- | ---------------------------------------------- | -------------------------------------------------------- | -------- |
+| M01        | The helper rethrows the driver's error (stays) | 5 of 5 fail, `could not serialize access…`               | the same |
+| M01        | The same (calendar)                            | 1 of 1 fails, `deadlock detected`                        | the same |
+| M02 to M06 | Each stay path's refusal dropped               | 1 of 1 fails each, `CONFLICT` not the path's code        | the same |
+| M07        | The calendar's refusal dropped                 | 1 of 1 fails, `CONFLICT` not `ATTENDEE_UNAVAILABLE`      | the same |
+| M08        | One attempt more than the bound                | 1 of 1 fails, the claimant waited an eleventh time       | the same |
+| F01 to F08 | Each fee and subscription exit rethrows        | 1 of 1 fails each, `deadlock detected` not an `AppError` | the same |
+| F09        | The fee payment retries past its budget        | 1 of 1 fails, it waited a sixth time                     | the same |
+
+Eighteen mutations, eighteen runs, every one failing in the way it failed before.
+**Tightening the abort changed nothing the mutation run shows.** The tests were passing
+for the reason they were written for. Restored:
+
+- `viewings.spec.ts`: 11 of 11;
+- `money-lost-races.spec.ts`: 8 of 8;
+- `reservation-inventory.spec.ts`: 39 of 39.
+
+### The viewing titles
+
+Every viewing test title was read against the matrix: the statement each ID makes, and
+the tests each row cites. Seven still cited reconstructed IDs.
+
+| Test                                                                                                    | Cited              | Now                | Why                                                                                       |
+| ------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ | ----------------------------------------------------------------------------------------- |
+| is asked for after an enquiry, at a future time on the property's clock, one open at a time             | TRK-001 to TRK-003 | TRK-001, TRK-005   | requested against a lead; stored and judged in the property's zone                        |
+| is confirmed only by the side that did not suggest the time                                             | TRK-004 to TRK-006 | TRK-002, TRK-003   | requested, proposed, confirmed; nobody confirms a viewing with no assignee                |
+| back-to-back viewings do not clash; an unlicensed member only ever attends second                       | TRK-009, TRK-010   | TRK-003, TRK-010   | the matrix cites it for TRK-003's back-to-back case and for TRK-010                       |
+| records travel by hand, moves forward only, holds no position, and keeps every event                    | TRK-011 to TRK-014 | TRK-012 to TRK-015 | discrete events, by hand, check-in advisory, append-only; TRK-011 is `tracking.spec.ts`'s |
+| completes only once it has started, and is cancelled with a reason; ended viewings free their attendees | TRK-002, TRK-015   | TRK-002, TRK-008   | the matrix cites it for TRK-008, "is cancelled with a reason"                             |
+| `viewing-lifecycle.spec.ts`: the viewing lifecycle                                                      | TRK-003 to TRK-015 | TRK-002            | the states; the matrix cites the file for TRK-002                                         |
+| `viewing-lifecycle.spec.ts`: moves forward with travel and never back                                   | TRK-011, TRK-012   | TRK-002, TRK-012   | travel moves the viewing's state; TRK-011 is reassignment                                 |
+
+The other titles in `viewings.spec.ts` cite IDs whose statements they prove, and are
+unchanged. No matrix row changed: each cites tests by what they show, not by title.
+
+Left as decided: the `ATTENDEE_UNAVAILABLE` comment in `packages/contracts` still says
+TRK-008. It changes with the next change to the contracts, because touching the package
+means a version and a release. The tracking titles were checked only for IDs that
+exist: every one does. They were not read clause by clause.

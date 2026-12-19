@@ -7,7 +7,6 @@ import {
   ViewingOutcome,
   ViewingStatus,
 } from '@officialjwise/property-booking-contracts';
-import { Client } from 'pg';
 import { AppError } from '../../src/common/errors/app-error';
 import type { UserSubject } from '../../src/modules/authorization/domain/subject';
 import { AssignLeadUseCase } from '../../src/modules/leads/application/lead.use-cases';
@@ -29,6 +28,7 @@ import {
 import { truncateAll } from '../database-harness';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
 import { enquire, leadOf } from '../support/lead-flows';
+import { inline, loseEveryAttempt, type Statement } from '../support/lost-races';
 import { person } from '../support/organization-flows';
 import {
   confirmedViewing,
@@ -85,7 +85,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     await harness.close();
   });
 
-  it('is asked for after an enquiry, at a future time on the property’s clock, one open at a time (TRK-001 to TRK-003)', async () => {
+  it('is asked for after an enquiry, at a future time on the property’s clock, one open at a time (TRK-001, TRK-005)', async () => {
     expect((await failure(request(seeker))).code).toBe(ErrorCode.ENQUIRY_REQUIRED);
     await enquire(harness, seeker, world.rentListingId);
     expect((await failure(request(seeker, -60))).code).toBe(ErrorCode.VALIDATION_FAILED);
@@ -110,7 +110,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     ).rejects.toThrow(/viewings_one_open_per_lead|duplicate key/);
   });
 
-  it('is confirmed only by the side that did not suggest the time (TRK-004 to TRK-006)', async () => {
+  it('is confirmed only by the side that did not suggest the time (TRK-002, TRK-003)', async () => {
     const enquiry = await enquire(harness, seeker, world.rentListingId);
     const { viewing } = await request(seeker);
     expect((await failure(use(ConfirmViewingUseCase).execute(seeker, viewing.id))).code).toBe(
@@ -236,16 +236,15 @@ describe('viewings (TRK-001 to TRK-015)', () => {
    * `ATTENDEE_UNAVAILABLE`. The calendar held; the loser was answered in the
    * wrong words.
    *
-   * Here the assignment loses every attempt on purpose, to a real deadlock.
-   * A raw connection holds an uncommitted assignment of the same agent that
-   * overlaps the hour, so the assignment's insert waits on it in the
-   * exclusion constraint. The connection then inserts another overlapping
-   * assignment, which waits on the assignment's row: each waits on the
-   * other, and the engine aborts the one that waited first, the
-   * assignment, with `40P01`. Each of the connection's rows takes its own
-   * ten minutes of the hour, so they never clash with each other. It runs
-   * again, waits again, and loses again, for exactly `CALENDAR_ATTEMPTS`
-   * rounds.
+   * Here the assignment loses every attempt on purpose, to a real deadlock
+   * (`loseEveryAttempt`). A rival holds an uncommitted assignment of the
+   * same agent that overlaps the hour, so the assignment's insert waits on
+   * it in the exclusion constraint. The rival then inserts another
+   * overlapping assignment, which waits on the assignment's row: each waits
+   * on the other, and the engine aborts the assignment with `40P01`. Each of
+   * the rival's rows takes its own ten minutes of the hour, so they never
+   * clash with each other. It runs again, waits again, and loses again, for
+   * exactly `CALENDAR_ATTEMPTS` rounds.
    */
   it('refuses an assignment that loses every attempt to a deadlock with ATTENDEE_UNAVAILABLE, never the driver’s 40P01 (TRK-003)', async () => {
     const viewings: string[] = [];
@@ -255,65 +254,28 @@ describe('viewings (TRK-001 to TRK-015)', () => {
       viewings.push((await request(subject, 24 * 60)).viewing.id);
     }
     const [target, ...others] = viewings;
-    const rival = new Client({ connectionString: process.env.DATABASE_URL });
-    await rival.connect();
-    const { rows } = await rival.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-    const rivalPid = rows[0]!.pid;
     /** The agent at slice `index` of the target's hour, on another viewing, uncommitted. */
-    const clash = (index: number) =>
-      rival.query(
-        `INSERT INTO viewing_assignments
-           (id, organization_id, viewing_id, user_id, role, period, assigned_at, assigned_by, ended_at)
-         SELECT $1, organization_id, $2, $3, 'assignee',
-                tstzrange(starts_at + $4 * interval '10 minutes',
-                          starts_at + ($4 + 1) * interval '10 minutes', '[)'),
-                now(), NULL, NULL
-           FROM viewings WHERE id = $5`,
-        [randomUUID(), others[index], world.agent.userId, index, target],
-      );
-    /** The backend waiting on the rival's lock, or null once the assignment has settled. */
-    const waitingOnRival = async (done: () => boolean): Promise<number | null> => {
-      for (let attempt = 0; attempt < 500; attempt += 1) {
-        if (done()) return null;
-        const [row] = await query<Array<{ pid: number }>>(
-          `SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) LIMIT 1`,
-          [rivalPid],
-        );
-        if (row) return row.pid;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error('nothing waited on the rival');
-    };
+    const clash = (index: number): Statement => [
+      `INSERT INTO viewing_assignments
+         (id, organization_id, viewing_id, user_id, role, period, assigned_at, assigned_by, ended_at)
+       SELECT $1, organization_id, $2, $3, 'assignee',
+              tstzrange(starts_at + $4 * interval '10 minutes',
+                        starts_at + ($4 + 1) * interval '10 minutes', '[)'),
+              now(), NULL, NULL
+         FROM viewings WHERE id = $5`,
+      [randomUUID(), others[index], world.agent.userId, index, target],
+    ];
 
-    let refused: unknown;
-    try {
-      await rival.query('BEGIN');
-      await clash(0);
-
-      let settled = false;
-      const outcome = use(AssignViewingUseCase)
-        .execute(agent, target!, { assigneeUserId: world.agent.userId, secondAttendeeUserId: null })
-        .then(
-          () => null,
-          (error: unknown) => error,
-        )
-        .finally(() => {
-          settled = true;
-        });
-
-      for (let round = 1; round <= CALENDAR_ATTEMPTS; round += 1) {
-        expect(await waitingOnRival(() => settled), `attempt ${round} never waited`).not.toBeNull();
-        // Closes the cycle; returns once the engine has aborted the assignment.
-        await clash(round);
-      }
-
-      // No attempt is left: the assignment does not wait again, and is refused.
-      expect(await waitingOnRival(() => settled)).toBeNull();
-      refused = await outcome;
-    } finally {
-      await rival.query('ROLLBACK');
-      await rival.end();
-    }
+    const refused = await loseEveryAttempt(harness, {
+      attempts: CALENDAR_ATTEMPTS,
+      hold: (rival) => rival.query(inline(rival, clash(0))),
+      close: (round) => clash(round),
+      work: () =>
+        use(AssignViewingUseCase).execute(agent, target!, {
+          assigneeUserId: world.agent.userId,
+          secondAttendeeUserId: null,
+        }),
+    });
 
     expect(refused).toBeInstanceOf(AppError);
     expect(refused).toMatchObject({ code: ErrorCode.ATTENDEE_UNAVAILABLE, httpStatus: 409 });
@@ -326,7 +288,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     expect(held!.n).toBe(0);
   });
 
-  it('back-to-back viewings do not clash; an unlicensed member only ever attends second (TRK-009, TRK-010)', async () => {
+  it('back-to-back viewings do not clash; an unlicensed member only ever attends second (TRK-003, TRK-010)', async () => {
     const first = await confirmedViewing(harness, world, { startsInMinutes: 24 * 60 });
     const other = await person(harness, 'next@public.test');
     const next = await other.subject();
@@ -350,7 +312,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     expect(first.viewingId).not.toBe(viewing.id);
   });
 
-  it('records travel by hand, moves forward only, holds no position, and keeps every event (TRK-011 to TRK-014)', async () => {
+  it('records travel by hand, moves forward only, holds no position, and keeps every event (TRK-012 to TRK-015)', async () => {
     const { viewingId } = await confirmedViewing(harness, world);
     const travel = (
       status: TravelStatus,
@@ -407,7 +369,7 @@ describe('viewings (TRK-001 to TRK-015)', () => {
     ).rejects.toThrow(/append-only/);
   });
 
-  it('completes only once it has started, and is cancelled with a reason; ended viewings free their attendees (TRK-002, TRK-015)', async () => {
+  it('completes only once it has started, and is cancelled with a reason; ended viewings free their attendees (TRK-002, TRK-008)', async () => {
     const { viewingId } = await confirmedViewing(harness, world);
     expect(
       (
