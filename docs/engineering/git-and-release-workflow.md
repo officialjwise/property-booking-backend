@@ -84,18 +84,40 @@ git tag -a v0.2.0 -m "v0.2.0"
 git push origin v0.2.0
 ```
 
+Tag a commit CI has passed on: `main`'s head once its CI run has finished green.
+
 Pushing the tag runs the release workflow, which:
 
-1. Runs the full verification gate again, against real Postgres and Redis.
-2. Stamps the version from the tag onto every package.
-3. Regenerates the OpenAPI document and the Postman collection for that exact build.
-4. Publishes `@officialjwise/property-booking-contracts` to GitHub Packages with
-   provenance.
-5. Creates the GitHub release, attaching `openapi.json`, the Postman collection and the
+1. Checks that CI passed on the tagged commit, before it installs, builds or publishes
+   anything (`scripts/release-gate.mjs`). It does not run the suite again: CI already ran
+   it on this commit, on a clean checkout. It fails the release, and does not wait, unless
+   all of these hold:
+   - CI ran on the commit as a `push` or a manual `workflow_dispatch`, both of which
+     check out the commit itself. A pull request's run tested a merge of it into `main`,
+     so it does not count. Of those runs, the latest decides.
+   - That run has finished, and succeeded.
+   - Every job in `.github/workflows/ci.yml`, by name, has a check run from that run on
+     the commit, concluded `success`. A job with no check run fails the release, and so
+     does one that was skipped.
+2. Builds, and migrates a database for the contract.
+3. Stamps the version from the tag onto every package.
+4. Regenerates the OpenAPI document and the Postman collection for that exact build.
+5. Packs the contracts and refuses a tarball without its types.
+6. Publishes `@officialjwise/property-booking-contracts` to GitHub Packages.
+7. Creates the GitHub release, attaching `openapi.json`, the Postman collection and the
    contracts tarball.
 
 Nothing publishes from a branch. A release that has not passed its own gate is not a
 release.
+
+**When the gate refuses.** Nothing has been published, so nothing needs undoing:
+
+- **CI is still running on the commit:** wait for it, then re-run the release job.
+- **CI's run on the commit was cancelled:** re-run it, wait for green, then re-run the
+  release job. This happens on `main` when the next merge lands before the run finishes,
+  because CI cancels a run in progress on the same branch.
+- **CI failed on the commit:** it is not a release. Fix it on `main`.
+- **CI never ran on the commit:** see Hotfixes.
 
 ## What the frontend engineer gets
 
@@ -123,8 +145,11 @@ drifts from the implementation.
 
 ## Hotfixes
 
-Branch from the tag, fix, tag a patch, release, then merge back to `main`. A hotfix that
-never returns to `main` is a regression scheduled for the next release.
+Branch from the tag, fix, and push the branch. CI runs on pushes to `main` alone, and a
+pull request's run does not test the commit itself, so run CI on the branch by hand,
+`gh workflow run ci.yml --ref <branch>`, and wait for it to pass. Then tag that commit,
+release, and merge back to `main`. A hotfix that never returns to `main` is a regression
+scheduled for the next release.
 
 ## Tell the frontend
 
