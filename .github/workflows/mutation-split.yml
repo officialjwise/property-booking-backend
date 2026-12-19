@@ -1,0 +1,122 @@
+# THROWAWAY: the mutation runs for the parallel integration suite, and its timing.
+# Lives on a branch of its own, never merged. Every mutation is applied inside its
+# job; nothing mutated is committed.
+name: Mutation runs under the parallel split
+
+on:
+  push:
+    branches: [chore/mutation-runs-parallel-split]
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.19.0"
+  PNPM_VERSION: "10.28.0"
+  NODE_ENV: test
+  DATABASE_URL: postgresql://pmtp:pmtp@localhost:5432/pmtp_test
+  REDIS_URL: redis://localhost:6379
+  JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+  JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-diff
+  MFA_ENCRYPTION_KEY: ci-mfa-encryption-key-at-least-32-characters
+  LOG_LEVEL: error
+
+jobs:
+  mutation:
+    name: ${{ matrix.mode }} ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {"include": [{"kind": "guard", "id": "G0-nothing", "mode": "before"}, {"kind": "guard", "id": "G1-all-three", "mode": "before"}, {"kind": "guard", "id": "G2-trigger-alone", "mode": "before"}, {"kind": "guard", "id": "G3-allocations-excl-alone", "mode": "before"}, {"kind": "guard", "id": "G4-bookings-excl-alone", "mode": "before"}, {"kind": "source", "id": "S00-nothing", "mode": "before"}, {"kind": "source", "id": "M01-drop-mapping-inventory", "mode": "before"}, {"kind": "source", "id": "M01-drop-mapping-viewing", "mode": "before"}, {"kind": "source", "id": "M02-channel-refusal", "mode": "before"}, {"kind": "source", "id": "M03-hold-refusal", "mode": "before"}, {"kind": "source", "id": "M04-amend-refusal", "mode": "before"}, {"kind": "source", "id": "M05-decide-refusal", "mode": "before"}, {"kind": "source", "id": "M06-cancel-refusal", "mode": "before"}, {"kind": "source", "id": "M07-viewing-refusal", "mode": "before"}, {"kind": "source", "id": "M08-budget-off-by-one", "mode": "before"}, {"kind": "source", "id": "F01-fee-payment", "mode": "before"}, {"kind": "source", "id": "F02-fee-dispute", "mode": "before"}, {"kind": "source", "id": "F03-fee-invoice", "mode": "before"}, {"kind": "source", "id": "F04-fee-reconciliation", "mode": "before"}, {"kind": "source", "id": "F05-subscribe", "mode": "before"}, {"kind": "source", "id": "F06-change-plan", "mode": "before"}, {"kind": "source", "id": "F07-subscription-payment", "mode": "before"}, {"kind": "source", "id": "F08-billing-advance", "mode": "before"}, {"kind": "source", "id": "F09-fee-payment-budget", "mode": "before"}, {"kind": "source", "id": "V03-calendar-rival-victim-after", "mode": "before"}, {"kind": "source", "id": "V04-money-rival-victim-after", "mode": "before"}, {"kind": "guard", "id": "G0-nothing", "mode": "after"}, {"kind": "guard", "id": "G1-all-three", "mode": "after"}, {"kind": "guard", "id": "G2-trigger-alone", "mode": "after"}, {"kind": "guard", "id": "G3-allocations-excl-alone", "mode": "after"}, {"kind": "guard", "id": "G4-bookings-excl-alone", "mode": "after"}, {"kind": "source", "id": "S00-nothing", "mode": "after"}, {"kind": "source", "id": "M01-drop-mapping-inventory", "mode": "after"}, {"kind": "source", "id": "M01-drop-mapping-viewing", "mode": "after"}, {"kind": "source", "id": "M02-channel-refusal", "mode": "after"}, {"kind": "source", "id": "M03-hold-refusal", "mode": "after"}, {"kind": "source", "id": "M04-amend-refusal", "mode": "after"}, {"kind": "source", "id": "M05-decide-refusal", "mode": "after"}, {"kind": "source", "id": "M06-cancel-refusal", "mode": "after"}, {"kind": "source", "id": "M07-viewing-refusal", "mode": "after"}, {"kind": "source", "id": "M08-budget-off-by-one", "mode": "after"}, {"kind": "source", "id": "F01-fee-payment", "mode": "after"}, {"kind": "source", "id": "F02-fee-dispute", "mode": "after"}, {"kind": "source", "id": "F03-fee-invoice", "mode": "after"}, {"kind": "source", "id": "F04-fee-reconciliation", "mode": "after"}, {"kind": "source", "id": "F05-subscribe", "mode": "after"}, {"kind": "source", "id": "F06-change-plan", "mode": "after"}, {"kind": "source", "id": "F07-subscription-payment", "mode": "after"}, {"kind": "source", "id": "F08-billing-advance", "mode": "after"}, {"kind": "source", "id": "F09-fee-payment-budget", "mode": "after"}, {"kind": "source", "id": "V03-calendar-rival-victim-after", "mode": "after"}, {"kind": "source", "id": "V04-money-rival-victim-after", "mode": "after"}]}
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: pmtp
+          POSTGRES_PASSWORD: pmtp
+          POSTGRES_DB: pmtp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pmtp -d pmtp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: bash .mutation/run-job.sh ${{ matrix.kind }} ${{ matrix.id }} ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-${{ matrix.mode }}-${{ matrix.id }}
+          path: mutation-out/
+          retention-days: 14
+
+  suite:
+    name: suite ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [before, after-3, after-4, after-6, after-8]
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: pmtp
+          POSTGRES_PASSWORD: pmtp
+          POSTGRES_DB: pmtp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pmtp -d pmtp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: bash .mutation/suite-job.sh ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-${{ matrix.mode }}
+          path: suite-out/
+          retention-days: 14

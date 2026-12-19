@@ -1,0 +1,5 @@
+G0-nothing	
+G1-all-three	DROP TRIGGER inventory_allocations_guarded ON inventory_allocations;; ALTER TABLE inventory_allocations DROP CONSTRAINT inventory_allocations_no_overlap;; ALTER TABLE bookings DROP CONSTRAINT bookings_no_overlap_excl
+G2-trigger-alone	DROP TRIGGER inventory_allocations_guarded ON inventory_allocations
+G3-allocations-excl-alone	ALTER TABLE inventory_allocations DROP CONSTRAINT inventory_allocations_no_overlap
+G4-bookings-excl-alone	ALTER TABLE bookings DROP CONSTRAINT bookings_no_overlap_excl
