@@ -240,6 +240,12 @@ file says: the workflow does not read it.
   cancelled in Verify at the job's 30-minute limit, so nothing was packed or published.
   Its changes shipped in v0.10.0. Never reuse the number, and never read the gap as a
   withdrawal.
+- **The release job does not run the suite; it checks CI passed on the tagged commit**
+  (`scripts/release-gate.mjs`, 2026-12-19). It fails closed on a missing, unfinished or
+  failed check, and never waits. Tag only a commit whose CI run, as a push or a manual
+  run, finished green. `main`'s run is cancelled when the next merge lands first; re-run
+  it before tagging that commit. `docs/engineering/git-and-release-workflow.md` covers
+  each refusal.
 - Tags are `v<major>.<minor>.<patch>`. Pushing a tag runs the release workflow, which
   publishes `@officialjwise/property-booking-contracts` to GitHub Packages and attaches
   `openapi.json`, the Postman collection and the contracts tarball to the GitHub release.

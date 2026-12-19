@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write # create the release and attach assets
   packages: write # publish the contracts package
+  actions: read # the release gate reads CI's runs for the tagged commit
+  checks: read # and their check runs
 
 env:
   NODE_VERSION: "22.19.0"
@@ -17,10 +19,11 @@ jobs:
   release:
     name: Publish contracts and cut the release
     runs-on: ubuntu-latest
-    # Verify runs the whole suite again. On 2026-12-18 integration alone took 25 minutes,
-    # and v0.9.0's run was cancelled at 30 in the end-to-end tests, before anything was
-    # published. CI's Tests job has 60 for less than this job does.
-    timeout-minutes: 90
+    # The suite is not run again here: the release gate below proves CI passed on this
+    # exact commit. What is left is a build, the contract and the publish. Until
+    # 2026-12-19 this job re-ran the whole suite, and took 35 minutes; v0.9.0's run was
+    # cancelled at its 30-minute limit before anything was published.
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -57,6 +60,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      # First, before anything is installed, built or published: CI passed on this
+      # exact commit. Every job in ci.yml must have a successful check run from a
+      # finished push or manual CI run on it. A missing, unfinished or failed check
+      # fails the release, and it never waits. `scripts/release-gate.mjs` says why each.
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-gate.mjs "$(git rev-parse 'HEAD^{commit}')"
+
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -77,20 +89,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # A release that has not passed its own gate is not a release.
-      - name: Verify
+      # The suite ran in CI on this commit, which the gate above proved. Built here for
+      # the contract and the package; the database is migrated for `docs:api`, which
+      # boots the real application.
+      - name: Build
         env:
           NODE_ENV: test
         run: |
           pnpm --filter "./packages/*" build
-          pnpm format:check
-          pnpm lint
-          pnpm typecheck
           pnpm build
           pnpm db:fresh
-          pnpm test:unit
-          pnpm test:integration
-          pnpm test:e2e
 
       - name: Stamp the version onto the packages
         run: |
