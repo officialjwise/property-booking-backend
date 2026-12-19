@@ -4108,3 +4108,11 @@ request says so.
 
 **No evidence changed.** INV-D8's statement, its matrix row and its tests are as they
 were. This is a note.
+
+## 2026-12-19: re-run under the parallel integration suite
+
+The integration suite now runs its files in parallel, one database per worker. Every
+mutation recorded for INV-A's database guards and for the forced lost races was run
+again, on `main`'s one-database harness and on the split, on CI's runner. Each was
+caught on both, with the same count, and the controls were clean. No test or evidence
+here changed. The record: `parallel-integration-suite.md`.

@@ -1,4 +1,5 @@
 import '../src/config/load-env';
+import { testWorker, workerDatabaseUrl, workerRedisUrl } from './test-workers';
 
 /**
  * Test environment defaults.
@@ -35,7 +36,20 @@ export function resolveTestDatabaseUrl(): string {
 export function applyTestEnv(): void {
   process.env.NODE_ENV = 'test';
   process.env.TZ = 'UTC';
-  process.env.DATABASE_URL = resolveTestDatabaseUrl();
+  // Resolved once and kept, because DATABASE_URL is about to be replaced: a
+  // second call in the same process must derive the worker's database from
+  // the test database, not from the worker's.
+  const testDatabaseUrl = resolveTestDatabaseUrl();
+  process.env.TEST_DATABASE_URL = testDatabaseUrl;
+  const worker = testWorker();
+  process.env.DATABASE_URL =
+    worker === undefined ? testDatabaseUrl : workerDatabaseUrl(testDatabaseUrl, worker);
+  if (worker !== undefined) {
+    process.env.REDIS_URL = workerRedisUrl(
+      process.env.REDIS_URL ?? 'redis://localhost:6379',
+      worker,
+    );
+  }
   process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? 'error';
   process.env.LOG_PRETTY = 'false';
   process.env.SWAGGER_ENABLED = 'false';

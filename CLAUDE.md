@@ -43,7 +43,7 @@ pnpm dev            # run the API with reload
 pnpm verify         # format, lint, typecheck, build, all tests. Run before every commit.
 
 pnpm test:unit         # fast, no I/O
-pnpm test:integration  # real Postgres, real Redis
+pnpm test:integration  # real Postgres, real Redis; in parallel, one database per worker
 pnpm test:e2e          # full HTTP through a booted app
 pnpm test:realtime     # two processes of the built app sharing Postgres and Redis
 pnpm test:smoke        # shallow checks against a running deployment
@@ -895,3 +895,17 @@ Caddy, from `infra/staging/`. `docs/operations/deployment.md` is its record.
 - **pgAdmin shows staging's database, read-only and off the public internet.**
   `infra/staging/open-pgadmin.command` tunnels to it. It uses the `pmtp_viewer` role; never
   give it `pmtp`, which is a superuser and gets past every guard.
+
+**The integration suite runs in parallel, one database per worker** (2026-12-19). Each
+worker's database is migrated from nothing and dropped after the run, and each worker has
+its own Redis index (`test/test-workers.ts`).
+
+- **A race test waits for a lock wait it can see,** never for a fixed pause. It names
+  the pid, or says `datname = current_database()`, because `pg_stat_activity` covers
+  every worker's database.
+- **A race that cannot do that goes in the serial lane,** with its reason, in
+  `docs/engineering/testing-strategy.md`. Two are there today: PROP-006's simultaneous
+  units and PAY-033's racing refunds.
+- **A change to the harness re-runs the INV-A guard mutations and the forced lost-race
+  mutations under the split.** The record and the runner's shape are in
+  `docs/requirements/evidence/parallel-integration-suite.md`.
