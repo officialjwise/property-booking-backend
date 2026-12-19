@@ -549,3 +549,11 @@ Left as decided: the `ATTENDEE_UNAVAILABLE` comment in `packages/contracts` stil
 TRK-008. It changes with the next change to the contracts, because touching the package
 means a version and a release. The tracking titles were checked only for IDs that
 exist: every one does. They were not read clause by clause.
+
+## 2026-12-19: re-run under the parallel integration suite
+
+The integration suite now runs its files in parallel, one database per worker. Every
+mutation recorded for INV-A's database guards and for the forced lost races was run
+again, on `main`'s one-database harness and on the split, on CI's runner. Each was
+caught on both, with the same count, and the controls were clean. No test or evidence
+here changed. The record: `parallel-integration-suite.md`.
