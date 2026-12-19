@@ -71,3 +71,21 @@ and test.
 **Revisit** if Node 24.9+ becomes the baseline and there is a reason to prefer Jest, or
 if the SWC transform causes a metadata problem that is not reproducible under `tsc`. In
 both cases the test files themselves need no change, which is why `globals: true` is set.
+
+## Amendment, 2026-12-19: the integration suite runs in parallel
+
+The status and the decision stand. One line of the decision no longer describes the
+integration suite: "Integration and end-to-end suites run single-threaded, sharing one
+database". The end-to-end suite still does.
+
+- **The integration suite runs its files in parallel, one database per worker.** Each
+  database is created and migrated by the global setup and dropped after the run, and
+  each worker has its own Redis index (`test/test-workers.ts`). It had grown to 25 minutes
+  of CI's 60-minute Tests job, run one file at a time.
+- **Its config holds two projects:** a parallel lane, and a serial lane that runs alone
+  afterwards. It is still one config file per suite, so "separate files rather than a
+  projects array" stands as written: that was about one array for every suite.
+- `docs/engineering/testing-strategy.md` says what a worker has to itself, what the
+  workers share, and which files are in the serial lane and why.
+  `docs/requirements/evidence/parallel-integration-suite.md` shows that the INV-A proofs
+  and the forced lost races still fail without their guards, run beside other workers.

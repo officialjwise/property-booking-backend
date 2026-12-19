@@ -39,9 +39,68 @@ the database agrees.
 Real Postgres and real Redis, against the schema the migrations produce. This is where
 the invariants are proven, because they are enforced by the engine.
 
-The global setup drops the schema and re-runs every migration, so each integration run
-also proves the migration path. Tables are truncated between tests. The suite runs in
-band, so concurrency tests control contention themselves.
+Files run in parallel, each worker on a database of its own. The global setup creates one
+database per worker and migrates each one from nothing, so each integration run also proves
+the migration path, once per worker. It drops them when the run ends. Tables are truncated
+between tests, inside the worker's own database. Concurrency tests control contention
+themselves, on that database alone.
+
+### One database per worker
+
+`INTEGRATION_WORKERS` sets the number of workers. The default is one per core, up to four.
+Vitest numbers the workers running at once from 1 in `VITEST_POOL_ID`, and never gives two
+files running at the same time the same number. Worker _n_ uses:
+
+- the database `<test database>_w<n>_test`, so `pmtp_test` gives `pmtp_w1_test`, and so on;
+- the Redis index _n_. Index 0 stays with development, so there are at most fifteen
+  workers.
+
+`test/test-workers.ts` holds the names. `test/setup-integration.ts` points `DATABASE_URL`
+and `REDIS_URL` at the worker's own before anything connects. So every connection a test
+opens lands there: the application's pool, a raw `pg.Client` for a race's rival, and the
+application's Redis client. `test-workers.spec.ts` checks all three.
+
+**What a worker has to itself:** its schema, rows, sequences and triggers. Its advisory
+locks, `LISTEN` and `NOTIFY` channels, and its Redis keys. PostgreSQL scopes the first
+five to one database.
+
+**What the workers share:** the server's CPU, memory and `max_connections`, and the views
+that cover the whole cluster.
+
+- `pg_stat_activity` and `pg_locks` list every database's backends. A test waiting until
+  "a backend is blocked on a lock" must say `datname = current_database()`, or name the
+  pid it waits for. Without that, another worker's lock wait would release it early, and
+  its race would stop contending while it still passed. Every wait in the suite does one
+  or the other (2026-12-19).
+- Redis's publish and subscribe ignores the index. Nothing here uses it: tracking and
+  chat signals go through PostgreSQL's `NOTIFY`, one database each.
+- An integration test never runs `ALTER SYSTEM`, `CREATE ROLE`, or `pg_terminate_backend`
+  over backends it did not open. Each reaches across every worker.
+
+**Connections.** A worker holds its application's pool (`DATABASE_POOL_MAX`, 10), the odd
+harness pool, and a race's raw rivals. The peak measured over a whole run on four workers
+is in `docs/requirements/evidence/parallel-integration-suite.md`. PostgreSQL's default is 100. Raise it before adding workers.
+
+### The serial lane
+
+Some files run alone, after every parallel file has finished, one at a time, as the whole
+suite once did. They are the files whose race is ordered by a fixed pause, not by a wait
+the test can see. On a busier machine the pause can end before the second writer arrives.
+The test would then pass as two writes one after the other, and prove nothing about the
+race. Run alone, they meet the machine they were written for.
+
+| File                 | Test                                                                   | Why                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `properties.spec.ts` | holds a single dwelling to one unit when two arrive at once (PROP-006) | Each transaction inserts and then holds itself open with `pg_sleep(0.05)`. Nothing checks that the other was waiting |
+| `refunds.spec.ts`    | of two refunds racing past the captured amount, PostgreSQL commits one | Waits 300 ms "to give the second time to reach the check", and does not look for it waiting                          |
+
+The way out of the lane is to make the test wait for an observed lock wait, as the forced
+interleavings do. That changes the test, and belongs in a change of its own. A new race
+test waits on what it can see. One that cannot goes in `SERIAL` in
+`vitest.integration.config.mts`, with a row here.
+
+Run one file with `pnpm test:integration test/integration/<file>.spec.ts`: either lane
+finds it.
 
 Belongs here:
 
