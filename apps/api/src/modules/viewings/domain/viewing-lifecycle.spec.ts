@@ -14,7 +14,7 @@ import {
 
 const ALL = Object.values(ViewingStatus);
 
-describe('the viewing lifecycle (TRK-003 to TRK-015)', () => {
+describe('the viewing lifecycle (TRK-002)', () => {
   it('is confirmed by the side that did not suggest the time, and only while one is awaiting it', () => {
     expect(confirmingSide(ViewingStatus.Requested)).toBe(ViewingSide.Organization);
     expect(confirmingSide(ViewingStatus.Proposed)).toBe(ViewingSide.Seeker);
@@ -44,7 +44,7 @@ describe('the viewing lifecycle (TRK-003 to TRK-015)', () => {
     expect(ALL.filter(mayComplete)).toEqual(live);
   });
 
-  it('moves forward with travel and never back (TRK-011, TRK-012)', () => {
+  it('moves forward with travel and never back (TRK-002, TRK-012)', () => {
     expect(statusAfterTravel(ViewingStatus.Confirmed, TravelStatus.OnTheWay)).toBe(
       ViewingStatus.AgentEnRoute,
     );

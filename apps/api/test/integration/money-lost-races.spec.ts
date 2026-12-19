@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ErrorCode } from '@officialjwise/property-booking-contracts';
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { AppError } from '../../src/common/errors/app-error';
 import { JobRuns } from '../../src/common/jobs/job-runs';
 import { APPLY_ATTEMPTS as DISPUTE_ATTEMPTS } from '../../src/modules/fees/application/fee-disputes.use-cases';
@@ -29,6 +29,7 @@ import {
   signedInAgain,
 } from '../support/fee-flows';
 import { bootApplication, type ApplicationHarness } from '../support/identity-harness';
+import { inline, loseEveryAttempt, type Statement } from '../support/lost-races';
 import {
   changeSubscription,
   paySubscription,
@@ -41,37 +42,6 @@ import {
 const START = '2027-05-03T09:00:00.000Z';
 const DAY_MS = 86_400_000;
 
-/** A statement with its parameters. */
-type Statement = readonly [text: string, values: readonly unknown[]];
-
-/**
- * Waits, inside the server, until a backend waits on this one's locks.
- * `pg_stat_activity` is read once per transaction unless cleared.
- */
-const WAIT_FOR_A_WAITER = `DO $$
-  DECLARE
-    deadline constant timestamptz := clock_timestamp() + interval '20 seconds';
-  BEGIN
-    LOOP
-      PERFORM pg_stat_clear_snapshot();
-      EXIT WHEN EXISTS (
-        SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))
-      );
-      IF clock_timestamp() > deadline THEN
-        RAISE EXCEPTION 'nothing waited on the rival';
-      END IF;
-      PERFORM pg_sleep(0.002);
-    END LOOP;
-  END
-$$`;
-
-/** The statement with its parameters written in as literals, to send with others in one query. */
-function inline(client: Client, [text, values]: Statement): string {
-  return text.replace(/\$(\d+)/g, (_, index: string) =>
-    client.escapeLiteral(String(values[Number(index) - 1])),
-  );
-}
-
 /**
  * Where money lives, a race lost on every attempt is refused `CONFLICT`
  * (409), never the driver's `40P01` (PLT-030, INV-B). Each fee and
@@ -81,20 +51,9 @@ function inline(client: Client, [text, values]: Statement): string {
  *
  * READ COMMITTED never raises `40001`, so the only race these loops can
  * lose to the engine is a deadlock. Each test makes one, on every attempt,
- * with a rival connection:
- *
- *  1. the rival holds a lock the path needs late in its transaction, so
- *     each attempt takes its early locks and then waits on the rival;
- *  2. once the attempt is seen waiting, the rival asks, inside a savepoint,
- *     for a lock the attempt already holds. That closes a cycle. The
- *     attempt waited first, so its `deadlock_timeout` fires first and the
- *     engine aborts it with `40P01`;
- *  3. the rival's request is then granted, and it rolls back to the
- *     savepoint, which gives that lock up again for the next attempt.
- *
- * Nothing is mocked in the path. A round in which the attempt was not
- * waiting, or in which the rival rather than the attempt was aborted, fails
- * the test, and so does an attempt left over after the path's budget.
+ * with `loseEveryAttempt` (`test/support/lost-races.ts`): a rival holds a
+ * lock the path needs late, and closes a cycle on a lock the path holds as
+ * soon as it waits. Nothing is mocked in the path.
  */
 describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)', () => {
   let harness: ApplicationHarness;
@@ -106,77 +65,6 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
   const count = async (sql: string, parameters: unknown[] = []): Promise<number> =>
     (await query<Array<{ n: number }>>(sql, parameters))[0]!.n;
   const owner = () => signedInAgain(harness, world.owner);
-
-  /**
-   * Runs `work` against a rival that deadlocks it on each of its `attempts`,
-   * as the describe block says. Resolves to what `work` was refused with.
-   */
-  async function loseEveryAttempt(race: {
-    readonly attempts: number;
-    /** Takes, inside the rival's transaction, the lock each attempt will wait for. */
-    readonly hold: (rival: Client) => Promise<unknown>;
-    /** A statement asking for a lock each attempt holds by the time it waits. */
-    readonly close: Statement;
-    readonly work: () => Promise<unknown>;
-  }): Promise<unknown> {
-    const rival = new Client({ connectionString: process.env.DATABASE_URL });
-    await rival.connect();
-    const { rows } = await rival.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-    const rivalPid = rows[0]!.pid;
-    await rival.query(`SET deadlock_timeout = '20s'`);
-    /** Whether a backend waits on the rival, asked until it does or the work settles. */
-    const waitingOnRival = async (done: () => boolean): Promise<boolean> => {
-      for (let attempt = 0; attempt < 500; attempt += 1) {
-        if (done()) return false;
-        const [row] = await query<unknown[]>(
-          `SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) LIMIT 1`,
-          [rivalPid],
-        );
-        if (row) return true;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error('nothing waited on the rival');
-    };
-    // Of the two backends in a cycle, the one whose check runs first, a
-    // `deadlock_timeout` after it began to wait, is aborted. The attempt's is
-    // the default second. The rival's is made long, so its check never runs
-    // first; and the rival closes the cycle as soon as the attempt waits, in
-    // one round trip inside the server, well within the attempt's second.
-    // Setting `deadlock_timeout` needs a superuser, which the test role is.
-    const closing = `${WAIT_FOR_A_WAITER}; SAVEPOINT closing; ${inline(rival, race.close)}`;
-
-    try {
-      await rival.query('BEGIN');
-      await race.hold(rival);
-
-      let settled = false;
-      const outcome = race
-        .work()
-        .then(
-          () => null,
-          (error: unknown) => error,
-        )
-        .finally(() => {
-          settled = true;
-        });
-
-      for (let round = 1; round <= race.attempts; round += 1) {
-        // Returns once the engine has aborted the attempt and granted the rival.
-        await rival.query(closing);
-        await rival.query('ROLLBACK TO SAVEPOINT closing');
-        if (round < race.attempts) {
-          expect(settled, `the work settled after attempt ${round}`).toBe(false);
-        }
-      }
-
-      // No attempt is left: the path does not wait again, and is refused.
-      expect(await waitingOnRival(() => settled)).toBe(false);
-      return await outcome;
-    } finally {
-      await rival.query('ROLLBACK');
-      await rival.end();
-    }
-  }
 
   /** The path's refusal: the platform's own code, carrying nothing of the driver. */
   const expectLostRace = (refused: unknown) => {
@@ -236,7 +124,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       const event = feeEvent(harness, invoice);
       // The attempt marks the invoice paid, grants its period and posts it,
       // then records the event, and waits on the rival's row of that id.
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: PAYMENT_ATTEMPTS,
         hold: (rival) => holdEventId(rival, event),
         close: [`SELECT 1 FROM listing_fee_invoices WHERE id = $1 FOR UPDATE`, [invoice.id]],
@@ -273,7 +161,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       // The attempt opens the dispute, then records the event, and waits on
       // the rival's row of that id. The rival closes the cycle by opening
       // the same dispute, whose key the attempt's uncommitted row holds.
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: DISPUTE_ATTEMPTS,
         hold: (rival) => holdEventId(rival, event),
         close: [
@@ -308,7 +196,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       // voids it and issues a fresh one. The attempt voids it, then inserts
       // the new invoice, whose fee the rival holds.
       harness.clock.set(new Date(Date.parse(START) + DAY_MS).toISOString());
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: ISSUE_ATTEMPTS,
         hold: (rival) =>
           rival.query(`SELECT 1 FROM listing_fees WHERE id = $1 FOR UPDATE`, [
@@ -358,7 +246,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
         ],
       ];
 
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: RUN_ATTEMPTS,
         hold: async (rival) => {
           await rival.query(
@@ -410,7 +298,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       const administrator = await owner();
       // The attempt locks the organization, then inserts the subscription,
       // which names the version the rival holds.
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: SUBSCRIPTION_ATTEMPTS,
         hold: (rival) => holdVersion(rival, plan.version.id),
         close: lockOrganization(),
@@ -450,7 +338,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       // The attempt locks the subscription, records the event, marks the
       // invoice paid, and grants its month, which names the version the
       // rival holds.
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: SUBSCRIPTION_ATTEMPTS,
         hold: (rival) => holdVersion(rival, plan.version.id),
         close: lockSubscription(record.subscription.id),
@@ -488,7 +376,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       await paySubscription(harness, administrator, record.openInvoiceId!);
       // The attempt locks the organization and the subscription, then puts
       // the dearer version in force, which names the version the rival holds.
-      const refused = await loseEveryAttempt({
+      const refused = await loseEveryAttempt(harness, {
         attempts: SUBSCRIPTION_ATTEMPTS,
         hold: (rival) => holdVersion(rival, dearer.version.id),
         close: lockOrganization(),
@@ -534,7 +422,7 @@ describe('a fee or subscription path that loses every attempt (PLT-030, INV-B)',
       try {
         // The attempt locks the subscription, then issues the next month's
         // invoice, which names the version the rival holds.
-        refused = await loseEveryAttempt({
+        refused = await loseEveryAttempt(harness, {
           attempts: SUBSCRIPTION_ATTEMPTS,
           hold: (rival) => holdVersion(rival, plan.version.id),
           close: lockSubscription(record.subscription.id),
